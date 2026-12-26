@@ -1,63 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatTokenCount } from '@shared/utils/tokens';
 import { useI18n } from '../../i18n';
-import { useModelDisplayLabel } from '../../hooks/useModelDisplayLabel';
-import { cn } from '../../lib/cn';
 import { formatValue } from '../../lib/valueFormat';
 import { Button } from '../../ui/Button';
 import { DonutChart } from '../../ui/charts/DonutChart';
-import { Chevron } from '../../ui/Chevron';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icon';
-import { IconButton } from '../../ui/IconButton';
 import { InlineError } from '../../ui/InlineError';
 import { Skeleton } from '../../ui/Skeleton';
-import { SurfaceActionButton } from '../investigation/SurfaceActionButton';
-import { CATEGORY_LABEL_KEYS, isOffWindow } from './contextCategories';
+import { useWorkspaceValue } from '../../hooks/useWorkspaceValue';
+import { useWorkspace } from '../../lib/workspace';
+import { useProjectStore } from '../../stores/projectStore';
+import { CATEGORY_LABEL_KEYS, isOffWindow, OCCUPYING_CATEGORIES } from './contextCategories';
 import { ContextExplorer } from './ContextExplorer';
-import { useContextAgentName } from './contextPanelHost';
-import { compositionAnalysisPrompt, requestPositions, sameRequest } from './compositionRequests';
 import { useContextComposition } from './useContextComposition';
-import type { UsageReportState } from './useUsageReportData';
-import type { ContextComposition, ContextRequestRef } from '@shared/types/contextComposition';
+import { contextReportTab } from './contextPanelHost';
+import type { ContextComposition, ContextNode } from '@shared/types/contextComposition';
 import type { ContextCategoryId } from '@shared/types/session';
 import './ContextCompositionPage.css';
 
-/** The request's place among the report's calls, its name, and its neighbours to step to. */
-function useRequestNavigation(composition: ContextComposition, report: UsageReportState) {
-  const { t } = useI18n();
-  const positions = useMemo(
-    () => (report.status === 'ready' && report.report ? requestPositions(report.report, t) : []),
-    [report, t],
-  );
-  const index = positions.findIndex((position) => sameRequest(position.request, composition.request));
-  return {
-    label: index >= 0 ? positions[index]!.label : t('contextComposition.latestRequest'),
-    previous: index > 0 ? positions[index - 1]!.request : null,
-    next: index >= 0 && index < positions.length - 1 ? positions[index + 1]!.request : null,
-  };
+interface ReportProps {
+  sessionId: string;
+  focus: ContextCategoryId | null;
 }
 
 function CompositionHero({
   composition,
-  report,
-  pending,
   activeCategory,
   onActiveCategory,
-  onRequestChange,
 }: {
   composition: ContextComposition;
-  report: UsageReportState;
-  /** Another request is being read; stepping waits for it. */
-  pending: boolean;
   activeCategory: ContextCategoryId | null;
   onActiveCategory: (id: ContextCategoryId | null) => void;
-  onRequestChange: (request: ContextRequestRef) => void;
 }) {
   const { t, language } = useI18n();
-  const agentName = useContextAgentName();
-  const modelName = useModelDisplayLabel(composition.providerId, composition.modelId);
-  const navigation = useRequestNavigation(composition, report);
+  const project = useProjectStore((s) => s.currentProject?.name);
   const budget = composition.promptBudgetTokens;
   const share = budget ? Math.min(1, composition.occupiedTokens / budget) : null;
   const segments = composition.categories
@@ -69,12 +46,27 @@ function CompositionHero({
     }));
   const used = share === null ? formatTokenCount(composition.occupiedTokens) : formatValue(language, share, 'percent');
   const occupied = `${formatTokenCount(composition.occupiedTokens)}${budget ? ` / ${formatTokenCount(budget)}` : ''}`;
-  const fullWindow =
-    composition.contextWindowTokens !== null && budget !== null && composition.contextWindowTokens > budget
-      ? composition.contextWindowTokens
-      : null;
   return (
     <div className="context-composition-hero">
+      <dl className="context-composition-facts">
+        {project && (
+          <div>
+            <dt>{t('contextComposition.project')}</dt>
+            <dd>{project}</dd>
+          </div>
+        )}
+        <div>
+          <dt>{t('contextComposition.budget')}</dt>
+          <dd>{budget ? formatTokenCount(budget) : '—'}</dd>
+        </div>
+        <div>
+          <dt>{t('contextComposition.occupied')}</dt>
+          <dd>
+            {composition.calibrated ? '' : '~'}
+            {formatTokenCount(composition.occupiedTokens)}
+          </dd>
+        </div>
+      </dl>
       <DonutChart
         className="context-composition-donut"
         segments={segments}
@@ -89,121 +81,79 @@ function CompositionHero({
           </>
         }
       />
-      <div className="context-composition-summary">
-        <div className="context-composition-request">
-          <span className="context-composition-request-label">{navigation.label}</span>
-          <span className="context-composition-stepper">
-            <IconButton
-              size="sm"
-              label={t('contextComposition.previous')}
-              data-tooltip={t('contextComposition.previous')}
-              disabled={pending || !navigation.previous}
-              onClick={() => navigation.previous && onRequestChange(navigation.previous)}
-            >
-              <Chevron direction="left" size={14} />
-            </IconButton>
-            <IconButton
-              size="sm"
-              label={t('contextComposition.next')}
-              data-tooltip={t('contextComposition.next')}
-              disabled={pending || !navigation.next}
-              onClick={() => navigation.next && onRequestChange(navigation.next)}
-            >
-              <Chevron size={14} />
-            </IconButton>
-          </span>
-        </div>
-        <dl className="context-composition-facts">
-          <div>
-            <dt>{t('contextComposition.agent')}</dt>
-            <dd>{agentName(composition.agentId) ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>{t('contextComposition.model')}</dt>
-            <dd>{modelName ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>{t('contextComposition.occupied')}</dt>
-            <dd>{occupied}</dd>
-          </div>
-          {fullWindow !== null ? (
-            <div>
-              <dt>{t('contextBreakdown.fullWindow')}</dt>
-              <dd>{formatTokenCount(fullWindow)}</dd>
-            </div>
-          ) : null}
-          <div>
-            <dt>{t('contextComposition.measure')}</dt>
-            <dd
-              tabIndex={0}
-              data-tooltip={t(
-                composition.calibrated ? 'contextComposition.calibratedNote' : 'contextComposition.estimatedNote',
-              )}
-            >
-              {t(composition.calibrated ? 'contextComposition.calibrated' : 'contextComposition.estimated')}
-            </dd>
-          </div>
-        </dl>
-      </div>
     </div>
   );
 }
 
-function CompositionBody({
-  sessionId,
-  composition,
-  pending,
-  report,
-  focus,
-  onRequestChange,
-}: {
-  sessionId: string;
-  composition: ContextComposition;
-  pending: boolean;
-  report: UsageReportState;
-  focus: ContextCategoryId | null;
-  onRequestChange: (request: ContextRequestRef) => void;
-}) {
+function expandableIds(nodes: readonly ContextNode[], ids = new Set<string>()) {
+  for (const node of nodes) {
+    if (node.children?.length || node.preview) ids.add(node.id);
+    if (node.children) expandableIds(node.children, ids);
+  }
+  return ids;
+}
+
+function CompositionBody({ sessionId, composition, focus }: ReportProps & { composition: ContextComposition }) {
   const { t } = useI18n();
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(focus ? [focus] : []));
+  const workspace = useWorkspace();
+  const [saved, setSaved] = useWorkspaceValue<string>('context.groups', 'conversation');
+  const [savedTurns, saveTurns] = useWorkspaceValue<string>('context.turns', '');
+  const turns = useMemo(
+    () =>
+      composition.categories
+        .find((node) => node.category === 'conversation')
+        ?.children?.filter((row) => row.kind === 'turn') ?? [],
+    [composition],
+  );
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => {
+    const open = new Set(saved.split(' ').filter(Boolean));
+    if (focus) open.add(focus);
+    turns.forEach((turn, i) => {
+      if (savedTurns[i] === '1') open.add(turn.id);
+    });
+    return open;
+  });
   const [activeCategory, setActiveCategory] = useState<ContextCategoryId | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  // The category a person opened from the overview or a turn is brought into view once, as the page arrives.
-  useEffect(() => {
-    if (!focus) return;
-    const row = [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-node-id]') ?? [])].find(
-      (element) => element.dataset.nodeId === focus,
+
+  const hasOpenGroup = composition.categories.some((node) => expanded.has(node.id));
+
+  // Only structural rows survive a new snapshot. Message previews belong to the exact request.
+  useLayoutEffect(() => {
+    const open = composition.categories.filter((node) => expanded.has(node.id)).map((node) => node.id);
+    setSaved(open.join(' '));
+    // One flag per turn, bounded by the workspace view string limit.
+    saveTurns(
+      turns
+        .slice(0, 4096)
+        .map((turn) => Number(expanded.has(turn.id)))
+        .join(''),
     );
+  }, [composition, expanded, turns, setSaved, saveTurns]);
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const row = rootRef.current?.querySelector<HTMLButtonElement>(`[data-node-id="${focus}"] > button`);
+    row?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: 'nearest' });
-  }, [focus]);
-  const toggle = (id: string) =>
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const prompt = useMemo(() => compositionAnalysisPrompt(composition, t), [composition, t]);
+    workspace?.update(contextReportTab());
+  }, [focus, workspace]);
+  const toggle = (id: string) => {
+    const next = new Set(expanded);
+    if (!next.delete(id)) next.add(id);
+    setExpanded(next);
+  };
   return (
-    <div className={cn('context-composition', pending && 'is-pending')} ref={rootRef} aria-busy={pending}>
-      <CompositionHero
-        composition={composition}
-        report={report}
-        pending={pending}
-        activeCategory={activeCategory}
-        onActiveCategory={setActiveCategory}
-        onRequestChange={onRequestChange}
-      />
+    <div className="context-composition" ref={rootRef}>
+      <CompositionHero composition={composition} activeCategory={activeCategory} onActiveCategory={setActiveCategory} />
       <div className="context-composition-toolbar">
         <h3 className="context-composition-heading">{t('contextComposition.items')}</h3>
-        <span className="context-composition-actions">
-          <Button size="sm" variant="ghost" disabled={expanded.size === 0} onClick={() => setExpanded(new Set())}>
-            {t('contextComposition.collapseAll')}
-          </Button>
-          <SurfaceActionButton
-            sessionId={sessionId}
-            item={{ label: t('contextComposition.ask'), action: { type: 'ask', prompt } }}
-          />
-        </span>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setExpanded(hasOpenGroup ? new Set() : expandableIds(composition.categories))}
+        >
+          {t(hasOpenGroup ? 'contextComposition.collapseAll' : 'contextComposition.expandAll')}
+        </Button>
       </div>
       <ContextExplorer
         composition={composition}
@@ -217,26 +167,19 @@ function CompositionBody({
   );
 }
 
-/**
- * What one request carried, Cursor-report style: a ring of the categories over the prompt budget beside the request's
- * name, agent, model and how its figures were measured, then the tree of every item. Steps to the calls before and
- * after it in the turn-by-turn order; with no request it shows the session's latest own request and follows new ones.
- */
-export function ContextCompositionPage({
-  sessionId,
-  request,
-  focus,
-  report,
-  onRequestChange,
-}: {
-  sessionId: string;
-  request: ContextRequestRef | null;
-  focus: ContextCategoryId | null;
-  report: UsageReportState;
-  onRequestChange: (request: ContextRequestRef) => void;
-}) {
+export function ContextCompositionPage({ sessionId, focus }: ReportProps) {
   const { t } = useI18n();
-  const state = useContextComposition(sessionId, request);
+  const state = useContextComposition(sessionId);
+  const snapshot = state.status === 'ready' ? state.composition : null;
+  // Keep the ring and the tree in the overview's stable order, with the long conversation last in the window.
+  const composition = useMemo(() => {
+    if (!snapshot) return null;
+    const order = [...OCCUPYING_CATEGORIES, 'deferred_tools'];
+    return {
+      ...snapshot,
+      categories: [...snapshot.categories].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category)),
+    };
+  }, [snapshot]);
   if (state.status === 'loading')
     return (
       <span role="status" aria-label={t('contextComposition.loading')}>
@@ -250,18 +193,16 @@ export function ContextCompositionPage({
       </InlineError>
     );
   }
-  if (!state.composition)
+  if (!composition)
     return (
       <EmptyState variant="panel" visual={<Icon name="layers" size={20} />} title={t('contextComposition.empty')} />
     );
   return (
     <CompositionBody
+      key={composition.request.requestId}
       sessionId={sessionId}
-      composition={state.composition}
-      pending={state.pending}
-      report={report}
+      composition={composition}
       focus={focus}
-      onRequestChange={onRequestChange}
     />
   );
 }

@@ -16,18 +16,18 @@
   },
   {
    "click": true,
-   "testId": "context-panel-open-turns",
+   "testId": "context-panel-open-report",
    "waitMs": 600
   },
   {
-   "waitFor": ".workspace-page .context-panel[role=region]",
+   "waitFor": ".workspace-page .context-report[role=region]",
    "waitMs": 600
   },
   {
    "waitFor": ".workspace-strip"
   },
   {
-   "waitFor": ".context-panel .ui-empty-state-title"
+   "waitFor": ".context-report .ui-empty-state-title"
   }
  ],
  "settleMs": 1000,
@@ -461,36 +461,6 @@
    {
     "argsKey": "[{\"sessionId\":\"sess_291fb452e3fd\"}]",
     "result": null
-   }
-  ],
-  "workflow:getUsageReport": [
-   {
-    "argsKey": "[{\"sessionId\":\"sess_291fb452e3fd\"}]",
-    "result": {
-     "turns": [],
-     "background": [],
-     "agents": [],
-     "totals": {
-      "calls": 0,
-      "compactions": 0,
-      "inputTokens": 0,
-      "outputTokens": 0
-     }
-    }
-   },
-   {
-    "argsKey": "[{\"sessionId\":\"sess_291fb452e3fd\"}]",
-    "result": {
-     "turns": [],
-     "background": [],
-     "agents": [],
-     "totals": {
-      "calls": 0,
-      "compactions": 0,
-      "inputTokens": 0,
-      "outputTokens": 0
-     }
-    }
    }
   ]
  }

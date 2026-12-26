@@ -533,7 +533,7 @@ function chatSurfaceScenario(state, tools, history) {
                 type: 'actions',
                 items: [
                   { label: '追问暗部为什么变蓝', action: { type: 'ask', prompt: '左侧暗部的蓝色为什么加深？' } },
-                  ...(usage ? [{ label: '查看逐轮用量', action: { type: 'openUsageReport' } }] : []),
+                  ...(usage ? [{ label: '查看上下文报告', action: { type: 'openUsageReport' } }] : []),
                 ],
               },
             ],

@@ -322,18 +322,18 @@
     },
     {
      "click": true,
-     "testId": "context-panel-open-turns",
+     "testId": "context-panel-open-report",
      "waitMs": 600
     },
     {
-     "waitFor": ".workspace-page .context-panel[role=region]",
+     "waitFor": ".workspace-page .context-report[role=region]",
      "waitMs": 600
     },
     {
      "waitFor": ".workspace-strip"
     },
     {
-     "waitFor": ".context-panel .ui-empty-state-title"
+     "waitFor": ".context-report .ui-empty-state-title"
     }
    ],
    "settleMs": 1000
@@ -2424,15 +2424,15 @@
      "waitMs": 400
     },
     {
-     "waitFor": "[data-context-origin=\"legend:conversation\"]"
+     "waitFor": "[data-context-category=\"conversation\"]"
     },
     {
      "click": true,
-     "selector": "[data-context-origin=\"legend:conversation\"]",
+     "selector": "[data-context-category=\"conversation\"]",
      "waitMs": 800
     },
     {
-     "waitFor": "[data-testid=\"context-breakdown\"] .context-explorer .context-explorer-children",
+     "waitFor": "[data-testid=\"context-report\"] .context-explorer .context-explorer-children",
      "waitMs": 400
     }
    ],
@@ -2465,20 +2465,20 @@
      "waitMs": 600
     },
     {
-     "waitFor": "[data-testid=\"context-panel-open-turns\"]"
+     "waitFor": "[data-testid=\"context-panel-open-report\"]"
     },
     {
      "click": true,
-     "testId": "context-panel-open-turns",
+     "testId": "context-panel-open-report",
      "waitMs": 800
     },
     {
-     "waitFor": "[data-testid=\"context-breakdown\"] [data-testid=\"usage-turn\"]",
+     "waitFor": "[data-testid=\"context-report\"] [data-node-id=\"conversation/turn1\"] > button",
      "waitMs": 400
     },
     {
      "click": true,
-     "selector": "[data-testid=\"context-breakdown\"] [data-testid=\"usage-turn\"] .usage-turn-head",
+     "selector": "[data-testid=\"context-report\"] [data-node-id=\"conversation/turn1\"] > button",
      "waitMs": 800
     }
    ],

@@ -11,20 +11,20 @@
    "waitMs": 600
   },
   {
-   "waitFor": "[data-testid=\"context-panel-open-turns\"]"
+   "waitFor": "[data-testid=\"context-panel-open-report\"]"
   },
   {
    "click": true,
-   "testId": "context-panel-open-turns",
+   "testId": "context-panel-open-report",
    "waitMs": 800
   },
   {
-   "waitFor": "[data-testid=\"context-breakdown\"] [data-testid=\"usage-turn\"]",
+   "waitFor": "[data-testid=\"context-report\"] [data-node-id=\"conversation/turn1\"] > button",
    "waitMs": 400
   },
   {
    "click": true,
-   "selector": "[data-testid=\"context-breakdown\"] [data-testid=\"usage-turn\"] .usage-turn-head",
+   "selector": "[data-testid=\"context-report\"] [data-node-id=\"conversation/turn1\"] > button",
    "waitMs": 800
   }
  ],
@@ -810,211 +810,6 @@
   "workflow:getContextComposition": [
    {
     "ref": "6faef6871e62520c641f9442"
-   }
-  ],
-  "workflow:getUsageReport": [
-   {
-    "argsKey": "[{\"sessionId\":\"sess_274f8117f71a\"}]",
-    "result": {
-     "turns": [
-      {
-       "runKey": "run_5ccec747e09cc8ce",
-       "startedAt": 1796633725990,
-       "inputTokens": 137118,
-       "outputTokens": 640,
-       "peakOccupancy": 0.1379241943359375,
-       "breakdown": [
-        {
-         "id": "tools",
-         "tokens": 8001,
-         "count": 29
-        },
-        {
-         "id": "conversation",
-         "tokens": 4271,
-         "count": 1
-        },
-        {
-         "id": "skills",
-         "tokens": 2595,
-         "count": 33
-        },
-        {
-         "id": "runtime_context",
-         "tokens": 1635,
-         "count": 6
-        },
-        {
-         "id": "system_prompt",
-         "tokens": 1577,
-         "count": 6
-        },
-        {
-         "id": "deferred_tools",
-         "tokens": 7036,
-         "count": 27
-        },
-        {
-         "id": "free",
-         "tokens": 112994
-        }
-       ],
-       "promptBudgetTokens": 131072,
-       "calls": [
-        {
-         "at": 1796633725990,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 15551,
-         "outputTokens": 80,
-         "tools": [
-          "read_image",
-          "read_image"
-         ],
-         "occupancy": 0.11864471435546875,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-7fecc18d6e4a-1796633725564"
-         }
-        },
-        {
-         "at": 1796633726307,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 17656,
-         "outputTokens": 80,
-         "tools": [
-          "tool_search"
-         ],
-         "occupancy": 0.13470458984375,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-b98cb9416316-1796633726158"
-         }
-        },
-        {
-         "at": 1796633726469,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 16641,
-         "outputTokens": 80,
-         "tools": [
-          "investigation_write"
-         ],
-         "occupancy": 0.12696075439453125,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-037ebf8f0bb4-1796633726330"
-         }
-        },
-        {
-         "at": 1796633726659,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 16813,
-         "outputTokens": 80,
-         "tools": [
-          "investigation_write"
-         ],
-         "occupancy": 0.12827301025390625,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-e52044906086-1796633726521"
-         }
-        },
-        {
-         "at": 1796633726889,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 17212,
-         "outputTokens": 80,
-         "tools": [
-          "investigation_write"
-         ],
-         "occupancy": 0.131317138671875,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-6ab2e3e2dd22-1796633726745"
-         }
-        },
-        {
-         "at": 1796633727109,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 17440,
-         "outputTokens": 80,
-         "tools": [
-          "investigation_write"
-         ],
-         "occupancy": 0.133056640625,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-d241a058902b-1796633726967"
-         }
-        },
-        {
-         "at": 1796633727354,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 17727,
-         "outputTokens": 80,
-         "tools": [
-          "investigation_write"
-         ],
-         "occupancy": 0.13524627685546875,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-07cfcd1d9838-1796633727211"
-         }
-        },
-        {
-         "at": 1796633727844,
-         "scope": "turn",
-         "agentId": "general",
-         "modelId": "qa-vision:12b",
-         "inputTokens": 18078,
-         "outputTokens": 80,
-         "tools": [],
-         "occupancy": 0.1379241943359375,
-         "request": {
-          "scopeId": "sess_274f8117f71a",
-          "turnKey": "turn-95c84185-e7c6-4f47-b77c-3f65ffe74ed3",
-          "requestId": "llm-call-de3b041ed8d8-1796633727453"
-         }
-        }
-       ]
-      }
-     ],
-     "background": [],
-     "agents": [
-      {
-       "agentId": "general",
-       "calls": 8,
-       "inputTokens": 137118,
-       "outputTokens": 640
-      }
-     ],
-     "totals": {
-      "calls": 8,
-      "compactions": 0,
-      "inputTokens": 137118,
-      "outputTokens": 640
-     }
-    }
    }
   ],
   "session:readWorkspace": [

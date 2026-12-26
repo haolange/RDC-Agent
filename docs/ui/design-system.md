@@ -236,7 +236,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 - Effort 弹层的 Max mode / Fast mode 只在模型支持时出现：unsupported 不占位，fixed 显示为锁定开启，selectable 才允许切换。收起胶囊只在对应模式开启时前置图标。
 - Agent accent 必须可配置（`.agent.md` + Settings → Agents GUI）；`AGENT_SEED_ACCENTS` 仅用于 builtin seed 初值，不是运行时权威。
 - `--token-context-*` 色阶专用于上下文面板的分类：分段条、类别色点、环形图扇区，以及构成树类别行的图标，不得挪作其它装饰或背景（类别行不铺分类色的底）。
-- 表格（`patterns/presentation` 的表格块、逐轮用量调用表）：最左列与最右列靠外一侧不留内边距，表格文字与上方标题同一条边线；数字列的单元格与表头一起右对齐。
+- 表格（`patterns/presentation` 的表格块）：最左列与最右列靠外一侧不留内边距，表格文字与上方标题同一条边线；数字列的单元格与表头一起右对齐。
 - `--token-dataviz-*` 只给图表的标记（柱、线、点、图例色块）着色，规则见「数据可视化」；文字永远用文字色，强调色与状态色不进图表序列。
 - 不得引入非 `design-tokens.css` / `compileThemeChrome` 定义的新颜色；需要新颜色时先在 `--token-*` 或 chrome 编译层添加并说明用途。
 - Composer 的运行边框用 `--composer-mode-accent` 与默认边框混色。开始与停止只过渡边框颜色，聚焦时保留焦点反馈。
@@ -282,7 +282,6 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 **阅读面板与披露**：计划全文、上下文面板、项目文档与调查记录共用 `ReadingSheet`：占据 Composer 上方的阅读区，按内容高度展开、最多到可用高度；头部、状态条与底部固定，正文是唯一滚动区，不出现双重滚动；工作台外（组件目录）居中显示。
   - 两档尺寸：`size="reading"` 是上面的阅读区；`size="expanded"` 离开阅读区，按知识中心的 16:10 公式（`88vw × 86vh` 内接，硬顶 `120rem × 70rem`，`≤720px` 留 `--space-4` 边距铺满）居中。切档只换外框，正文仍是同一个滚动区，阅读位置靠浏览器的滚动锚定保持。
   - 有展开档的面板由所属方传 `onEscape`：Esc 先收起展开档，再次 Esc 才关闭；关闭按钮与点背景直接关闭。
-  - 一个面板里有多页时用 `ui/PageStack`，面板传 `back` 在标题左侧放返回键（朝左的 `ui/Chevron`），`titleRef` 让换页后焦点落到新页标题，`bodyRef` 交给页栈按页保存滚动位置。Esc 依次收起展开档、返回上一页、关闭；返回后焦点回到打开这一页的那一行。
   - 在另一层浮层（如 `TaskDialog` 列表）之上打开时，面板升到 `--z-overlay`，Esc 与焦点所认的栈顶层也是视觉上的最上层。受控披露用 `Disclosure`：箭头由组件绘制并随 `--motion-disclosure` 旋转，关闭时不渲染正文，开合由所属方决定（流式、最新步骤或用户手动）。普通配置项的按需展开继续用原生 `Details`。
 
 **状态徽标与任务标记**：`Badge` 的 `soft` 变体按状态着色（成功、警告、错误、强调），`outline` 变体只做元数据标签（来源、类型、服务商），不暗示状态。`TaskStatusMarker` 每个显示状态一个字形：待开始灰色空心圆、进行中强调色旋转弧、已完成绿色实心对勾、部分完成绿色半实心圆、受阻琥珀色暂停、执行失败红色实心叹号、已取消灰色斜线；颜色只来自 `--token-task-*`，「失败」由 main 从当前执行派生，renderer 不推断。
@@ -293,7 +292,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 
 ## Composer 附件卡
 
-Composer 底栏用量环显示占用百分比，点开概览浮层。首行显示占用率、来源和已用／可用 Token，分段条标出压缩阈值，本轮可生成量另列。居中箭头展开统计卡、已知费用与分类列表。分类行就地展开明细，只有「逐轮用量」打开工作区标签（见 `docs/ui/workbench-and-transcript.md`）。底栏圆环沿用 `--control-height-sm` 外框，与发送按钮同为 28px。SVG 保持正方形，百分比按长度缩放，与圆弧之间留出可读间距。
+Composer 底栏用量环显示占用百分比，点开概览浮层。首行显示占用率、来源和已用／可用 Token，分段条标出压缩阈值，本轮可生成量另列。居中箭头展开统计卡、已知费用与分类列表。「上下文报告」直达同一会话的报告标签，分类行还会定位相应节点。报告使用居中占用环与一棵可同时展开多项的分层列表（见 `docs/ui/workbench-and-transcript.md`）。底栏圆环沿用 `--control-height-sm` 外框，与发送按钮同为 28px。SVG 保持正方形，百分比按长度缩放，与圆弧之间留出可读间距。
 
 - 待发附件排在书写区上沿，容器背景与 Composer 一体。图片以圆角缩略图作为唯一主动作，待发移除按钮在悬停、焦点和触屏下可达。文件卡显示类型和名称，完整名称可由键盘或悬停读取。
 - 图片点击进入共用 `ImageViewer` 并按需读取原图。同条消息的图片可在查看器切换。Markdown 点击打开 `ReadingSheet`，其他常见文档交给系统关联应用。源代码和其他附件在文件夹中定位。关闭后焦点回到原附件。
@@ -484,7 +483,6 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 | 运行反馈 | 一次 | 输入框细线展开，子代理点阵淡入，标题用稳定的运行色 |
 
 - 一条 transition 只写一条缓动曲线（`transition: opacity var(--duration-fast) var(--ease-standard), transform …`），把两条曲线写进同一条声明会让整条失效，门禁拒绝。
-- **页栈**：`ui/PageStack` 推入新页时新页从右 24px 滑入并淡入、旧页向左退出，返回时反向，`--duration-slow` 与 `--ease-emphasized`；离场页在动画期间叠放在上层并设为 inert，结束后卸载；高度变化交给 `ReadingSheet` 的 `animateHeight`；减少动效时直接切换。
 - 每个进场都有退场：TaskDialog、ReadingSheet、Settings、知识中心、Popover、Select、ContextMenu、Toast、Tooltip 共用 `design-motion.css` 的成对关键帧（`overlay-fade-*`、`surface-rise-*`、`popover-*`），关闭时元素带 `data-state="closing"` 播放退场，`ui/usePresence` 在它自己的 animationend 后卸载；没有退场动画或减少动效时立即卸载。
 - **悬停定位**：Working 内可展开的卡头和子行统一用 `WorkRowTitle`，行根标记 `data-locate`。默认标题为次级色和正常字重，鼠标悬停或键盘聚焦时用主色和半粗字重，保留错误、警告色及运行色。嵌套时，鼠标只高亮最内层的可交互标题。隐藏的半粗标题副本预留宽高，长任务标题照常换行。箭头和正文表达开合。静态 Ask、审批和计划卡沿用各自样式。
 - **三栏宽度**：工作台左右栏只在用户折叠或展开侧栏时以 `--duration-slow` 过渡；启动恢复、选择项目或会话、拖拽与窗口缩放都直接到位，不让正文和 Composer 逐帧位移。

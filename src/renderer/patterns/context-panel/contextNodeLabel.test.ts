@@ -12,11 +12,17 @@ const imageNode = (image: NonNullable<ContextNode['image']>): ContextNode => ({
 });
 
 describe('context node note', () => {
-  it("names an image's dimensions before its size, and only its size when they could not be read", () => {
+  it('identifies the image by format and available dimensions without displaying storage sizes', () => {
     const t = localizedTranslator('en');
-    expect(contextNodeNote(imageNode({ mimeType: 'image/png', bytes: 8501, width: 1536, height: 1024 }), t)).toMatch(
-      /^PNG · 1536×1024 · \S/u,
+    expect(contextNodeNote(imageNode({ mimeType: 'image/png', bytes: 8501, width: 1536, height: 1024 }), t)).toBe(
+      'PNG · 1536×1024',
     );
-    expect(contextNodeNote(imageNode({ mimeType: 'image/png', bytes: 8501 }), t)).toMatch(/^PNG · \d/u);
+    expect(contextNodeNote(imageNode({ mimeType: 'image/png', bytes: 8501 }), t)).toBe('PNG');
+  });
+  it('distinguishes summarized results from verbatim results', () => {
+    const result: ContextNode = { id: 'result', kind: 'tool-result', category: 'conversation', tokens: 100 };
+    const t = localizedTranslator('en');
+    expect(contextNodeNote(result, t)).toBeNull();
+    expect(contextNodeNote({ ...result, offloadedBytes: 805 }, t)).toBe('Summary');
   });
 });

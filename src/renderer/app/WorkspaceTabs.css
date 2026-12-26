@@ -12,6 +12,23 @@
 .workspace-page[hidden] {
   display: none;
 }
+/* The whole strip yields its space to the chat, including the divider and both insets. */
+.app-main > .ui-reveal:has(.workspace-bar) {
+  --duration-base: var(--duration-slow);
+  --ease-standard: ease-in-out;
+}
+/* A returning transcript lays out once at its final height. Resizing a bottom-pinned
+ * scroller every frame would round the scroll offset back and forth by a pixel. */
+.app-main:has(> .ui-reveal > [aria-hidden='true'] > .workspace-bar[data-reading='true']) {
+  position: relative;
+}
+.app-main > .ui-reveal:has(> [aria-hidden='true'] > .workspace-bar[data-reading='true']) {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--token-bg-app);
+}
 .workspace-bar {
   display: flex;
   flex: none;
@@ -41,6 +58,29 @@
   border-radius: var(--radius-md);
   color: var(--token-text-secondary);
   transition: background-color var(--motion-disclosure);
+}
+.workspace-cell.is-leaving {
+  pointer-events: none;
+  overflow: clip;
+  animation: workspace-cell-exit var(--duration-slow) ease-in-out forwards;
+}
+.workspace-exit-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--control-height-sm);
+}
+@keyframes workspace-cell-exit {
+  45% {
+    opacity: 0;
+  }
+  to {
+    opacity: 0;
+    flex-grow: 0;
+    flex-basis: 0;
+    padding-inline: 0;
+    margin-inline-end: calc(-1 * var(--space-1));
+  }
 }
 .workspace-cell:is(:hover, :focus-within) {
   background: var(--token-interactive-hover);

@@ -1,5 +1,19 @@
 # Acceptance Ledger
 
+## 2026-12-26：关闭工作区标签
+
+- 提交：`33c092407`（本轮基线及工作区改动）。
+- 证据：本地：`pnpm run start:agent-browser`，`pnpm exec vitest run src/renderer/app/WorkspaceTabs.test.ts`。
+- 内置浏览器使用本机 rdc 会话的隔离副本。关闭中间页时，两侧标签同步从 282px 补至 424px。关闭最后一个阅读页时，标签栏从约 41px 收至 0，焦点返回输入框。
+- 分别从长对话中段和底部打开报告，点击关闭或按 Esc 返回。收起期间采样的滚动位置、对话可视高度及输入区工具栏位置均保持不变。
+
+## 2026-12-26：上下文概览与报告标签
+
+- 提交：`33c092407`（本轮基线及工作区改动）。
+- 证据：本地：`pnpm run start:agent-browser`，`node scripts/visual-diff/run.mjs compare .local/reportQA/base-images .local/reportQA/final-images`。
+- 内置浏览器使用本机 rdc 项目与用户数据的隔离副本。用量浮层和分类入口直达同一报告标签，分类定位后可展开全文。两轮分别含 53、115 条内容，同时展开后切换标签和刷新均恢复，放大后 Esc 回到原阅读位置。
+- 250 组离屏差分仅概览、报告分类、对话展开及会话工作区四个预期场景变化，无新增闪回。
+
 ## 2026-12-26：实时委派、模拟图与问答回落
 
 - 提交：`f4a10695e`（本轮基线及工作区改动）。

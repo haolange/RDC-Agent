@@ -200,7 +200,7 @@ export function ContextOverviewPage({
   ...props
 }: ContextOverviewProps & {
   /** Opens a category's items; absent where there is no stored request to read them from. */
-  onOpenCategory?: (id: ContextCategoryId, origin: string) => void;
+  onOpenCategory?: (id: ContextCategoryId) => void;
 }) {
   const { t } = useI18n();
   const [linkedSegment, setLinkedSegment] = useState<ContextUsageBreakdownId | null>(null);

@@ -52,7 +52,6 @@ export function ContextLegend({
   barSegmentIds,
   onLinkedId,
   onOpen,
-  originPrefix = 'legend',
 }: {
   entries: readonly ContextUsageBreakdownEntry[];
   unavailable?: boolean;
@@ -60,9 +59,7 @@ export function ContextLegend({
   linkedId: ContextUsageBreakdownId | null;
   barSegmentIds: readonly ContextUsageBreakdownId[];
   onLinkedId: (id: ContextUsageBreakdownId | null) => void;
-  /** Opens a category's items; `origin` names the row, so focus can return to it. */
-  onOpen?: (id: ContextCategoryId, origin: string) => void;
-  originPrefix?: string;
+  onOpen?: (id: ContextCategoryId) => void;
 }) {
   const rows: LegendRowModel[] = LEGEND_ORDER.map((id) => {
     const found = entries.find((entry) => entry.id === id);
@@ -89,7 +86,7 @@ export function ContextLegend({
             estimatedFreeSpace={estimatedFreeSpace}
           />
         );
-        const origin = `${originPrefix}:${id}`;
+
         return (
           <li
             key={id}
@@ -97,7 +94,7 @@ export function ContextLegend({
             onPointerEnter={() => onLinkedId(onBar ? id : null)}
           >
             {openable && onOpen ? (
-              <PlainButton className={className} data-context-origin={origin} onClick={() => onOpen(id, origin)}>
+              <PlainButton className={className} data-context-category={id} onClick={() => onOpen(id)}>
                 {cells}
               </PlainButton>
             ) : (

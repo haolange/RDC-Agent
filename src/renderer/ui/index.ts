@@ -24,7 +24,6 @@ export { PlainButton, type PlainButtonProps } from './PlainButton';
 export { Popover, type PopoverProps } from './Popover';
 export { RadioGroup, type RadioGroupOption, type RadioGroupProps } from './RadioGroup';
 export { ProgressBar, type ProgressBarProps, type ProgressBarTone } from './ProgressBar';
-export { PageStack, type PageStackProps } from './PageStack';
 export { ReadingSheet, type ReadingSheetProps } from './ReadingSheet';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SearchMultiSelect, type SearchMultiSelectProps, type SearchMultiSelectOption } from './SearchMultiSelect';

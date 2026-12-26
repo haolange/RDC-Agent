@@ -20,11 +20,13 @@ export function useReadingPosition(pane: HTMLElement | null) {
     const switching = previous.current?.sessionId === actions.sessionId && previous.current.page !== active;
     previous.current = { sessionId: actions.sessionId, page: active };
     const page = key === 'chat' ? pane.nextElementSibling : pane;
+    // The collapsing strip already moves the chat edge. Keep the Composer anchored.
+    const stripClosing = key === 'chat' && !useWorkspaceStore.getState().current?.value.tabs.length;
     const entrance =
       switching && page?.animate && !prefersReducedMotion()
         ? page.animate(
             [
-              { opacity: 0.45, transform: 'translateY(4px)' },
+              { opacity: 0.45, transform: stripClosing ? 'none' : 'translateY(4px)' },
               { opacity: 1, transform: 'none' },
             ],
             { duration: 165, easing: 'ease-out' },

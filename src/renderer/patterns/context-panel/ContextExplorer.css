@@ -1,7 +1,3 @@
-/* The composition tree as a list. Categories are group rows (chevron, hued icon, name, count, tokens); their items are
- * plain rows on the category name's column, with no chevron in front at rest. Every row's tokens end on the content's
- * right edge, and every hover fill reaches a little past the text, so nothing moves when it lights. */
-
 .context-explorer,
 .context-explorer-children {
   --explorer-row-pad: var(--space-2);
@@ -13,9 +9,7 @@
 }
 
 .context-explorer {
-  /* Where a category's name starts: chevron, gap, icon, gap. Its sentence and its items start there too. */
-  --explorer-label-column: calc(var(--space-3) + var(--space-2) + var(--transcript-card-icon-size) + var(--space-2));
-  gap: var(--space-0-5);
+  gap: var(--space-1);
 }
 
 .context-explorer-item {
@@ -34,9 +28,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: calc(100% + var(--explorer-row-pad) * 2);
+  width: 100%;
   min-height: var(--control-height-sm);
-  margin: 0 calc(var(--explorer-row-pad) * -1);
+  margin: 0;
   padding: 0 var(--explorer-row-pad);
   border: 0;
   border-radius: var(--radius-sm);
@@ -53,7 +47,7 @@ button.context-explorer-row {
   cursor: pointer;
 }
 
-button.context-explorer-row:hover {
+button.context-explorer-row:is(:hover, :focus-visible) {
   background: var(--token-interactive-hover);
 }
 
@@ -62,9 +56,8 @@ button.context-explorer-row:focus-visible {
   outline-offset: var(--focus-ring-offset-inset);
 }
 
-/* A category is a group row: its hue is on its icon only (the ring and the bar carry the colour), its name at medium
- * weight; the pointer or the linked segment gives it the neutral hover fill. */
 .context-explorer-row.is-category {
+  background: color-mix(in srgb, var(--context-tone) 8%, var(--token-surface-sunken));
   min-height: var(--control-height-md);
   font-weight: var(--font-medium);
 }
@@ -72,7 +65,7 @@ button.context-explorer-row:focus-visible {
 .context-explorer-row.is-category:hover,
 .context-explorer-row.is-category:focus-visible,
 .context-explorer-row.is-category.is-active {
-  background: var(--token-interactive-hover);
+  background: color-mix(in srgb, var(--context-tone) 15%, var(--token-interactive-hover));
 }
 
 .context-explorer-chevron {
@@ -81,32 +74,6 @@ button.context-explorer-row:focus-visible {
   justify-content: center;
   width: var(--space-3);
   color: var(--token-text-secondary);
-}
-
-/* An item's chevron hangs left of its row, in the category icon's column: absent at rest, shown under the pointer, on
- * focus and while open (touch screens keep it). It takes no width, so the item's name and tokens never move. */
-.context-explorer-row:not(.is-category) {
-  position: relative;
-}
-.context-explorer-lead {
-  position: absolute;
-  top: 50%;
-  right: 100%;
-  display: inline-flex;
-  justify-content: center;
-  width: var(--space-3);
-  transform: translateY(-50%);
-  color: var(--token-text-secondary);
-}
-@media (hover: hover) {
-  .context-explorer-lead {
-    opacity: 0;
-    transition: opacity var(--transition-fast);
-  }
-  button.context-explorer-row:is(:hover, :focus-visible) > .context-explorer-lead,
-  .context-explorer-lead.is-open {
-    opacity: 1;
-  }
 }
 
 .context-explorer-icon {
@@ -144,22 +111,13 @@ button.context-explorer-row:focus-visible {
   text-overflow: ellipsis;
 }
 
-.context-explorer-count,
-.context-explorer-badge {
+.context-explorer-count {
   flex: 0 0 auto;
   color: var(--token-text-secondary);
   font-size: var(--type-meta-size);
   font-weight: var(--font-normal);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.context-explorer-badge {
-  min-width: var(--space-5);
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--control-fill);
-  text-align: center;
 }
 
 .context-explorer-tokens {
@@ -177,17 +135,11 @@ button.context-explorer-row:focus-visible {
   color: var(--token-text-secondary);
 }
 
-/* What an opened category holds starts on its name's column; deeper levels step in by one icon width. */
 .context-explorer-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-1) 0 var(--space-2) var(--explorer-label-column);
+  margin-inline-start: calc(var(--space-2) + var(--space-3) / 2);
+  border-inline-start: 1px solid var(--token-border-subtle);
+  padding: var(--space-1) 0 var(--space-1) var(--space-2);
 }
-.context-explorer-children .context-explorer-body {
-  padding-inline-start: calc(var(--transcript-card-icon-size) + var(--space-2));
-}
-
 .context-explorer-about {
   margin: 0 0 var(--space-1);
   color: var(--token-text-secondary);
@@ -211,16 +163,16 @@ button.context-explorer-row:focus-visible {
 .context-explorer-preview {
   box-sizing: border-box;
   width: 100%;
-  max-height: 24rem;
+
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  overflow: auto;
+  border: 1px solid var(--token-border-subtle);
   border-radius: var(--radius-sm);
   background: var(--token-surface-sunken);
   color: var(--token-text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--type-meta-size);
-  line-height: var(--type-meta-line);
+  font-family: inherit;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

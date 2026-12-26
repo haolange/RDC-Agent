@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext } from 'react';
 import { AGENT_MODE_MAP } from '@shared/constants/agents';
 import { useWorkspace } from '../../lib/workspace';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
+import type { ContextCategoryId } from '@shared/types/session';
 import type { WorkspaceTab } from '@shared/types/sessionWorkspace';
 
 export const ContextPanelHostContext = createContext<((toolName: string) => string) | null>(null);
@@ -21,18 +22,18 @@ export function useContextAgentName(): (id: string | null) => string | undefined
   );
 }
 
-// The stored overview anchor belongs to the workspace schema. The tab always renders turns.
-export function usageTab(): WorkspaceTab {
+// Workspace persistence records the overview anchor and an optional category destination.
+export function contextReportTab(focus: ContextCategoryId | null = null): Extract<WorkspaceTab, { kind: 'context' }> {
   return {
     kind: 'context',
     pages: [
       { kind: 'overview', key: 'overview' },
-      { kind: 'turns', key: 'turns:1', origin: null },
+      { kind: 'composition', key: 'composition', origin: null, focus, request: null },
     ],
   };
 }
 
 export function useContextPanelOpener(sessionId: string): (() => void) | undefined {
   const workspace = useWorkspace();
-  return workspace?.sessionId === sessionId ? () => workspace.open(usageTab()) : undefined;
+  return workspace?.sessionId === sessionId ? () => workspace.open(contextReportTab()) : undefined;
 }

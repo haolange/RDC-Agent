@@ -114,13 +114,6 @@ export interface UsageReport {
   };
 }
 
-/** The usage report's own component: the turns, each opening onto its calls and context. */
-export interface UsageTurnsView {
-  type: 'usageTurns';
-  turns: UsageTurnView[];
-  background: UsageCallView[];
-}
-
 export interface UsageReportRequest {
   sessionId: string;
 }

@@ -23,7 +23,6 @@ import { enSettings } from './locales/en/settings';
 import { enSidebar } from './locales/en/sidebar';
 import { enTerminal } from './locales/en/terminal';
 import { enTheme } from './locales/en/theme';
-import { enUsageReport } from './locales/en/usageReport';
 import { enUserMenu } from './locales/en/userMenu';
 import { zhApp } from './locales/zh-CN/app';
 import { zhChat } from './locales/zh-CN/chat';
@@ -48,7 +47,6 @@ import { zhSettings } from './locales/zh-CN/settings';
 import { zhSidebar } from './locales/zh-CN/sidebar';
 import { zhTerminal } from './locales/zh-CN/terminal';
 import { zhTheme } from './locales/zh-CN/theme';
-import { zhUsageReport } from './locales/zh-CN/usageReport';
 import { zhUserMenu } from './locales/zh-CN/userMenu';
 import { pseudoLocaleEnabled, pseudoLocalize } from './pseudoLocale';
 import type { AppLanguage } from '@shared/types/settings';
@@ -78,7 +76,6 @@ export const englishTranslations = {
   ...enSidebar,
   ...enTerminal,
   ...enTheme,
-  ...enUsageReport,
   ...enUserMenu,
 } satisfies Record<string, string>;
 
@@ -109,7 +106,6 @@ export const chineseTranslations: Record<TranslationKey, string> = {
   ...zhSidebar,
   ...zhTerminal,
   ...zhTheme,
-  ...zhUsageReport,
   ...zhUserMenu,
 };
 

@@ -1,6 +1,5 @@
-import { formatBytes } from '../../lib/formatBytes';
 import { CATEGORY_LABEL_KEYS } from './contextCategories';
-import type { LocalizedTranslator, Translator, TranslationKey } from '../../i18n/messages';
+import type { Translator, TranslationKey } from '../../i18n/messages';
 import type { ContextNode } from '@shared/types/contextComposition';
 
 /** Prompt sections main names by id rather than by a heading of their own. */
@@ -58,18 +57,14 @@ export function contextNodeLabel(
   }
 }
 
-/** What follows a row's name, quieter: a turn's opening words, a summarized tool result's original size, an image's. */
-export function contextNodeNote(node: ContextNode, t: LocalizedTranslator): string | null {
-  if (node.kind === 'turn') return node.name ?? null;
-  if (node.offloadedBytes !== undefined) {
-    return t('contextComposition.offloaded', { size: formatBytes(node.offloadedBytes, t.language) });
-  }
+/** Distinguish a summary from a verbatim result and identify images by their dimensions. */
+export function contextNodeNote(node: ContextNode, t: Translator): string | null {
+  if (node.offloadedBytes !== undefined) return t('contextComposition.offloaded');
   if (node.image) {
-    const { mimeType, bytes, width, height } = node.image;
+    const { mimeType, width, height } = node.image;
     const format = mimeType.replace(/^image\//u, '').toUpperCase();
-    // Dimensions first: they, not the file size, decide what the image costs.
     const size = width !== undefined && height !== undefined ? ` · ${width}×${height}` : '';
-    return `${format}${size} · ${formatBytes(bytes, t.language)}`;
+    return format + size;
   }
   return null;
 }

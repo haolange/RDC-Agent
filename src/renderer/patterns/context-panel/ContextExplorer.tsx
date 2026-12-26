@@ -3,7 +3,6 @@ import { formatTokenCount } from '@shared/utils/tokens';
 import { Reveal } from '../../ui/Reveal';
 import { useElectronApi } from '../../hooks/useElectronApi';
 import { useI18n } from '../../i18n';
-import { withLanguage } from '../../i18n/messages';
 import { cn } from '../../lib/cn';
 import { errorDetail } from '../../lib/errorDetail';
 import { readContextNodeText } from '../../services/contextComposition';
@@ -12,7 +11,7 @@ import { Chevron } from '../../ui/Chevron';
 import { Icon } from '../../ui/Icon';
 import { InlineError } from '../../ui/InlineError';
 import { PlainButton } from '../../ui/PlainButton';
-import { CATEGORY_COUNT_KEYS, CATEGORY_ICONS } from './contextCategories';
+import { CATEGORY_ICONS } from './contextCategories';
 import { contextNodeLabel, contextNodeNote, keepsToolNames } from './contextNodeLabel';
 import { useContextAgentName, useToolLabel } from './contextPanelHost';
 import type { IconName } from '../../ui/Icon';
@@ -23,6 +22,7 @@ import './ContextExplorer.css';
 
 /** What a conversation item is, at a glance; other rows are told apart by name alone. */
 const ITEM_ICONS: Partial<Record<ContextNode['kind'], IconName>> = {
+  turn: 'background-message',
   'user-message': 'user',
   'assistant-text': 'spark',
   thinking: 'brain',
@@ -89,23 +89,12 @@ function FullText({ node, context }: { node: ContextNode; context: ExplorerConte
   );
 }
 
-function RowFigures({ node }: { node: ContextNode }) {
-  const { t } = useI18n();
-  const countKey = node.kind === 'category' ? CATEGORY_COUNT_KEYS[node.category] : undefined;
-  const groupCount = node.kind === 'mcp-server' || node.kind === 'skill-catalog' || node.kind === 'deferred-source';
-  return (
-    <>
-      {countKey && node.count !== undefined ? (
-        <span className="context-explorer-count">{t(countKey, { count: node.count })}</span>
-      ) : groupCount && node.count !== undefined ? (
-        <span className="context-explorer-badge">{node.count}</span>
-      ) : null}
-      <span className="context-explorer-tokens">
-        {node.category === 'deferred_tools' ? '~' : ''}
-        {formatTokenCount(node.tokens)}
-      </span>
-    </>
-  );
+function RowCount({ node }: { node: ContextNode }) {
+  const count =
+    node.kind === 'category' && node.category === 'conversation'
+      ? node.children?.reduce((sum, child) => sum + (child.kind === 'turn' ? (child.children?.length ?? 0) : 1), 0)
+      : node.count;
+  return count ? <span className="context-explorer-count">{count}</span> : null;
 }
 
 /** What an opened row shows: its items or the requested text. */
@@ -148,7 +137,7 @@ function ExplorerRow({
   context: ExplorerContext;
   labelTools: boolean;
 }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const toolLabel = useToolLabel();
   const isCategory = node.kind === 'category';
   const openable =
@@ -158,25 +147,23 @@ function ExplorerRow({
       (node.category === 'deferred_tools' || (node.category === 'subagents' && context.delegates.length > 0)));
   const open = openable && context.expanded.has(node.id);
   const icon = isCategory ? CATEGORY_ICONS[node.category] : ITEM_ICONS[node.kind];
-  const note = contextNodeNote(node, withLanguage(t, language));
-  // A category leads with its chevron like a group heading. An item is a plain list row: its chevron hangs in the
-  // category icon's column and shows only under the pointer, on focus or while open, so the opened tree reads as a list,
-  // not a file tree, and every row's tokens end on the content's edge.
+  const note = contextNodeNote(node, t);
   const chevron = openable ? <Chevron open={open} size={12} /> : null;
   const cells = (
     <>
-      <span
-        className={cn(isCategory ? 'context-explorer-chevron' : 'context-explorer-lead', open && 'is-open')}
-        aria-hidden="true"
-      >
+      <span className="context-explorer-chevron" aria-hidden="true">
         {chevron}
       </span>
       {icon ? <Icon name={icon} size={14} className="context-explorer-icon" /> : null}
       <span className="context-explorer-name">
         <span className="context-explorer-label">{contextNodeLabel(node, t, toolLabel, labelTools)}</span>
+        <RowCount node={node} />
         {note ? <span className="context-explorer-note">{note}</span> : null}
       </span>
-      <RowFigures node={node} />
+      <span className="context-explorer-tokens">
+        {node.category === 'deferred_tools' ? '~' : ''}
+        {formatTokenCount(node.tokens)}
+      </span>
     </>
   );
   const className = cn(
