@@ -89,6 +89,7 @@
 验证直击真实执行路径。
 
 - **测行为与契约**。测试验证业务行为、数据契约和失败恢复，不读源码或仓库文档去匹配措辞（ESLint 拒绝测试里 `readFileSync` 源码与文档路径；fixture、`resources/` 内置资源和测试自己写出的文件不受限）。每个新增或改变的行为一条测试；触发条件不同而机制与预期相同的情形选一个代表。不为假设中的情形补用例，不重复实现细节。
+- **工具参数**。修改工具定义时，对照模型实际收到的定义、`tool_search` 返回的参数和本地准入结果。用同一组合法与非法入参验证嵌套字段和动态键的边界。区分参数校验失败与执行合同未满足。
 - **验收同一对象的全部入口**。变更默认动作时，从创建、浏览、发送后与历史重开分别核对实际入口。遇到作用相同的浮层，追到已有组件和它的焦点、层级、内容边界。
 - **验收交互过程**。涉及保存、刷新或动效时，核对点击前、等待中、完成后的位置、焦点和滚动。加入一次迟到响应或失败的代表场景，确认最新意图及回退行为。
 - **Zero Fake-Pass**。不用 mock、硬编码打桩、跳过编译、注释报错代码或旧缓存结果冒充当前代码路径通过。受控 fixture、真实模型请求、真实 RDC 回放是三种不同的证据，互不替代。改动使原有验证失效后重新跑通。
@@ -122,12 +123,14 @@
 
 | 改动范围 | 运行 |
 |---|---|
+| 仅文档 | `node scripts/check-doc-references.mjs`、受影响的领域门禁、`git diff --check` |
 | 局部 | 受影响单测、`pnpm run typecheck`、`pnpm run lint`、对应 `check:*` |
 | 会话投影 | 另加 `pnpm run check:session-projection` |
 | 判空、可选链与分支（main / shared / preload / renderer 生产代码） | `pnpm run lint` 执行 `no-unnecessary-condition`；豁免清单另加 `pnpm run check:lint-ratchets`（在 `check:gates` 内） |
 | 右栏 | 另加 `pnpm run check:right-rail` |
 | 跨层（main / preload / renderer / shared） | 另加 `pnpm test`、`pnpm run check:contracts`、`pnpm run test:coverage`、`pnpm run check:coverage-ratchet`、`pnpm run check:gates`、`pnpm run build` |
-| 提交前 | `pnpm run check:git-diff`（需 `RDC_DIFF_BASE`） |
+| 提交前 | `git diff --check` 检查未暂存改动，`git diff --cached --check` 检查待提交内容 |
+| 提交后、推送前 | 设 `RDC_DIFF_BASE` 为本轮起点提交，运行 `pnpm run check:git-diff` 和 `pnpm run check:secrets` |
 | 发布配置 | 只有改动发布配置时才执行 `pnpm run pack` |
 | 宿主相关行为（`src/main/platform`） | 另加 `pnpm run check:host-platform`；Linux 单元测试由 CI `build` 运行，Windows 由 CI `windows-unit` 运行 |
 | 渲染结果（renderer 样式、组件、布局） | 另加差分渲染，见下文「差分渲染」 |
@@ -135,7 +138,7 @@
 
 **测试窗口**：默认后台运行测试，不反复弹出 EXE 窗口、抢焦点或遮挡用户桌面。视觉差分用隐藏窗口，交互审查优先用内置 Browser Use。只有原生窗口行为、前台焦点或隐藏渲染无法验证的场景确实需要时，才显示必要的窗口，提前说明原因、限制数量，验完关闭本轮实例。
 
-**差分渲染**：先 `pnpm run build`，再依次运行 `node scripts/visual-diff/run.mjs capture <head>`、对本轮起点构建运行 `capture <base> --build <base 检出>`、`compare <base> <head>`。有意的可见变化在提交 trailer 写 `Visual-Diff-Allow: <场景 id,…>`。
+**差分渲染**：先 `pnpm run build`，再依次运行 `node scripts/visual-diff/run.mjs capture <head>`、对本轮起点构建运行 `capture <base> --build <base 检出>`、`compare <base> <head>`。逐项核对差异，只在提交 trailer 中声明已确认的预期变化（`Visual-Diff-Allow: <场景 id,…>`，可按变体或 `:l1`、`:l2`、`:l3` 收窄）。录制场景未覆盖的入口与状态在应用内另验。
   - 每个场景按深/浅 × 1440/720 四个变体渲染（场景可用 `variants` 收窄），变体的主题覆盖录制响应里的外观主题。三层比对：L1 DOM 与样式指纹、L2 位图、L3 交互过程——每个动作步骤逐帧采样焦点、浮层栈、`aria-expanded`、各 `data-testid` 元素的 rect 与滚动位置，比对步骤结束时的稳定状态和"闪回"（值回到已离开的旧值，只在屏上停留一帧的中间态不算）。
   - 场景可以注入迟到响应（`respond`：`delayMs`、`hold` 配合 `release` 步骤，按 `call` 释放可模拟乱序）与失败响应（`error`，或用 `result` 替换某次回答，模拟失败写入后的状态），`patch` 按 JSON pointer 改写录制回答里的个别值（例如把一块视觉报告换成不可读）；host 不转发主进程事件，需要时用 `emit` 步骤推送一个事件，载荷里的 id 绑定最近的应答或调用参数（见 `scripts/visual-diff/host/main.mjs` 的 `resolveEmit`）。产品自身的时序竞争只能用带 `reason` 的 `focus` 步骤或 `l3Ignore` 固定，原因写明竞争点。
   - IPC 契约变化或新增场景时用 `run.mjs record <id…>` 录制（启动一次性 Browser QA 实例，从真实后端取响应；设 `VISUAL_DIFF_ELECTRON` 时直接用该 Electron 运行当前构建）。定义在 `scripts/visual-diff/scenarios.json`，可复用的准备步骤放在 `presets`；用到 Ollama 的场景需要先运行 `node scripts/qa-ollama-stub.mjs`。
@@ -168,11 +171,15 @@
 
 **依赖方向与宿主**：行数、分层与依赖方向由 ESLint `max-lines` / `no-restricted-imports` / `main-domains/direction` 执行（规则见 `ARCHITECTURE.md`「进程间与主进程依赖方向」）。宿主判断只在 `src/main/platform`，由 ESLint 宿主平台门禁（自检 `pnpm run check:host-platform`）执行，见 `docs/architecture/host-platform.md`。
 
-**基线**：secrets 与 diff 检查需要基线 `RDC_DIFF_BASE=<本轮起点提交>`；不指定时只检查最近一次提交。Windows 上测试遇到系统 TEMP 的 rename 权限错误时，把 `TEMP`／`TMP`／`TMPDIR` 指到本轮自有的工作区临时目录，不放宽产品的路径检查。
+**基线**。`check:git-diff` 在基线有效时检查从该提交到 HEAD 的净差异。`check:secrets` 还扫描工作树、暂存差异和区间内逐次提交的消息与补丁。本地没有可解析基线时，有父提交则两者的历史范围都回退到最近一次提交。
 
-**Browser QA**：用 disposable `pnpm run start:agent-browser`，只消费一次 `/qa?qaBootstrap=...`，进入同源 `/app`。不直开 Vite，不把 token 留在 URL。high-impact 需要 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1`。没有设备的 Remote／Android 验证记为阻塞，不以本地成功代替。
+**Windows 临时目录**。系统 TEMP 出现 rename 权限错误时，将 `TEMP`、`TMP`、`TMPDIR` 指向本轮独占、可写且位于所有 Git 工作树之外的临时目录。仓库内的临时目录会让非仓库场景（如 `src/main/runtime/toolFailure.test.ts`）误读上级仓库。并发测试批次分开目录，不放宽产品路径检查。
 
-**实例锁**：锁文件是 `<userData>/instance.lock`，活 owner 不回收。Browser QA 默认使用临时 userData，与桌面应用互不占用；只有显式指定 `RDC_AGENT_USER_DATA` 或 `RDC_AGENT_USE_CANONICAL_USERDATA=1` 时才共享真实数据和同一把锁。本轮启动过 QA 或 Electron 时，结束前停掉本轮进程。细节见 `docs/architecture/browser-qa-surface.md`。
+**Browser QA**。默认用一次性 `pnpm run start:agent-browser` 实例。只消费一次 `/qa?qaBootstrap=...`，进入同源 `/app`。不直开 Vite，不把 token 留在 URL。
+
+- 复用本机数据时，先核对 userData、用户资源根和实际项目路径。默认用副本验证写入，确认副本中的项目引用没有指回原件。显式设置 `RDC_AGENT_USER_DATA` 即使指向副本，也会跳过用户资源隔离，仍可能写入 `~/.rdc-agent`。实例锁只保护同一个 userData，活 owner 不回收。结束前停掉本轮启动的 QA 与 Electron 实例。
+- `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 开放 high-impact 通道，desktop-only 通道仍不可用。按[通道矩阵](docs/architecture/browser-qa-surface.md)区分可验证的界面和桌面能力。没有设备的 Remote／Android 验证记为阻塞。
+- `scripts/qa-walkthrough.mjs` 使用受控的 Ollama 响应验证界面。真实模型验收另核对实际 Provider 请求与结果。
 
 ### 交付时的状态
 
@@ -275,7 +282,7 @@ Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture / Interject �
 - **谁创建，谁收口**。本轮的临时目录、测试副本、诊断脚本、日志和 QA 缓存用完即清，包括仓库隐藏目录和系统临时目录；测试和脚本在成功、失败、取消路径都释放自有资源。重复出现的残留，修生成或清理逻辑，不只删现场文件。
 - **少落盘**。分析和临时计算优先用内存或 stdout。不无故复制大型 RDC、重复安装依赖、生成整套发行包、录像或大量截图。
 - **删除看边界和所有权**。递归删除前核对绝对路径、Git 跟踪状态、进程占用和链接边界；不沿 junction／symlink 删除其他目录，不回收活进程的锁。真实会话、授权、原始 capture、当前依赖、用户工具配置和尚需恢复的备份不是垃圾。非本轮资产或用途不明的内容，列出依据后按已有授权处理。
-- **证据留最小充分集**。保留能复查结论和失败边界的必要来源，清理重复副本和中间轮次；不删除唯一证据。
+- **证据留最小充分集**。默认保留能复查结论与失败边界的必要来源。用户要求清理全部测试产物时，一并清理本轮截图、录屏和差分渲染目录。验收记录引用可复跑的命令，不引用已删除的文件。
 - **汇报一行**。清理结果只说删了什么、保留了什么及原因。
 
 ## 11. RDC 与 Capture 纪律

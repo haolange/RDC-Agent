@@ -170,13 +170,13 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 可写时 `task_create` 一次批量建全表；开工前仅一条 `in_progress`；完成后立即标 `completed` 再开下一条；`blocked` 必须带 `statusReason`；单步或琐碎工作不建任务。
 - **Tool search 无匹配**：返回 `NO_MATCH_IN_EFFECTIVE_TOOL_SET`、`authoritative: true` 与有效工具集 fingerprint；fingerprint 未变化时不重复同一搜索。
 - **Capability unknown**：`toolCalling.state === unknown` → text-only，不进入 Agent/Composer 可执行集合；仅 `supported` 且具备已实现的 structured-tool adapter 才是 `native-structured`。`unsupported` 保持明确的拒绝诊断，不复用到 unknown。
-- **ToolValidator**（`src/main/agent-runtime/core/ToolValidator.ts`）：工具参数由 Ajv 按 JSON Schema 2020-12 校验，`ajv-formats` 校验 `format`。
+- **ToolValidator**（`src/main/agent-runtime/core/ToolValidator.ts`）：Ajv 按 JSON Schema 2020-12 校验内置工具参数，`ajv-formats` 校验 `format`，缺省字段按声明的 `default` 补齐。
   - `$schema` / `$defs` / `$ref`、`anyOf` / `allOf` / `oneOf` / `not`、类型数组、`prefixItems` 与全部边界约束按规范生效；`title`、`description`、`examples`、`$comment`、`deprecated` 等注解关键字允许出现且不约束取值。未知关键字与未知 `format` 使编译失败。
   - 尺寸上限：编译前拒绝深度超过 12 或子 schema 节点超过 256 的 schema（内置工具使装配失败，MCP 工具记为 `MCP_TOOL_SCHEMA_UNSUPPORTED`）；校验前拒绝含超过 64 个键的对象或超过 256 项的数组的参数（`ToolValidationError`）。
-  - 模型工具定义、`tool_search` 和本地校验共用同一字段规则。声明了 `properties` 而省略 `additionalProperties` / `unevaluatedProperties` 的对象 schema 拒绝未声明字段；没有 `properties` 的对象是不透明包。缺省字段按 `default` 补齐。
+  - 对象字段规则由 `src/main/agent-runtime/core/toolParameterSchema.ts` 统一实现。模型工具定义、`tool_search` 返回值与有效工具集指纹、校验失败时的参数提示和 Ajv 编译都走同一规则。递归处理子 schema 时，仅对类型含 `object`、声明了 `properties` 且未指定 `additionalProperties` 或 `unevaluatedProperties` 的对象补 `additionalProperties: false`。显式约束保持原样，动态键映射（如 `turn_complete` 的 `result.outputs`）仍可接收自定义键。
   - 类型转换是显式规则而不是 Ajv `coerceTypes`：校验前沿 `properties` / `items` / `additionalProperties` 路径，把类型不符的标量温和转换（数字串与布尔转数值，`"true"` / `"false"` 与 1 / 0 转布尔，数值与布尔转字符串）；路径、命令、URL 类参数不转换，组合关键字的分支按原值匹配。
   - 校验器按 schema 规范 JSON 的 hash 缓存，与 schema 对象身份无关。内置工具在 `RuntimeToolAssembly.resolveRuntimeTools` 装配工具集时经 `assertCompilable` 以 Ajv strict 模式编译（含 `tool_search`，不论本轮是否放行该工具），编译失败使装配失败；`RuntimeToolAssembly.test.ts` 装配全部内置工具，并验证带未知关键字的内置工具在装配时失败。
-  - MCP 工具在连接时经 `compileMcpInputSchema` 以服务器声明的方言（2020-12 或 draft-07）编译服务器原样声明的 schema（`compileExternal`），参数按它校验（`AgentTool.argumentSchema`）；发给 Provider 的 `parameters` 是它的投影（去注解与 `format`、内联本地 `$ref`）。编译不过的工具不提供给模型，并在服务器状态 `unavailableTools` 中写明 `MCP_TOOL_SCHEMA_UNSUPPORTED`，同一服务器的其他工具照常可用。
+  - MCP 工具在连接时经 `compileMcpInputSchema` 按服务器声明的方言（2020-12 或 draft-07）编译 `AgentTool.argumentSchema`。`compileExternal` 同样应用上述对象字段规则。本地校验保留原 schema 的约束，发给 Provider 的 `parameters` 是去注解与 `format`、内联本地 `$ref` 后的投影。编译失败的工具不提供给模型，服务器状态 `unavailableTools` 记录 `MCP_TOOL_SCHEMA_UNSUPPORTED`，同一服务器的其他工具照常可用。
   - 准入（`validateToolArguments`）在权限与人工审批之前执行：参数文本不是 JSON 对象为 `TOOL_ARGUMENTS_INVALID`；schema 或工具自身 `validateArgs` 不通过为 `TOOL_SCHEMA_VIOLATION`，无效请求不展示审批。
 - **输出通道**：`ProviderOutputRef` 一经声明永久归属 `thinking` | `text` | `tool_call` 之一。
   - ref 承载 provider 侧 block 身份，已关闭的 block 不复用，多 part / 多 item 映射到不同 ref；普通 assistant text 永不合成 thinking。
@@ -191,6 +191,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 - **IPC Zod**：全部 IPC handler 经 `parseIpcArgs`；非法 payload fail-closed；`approvalToken` 单次消费。
   - 反方向同样在边界校验一次：main 推送给 renderer 的每个事件在任何监听器之前按 `src/shared/renderer-api/eventPayloads.ts` 的通道 schema 检查，非法 payload 丢弃并记一条 renderer console 警告（只含通道与失败路径）。
   - 流式 `conversation:event` 与体量大的投影只校验信封。
+- **公网请求**：网页搜索与抓取、远程图片和站点图标共用 `src/main/runtime/net/publicEgress.ts` 的 `fetchPublic`，逐跳校验公网地址并固定 DNS 解析结果。`pinnedTransport.ts` 为 HEAD 和 204、205、304 保留状态与响应头，以 `null` 构造无正文响应，构造失败沿请求返回错误。304 不触发重定向。各调用方按[失败模型](docs/contracts/failure-model.md)处理缺失的内容。
 - **CSP**：唯一来源是 `src/shared/utils/rendererCsp.ts` 的 `buildRendererCsp`；桌面会话响应头、Browser QA bridge 与 `src/renderer/index.html` 的 meta 都取自它（测试保证 meta 与生产一致）。
   - 生产 `connect-src 'self'`：renderer 只经 IPC 或同源 bridge 通信。
   - 生产 `script-src` 无 `unsafe-inline`；`style-src 'self'`（无 `unsafe-inline`）；`style-src-attr 'none'`；`img-src` 只放行 `'self' data: blob:`；`media-src 'self' blob:`。
@@ -277,7 +278,9 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 输出上限与普通回合同一算法；暂时性 Provider 故障按回合的重试规则重发。待压缩内容超过压缩模型窗口时分段压缩，前一段的交接并入后一段。
   - 已安装的压缩窗口跨回合持久化，换模型、账号或 Provider 后继续使用；核验的是会话归属、原始 Journal 前缀与归档 hash。
   - 来源随消息走：宿主代发的用户角色消息带 `hostOrigin`（`host-prompt` 为用户点按钮后宿主发出的提示，如计划的「执行」；`recovery` 为输出截断后的续写）。模型看到一行宿主前缀，摘要器看到 `host:*` 标头，压缩后置顶的是用户本人的最新消息。权限判断仍只认会话记录的 `inputSource`。
-- **上下文阅读**：Composer 的概览使用运行用量与准备阶段预算。会话工作区只承载一个上下文报告，所有入口按会话复用，分类跳转只定位树节点。报告读取根会话最近一次自身请求，沿用快照的消息顺序与分组，分类环和明细共用同一份数据。展开正文时绑定原快照，过期读取不得覆盖更新的快照。会话工作区保存标签和分组展开状态，正文留在快照中。逐次调用账本只承担计量职责，不驱动阅读导航。
+- **会话工作区**：`session:readWorkspace` 与 `session:saveWorkspace` 核对当前会话归属，按 `sessionWorkspaceSchema` 读写会话目录内的 `workspace.json`。工作区保存标签、当前页、输入与插话草稿和视图状态。待发附件由暂存服务恢复，报告和文档按引用读取。标签身份由 `workspaceKey` 决定，同一记录同一内容哈希的审阅与视觉报告共用一页。
+  - `src/renderer/stores/workspaceStore.ts` 在读取完成后按顺序重放期间的操作。切换会话后忽略旧读取，读取失败时阻止写回，避免空工作区覆盖原件。
+- **上下文阅读**：Composer 的概览使用运行用量与准备阶段预算。所有入口复用本会话唯一的上下文报告，分类跳转只定位树节点。报告读取根会话最近一次自身请求，沿用快照的消息顺序与分组，分类环和明细共用同一份数据。展开正文时绑定原快照，过期读取不得覆盖更新的快照。逐次调用账本只承担计量职责，不驱动阅读导航。
 - **上下文构成**：每次模型调用的请求快照记下实际发出的 segments、生效工具、消息与 `composition`（未激活的延迟工具、可委派的 Agent）。`composeContext` 是唯一的计量函数：发送前估算、账本分类和上下文报告都由它算出，有 provider 实报输入时按实报校准。报告经 `workflow:getContextComposition` 从快照即时组装，全文经 `workflow:getContextNodeText` 分页读取，均按根会话所有权门控，不另落盘。快照按内容寻址：每次请求只写一份 manifest 与新出现的 part（消息、segments、tools 等），每条消息的计量按 part hash 缓存，发送时与回读时共用；旧格式的整份快照报 `STORAGE_SCHEMA`。快照不自动删除，「设置 › 常规」显示总占用并可在无运行中工作时清理。格式见 [`docs/architecture/rdc-runtime.md`](docs/architecture/rdc-runtime.md) 的「请求快照存储」。分类与界面见 [`docs/product/scoped-runtime-resources.md`](docs/product/scoped-runtime-resources.md) 与 [`docs/ui/workbench-and-transcript.md`](docs/ui/workbench-and-transcript.md)。
 - **上下文预算**：`contextTierPromptCap` = `maxPromptTokens ?? maxTotalTokens`，不扣模型输出上限。
   - 压缩触发为 `min(用户 compactionThresholdPercent, policy.contextCompactionPercent)`（policy ≥100 不约束；结果 clamp 50–90，步长 5）。
@@ -399,7 +402,7 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 
 **文件体量**由 ESLint `max-lines` 执行：main 生产单文件 ≤ 900 行（计空行与注释）；renderer 的 `.tsx` 与 hooks / services / stores / features 下的 `.ts` ≤ 350 行（不计空行与注释）。
 
-**函数体量**由 ESLint `max-lines-per-function` / `complexity` / `max-params` 执行：生产函数不超过 150 行（不计空行与注释）、圈复杂度 40、6 个参数（`scripts/function-budgets.json`）。超出的文件逐个按实测最大值封顶，`check:function-budgets` 保证这些条目只减不增。
+**函数体量**由 ESLint `max-lines-per-function` / `complexity` / `max-params` 执行。生产函数默认上限 150 行，renderer 的 `.tsx` 与 `use*.ts` 为 300 行，均不计空行与注释。圈复杂度上限 40，参数上限 6 个。超出预算的文件在 `scripts/function-budgets.json` 逐个按实测最大值封顶，`check:function-budgets` 保证这些条目只减不增。
 
 **import 环**由 ESLint `import/no-cycle` 执行：生产代码没有文件级的值 import 环（`import type` 不计）。仍在环上的文件列在 `eslint.config.mjs` 的 `IMPORT_CYCLE_PENDING`，`check:lint-ratchets` 保证清单只减不增。
 
@@ -477,13 +480,13 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 
 - 文件不存在时使用默认值且不写盘；启动从不写设置。
 - 目录已不再列出的 provider 条目原样留在文件里，不进运行时视图，并记一条设置诊断。
-- 其余不合法内容或其它版本：启动时主进程按 `app.getLocale()` 的语言弹原生错误框（headless / Browser QA 写 stderr），点名要删除的 `config.json`，正常释放资源后以非零状态退出；不转换、不修复。
+- 设置文件不可用时，主进程按 `app.getLocale()` 的语言弹原生错误框（headless / Browser QA 写 stderr），列出整个 userData 目录与设置文件的路径，说明手动删除两者后重启的影响。应用保留原件，释放资源后以非零状态退出。
 - 写入只在用户真实改动时发生，紧凑 JSON 经 `writeFileAtomicSync` 原子替换。
 
 **窗口与 Browser QA**：
 
 - 桌面窗口几何写入 `layout.window`（宽高/坐标/最大化），主进程在 resize/move/close 时持久化并在启动时恢复；左右栏与 terminal 高度经 renderer `settings:patch` 的 layout op 持久化。
-- Browser 与 Desktop 走同一 Settings 持久化路径。Browser QA 默认使用经过校验、并在退出时清理的 disposable `os.tmpdir()/rdc-agent/qa-*` userData；只有显式 `RDC_AGENT_USER_DATA` 或 `RDC_AGENT_USE_CANONICAL_USERDATA=1` 才共享 canonical userData，`instance.lock` 阻止并发占用。
+- Browser 与 Desktop 共用 Settings 持久化逻辑。Browser QA 默认创建临时 userData，调用 `isolateUserRdcRoot` 将用户资源置于该目录下，退出时清理。显式指定 `RDC_AGENT_USER_DATA` 或启用 `RDC_AGENT_USE_CANONICAL_USERDATA=1` 会跳过此隔离，用户资源仍指向 `~/.rdc-agent`。`instance.lock` 只保护同一个 userData 目录，无法隔离外部项目或共享的用户资源。
 
 ## 当前裁决
 
@@ -690,7 +693,7 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
   - Debugger 目标在计划合同由 `verificationTarget` 区分：定位/状态检查等 `observed_evidence` 目标可凭充分的当前观测证据完成；凡声明因果/反事实（`causal_counterfactual`）的根因结论，须投影当前因果 Claim 并引用同一合格实验（五份签名回执）。`debugger` / `analyzer` / `optimizer` 对称支持独立 `verifier` 的已结算读取核验（`src/main/investigation/debuggerCompletion.ts`）：按所有计入的独立 Verifier 读取合并覆盖，缺口时点名缺少的 Claim / Evidence / Experiment 或基线／变体引用；以原图核验时，两张图的字节须分别匹配对应阶段签名测量中的 SHA-256。
   - **交付物**：计划合同的 `deliverables` 列出调查须在报告之外交出的成品（目前只有 `visual_report`）。Mission 在用户要求时经 `plan_artifact.deliverables` 声明；Settings 策略页「视觉报告」选「每次调查都生成」（`agentRuntime.deliverables.visual_report = required`，缺省 `auto`）时，prepareTurn 把它冻结进 `EffectiveRuntimePlan.investigationDeliverables`，主进程在冻结计划时与 Mission 的声明合并。审阅卡写一行「交付：…」。`completed` 要求每项都已为交付的这一版报告写好（视觉报告：一份 ready `visual_report`，其 `report` 绑定恰为该版本），否则以 `missing_deliverable` 拒绝；`partial` 交付草稿报告，不要求交付物。
   - 终答提交时重新核验相同的引用与合同；用户正文不必重复内部标识。
-- **未完成与预检**：`turn_complete` 支持 `dryRun: true` 只读预检就绪缺口而不消耗声明与复核次数；提前终答的缺口返回同一执行；真实停止或阻塞保留对应 disposition。`partial` / `inconclusive` / `blocked` / `cancelled` / `budget_paused` 不伪装 `completed`，也不能只靠 Hook、模型文本或 `output_register` 完成。
+- **声明与预检**：`turn_complete` 只接受 `completed`、`partial`、`blocked`、`budget_paused`。取消由宿主处理。提交结构化 `result` 时须满足其完整 schema，反证与缺口分别放在 `result.counterevidence` 和 `result.unresolved`。参数校验通过后仍须检查执行合同。`dryRun: true` 只读预检缺口，不消耗声明与复核次数。提前终答的缺口返回同一执行，Hook、模型文本或 `output_register` 均不能替代完成声明。
 - **交付**：合同闭合后 General 就地交付报告；需要战略改变时保存缺口，由用户切回 Mission。未继承调查合同的普通 General 不受垂直门禁约束。
 - **收尾复核**：获批执行的 General 申报 `completed`、`partial` 或 `blocked` 时，程序先核对上述硬条件，再由一次独立、无工具的收尾复核判断"按这次批准的约定，现在能停吗"。出口不能由 agent 解除的阻塞，按交给用户处理。复核接受，声明才生效，General 写唯一终答；复核退回，声明保持无效，同一工具结果给出依据和一个具体动作，同一回合继续。复核审整个任务（目标是否交齐、停手理由是否成立），可直接采信 Verifier 对技术主张的结论，不重做技术核验；约定是用户原话与计划合同，计划正文里并列的解释是待检候选；去查的退回只为现在可做、能推翻或改写某句已写结论的检查，或用户问题里尚无结论的部分，并以 `decides` 写明哪种结果改变什么；`partial` 的结论按证据等级写出、未决项已列出即可接受，材料里的开放 Challenge 取与申报所引记录相关的（其余只给数量，申报没有引用记录时全部给出），各带 `impact`；若会话明确用户消息经宿主校验的 `userOverride`（仅限 `partial` / `blocked`，严禁用于 `completed`，保留已豁免 ≠ 已核验 provenance）或用户消息本身明确指示按现状停止，复核接受对应 `partial` / `blocked` 收口，且不把真实外部／设备／离线阻塞打回重测。裁决按工作状态复用，原样重提或只改写报告沿用先前裁决。硬条件一次列出全部未满足项；收尾只数原地踏步：同一项被点名后连续两次声明仍未修好（任一被点名项修好即算进展），或复核连续两次退回之间没有新的调查记录、签名回执、Task 结果或用户消息（沿用的裁决同样计入，按处置更正改了处置算进展），转为交用户决定；另以兜底防止复核不断提出新要求：同一回合复核新给出的 `investigate` 或 `correct_disposition` 退回满 8 次同样转交，`ask_user`、沿用的裁决和程序拒绝不计。转交时：General 写明没有被接受的原因和剩余工作后终答，计划保持开启。模型取 Settings 的「收尾复核模型」，未设置时沿用本次执行的路由；复核失败从不算作通过，自动重试（最多 3 次、单次 90 秒）用尽后本回合以可恢复错误结束，计划保持开启。规划回合、普通对话与委派子执行不经复核。合同见 [`docs/contracts/runtime-kernel.md`](docs/contracts/runtime-kernel.md)「收尾复核」。
 - **调查结局**：经收尾复核接受的 `completed`、`partial` 与带宿主校验 `userOverride` 的 `blocked` 关闭已批准的执行。普通 `blocked` 保留计划以便继续。用户可在对话中要求按现状交付，工作中的补充通过「插话」在当前回合生效。草稿报告的豁免绑定报告的精确 URI、SHA-256 和批准后的真实用户消息。
