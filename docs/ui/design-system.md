@@ -179,7 +179,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 | 体系 | 数据 | 作用域 |
 |------|------|--------|
 | 全局 Appearance | `appearance.theme` + `chromeThemes.light\|dark` | Shell、Settings、transcript、全局 CTA/focus |
-| Compose Agent | `.agent.md` `accent` → `--composer-mode-accent` / `--composer-effort-*` | Composer 边框、send、Effort/Max 色相；运行态 `is-running` 的边框混入 Agent 色 |
+| Compose Agent | `.agent.md` `accent` → `--composer-mode-accent` / `--composer-effort-*` | Composer 边框、send、Effort/Max 色相；运行态 `is-running` 的环绕光效与边框共用 Agent 色 |
 
 - Light/Dark（含 system）影响两套体系的亮度调制。
 - 不提供 translucent sidebar。
@@ -239,7 +239,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 - 表格（`patterns/presentation` 的表格块）：最左列与最右列靠外一侧不留内边距，表格文字与上方标题同一条边线；数字列的单元格与表头一起右对齐。
 - `--token-dataviz-*` 只给图表的标记（柱、线、点、图例色块）着色，规则见「数据可视化」；文字永远用文字色，强调色与状态色不进图表序列。
 - 不得引入非 `design-tokens.css` / `compileThemeChrome` 定义的新颜色；需要新颜色时先在 `--token-*` 或 chrome 编译层添加并说明用途。
-- Composer 的运行边框用 `--composer-mode-accent` 与默认边框混色。开始与停止只过渡边框颜色，聚焦时保留焦点反馈。
+- Composer 运行边框使用 `--composer-mode-accent`。固定圆角遮罩限定 2px 光带，内部角向渐变旋转，分层阴影提供辉光。光带不接收指针事件，结束时卸载。
 
 ## 数据可视化
 
@@ -425,7 +425,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 - 用户气泡是平的中性填充（`--control-fill`，`--radius-bubble`，无阴影、无尖角）。
 - 对话列：Working 步骤、回复、用户气泡与 Composer 共用同一条右边缘，Working 只在时间线那一侧缩进。顶部渐隐 24px（`--space-6`），不再留实色遮挡带。
 - Composer 空态是两行正文高（`COMPOSER_PROMPT_MIN_HEIGHT` 56），随内容长到 180。
-- Composer 聚焦边框取 Agent 色相的一半强度（与默认边框混合 55%）：输入框大部分时间处于聚焦，满强度的色环会是全屏最响的一条线；运行中混合 36%。Send 与 Effort 保持满强度。
+- Composer 聚焦边框取 Agent 色相的一半强度（与默认边框混合 55%）：输入框大部分时间处于聚焦，满强度的色环会是全屏最响的一条线；运行时与强边框混合 44%，聚焦或弹层展开时混合 52%。Send 与 Effort 保持满强度。
 - 权限胶囊：日常模式（默认、自动审查）用中性字色，只有去掉审批门的「完全访问」带状态色。
 - 回答正文是 reading 字号，标题不小于正文：二到六级标题都是 reading 字号 600，二级靠上方 `--space-6`、三四级靠 `--space-4` 区分；一级仍是 title 字号。
 - 查找与列出没有结果时，卡片正文只写计数（「0 个文件」），工具自己的回执句只在展开的输出里。
@@ -480,14 +480,18 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 |------|------|------|
 | 微交互 | `--duration-fast` 120ms | hover、按压、复制变对勾、Tooltip 进出 |
 | 展开与面板 | `--duration-base`–`--duration-slow` 180–240ms，`--ease-emphasized` | 披露、浮层、弹窗、Sheet、Toast 进出 |
-| 运行反馈 | 一次 | 输入框边框过渡到 Agent 色，子代理点阵淡入，标题用稳定的运行色 |
+| Active Signal | 1.6s linear 循环 | 高光沿活动短语向右移动 |
+| Composer | 2.85s linear 循环 | 光带沿输入框转一周，聚焦反馈独立保留 |
+| 运行点 | 会话 1.6s、Agent 菜单 1.8s、Working 1.5s | 前两者明暗交替，Working 标题点和活动节点向外扩散 |
+| 网页来源与交互界面 | 180ms 单次 | 胶囊上浮 2px。界面顶层组件上浮 4px，每项递增延迟 60ms，最多延迟 240ms |
+| 子代理点阵 | 2.8s ease-in-out 循环 | 从弱边框色过渡到信息色再返回。偶数点延迟 0.4s，序号为 3 的倍数时优先延迟 0.8s，其余同步起步 |
 
 - 一条 transition 只写一条缓动曲线（`transition: opacity var(--duration-fast) var(--ease-standard), transform …`），把两条曲线写进同一条声明会让整条失效，门禁拒绝。
 - 每个进场都有退场：TaskDialog、ReadingSheet、Settings、知识中心、Popover、Select、ContextMenu、Toast、Tooltip 共用 `design-motion.css` 的成对关键帧（`overlay-fade-*`、`surface-rise-*`、`popover-*`），关闭时元素带 `data-state="closing"` 播放退场，`ui/usePresence` 在它自己的 animationend 后卸载；没有退场动画或减少动效时立即卸载。
 - **悬停定位**：Working 内可展开的卡头和子行统一用 `WorkRowTitle`，行根标记 `data-locate`。默认标题为次级色和正常字重，鼠标悬停或键盘聚焦时用主色和半粗字重，保留错误、警告色及运行色。嵌套时，鼠标只高亮最内层的可交互标题。隐藏的半粗标题副本预留宽高，长任务标题照常换行。箭头和正文表达开合。静态 Ask、审批和计划卡沿用各自样式。
 - **三栏宽度**：工作台左右栏只在用户折叠或展开侧栏时以 `--duration-slow` 过渡；启动恢复、选择项目或会话、拖拽与窗口缩放都直接到位，不让正文和 Composer 逐帧位移。
 - **跟随视窗**：Working 在「跟随最新」偏好下的限高容器，内容增长时用 200ms 缓动滚到底；用户上滚即暂停跟随。
-- 系统 `prefers-reduced-motion: reduce` 时，`design-reduced-motion.css` 把时长 token 置零，并停掉每一个无限循环动画：spin、骨架屏、任务进行中弧线、启动进度条、Working 运行点、子代理点阵、流式光标、trace flash、agent 菜单运行点。
+- 系统 `prefers-reduced-motion: reduce` 时，`design-reduced-motion.css` 把时长 token 置零，并停掉循环动画。Active Signal 使用实色文字，Composer 保留 Agent 色边框并隐藏旋转光带，运行点和点阵保留静态状态色。
   - 这一层在组件 CSS 之前加载，所以每个选择器都加 `:root` 前缀，多一级特异性压过它要停的组件规则。
   - Max 画布由 `EffortMaxField` 自己收束。
   - 程序触发的平滑滚动一律经 `lib/motion` 的 `motionScrollBehavior()`，减少动效时直接跳到目标；Working 跟随视窗同样直接跳到最新。
@@ -605,7 +609,7 @@ pnpm run typecheck
 | 语义 token / 禁 primitive、hex、px 与 em 字号、px 间距圆角、`!important`、字面量 blur；行高与字距走刻度；断点表外的 media 宽度；没有定义的 `var()` 引用 | `check:design-tokens` | 0 |
 | 层依赖、feature 横向、组件直调 IPC、退役目录、global feature 选择器、`is-*` 状态类 | `check:renderer-structure` | 0 |
 | Appearance 双体系、Select 实色、`ColorField`、组件消费者索引 | `check:appearance` | — |
-| Composer 运行边框、Active Signal | `check:work-process`（单次展开、静态文字） | — |
+| 运行反馈、网页来源与交互界面入场 | `check:work-process` 与 `check:ui-contract` 共用动效检查 | [工作过程验收](work-process-checklist.md) |
 | 右栏五标签单轨 | `check:right-rail` | — |
 | i18n 双语 key 一致、中英同值仅限白名单专有名词（按加载后的语言包判断，单双引号的 key 都算）；renderer `.ts` / `.tsx` 不写中文字符串、JSX 文字、可读属性里的字面文案与英文句子（Error 消息、`throw`、`console`、与外部消息的比较，以及 `message` / `detail` / `error` / `reason` 诊断字段只进「复制详情」，不算文案） | `check:i18n` | 0 |
 | 无效过渡（一条 transition 两条缓动）、图标只来自 `ui/Icon`、组件不内联 SVG 或文字图标、不把 `String(error)` / `error.message` 直接上屏、无 class 的 `role="alert"` 文字元素（role 写在任何位置都算）、组件 CSS 无字面颜色、保留资产回归；`:hover` 配键盘焦点、焦点与悬停可区分、无限动画有减少动效规则、平滑滚动经 `lib/motion`、提示可用键盘到达；选中不画指示条（`selection-bar`）、按钮不用强调色描边（`accent-outline-button`）、feature 不重画按钮面（`local-button-face`） | `check:ui-contract` | 0（另有其他改动持有的文件里的待修项，按文件计数，只降不升） |
@@ -704,7 +708,7 @@ Composer 宽度分配：左组及图标 menu wrapper 不参与压缩；右组允
 
 图片工具使用双叠图轮廓，摘要最多四张80px（窄容器64px）contain缩略图、8px间距，技术路径与回执按需展开。图片预览使用共享弹层和焦点体系。
 
-子代理装饰点阵4px点/4px间距，正常8×3，槽位宽≤20%/60px，窄处6/4列或隐藏、高度不足20px两行。点阵右缘与卡头状态/耗时/箭头元信息列右缘对齐，不居中悬置；利用原预览留白容纳三行，文字预览自然高度不变，不代表比例或步骤，运行时只淡入一次，减少动效时直接显示。
+子代理点阵的尺寸和对齐见上文卡片规格。活动期间按动效表错峰呼吸，减少动效时保持静态信息色。成功后固定为成功色，其他终态回到弱边框色。
 
 同层可见工具/Tasks事件间距统一space-2，由列表一处提供；只有真实thinking/commentary段落入口为space-3。任务依赖等待使用中性pending标记，黄色只表达真实blocked，不增加常驻依赖小字。
 

@@ -75,6 +75,7 @@ a.work-process-web-site:is(:hover, :focus-visible) {
   cursor: grabbing;
 }
 .work-process-web-pill {
+  animation: rise-in-2px var(--duration-base) var(--ease-decelerate) both;
   display: inline-flex;
   flex: none;
   align-items: center;

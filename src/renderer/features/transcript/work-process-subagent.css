@@ -142,18 +142,20 @@
   background: var(--token-border-muted);
 }
 .work-process-subagent-dots.is-complete > span {
-  background: var(--token-text-disabled);
+  background: var(--token-status-success);
 }
 .work-process-subagent-dots.is-active > span {
-  background: var(--token-text-link);
-  animation: subagent-start var(--transition-slow);
+  animation: subagent-progress-breathe 2.8s ease-in-out infinite;
 }
-@keyframes subagent-start {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
+.work-process-subagent-dots.is-active > span:nth-child(2n) {
+  animation-delay: 0.4s;
+}
+.work-process-subagent-dots.is-active > span:nth-child(3n) {
+  animation-delay: 0.8s;
+}
+@keyframes subagent-progress-breathe {
+  50% {
+    background: var(--token-status-info);
   }
 }
 /* ── The opened card ──

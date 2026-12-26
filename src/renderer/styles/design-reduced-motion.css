@@ -16,13 +16,30 @@
     --transition-slow: 0ms linear;
   }
 
+  :root .work-process-status-dot.status-running,
+  :root .composer-agent-menu-item-running-dot,
   :root .animate-spin,
   :root .ui-skeleton,
   :root .task-status-marker-arc,
   :root .loading-bar::after,
-  :root .work-process-subagent-dots.is-active > span,
   :root .conversation-streaming-cursor,
   :root .is-trace-flash {
     animation: none;
+  }
+
+  :root .composer-energy-sweep {
+    animation: none;
+    display: none;
+  }
+
+  :root .active-signal-text.is-active {
+    animation: none;
+    background-image: none;
+    color: var(--active-signal-highlight);
+  }
+
+  :root .work-process-subagent-dots.is-active > span {
+    animation: none;
+    background: var(--token-status-info);
   }
 }

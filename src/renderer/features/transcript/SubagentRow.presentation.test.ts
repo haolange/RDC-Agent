@@ -170,6 +170,21 @@ const row = {
   duration: '1s',
 };
 
+it.each([
+  ['running', 'active'],
+  ['cancelled', 'stopped'],
+] as const)('shows the %s delegation signal before the trace header arrives', (status, signal) => {
+  state.expanded = false;
+  state.headerMissing = true;
+  try {
+    const markup = renderToStaticMarkup(inWorkProcess({ row: { ...row, status }, sessionId: 's1' }));
+    const card = new DOMParser().parseFromString(markup, 'text/html');
+    expect(card.querySelector(`.work-process-subagent-dots.is-${signal}`)).not.toBeNull();
+  } finally {
+    state.headerMissing = false;
+  }
+});
+
 it('presents the frozen task once in each card state and unmounts the preview on expansion', () => {
   state.expanded = false;
   const collapsed = new DOMParser().parseFromString(

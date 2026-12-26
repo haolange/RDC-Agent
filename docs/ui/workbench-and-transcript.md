@@ -153,7 +153,7 @@ Tasks 在主回合内每次真实创建或更新各留下独立历史卡，按�
 
 `error_recovery_*` 仅 Agent Activity / runtime log，不进 Work Process 叙事。Request Inspector 不出现在消息流或右侧默认 Session/Trace。入场动画由真实事件驱动，禁止假 stagger。
 
-Active Signal 用稳定的文字颜色标示 running、pending 或 streaming 主短语。等待审批和终态使用各自的状态样式。
+Active Signal 用从左向右的流光标示 running、pending 或 streaming 主短语。等待审批和终态使用各自的状态样式。
 
 ## Human-in-the-loop
 
@@ -196,7 +196,7 @@ Active Signal 用稳定的文字颜色标示 running、pending 或 streaming 主
 
 工程边界：`Composer` 编排，`ComposerEditor` 与 `ComposerFooter` 只获得所需字段和动作，草稿与发送仍由 `useComposer` 协调。待处理请求通过纯选择器、订阅 hook 和展示组件分离；会话切换重置菜单与 Effort 生命周期。普通输入的 Enter 在 IME composition 或兼容 keyCode 229 期间不触发发送，Shift+Enter 继续换行。
 
-Composer、Transcript 与右栏样式按组件职责就近维护，入口导入顺序属于 cascade 合同。Composer 运行态仅在边框上保留 Agent 色。模型面板打开、进入列表与返回时轻移淡入，关闭时原页淡出，退出期间不可操作。横向避让与滑条测量独立于动效；右栏仍固定 Tasks / Artifacts / Outputs / Context / Capture / Interject 六个标签，不因壳组件收敛减少内容。Context 展开值与持久化动作归 Composer owner，pattern 仅接收值和回调。Material 编辑与查看共用 TaskDialog 的叠层和焦点机制，保留各自图片区域、48rem/70rem 空间与非 backdrop 关闭语义。
+Composer、Transcript 与右栏样式按组件职责就近维护，入口导入顺序属于 cascade 合同。Composer 运行时沿边框显示 Agent 色环绕光带。模型面板打开、进入列表与返回时轻移淡入，关闭时原页淡出，退出期间不可操作。横向避让与滑条测量独立于动效；右栏仍固定 Tasks / Artifacts / Outputs / Context / Capture / Interject 六个标签，不因壳组件收敛减少内容。Context 展开值与持久化动作归 Composer owner，pattern 仅接收值和回调。Material 编辑与查看共用 TaskDialog 的叠层和焦点机制，保留各自图片区域、48rem/70rem 空间与非 backdrop 关闭语义。
 
 Transcript 内容解析与轨迹呈现分离，滚动跟随使用统一生产条件，不检测 `navigator.webdriver`。读者在底部附近时跟随新内容和已渲染消息尺寸变化；离底后保留阅读位置。本人在当前对话发送新消息时重新跟随，恢复历史会话时沿用保存的位置。虚拟列表对未挂载消息使用初始估算，对已挂载消息用 ResizeObserver 实测高度计算占位与定位；定位帧、尺寸观察与切片监听在替换或卸载时释放。
 

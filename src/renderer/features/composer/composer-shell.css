@@ -3,6 +3,7 @@
 /* from src/renderer/styles/global/app-shell.css */
 .composer-shell {
   --composer-mode-accent: var(--token-accent-primary);
+  --composer-energy-stroke: var(--space-0-5);
   --composer-shell-radius: var(--radius-lg);
   container-type: inline-size;
   container-name: composer;

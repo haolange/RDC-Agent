@@ -95,6 +95,17 @@
   flex: 0 0 var(--space-2);
   border-radius: var(--radius-full);
   background: var(--token-status-success);
+  animation: composer-agent-running-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes composer-agent-running-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .composer-agent-menu-item-check {

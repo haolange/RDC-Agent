@@ -146,6 +146,11 @@ export const Composer: React.FC<ComposerProps> = ({ composer, shellRef }) => {
               onDrop={attachmentDrop.handleDrop}
               onPaste={attachmentDrop.handlePaste}
             >
+              {isComposerBusy ? (
+                <span className="composer-energy" aria-hidden="true">
+                  <span className="composer-energy-sweep" />
+                </span>
+              ) : null}
               <ComposerAttachIngest
                 fileInputRef={fileInputRef}
                 isDropActive={isDropActive}

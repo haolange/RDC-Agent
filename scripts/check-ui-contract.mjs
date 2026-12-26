@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { missingWorkProcessMotion } from './lib/workProcessMotion.mjs';
 import { readCssRules, readDeclarations, splitTopLevel } from './lib/cssRules.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -476,20 +477,7 @@ function preservedAssets() {
     .map(read)
     .join('\n');
   const checks = [
-    [
-      'Active Signal stays legible',
-      /\.active-signal-text\.is-active\s*\{[^}]*color:\s*var\(--active-signal-highlight\)/.test(css),
-    ],
-    [
-      'Composer running border',
-      /\.composer-shell\.is-running\s*\{[^}]*border-color:[^;]*var\(--composer-mode-accent\)/.test(css),
-    ],
     ['Max particle field', fs.existsSync(path.join(rendererRoot, 'features/composer/EffortMaxField.tsx'))],
-    [
-      'Subagent progress dots animation',
-      /\.work-process-subagent-dots[^{]*\{[^}]*animation/.test(css) ||
-        /work-process-subagent-dots[\s\S]{0,400}animation/.test(css),
-    ],
     [
       'Hover locate on Working tool, web, subagent and thinking rows, never a glow',
       ['WorkProcessRowParts.tsx', 'WorkProcessWebParts.tsx', 'SubagentRow.tsx', 'WorkProcessThinking.tsx'].every(
@@ -553,7 +541,7 @@ for (const [rule, findings] of Object.entries(results)) {
   if (verbose || findings.length > ceiling) for (const finding of findings) console.log(`  ${finding}`);
   if (findings.length < ceiling) console.log(`  lower the ${rule} ceiling to ${findings.length}`);
 }
-const missing = preservedAssets();
+const missing = [...preservedAssets(), ...missingWorkProcessMotion()];
 for (const asset of missing) console.log(`[ui-contract] FAIL preserved asset missing: ${asset}`);
 if (missing.length > 0) failed = true;
 if (failed) process.exit(1);

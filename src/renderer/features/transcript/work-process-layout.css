@@ -66,6 +66,7 @@
 
 .work-process-status-dot.status-running {
   background: var(--token-status-info);
+  animation: work-process-dot-pulse 1.5s ease-in-out infinite;
 }
 
 .work-process-status-dot.status-complete {
@@ -78,6 +79,18 @@
 
 .work-process-status-dot.status-stopped {
   background: var(--token-status-warning);
+}
+
+@keyframes work-process-dot-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--token-status-info) 45%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--token-status-info) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--token-status-info) 0%, transparent);
+  }
 }
 
 .work-process-label:not(.is-active) {
@@ -236,6 +249,17 @@
     border-bottom: var(--transcript-card-border);
     border-end-start-radius: var(--transcript-card-radius);
     border-end-end-radius: var(--transcript-card-radius);
+  }
+}
+
+@keyframes work-process-rail-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
   }
 }
 
