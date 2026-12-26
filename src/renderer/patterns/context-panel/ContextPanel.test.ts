@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react';
+import { act, createElement, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { attachWorkspace, useWorkspaceStore } from '../../stores/workspaceStore';
+import { WorkspaceContext, ReadingInTab } from '../../lib/workspace';
 import { ComposerRequestContext, type ComposerRequest } from '../composerRequestContext';
+import { UsageTab } from './ContextPanel';
 import { useContextPanelOpener } from './contextPanelHost';
 import { ContextPanelProvider } from './ContextPanelProvider';
 import { ContextUsageIndicator } from './ContextUsageIndicator';
@@ -16,9 +19,6 @@ const data = vi.hoisted(() => ({
   getUsageReport: vi.fn(),
   getContextComposition: vi.fn(),
   getContextNodeText: vi.fn(),
-}));
-vi.mock('../../stores/projectStore', () => ({
-  useProjectStore: (select: (state: unknown) => unknown) => select({ currentSessionId: data.sessionId }),
 }));
 vi.mock('../../stores/sessionStore', () => ({
   useSessionStore: (select: (state: unknown) => unknown) => select({ lastKnownUsage: { snapshotAt: data.snapshotAt } }),
@@ -191,6 +191,49 @@ function Opener() {
 const composer: ComposerRequest = { busy: false, missionProfile: false, send: vi.fn() };
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
+function Session({ detailsExpanded }: { detailsExpanded: boolean }) {
+  const current = useWorkspaceStore((s) => s.current);
+  useLayoutEffect(
+    () =>
+      attachWorkspace(
+        data.sessionId,
+        {
+          readWorkspace: async () => ({ workspace: null, attachments: [] }),
+          saveWorkspace: vi.fn().mockResolvedValue(undefined),
+        },
+        (error) => {
+          throw error;
+        },
+      ),
+    [],
+  );
+  if (!current) return null;
+  const tab = current.value.tabs.find((item) => item.kind === current.value.active);
+  const overview = {
+    usage,
+    prepared: null,
+    phase: 'actual' as const,
+    stale: false,
+    estimated: false,
+    selectedProfile: null,
+    detailsExpanded,
+    onDetailsExpandedChange: () => undefined,
+  };
+  const close = current.actions.close;
+  return createElement(
+    WorkspaceContext.Provider,
+    { value: current.actions },
+    createElement(ContextUsageIndicator, overview),
+    createElement(Opener),
+    tab?.kind === 'context'
+      ? createElement(
+          ReadingInTab.Provider,
+          { value: true },
+          createElement(UsageTab, { sessionId: data.sessionId, onClose: close }),
+        )
+      : null,
+  );
+}
 const render = (detailsExpanded = true) =>
   act(async () =>
     root.render(
@@ -199,24 +242,25 @@ const render = (detailsExpanded = true) =>
         children: createElement(
           ComposerRequestContext.Provider,
           { value: composer },
-          createElement(ContextUsageIndicator, {
-            usage,
-            prepared: null,
-            phase: 'actual',
-            selectedProfile: null,
-            detailsExpanded,
-            onDetailsExpandedChange: () => undefined,
-          }),
-          createElement(Opener),
+          createElement(Session, { key: data.sessionId, detailsExpanded }),
         ),
       }),
     ),
   );
 
-const panel = () => document.querySelector<HTMLElement>('[data-testid="context-breakdown"]');
+function expectReportTab() {
+  expect(panel()!.getAttribute('role')).toBe('region');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(indicator().getAttribute('aria-expanded')).toBe('false');
+}
+
+const panel = () =>
+  document.querySelector<HTMLElement>('[data-testid="context-request-detail"]') ??
+  document.querySelector<HTMLElement>('[data-testid="context-breakdown"]');
 const title = () => panel()!.querySelector<HTMLElement>('.ui-reading-sheet-title')!;
 /** The page on top: the only one neither hidden below nor leaving. */
-const page = () => panel()!.querySelector<HTMLElement>('.ui-page-stack-page:not([hidden]):not(.is-leaving)')!;
+const page = () =>
+  panel()!.querySelector<HTMLElement>('.ui-page-stack-page:not([hidden]):not(.is-leaving)') ?? panel()!;
 const indicator = () => host.querySelector<HTMLButtonElement>('[data-testid="composer-usage-indicator"]')!;
 const press = async (button: HTMLElement) => {
   button.focus();
@@ -260,6 +304,7 @@ it('opens a category from the overview onto its items, and going back returns fo
   await press(legendRow('tools'));
 
   expect(title().textContent).toBe('contextComposition.title');
+  expect(panel()!.getAttribute('role')).toBe('dialog');
   expect(document.activeElement).toBe(title());
   expect(data.getContextComposition).toHaveBeenCalledWith({ sessionId: 'session' });
   const tools = page().querySelector<HTMLButtonElement>('[data-node-id="tools"] > button')!;
@@ -278,6 +323,29 @@ it('opens a category from the overview onto its items, and going back returns fo
   expect(document.activeElement).toBe(legendRow('tools'));
 });
 
+it('reuses the same tab across entry points and leaves keyboard focus on the tab strip when reselected', async () => {
+  await render();
+  await press(host.querySelector<HTMLButtonElement>('.opener')!);
+  const actions = useWorkspaceStore.getState().current!.actions;
+  await act(async () => actions.select('chat'));
+  await press(indicator());
+  await press(panel()!.querySelector<HTMLButtonElement>('[data-testid="context-panel-open-turns"]')!);
+  expectReportTab();
+  expect(useWorkspaceStore.getState().current!.value.tabs).toHaveLength(1);
+  expect(title().textContent).toBe('usageReport.title');
+  await act(async () => actions.select('chat'));
+  const strip = document.createElement('div');
+  strip.setAttribute('role', 'tablist');
+  const button = document.createElement('button');
+  strip.append(button);
+  host.append(strip);
+  button.focus();
+  await act(async () => actions.select('context'));
+  expect(document.activeElement).toBe(button);
+  expect(title().textContent).toBe('usageReport.title');
+  expect(panel()!.querySelector('.ui-reading-sheet-back')).toBeNull();
+});
+
 it('shows an unavailable breakdown for an older request without suggesting a retry', async () => {
   data.getContextComposition.mockReset().mockRejectedValue(new Error('STORAGE_SCHEMA: 001-request-2.json'));
   await render();
@@ -288,40 +356,34 @@ it('shows an unavailable breakdown for an older request without suggesting a ret
   expect(page().textContent).not.toContain('app.error.loadFailed');
 });
 
-it('steps back with Escape: the expanded size first, then each page, then closes onto the usage indicator', async () => {
+it('opens turns directly, keeps request detail temporary and closes without an overview page', async () => {
   await render();
   await press(indicator());
-  await press(panel()!.querySelector<HTMLButtonElement>('[data-context-origin="overview:composition"]')!);
-  await press(panel()!.querySelector<HTMLButtonElement>('[data-context-origin="composition:turns"]')!);
+  await press(panel()!.querySelector<HTMLButtonElement>('[data-testid="context-panel-open-turns"]')!);
+  expectReportTab();
   expect(title().textContent).toBe('usageReport.title');
+  expect(data.getContextComposition).not.toHaveBeenCalled();
   await press(page().querySelector<HTMLButtonElement>('.usage-turn-head')!);
   await press(page().querySelector<HTMLButtonElement>('.usage-call-open')!);
+  expect(panel()!.getAttribute('role')).toBe('dialog');
   expect(title().textContent).toBe('contextComposition.title');
-  // The turn-by-turn page is already in the stack, so the composition over it does not offer it again.
-  expect(panel()!.querySelector('[data-context-origin="composition:turns"]')).toBeNull();
-
-  await press(panel()!.querySelector<HTMLButtonElement>('[aria-pressed]')!);
-  expect(panel()!.classList.contains('is-expanded')).toBe(true);
-
-  await escape();
-  expect(panel()!.classList.contains('is-expanded')).toBe(false);
-  expect(title().textContent).toBe('contextComposition.title');
+  expect(document.querySelector('[role=region] .usage-call-open')).not.toBeNull();
   await escape();
   expect(title().textContent).toBe('usageReport.title');
   expect(document.activeElement).toBe(page().querySelector('.usage-call-open'));
+  await press(panel()!.querySelector<HTMLButtonElement>('[aria-pressed]')!);
+  expect(panel()!.classList.contains('is-expanded')).toBe(true);
   await escape();
-  expect(title().textContent).toBe('contextComposition.title');
-  expect(document.activeElement).toBe(panel()!.querySelector('[data-context-origin="composition:turns"]'));
-  await escape();
-  expect(title().textContent).toBe('contextBreakdown.title');
+  expect(panel()!.classList.contains('is-expanded')).toBe(false);
   await escape();
   expect(panel()).toBeNull();
-  expect(document.activeElement).toBe(indicator());
+  expect(indicator().getAttribute('aria-expanded')).toBe('false');
 });
 
 it('lists every turn and call by the names a person reads, and a call opens what its request carried', async () => {
   await render();
   await press(host.querySelector<HTMLButtonElement>('.opener')!);
+  expectReportTab();
   const turns = [...page().querySelectorAll<HTMLElement>('[data-testid="usage-turn"]')];
   expect(turns.map((turn) => turn.querySelector('.usage-turn-label')!.textContent)).toEqual([
     'usageReport.turn(1)',
@@ -405,7 +467,7 @@ it('reads an item’s full text only when asked, and collapses every open row at
 it('asks the agent to analyse the request through the Composer, the composition in the prompt', async () => {
   await render();
   await press(indicator());
-  await press(panel()!.querySelector<HTMLButtonElement>('[data-context-origin="overview:composition"]')!);
+  await press(legendRow('tools'));
 
   await press(buttonNamed(page(), 'contextComposition.ask'));
 
@@ -431,13 +493,15 @@ it('keeps the turn-by-turn page on screen while a newer call reads it again, the
   expect(page().querySelectorAll('[data-testid="usage-turn"]')).toHaveLength(1);
 });
 
-it('goes back to the overview when the workbench moves to another session', async () => {
+it('leaves the previous report behind when switching sessions', async () => {
   await render();
   await press(host.querySelector<HTMLButtonElement>('.opener')!);
   expect(title().textContent).toBe('usageReport.title');
 
   data.sessionId = 'other';
   await render();
+  expect(panel()).toBeNull();
+  await press(indicator());
 
   expect(title().textContent).toBe('contextBreakdown.title');
   expect(panel()!.querySelector('.ui-reading-sheet-back')).toBeNull();

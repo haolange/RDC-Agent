@@ -11,14 +11,6 @@
    "waitMs": 600
   },
   {
-   "waitFor": "[data-testid=\"context-panel-open-composition\"]"
-  },
-  {
-   "click": true,
-   "testId": "context-panel-open-composition",
-   "waitMs": 800
-  },
-  {
    "waitFor": "[data-testid=\"context-panel-open-turns\"]"
   },
   {

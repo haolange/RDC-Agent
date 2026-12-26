@@ -15,10 +15,6 @@ vi.mock('./ContextPanel', () => ({
   ContextPanel: () => null,
 }));
 
-vi.mock('./contextPanelHost', () => ({
-  useRegisterContextPanel: () => undefined,
-}));
-
 const profile = (overrides: Partial<ContextUsageSelectedProfile> = {}): ContextUsageSelectedProfile => ({
   contextWindowTokens: 200_000,
   contextBudgetTokens: 200_000,

@@ -12,6 +12,8 @@ import { Menu } from '../ui/Menu';
 import { IconButton } from '../ui/IconButton';
 import { Icon } from '../ui/Icon';
 import { ReadingSheet } from '../ui/ReadingSheet';
+import { UsageTab } from '../patterns/context-panel/ContextPanel';
+import { usageTab } from '../patterns/context-panel/contextPanelHost';
 import './WorkspaceTabs.css';
 
 const icons = {
@@ -85,7 +87,7 @@ export function WorkspaceTabs({ actions }: { actions: WorkspaceActions }) {
         tab.kind === 'document'
           ? tab.path.split(/[\\/]/u).pop()!
           : tab.kind === 'context'
-            ? t('contextBreakdown.title')
+            ? t('usageReport.title')
             : tab.kind === 'surface'
               ? (tab.title ?? t('presentation.surface'))
               : tab.title || t('investigationReader.title'),
@@ -201,11 +203,9 @@ export function WorkspaceTabs({ actions }: { actions: WorkspaceActions }) {
         items={[
           {
             id: 'new-context',
-            label: t('chat.workspaceNew'),
+            label: t('usageReport.title'),
             onSelect: () =>
-              tabs.some((tab) => tab.kind === 'context')
-                ? actions.select('context')
-                : actions.open({ kind: 'context', pages: [{ kind: 'overview', key: 'overview' }] }),
+              tabs.some((tab) => tab.kind === 'context') ? actions.select('context') : actions.open(usageTab()),
           },
           ...(recent && !items.some((item) => item.id === workspaceKey(recent))
             ? [{ id: 'reopen', label: t('chat.workspaceReopen'), onSelect: () => actions.open(recent) }]
@@ -235,10 +235,12 @@ export function WorkspaceReader({ actions }: { actions: WorkspaceActions }) {
   const tab = tabs.find((item) => workspaceKey(item) === active);
   const sessionId = actions.sessionId;
   const props = { open: true, onClose: actions.close, onExited: done };
-  if (!tab || tab.kind === 'context') return null;
+  if (!tab) return null;
   return (
     <ReadingInTab.Provider key={sessionId + active} value>
-      {tab.kind === 'document' ? (
+      {tab.kind === 'context' ? (
+        <UsageTab sessionId={sessionId} onClose={actions.close} />
+      ) : tab.kind === 'document' ? (
         <DocumentReaderSheet {...props} request={{ sessionId, path: tab.path }} />
       ) : tab.kind === 'record' ? (
         <InvestigationReaderSheet

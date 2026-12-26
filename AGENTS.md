@@ -133,12 +133,14 @@
 | 渲染结果（renderer 样式、组件、布局） | 另加差分渲染，见下文「差分渲染」 |
 | 内置方法文本（`resources/agent-runtime`） | 另加 `src/main/testing/investigationSystemContract.test.ts`、`src/main/testing/InstructionCost.offline.test.ts`、`pnpm run check:investigation-system` |
 
+**测试窗口**：默认后台运行测试，不反复弹出 EXE 窗口、抢焦点或遮挡用户桌面。视觉差分用隐藏窗口，交互审查优先用内置 Browser Use。只有原生窗口行为、前台焦点或隐藏渲染无法验证的场景确实需要时，才显示必要的窗口，提前说明原因、限制数量，验完关闭本轮实例。
+
 **差分渲染**：先 `pnpm run build`，再依次运行 `node scripts/visual-diff/run.mjs capture <head>`、对本轮起点构建运行 `capture <base> --build <base 检出>`、`compare <base> <head>`。有意的可见变化在提交 trailer 写 `Visual-Diff-Allow: <场景 id,…>`。
   - 每个场景按深/浅 × 1440/720 四个变体渲染（场景可用 `variants` 收窄），变体的主题覆盖录制响应里的外观主题。三层比对：L1 DOM 与样式指纹、L2 位图、L3 交互过程——每个动作步骤逐帧采样焦点、浮层栈、`aria-expanded`、各 `data-testid` 元素的 rect 与滚动位置，比对步骤结束时的稳定状态和"闪回"（值回到已离开的旧值，只在屏上停留一帧的中间态不算）。
   - 场景可以注入迟到响应（`respond`：`delayMs`、`hold` 配合 `release` 步骤，按 `call` 释放可模拟乱序）与失败响应（`error`，或用 `result` 替换某次回答，模拟失败写入后的状态），`patch` 按 JSON pointer 改写录制回答里的个别值（例如把一块视觉报告换成不可读）；host 不转发主进程事件，需要时用 `emit` 步骤推送一个事件，载荷里的 id 绑定最近的应答或调用参数（见 `scripts/visual-diff/host/main.mjs` 的 `resolveEmit`）。产品自身的时序竞争只能用带 `reason` 的 `focus` 步骤或 `l3Ignore` 固定，原因写明竞争点。
   - IPC 契约变化或新增场景时用 `run.mjs record <id…>` 录制（启动一次性 Browser QA 实例，从真实后端取响应；设 `VISUAL_DIFF_ELECTRON` 时直接用该 Electron 运行当前构建）。定义在 `scripts/visual-diff/scenarios.json`，可复用的准备步骤放在 `presets`；用到 Ollama 的场景需要先运行 `node scripts/qa-ollama-stub.mjs`。
   - `capture` 默认并行 3 个 host（`VISUAL_DIFF_JOBS` 可调），渲染失败时把当时的画面存为 `<id>@<变体>.failed.png`。
-  - 回放 host 为每个窗口模拟独立焦点并关闭后台节流。Windows 并行采集时，其他 host 切到前台不会改变被测页面的焦点语义或阻塞逐帧采样。
+  - 回放 host 使用 Electron 离屏渲染（`offscreen: true`、`show: false`），关闭后台节流并为每个页面模拟独立焦点。修改采集方式时用同一构建核对 DOM、位图和逐步焦点。
 
 **脚本清单**：`package.json` 的全部脚本按用途分组如下，增删脚本时同步本表。
 

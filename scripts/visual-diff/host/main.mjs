@@ -456,10 +456,10 @@ async function runStep(window, step, context) {
 
 async function openWindow({ theme, width, height, freeze, partition, answerer, query }) {
   const window = new BrowserWindow({
-    // Shown on the (virtual) display: a hidden window may hand capturePage its last painted frame instead of the DOM.
+    // Keep the desktop untouched. Replay invalidates and waits two frames before capture.
     width,
     height,
-    show: true,
+    show: false,
     useContentSize: true,
     frame: false,
     x: 0,
@@ -469,7 +469,9 @@ async function openWindow({ theme, width, height, freeze, partition, answerer, q
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      backgroundThrottling: !freeze,
+      // A hidden on-screen renderer can defer the frames that deliver focus, tooltips and layout.
+      offscreen: true,
+      backgroundThrottling: false,
       // A fresh in-memory session per render, so no variant or scenario sees another's storage.
       ...(partition ? { partition } : {}),
     },
@@ -610,7 +612,8 @@ async function renderVariant(scenario, variant) {
     await window.webContents.executeJavaScript(
       'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
     );
-    const image = await window.webContents.capturePage();
+    const image = await window.webContents.capturePage(undefined, { stayHidden: true });
+    if (image.isEmpty()) throw new Error('Empty capture for ' + scenario.id);
     const id = `${scenario.id}@${variant}`;
     fs.writeFileSync(path.join(argv.out, `${id}.png`), image.toPNG());
     const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -635,7 +638,7 @@ async function renderVariant(scenario, variant) {
     );
   } catch (error) {
     // What the window showed when the scenario failed, for the CI artifact.
-    const image = await window.webContents.capturePage().catch(() => null);
+    const image = await window.webContents.capturePage(undefined, { stayHidden: true }).catch(() => null);
     if (image) fs.writeFileSync(path.join(argv.out, `${scenario.id}@${variant}.failed.png`), image.toPNG());
     throw error;
   } finally {

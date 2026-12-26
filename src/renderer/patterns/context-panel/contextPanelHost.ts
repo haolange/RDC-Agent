@@ -1,34 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 import { AGENT_MODE_MAP } from '@shared/constants/agents';
+import { useWorkspace } from '../../lib/workspace';
 import { useAppSettingsStore } from '../../stores/appSettingsStore';
+import type { WorkspaceTab } from '@shared/types/sessionWorkspace';
 
-/** Opens the context panel of one session straight on its turn-by-turn page. */
-export interface ContextPanelOpener {
-  sessionId: string;
-  openTurns: () => void;
-}
+export const ContextPanelHostContext = createContext<((toolName: string) => string) | null>(null);
 
-/**
- * What the workbench gives the context panel: the name a person reads for a tool, which the transcript owns, and the
- * opener the Composer's panel registers while it is mounted, so a surface's action can open it.
- */
-export interface ContextPanelHost {
-  toolLabel: (toolName: string) => string;
-  opener: ContextPanelOpener | null;
-  register: (opener: ContextPanelOpener | null) => void;
-}
-
-export const ContextPanelHostContext = createContext<ContextPanelHost | null>(null);
-
-function useHost(): ContextPanelHost {
-  const host = useContext(ContextPanelHostContext);
-  if (!host) throw new Error('The context panel requires ContextPanelProvider');
-  return host;
-}
-
-/** A tool's name in the interface language; wire ids never reach the panel. */
-export function useToolLabel(): (toolName: string) => string {
-  return useHost().toolLabel;
+export function useToolLabel() {
+  const label = useContext(ContextPanelHostContext);
+  if (!label) throw new Error('The context panel requires ContextPanelProvider');
+  return label;
 }
 
 /** Use a configured or built-in display name for the Agent recorded on a request. */
@@ -40,25 +21,18 @@ export function useContextAgentName(): (id: string | null) => string | undefined
   );
 }
 
-/**
- * Opens the session's turn-by-turn usage; absent outside the workbench, while no Composer shows the session's panel, or
- * for a session other than the one it shows.
- */
-export function useContextPanelOpener(sessionId: string): (() => void) | undefined {
-  const opener = useContext(ContextPanelHostContext)?.opener;
-  return opener?.sessionId === sessionId ? opener.openTurns : undefined;
+// The stored overview anchor belongs to the workspace schema. The tab always renders turns.
+export function usageTab(): WorkspaceTab {
+  return {
+    kind: 'context',
+    pages: [
+      { kind: 'overview', key: 'overview' },
+      { kind: 'turns', key: 'turns:1', origin: null },
+    ],
+  };
 }
 
-/** Registers the panel of `sessionId` as the one surface actions open, for as long as the caller stays mounted. */
-export function useRegisterContextPanel(sessionId: string | null, openTurns: () => void): void {
-  const { register } = useHost();
-  const openRef = useRef(openTurns);
-  useLayoutEffect(() => {
-    openRef.current = openTurns;
-  });
-  useEffect(() => {
-    if (!sessionId) return undefined;
-    register({ sessionId, openTurns: () => openRef.current() });
-    return () => register(null);
-  }, [register, sessionId]);
+export function useContextPanelOpener(sessionId: string): (() => void) | undefined {
+  const workspace = useWorkspace();
+  return workspace?.sessionId === sessionId ? () => workspace.open(usageTab()) : undefined;
 }

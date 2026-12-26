@@ -4,7 +4,6 @@ export const enChat = {
   'chat.workspaceLabel': 'Session workspace',
   'chat.workspaceOpen': 'Open in tab',
   'chat.workspaceClose': 'Close {name}',
-  'chat.workspaceNew': 'Open context in a tab',
   'chat.uiPolicy': 'Interactive answers',
   'chat.uiMode.off': 'Off',
   'chat.uiMode.auto': 'Auto',

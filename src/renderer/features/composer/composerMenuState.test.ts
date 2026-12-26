@@ -3,14 +3,14 @@ import { reduceComposerMenu } from './composerMenuState';
 
 describe('reduceComposerMenu', () => {
   it('opens one menu and replaces any previous menu', () => {
-    expect(reduceComposerMenu(null, { type: 'open', id: 'permission' })).toBe('permission');
-    expect(reduceComposerMenu('permission', { type: 'open', id: 'agent' })).toBe('agent');
+    expect(reduceComposerMenu(null, { type: 'toggle', id: 'permission' })).toBe('permission');
+    expect(reduceComposerMenu('permission', { type: 'toggle', id: 'agent' })).toBe('agent');
   });
 
   it('toggles the active menu closed and a different menu open', () => {
     expect(reduceComposerMenu('agent', { type: 'toggle', id: 'agent' })).toBeNull();
     expect(reduceComposerMenu('agent', { type: 'toggle', id: 'modelEffort' })).toBe('modelEffort');
-    expect(reduceComposerMenu('modelEffort', { type: 'open', id: 'usage' })).toBe('usage');
+    expect(reduceComposerMenu('modelEffort', { type: 'toggle', id: 'usage' })).toBe('usage');
   });
 
   it('closes only the matching menu', () => {

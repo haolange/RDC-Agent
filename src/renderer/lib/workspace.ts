@@ -11,5 +11,4 @@ export interface WorkspaceActions {
 }
 export const WorkspaceContext = createContext<WorkspaceActions | null>(null);
 export const useWorkspace = () => useContext(WorkspaceContext);
-export const WorkspacePane = createContext<HTMLElement | null>(null);
 export const ReadingInTab = createContext(false);

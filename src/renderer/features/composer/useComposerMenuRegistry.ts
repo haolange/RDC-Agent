@@ -5,7 +5,6 @@ import { reduceComposerMenu, type ComposerMenuAction, type ComposerMenuId } from
 
 export interface ComposerMenuRegistryApi {
   activeId: ComposerMenuId | null;
-  open: (id: ComposerMenuId) => void;
   close: (id?: ComposerMenuId) => void;
   toggle: (id: ComposerMenuId) => void;
   isOpen: (id: ComposerMenuId) => boolean;
@@ -73,8 +72,6 @@ export function ComposerMenuRegistryProvider({
     [],
   );
 
-  const open = useCallback((id: ComposerMenuId) => update({ type: 'open', id }), [update]);
-
   const close = useCallback(
     (id?: ComposerMenuId) =>
       update({ type: 'close', id }, (current, next) => {
@@ -122,14 +119,13 @@ export function ComposerMenuRegistryProvider({
   const value = useMemo<ComposerMenuRegistryApi>(
     () => ({
       activeId,
-      open,
       close,
       toggle,
       isOpen,
       setRoot,
       setTrigger,
     }),
-    [activeId, close, isOpen, open, setRoot, setTrigger, toggle],
+    [activeId, close, isOpen, setRoot, setTrigger, toggle],
   );
 
   return React.createElement(ComposerMenuRegistryContext.Provider, { value }, children);
@@ -137,8 +133,6 @@ export function ComposerMenuRegistryProvider({
 
 export function useComposerMenu(id: ComposerMenuId): {
   open: boolean;
-  /** Opens this menu, closing any other, and leaves it open if it already is. */
-  show: () => void;
   toggle: () => void;
   close: () => void;
   setRoot: (node: HTMLElement | null) => void;
@@ -149,7 +143,6 @@ export function useComposerMenu(id: ComposerMenuId): {
   return useMemo(() => {
     return {
       open: registry.isOpen(id),
-      show: () => registry.open(id),
       toggle: () => registry.toggle(id),
       close: () => registry.close(id),
       setRoot: (node: HTMLElement | null) => registry.setRoot(id, node),

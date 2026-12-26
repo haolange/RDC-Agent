@@ -1,52 +1,22 @@
-import React from 'react';
 import { ContextUsageIndicator } from '../../patterns/context-panel/ContextUsageIndicator';
 import { useComposerSessionContextStore } from '../../stores/composerSessionContextStore';
-import { useAppSettingsStore } from '../../stores/appSettingsStore';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { Spinner } from '../../ui/Spinner';
+import { useContextOverview } from './useContextOverview';
 import { PermissionModeSelector, PermissionSwitchNotice } from './PermissionModeSelector';
 import { ComposerModelEffortControl } from './ComposerModelEffortControl';
 import { ComposerAgentMenu } from './ComposerAgentMenu';
 import { useComposerMenu } from './useComposerMenuRegistry';
 import { useComposerView } from './ComposerControllerContext';
 
-function RegisteredContextUsageIndicator(
-  props: Omit<
-    React.ComponentProps<typeof ContextUsageIndicator>,
-    'menu' | 'detailsExpanded' | 'detailsSaveError' | 'onDetailsExpandedChange'
-  >,
-): React.ReactElement {
-  const menu = useComposerMenu('usage');
-  const detailsExpanded = useAppSettingsStore(
-    (state) => state.contextBreakdownPreference?.expanded ?? state.settings.appearance.contextBreakdownExpanded,
-  );
-  const detailsSaveError = useAppSettingsStore((state) => state.contextBreakdownPreference?.error);
-  const setDetailsExpanded = useAppSettingsStore((state) => state.setContextBreakdownExpanded);
-  return (
-    <ContextUsageIndicator
-      {...props}
-      menu={menu}
-      detailsExpanded={detailsExpanded}
-      detailsSaveError={detailsSaveError}
-      onDetailsExpandedChange={(expanded) => {
-        void setDetailsExpanded(expanded);
-      }}
-    />
-  );
-}
-
 export function ComposerFooter() {
   const { composer, currentSession, transitionLabel } = useComposerView();
   const {
     selectedAgentId,
-    lastKnownUsage,
-    usageEstimated,
-    usageStale,
     preparedTurnContext,
     conversationPreparationPhase,
-    selectedContextProfile,
     isComposerBusy,
     stopPending,
     attachButtonLabel,
@@ -56,6 +26,8 @@ export function ComposerFooter() {
     handleAttachmentSelect,
     handlePromptSend,
   } = composer;
+  const overview = useContextOverview(composer);
+  const menu = useComposerMenu('usage');
   const handingOff = useComposerSessionContextStore((state) => !!state.handoffSuggestionRequest);
   // From the Stop click until main answers, the button stays Stop and shows that it is stopping.
   const stopSlot = isComposerBusy || stopPending;
@@ -86,14 +58,7 @@ export function ComposerFooter() {
             prepared={handingOff && conversationPreparationPhase !== 'preparing' ? null : preparedTurnContext}
             preparing={conversationPreparationPhase === 'preparing'}
           />
-          <RegisteredContextUsageIndicator
-            usage={lastKnownUsage}
-            prepared={handingOff && conversationPreparationPhase !== 'preparing' ? null : preparedTurnContext}
-            phase={conversationPreparationPhase}
-            selectedProfile={selectedContextProfile}
-            stale={usageStale}
-            estimated={usageEstimated}
-          />
+          <ContextUsageIndicator {...overview} menu={menu} />
           <span role="status" className="composer-transition-announcement">
             {transitionLabel}
           </span>

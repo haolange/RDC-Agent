@@ -4,7 +4,6 @@ export const zhChat = {
   'chat.workspaceLabel': '会话工作空间',
   'chat.workspaceOpen': '在标签页中打开',
   'chat.workspaceClose': '关闭「{name}」',
-  'chat.workspaceNew': '打开上下文标签页',
   'chat.uiPolicy': '交互式回复',
   'chat.uiMode.off': '关闭',
   'chat.uiMode.auto': '自动',

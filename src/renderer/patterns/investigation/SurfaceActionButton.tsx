@@ -48,10 +48,7 @@ function ExportAction({ sessionId, label, report }: { sessionId: string; label: 
   );
 }
 
-/**
- * Opens the context panel on the session's turn-by-turn usage. Where no Composer shows that session's panel, outside
- * the workbench or for another session, there is nothing to open and the action stands absent.
- */
+/** Only the owning workspace can display the session’s usage. */
 function UsageReportAction({ sessionId, label }: { sessionId: string; label: string }) {
   const openTurns = useContextPanelOpener(sessionId);
   if (!openTurns) return null;

@@ -322,12 +322,11 @@
     },
     {
      "click": true,
-     "testId": "context-panel-open-composition",
+     "testId": "context-panel-open-turns",
      "waitMs": 600
     },
     {
-     "click": true,
-     "testId": "context-panel-open-tab",
+     "waitFor": ".workspace-page .context-panel[role=region]",
      "waitMs": 600
     },
     {
@@ -2464,14 +2463,6 @@
      "click": true,
      "testId": "composer-usage-indicator",
      "waitMs": 600
-    },
-    {
-     "waitFor": "[data-testid=\"context-panel-open-composition\"]"
-    },
-    {
-     "click": true,
-     "testId": "context-panel-open-composition",
-     "waitMs": 800
     },
     {
      "waitFor": "[data-testid=\"context-panel-open-turns\"]"

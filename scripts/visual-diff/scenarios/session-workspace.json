@@ -16,12 +16,11 @@
   },
   {
    "click": true,
-   "testId": "context-panel-open-composition",
+   "testId": "context-panel-open-turns",
    "waitMs": 600
   },
   {
-   "click": true,
-   "testId": "context-panel-open-tab",
+   "waitFor": ".workspace-page .context-panel[role=region]",
    "waitMs": 600
   },
   {
