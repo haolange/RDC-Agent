@@ -43,7 +43,7 @@ Drag the divider to inspect the same region in two images, or switch to a side-b
 4. **Import a capture.** Use the Capture panel or put the `.rdc` file in `<project-root>/.rdc-agent/inputs/`. Choose a compatible replay environment. For Android, check that the target device can replay this capture.
 
 > [!IMPORTANT]
-> The source tree is at **0.6.0-rc.12 (unsigned prerelease)**. Check Releases for available builds and verify the SHA-256 checksum. Windows may flag an unknown publisher or your organization may block the app. Keep security protections enabled.
+> The source tree is at **0.6.0-rc.13 (unsigned prerelease)**. Check Releases for available builds and verify the SHA-256 checksum. Windows may flag an unknown publisher or your organization may block the app. Keep security protections enabled.
 
 ## Development and documentation
 
