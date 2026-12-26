@@ -76,7 +76,7 @@ RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容�
 | 表面禁止项 | `session://`、8 位以上十六进制哈希、原始工具 id 与 `snake_case` 标识、HTTP 状态码、字节数、原始 provider / model id、原始枚举、回执句、「诊断」折叠：默认画面出现 0 次 |
 | 溢出渐隐 | 单行放不下时不换行、不写「+N」；从宽度 70% 处开始渐隐，到末端完全透明（`OverflowFade`） |
 | 跟随视窗 | 高 `min(40vh, 360px)`；顶部遮罩 0% 全透明、18% 处 25% 不透明、45% 处完全不透明；跟随滚动 200ms 缓动 |
-| 动效时长 | 微交互 120ms；展开与面板 180–240ms；循环氛围动效 1.5–2.9s；每个进场都有退场；一条 transition 只有一条缓动 |
+| 动效时长 | 微交互 120ms；展开与面板 180–240ms；循环动效只用于加载、旋转弧与流式光标这类状态指示；每个进场都有退场；一条 transition 只有一条缓动 |
 | 悬停定位 | 只作用于 Working 里可点开的行标题：静止为次级色、字重 400，悬停或键盘聚焦时变主色、600，颜色 120ms 过渡；用隐藏的粗体副本预留宽度，文字不跳；图标、耗时、状态、展开正文、叙述与思考段落不变；不加背景、不加描边；只在 `hover: hover` 指针设备上出现 |
 | 控件唯一 | 一个概念一个控件；同一个数字一屏只出现一次 |
 | 图标 | 只有 `ui/Icon` 一套，线宽 1.6，行内 16px；文字当图标为 0 |
@@ -179,7 +179,7 @@ Settings 是紧凑窗口（最大 64rem × 46rem，导航 216px），页头与�
 | 体系 | 数据 | 作用域 |
 |------|------|--------|
 | 全局 Appearance | `appearance.theme` + `chromeThemes.light\|dark` | Shell、Settings、transcript、全局 CTA/focus |
-| Compose Agent | `.agent.md` `accent` → `--composer-mode-accent` / `--composer-effort-*` | Composer 边框、send、Effort/Max 色相；运行态 `is-running` 使用 Agent 色细线 |
+| Compose Agent | `.agent.md` `accent` → `--composer-mode-accent` / `--composer-effort-*` | Composer 边框、send、Effort/Max 色相；运行态 `is-running` 的边框混入 Agent 色 |
 
 - Light/Dark（含 system）影响两套体系的亮度调制。
 - 不提供 translucent sidebar。
@@ -425,7 +425,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 - 用户气泡是平的中性填充（`--control-fill`，`--radius-bubble`，无阴影、无尖角）。
 - 对话列：Working 步骤、回复、用户气泡与 Composer 共用同一条右边缘，Working 只在时间线那一侧缩进。顶部渐隐 24px（`--space-6`），不再留实色遮挡带。
 - Composer 空态是两行正文高（`COMPOSER_PROMPT_MIN_HEIGHT` 56），随内容长到 180。
-- Composer 聚焦边框取 Agent 色相的一半强度（与默认边框混合 55%）：输入框大部分时间处于聚焦，满强度的色环会是全屏最响的一条线；Send、Effort 与运行线保持满强度。
+- Composer 聚焦边框取 Agent 色相的一半强度（与默认边框混合 55%）：输入框大部分时间处于聚焦，满强度的色环会是全屏最响的一条线；运行中混合 36%。Send 与 Effort 保持满强度。
 - 权限胶囊：日常模式（默认、自动审查）用中性字色，只有去掉审批门的「完全访问」带状态色。
 - 回答正文是 reading 字号，标题不小于正文：二到六级标题都是 reading 字号 600，二级靠上方 `--space-6`、三四级靠 `--space-4` 区分；一级仍是 title 字号。
 - 查找与列出没有结果时，卡片正文只写计数（「0 个文件」），工具自己的回执句只在展开的输出里。
@@ -480,7 +480,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 |------|------|------|
 | 微交互 | `--duration-fast` 120ms | hover、按压、复制变对勾、Tooltip 进出 |
 | 展开与面板 | `--duration-base`–`--duration-slow` 180–240ms，`--ease-emphasized` | 披露、浮层、弹窗、Sheet、Toast 进出 |
-| 运行反馈 | 一次 | 输入框细线展开，子代理点阵淡入，标题用稳定的运行色 |
+| 运行反馈 | 一次 | 输入框边框过渡到 Agent 色，子代理点阵淡入，标题用稳定的运行色 |
 
 - 一条 transition 只写一条缓动曲线（`transition: opacity var(--duration-fast) var(--ease-standard), transform …`），把两条曲线写进同一条声明会让整条失效，门禁拒绝。
 - 每个进场都有退场：TaskDialog、ReadingSheet、Settings、知识中心、Popover、Select、ContextMenu、Toast、Tooltip 共用 `design-motion.css` 的成对关键帧（`overlay-fade-*`、`surface-rise-*`、`popover-*`），关闭时元素带 `data-state="closing"` 播放退场，`ui/usePresence` 在它自己的 animationend 后卸载；没有退场动画或减少动效时立即卸载。
@@ -510,7 +510,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 浅色不是深色的数值反转：它有自己的中性色阶与表面层级（`compileThemeChrome` 的 light 预设），两套主题的文字色阶与状态色达到 4.5:1、焦点环与控件边界达到 3:1，由主题编译器保证（见「颜色使用规则」）；装饰性分隔线与有底色区分的输入框边框不经编译器检查。
 
 - 组件 CSS 不写任何字面颜色（含 `white`、`black`、`rgb(...)`、`rgba(...)`），旧的 `rgb(var(--color-*))` 写法已删除。
-- 深浅主题分别检查运行文字、输入框细线、Max 粒子与点阵的对比度。
+- 深浅主题分别检查运行文字、输入框运行边框、Max 粒子与点阵的对比度。
 - 窗口背景色与启动画面跟随所选主题。
 
 ## 多语言与术语表

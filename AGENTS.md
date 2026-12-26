@@ -90,9 +90,9 @@
 
 - **测行为与契约**。测试验证业务行为、数据契约和失败恢复，不读源码或仓库文档去匹配措辞（ESLint 拒绝测试里 `readFileSync` 源码与文档路径；fixture、`resources/` 内置资源和测试自己写出的文件不受限）。每个新增或改变的行为一条测试；触发条件不同而机制与预期相同的情形选一个代表。不为假设中的情形补用例，不重复实现细节。
 - **工具参数**。修改工具定义时，对照模型实际收到的定义、`tool_search` 返回的参数和本地准入结果。用同一组合法与非法入参验证嵌套字段和动态键的边界。区分参数校验失败与执行合同未满足。
-- **验收同一对象的全部入口**。变更默认动作时，从创建、浏览、发送后与历史重开分别核对实际入口。遇到作用相同的浮层，追到已有组件和它的焦点、层级、内容边界。
+- **验收同一对象的全部入口**。变更默认动作时，从创建、浏览、发送后与历史重开分别核对实际入口。遇到作用相同的浮层，追到已有组件和它的焦点、层级、内容边界。有展开层的组件逐层打开检查，包括 `<details>` 和子代理里的嵌套步骤，运行中与结束后各看一次。
 - **验收交互过程**。涉及保存、刷新或动效时，核对点击前、等待中、完成后的位置、焦点和滚动。加入一次迟到响应或失败的代表场景，确认最新意图及回退行为。
-- **Zero Fake-Pass**。不用 mock、硬编码打桩、跳过编译、注释报错代码或旧缓存结果冒充当前代码路径通过。受控 fixture、真实模型请求、真实 RDC 回放是三种不同的证据，互不替代。改动使原有验证失效后重新跑通。
+- **Zero Fake-Pass**。不用 mock、硬编码打桩、跳过编译、注释报错代码或旧缓存结果冒充当前代码路径通过。受控 fixture、真实模型请求、真实 RDC 回放是三种不同的证据，互不替代。改动使原有验证失效后重新跑通。门禁以退出码判定，批量运行时逐条记录，不凭输出末尾推断通过。
 - **失败先判对错**。测试失败时对照权威合同判断代码、测试或环境哪一方有误。不为通过测试恢复已撤回的行为，不删除仍有效的负向约束。
 - **格式**。Prettier 拥有代码与样式的排版（`.prettierrc.json`：120 列、单引号、分号、两空格缩进、尾逗号、LF）：
   - `pnpm run lint` 在 ESLint 之后执行 `check:format`（`prettier --check`），`check:gates` 也串联它，CI `build` 的 lint 与门禁步骤因此都校验格式；改完代码运行 `pnpm run format`，不手工对齐，也不为排版写 ESLint 规则。
@@ -138,7 +138,7 @@
 
 **测试窗口**：默认后台运行测试，不反复弹出 EXE 窗口、抢焦点或遮挡用户桌面。视觉差分用隐藏窗口，交互审查优先用内置 Browser Use。只有原生窗口行为、前台焦点或隐藏渲染无法验证的场景确实需要时，才显示必要的窗口，提前说明原因、限制数量，验完关闭本轮实例。
 
-**差分渲染**：先 `pnpm run build`，再依次运行 `node scripts/visual-diff/run.mjs capture <head>`、对本轮起点构建运行 `capture <base> --build <base 检出>`、`compare <base> <head>`。逐项核对差异，只在提交 trailer 中声明已确认的预期变化（`Visual-Diff-Allow: <场景 id,…>`，可按变体或 `:l1`、`:l2`、`:l3` 收窄）。录制场景未覆盖的入口与状态在应用内另验。
+**差分渲染**：先 `pnpm run build`，再依次运行 `node scripts/visual-diff/run.mjs capture <head>`、对本轮起点构建运行 `capture <base> --build <base 检出>`、`compare <base> <head>`。逐项核对差异，只在提交 trailer 中声明已确认的预期变化（`Visual-Diff-Allow: <场景 id,…>`，可按变体或 `:l1`、`:l2`、`:l3` 收窄）。录制场景未覆盖的入口与状态在应用内另验。推送功能分支不触发 CI，差分渲染到 PR 才运行。开 PR 前设 `VISUAL_DIFF_RANGE=<base>..HEAD` 再跑一次 `compare`，确认 trailer 覆盖整个区间。
   - 每个场景按深/浅 × 1440/720 四个变体渲染（场景可用 `variants` 收窄），变体的主题覆盖录制响应里的外观主题。三层比对：L1 DOM 与样式指纹、L2 位图、L3 交互过程——每个动作步骤逐帧采样焦点、浮层栈、`aria-expanded`、各 `data-testid` 元素的 rect 与滚动位置，比对步骤结束时的稳定状态和"闪回"（值回到已离开的旧值，只在屏上停留一帧的中间态不算）。
   - 场景可以注入迟到响应（`respond`：`delayMs`、`hold` 配合 `release` 步骤，按 `call` 释放可模拟乱序）与失败响应（`error`，或用 `result` 替换某次回答，模拟失败写入后的状态），`patch` 按 JSON pointer 改写录制回答里的个别值（例如把一块视觉报告换成不可读）；host 不转发主进程事件，需要时用 `emit` 步骤推送一个事件，载荷里的 id 绑定最近的应答或调用参数（见 `scripts/visual-diff/host/main.mjs` 的 `resolveEmit`）。产品自身的时序竞争只能用带 `reason` 的 `focus` 步骤或 `l3Ignore` 固定，原因写明竞争点。
   - IPC 契约变化或新增场景时用 `run.mjs record <id…>` 录制（启动一次性 Browser QA 实例，从真实后端取响应；设 `VISUAL_DIFF_ELECTRON` 时直接用该 Electron 运行当前构建）。定义在 `scripts/visual-diff/scenarios.json`，可复用的准备步骤放在 `presets`；用到 Ollama 的场景需要先运行 `node scripts/qa-ollama-stub.mjs`。
@@ -256,7 +256,7 @@ Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture / Interject �
   - 新增说明、计数或折叠区前，先指出它改变哪项判断或操作。删除只解释内部流程、预告下一步刷新或复述控件作用的内容，不转移到悬停提示或「更多」。保留风险、估算口径、失败与恢复动作。悬停提示（`data-tooltip`，`ui/TooltipHost`）用于辨认操作或补全截断内容，不用原生 `title`。
   - 同一组件核对主回复、子回复、独立阅读及历史重开等实际入口。检查空闲、进行中和结束后是否重复提示。修改只涉及展示时保留原始产物、计算和回执契约，同步清理中英文文案及无用样式。
   - 视觉原则见 `DESIGN.md`，审美契约见 `docs/ui/design-system.md`。
-- **图标与动效**：图标只来自 `ui/Icon`（展开箭头用 `ui/Chevron`），不内联 SVG、不用文字当图标；一条 transition 只写一条缓动，进场必有退场。门禁：`pnpm run check:ui-contract`。
+- **图标与动效**：图标只来自 `ui/Icon`（展开箭头用 `ui/Chevron`），不内联 SVG、不用文字当图标；受控的原位展开用 `ui/Reveal`，不另写高度过渡；一条 transition 只写一条缓动，进场必有退场。门禁：`pnpm run check:ui-contract`。
 - **按钮**：动作按钮用 `<Button>`（`.button` + variant）；外观属于领域的行、导航项与窗口按钮用 `ui/PlainButton`，`src/renderer/ui/` 之外不写原生 `<button>`（`check:ui-contract` 的 `bare-button`）。
 - **状态类**：一律 `is-*` 并配对应 `aria-*`。
 - **焦点**：`:hover` 配 `:focus-visible`；去掉 outline 时提供等效焦点样式。

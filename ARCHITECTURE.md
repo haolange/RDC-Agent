@@ -300,11 +300,11 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 - **子代理可见记录**：一次委派以父 `subagent` tool call 为唯一的 Work Process 卡片锚点；Tasks 快照仍是独立的历史事件。
   - 持久化：子执行步骤在所属父会话中独立增量持久化，由 child session / Task execution / generation 关联；父消息只存关联与短状态。
   - 卡头：卡片默认收起，与普通 Tool 共用卡头、分隔线和正文边界；卡头呈现 Agent 身份、真实状态与耗时，第二行显示实际任务开头。
-  - 展开：直接按冻结 capsule 字段排版委派原话，事实与引用、执行约束按非空数据折叠；下方独立折叠工作过程、最终回复和原始数据。完整的实际发送载荷只在原始数据里按需读取，不改变子代理收到的消息。
+  - 展开：直接按冻结 capsule 字段排版委派原话，事实与引用、执行约束按非空数据折叠；下方独立折叠工作过程、最终回复和实际发送内容。工作过程展开且已含最终回复时，不再单列最终回复。实际发送内容按需读取，不改变子代理收到的消息。
   - 开合：运行卡首次展开时自动打开工作过程，之后尊重手动开合；已结束卡首次展开时下方各区保持收起。
   - 渲染：子过程与主过程共用事件和工具行渲染器，子过程使用紧凑密度，长载荷才有内层表面；`background_wait` 是可展开的轻量运行时事件。
   - 状态：同步卡状态来自子执行，后台卡状态来自 Task Execution 生命周期，二者与 Task 状态、final 内容分别保存。无真实比例时只显示非确定性运行信号；终态停止计时与动效。
-  - 原始数据：子工具回执在相应工具行；原始数据保存父参数、回执、发送载荷、标识及排错信息；不推造隐藏推理。
+  - 诊断：子工具回执在相应工具行读取，父参数、父回执与执行标识只经「复制诊断信息」读取；不推造隐藏推理。
   - 深度：`maxChildDepth` 在全部启用策略都未声明时默认 1，显式 0 禁止委派，多个显式值取最严格值；深度耗尽时准备、搜索和执行共用冻结的工具集。
 - **子代理卡的单一呈现**：折叠时的单行任务预览与展开后的 capsule 正文互斥，不在同一卡内重复任务。
   - 非确定性点阵仅在折叠态出现，位于卡头分隔线下、渐隐任务文字右侧，与卡头状态、耗时、箭头所在列共用左右边界；展开时卸载预览和点阵。
@@ -380,7 +380,7 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 
 **顶层目录**：
 
-- `app/`（App、bootstrap、WorkbenchShell、theme、contextMenu）；`shell/`（AppShell、TitleBar、ResizeHandle、UserMenu）。
+- `app/`（App、bootstrap、WorkbenchShell、WorkspaceTabs、print、theme、AppContextMenuHost）；`shell/`（AppShell、TitleBar、ResizeHandle、UserMenu）。
 - `features/`：`transcript` / `composer` / `right-rail` / `sidebar` / `settings` / `knowledge` / `terminal` / `captures`，CSS 共置。
 - `patterns/`（含 Markdown）、`ui/`、`stores/`、`services/`、`hooks/`、`lib/`、`platform/`、`types/`、`assets/`、`testing/`。
 - `i18n.ts`（当前语言 React hook）、`i18n/`（`messages.ts` 纯翻译 + `locales/{en,zh-CN}/<feature>.ts`）。
@@ -392,8 +392,8 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 - 组件按职责和状态所有权划分：feature 专属的效果与交互留在所属 feature；只有多个独立消费者共享的行为才上提为 pattern。
 - Pattern 的业务写入经调用方传入的回调，不通过取出 store action 间接写入。展示组件接收最小数据与动作；跨 feature 组合由 app 完成。
 - 组件样式就近维护，全局 CSS 只承载基础与全局布局；不使用数字分段文件或旧路径转发。结构重组保持已有视觉、交互与 IPC/持久化契约。
-- 通用披露/浮层行为在 `ui` / `lib` 收敛：外部点击与 Escape 关闭只有 `lib/useDismissable`（配合浮层栈，只有最上层响应）；长列表窗口化只有 `lib/useWindowedList`。Composer 的各部件经 `useComposerView()` 读取控制器与会话视图，不逐项转发 props。
-- Composer Max 特殊滑条及核心运行光效由所属领域持有唯一实现。
+- 通用披露/浮层行为在 `ui` / `lib` 收敛：外部点击与 Escape 关闭只有 `lib/useDismissable`（配合浮层栈，只有最上层响应）；长列表窗口化只有 `lib/useWindowedList`；受控的原位展开只有 `ui/Reveal`，正文何时可读由所属组件决定。需要在切换会话或重启后恢复的视图状态经 `hooks/useWorkspaceValue` 存进会话工作区。Composer 的各部件经 `useComposerView()` 读取控制器与会话视图，不逐项转发 props。
+- Composer 的 Max 滑条与运行边框由所属领域持有唯一实现。
 - 内部组件活文档复用生产视图和主题编译逻辑，独立开发入口不进入产品导航或发行包；组件示例不连接真实配置、模型或 RDC。
 
 ## Verification Gate（摘要）
@@ -703,22 +703,21 @@ Hook trust fingerprint = parsed definition + 所有 resolved 脚本/参数文件
 Right Rail 有两个按选择对象区分的表面：
 
 - 选中 Project 时**只**渲染项目级 `Import .rdc` 输入面与已导入 capture 列表，不读取 session runtime。
-- 选中 Session 时渲染一条六个标签的标签栏 `Tasks / Artifacts / Outputs / Context / Capture / Interject`（共享 `Tabs`），一次显示所选标签对应的一张不可折叠圆角卡。
+- 选中 Session 时渲染一条六个标签的标签栏 `Tasks / Artifacts / Outputs / Context / Capture / Interject`（共享 `Tabs`），一次显示所选标签对应的一张不可折叠圆角卡。所选标签随会话工作区保存。
 
 Session 六卡：
 
-插话（Interject）取当前会话正在运行的根回合，按该回合仍在进行的工具调用展示并行委派与等待状态，不另存活动副本。面板通过会话事件显示已接收的实际用户输入。输入原话随根回合的 WorkTrace 落盘。主进程在下一次模型请求中投递，界面依据记录区分等待送达、已送达与未送达。回合结束时收起输入与实时活动，保留该轮已结算的插话。没有回执时显示空态。历史随所属 Working 回读，回复沿主对话呈现。
-
 - **Tasks** 消费 canonical `taskProjection`，是单一规范列表（`RightPanelViewModel.tasks: TaskRailItem[]`）。
-  - 按创建序排列，已完成项就地保留，与 transcript 同序同态；每行是会话内 Task 编号的节点（节点的填充就是状态）加标题，节点间竖线串成进度轴；进行中一行加底色与半粗，完成与取消划线；执行事实只在悬停与详情呈现。
+  - 按创建序排列，已完成项就地保留，与 transcript 同序同态；每行是会话内 Task 编号的节点（节点的填充就是状态）、单行标题和右对齐的短状态，节点间竖线串成进度轴。进行中一行加底色与半粗，只有取消项划线。超过 6 项且至少完成 2 项时，已完成项收进一行，可展开。执行事实只在悬停提示呈现。
   - 每项带 TaskRegistry 状态 `status` 与展示态 `displayState`：未完成、未取消的 Task 当前执行为 `failed` / `interrupted` 时显示为 `failed`；以 `partial` 结算的 Task 作为一等状态直接记为 `partial`（`displayState` 亦为 `partial`，即「部分完成」）；其余等于 `status`。
   - `execution` 只取当前执行记录的事实（`mode`、`dispatch` wait／background、实际 Agent、模型与推理档位），不从文本推断。
 - **Artifacts** 只投影 main-owned `rdc.investigation` Investigation Artifacts（不是 Working Directory 扫描，也不是 `output_register`）。`InvestigationArtifactRow` 携带完整 `contentHash`（renderer 只缩显）。
 - **Outputs** 只接受 `output_register` 发布的用户输出文件，拒绝 inputs 与 plan；Investigation Artifacts 不混进 Outputs。
 - **Context** 只含被冻结 Prompt 段或成功 tool result 证明的具体任务资源。
 - **Capture** 在 session 中始终可见：诚实空态或 owner-session 操作面，保留 scoped `.rdc` 选择、Replay Device、open / close / 单一实际 EID 回放轨道 / refresh；技术标识只经「复制诊断信息」离开界面。
+- **Interject** 取当前会话正在运行的根回合，按该回合仍在进行的工具调用展示并行委派与等待状态，不另存活动副本。面板通过会话事件显示已接收的实际用户输入。输入原话随根回合的 WorkTrace 落盘。主进程在下一次模型请求中投递，界面依据记录区分等待送达、已送达与未送达。回合结束时收起输入与实时活动，保留该轮已结算的插话。没有回执时显示空态。历史随所属 Working 回读，回复沿主对话呈现。
 
-Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部打开一份快照（`InvestigationArtifactService.snapshot`）读取该记录；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；视觉报告另带逐组件解析好的 `visualReport`，报告则带绑定恰为这一版的最新 ready 视觉报告；不接受 URI / 绝对路径 / generic artifact。界面在工作台唯一的调查记录阅读面板里显示它：报告分「审阅」与「视觉报告」两页，聊天结果卡显示视觉报告的 highlights。
+Renderer 读取 Investigation 正文的唯一通道是 IPC `investigation:read({ sessionId, artifactId, expectedHash })`：分类 `read`；active project/session owner gate；内部打开一份快照（`InvestigationArtifactService.snapshot`）读取该记录；只返回既有 max-bytes 内的完整 record，超限 fail-closed；报告另带解引用的 claims、experiments、证据闭包（报告与其论断引用的 Evidence）与缺失计数（`resolvedReport`）；报告、Experiment、Evidence 与 EvidencePack 另带主进程派生的 `figures`（实验五步回执的核验状态、按回执图像 hash 定相的图、三相数值测量按 Draw 键对齐，读不到的回执或引用计数），由 `src/main/investigation/rendererRead.ts` 组装，相关记录或回执失效只计入结果，不让本条读取失败；视觉报告另带逐组件解析好的 `visualReport`，报告则带绑定恰为这一版的最新 ready 视觉报告；不接受 URI / 绝对路径 / generic artifact。界面在会话工作区的记录标签里显示它：报告分「审阅」与「视觉报告」两页，聊天结果卡显示视觉报告的 highlights。
 
 Renderer 读取聊天界面走 IPC `investigation:readSurface({ sessionId, link })`：分类 `read`；同一所有权门；`link` 须是 surface 链接；主进程核对字节 hash（不符返回 `hash-mismatch`），按 chat 白名单重新校验 spec 并逐组件解析绑定，返回 `SurfaceView`。终答里独占一段的 surface 链接在所在块完成时（答复结束，或其后已有新块）显示为该界面，流式输出期间即可出现；句中的 surface 链接只显示链接文字。
 
@@ -732,9 +731,9 @@ main-owned `RightRailProjectionService` 为显式 `{ projectId, sessionId }` 组
 
 密度与布局：
 
-- Transcript Task 快照每行是状态图形、Task 编号与标题，状态原因与依赖等待直接写在标题下，保留历史定位。
+- Transcript Task 快照每行是状态图形、Task 编号、单行标题与短状态。有状态原因或前置依赖的行可单独展开，详情默认收起，保留历史定位。
 - Artifacts 只显示 main-owned 最新五项名称，Context 只显示现有顺序的前五项名称；超出时经「查看全部」弹窗访问，不撑长侧栏。
-- 制品整行打开预览；ID、哈希、版本与报告引用只经预览标题栏「⋯ › 复制诊断信息」离开界面。列表与预览沿用共享弹层栈及焦点管理，关闭后焦点回到打开它的行，行已被刷新替换时回到同一制品的新行。
+- 制品整行在会话工作区打开记录标签；ID、哈希、版本与报告引用只经标题栏「⋯ › 复制诊断信息」离开界面。关闭标签后焦点落到相邻标签，没有其他标签时回到输入框。
 - 卡外壳在 empty / populated 之间不变；空内容是与真实行同尺寸的淡色轮廓（Tasks 三个编号节点，资源类图标格加占位条，Capture 一个 16:9 画框），有内容只增高本卡；行间不画 hairline，Tasks 由节点间竖线相连。
 - Dock 在紧凑桌面宽度仍可用，仅在 `RIGHT_RAIL_DRAWER_BREAKPOINT`（920px）及以下或无法保住最小工作面时变为共享 overlay drawer。
 
