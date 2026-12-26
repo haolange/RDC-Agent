@@ -21,10 +21,10 @@
 | TaskDialog、ConfirmationDialog | Settings 子弹层、Knowledge 写入确认、项目操作 | 标题与操作区固定，正文占剩余空间；嵌套浮层不关闭父层 |
 | Panel、ListRow、SectionHeader、EmptyState | 左右栏、Knowledge、Settings 资源页 | 容器只负责布局，不制造业务状态；短空态不撑出重复空白 |
 | OverflowFade | 右栏任务、Composer 附件、模型标签 | 按真实可用宽度判断溢出，完整标题可访问；正文和错误允许换行 |
-| ActiveSignalText、TaskStatusMarker | Transcript 工作过程、右栏进度 | selected 与 running 分离；左到右扫光只使用现有实现 |
+| ActiveSignalText、TaskStatusMarker | Transcript 工作过程、右栏进度 | selected 与 running 分离；运行态用稳定的文字颜色 |
 | ComposerMarkdownInput | features/composer/ComposerEditor | 输入与 Markdown 预览保持领域所有权；文档仅本地回调 |
 | PlanCard、TaskSnapshotCard | features/transcript/WorkProcessRows | 保留时间顺序、多交接动作和会话展开记忆；PlanCard 通过 onOpen 交还全文入口 |
 | RightRailTaskList | features/right-rail | 当前会话单轨投影，不从动画推断运行状态 |
 | ComposerModelEffortPanel、EffortMaxField | features/composer/ComposerModelEffortControl | Max 特效仍由 useMaxVisualController + maxVisual 时间线 + EffortMaxField 共同实现；不复制到通用 ui |
 
-Max 视觉验收与模型调用分开：可在真实滑条上检查进入、持续、重开和退出，但模型验证请求使用 Low。Composer 边缘绕光与 ActiveSignalText 扫光也通过真实 working 链路验收；目录样例不能替代该证据。
+Max 视觉验收与模型调用分开：可在真实滑条上检查进入、持续、重开和退出，但模型验证请求使用 Low。Composer 运行边框与 ActiveSignalText 的运行色也通过真实 working 链路验收；目录样例不能替代该证据。
