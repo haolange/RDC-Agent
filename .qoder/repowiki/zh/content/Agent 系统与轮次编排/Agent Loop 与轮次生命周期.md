@@ -1,16 +1,30 @@
 # Agent 循环与轮次生命周期
 
 <cite>
-**本文引用的文件 **
+**本文引用的文件**
 - [AgentLoop.ts](file://src/main/agent-runtime/agent/AgentLoop.ts)
-- [LoopProgressGuard.ts](file://src/main/agent-runtime/agent/LoopProgressGuard.ts)
-- [RuntimeContinuation.ts](file://src/main/agent-runtime/agent/RuntimeContinuation.ts)
-- [PromptPlanBuilder.ts](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts)
-- [RequestEnvelopeBuilder.ts](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts)
+- [RequestTail.ts](file://src/main/agent-runtime/agent/RequestTail.ts)
+- [ToolCallDispatch.ts](file://src/main/agent-runtime/agent/ToolCallDispatch.ts)
+- [ErrorClassification.ts](file://src/main/agent-runtime/agent/ErrorClassification.ts)
 - [TurnCoordinator.ts](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts)
-- [AgentOrchestrator.ts](file://src/main/agent-runtime/orchestration/AgentOrchestrator.ts)
-- [ConversationService.ts](file://src/main/conversation/ConversationService.ts)
-- [ConversationTurnStarter.ts](file://src/main/conversation/ConversationTurnStarter.ts)
+- [TurnCompletionChecklist.ts](file://src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts)
+- [PromptTokenAnchor.ts](file://src/main/agent-runtime/context/PromptTokenAnchor.ts)
+- [PromptCacheCompiler.ts](file://src/main/agent-runtime/prompt/PromptCacheCompiler.ts)
+- [RequestEnvelopeBuilder.ts](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts)
+- [RequestSnapshotStore.ts](file://src/main/agent-runtime/prompt/RequestSnapshotStore.ts)
+- [RequestUsageSnapshot.ts](file://src/main/agent-runtime/prompt/RequestUsageSnapshot.ts)
+- [requestSnapshotBlobs.ts](file://src/main/agent-runtime/prompt/requestSnapshotBlobs.ts)
+- [requestSnapshotParts.ts](file://src/main/agent-runtime/prompt/requestSnapshotParts.ts)
+- [requestSnapshotSchema.ts](file://src/main/agent-runtime/prompt/requestSnapshotSchema.ts)
+- [VerdictRequest.ts](file://src/main/agent-runtime/prompt/VerdictRequest.ts)
+- [responsesShared.ts](file://src/main/agent-runtime/providers/internal/responsesShared.ts)
+- [usageNormalizer.ts](file://src/main/agent-runtime/providers/internal/usageNormalizer.ts)
+- [ExecutionLimitFacts.ts](file://src/main/agent-runtime/prompt/ExecutionLimitFacts.ts)
+- [loopItems.ts](file://src/shared/conversation/loopItems.ts)
+- [conversationBranchResolver.ts](file://src/shared/conversation/conversationBranchResolver.ts)
+- [conversationBranch.ts](file://src/shared/types/conversationBranch.ts)
+- [agentRuntime.ts](file://src/shared/types/agentRuntime.ts)
+- [turnConcurrency.test.ts](file://src/main/agent-runtime/agent/toolConcurrency.test.ts)
 </cite>
 
 ## 目录
@@ -20,10 +34,13 @@
 4. [核心组件职责](#核心组件职责)
 5. [详细阶段分析](#详细阶段分析)
 6. [TurnCoordinator 状态管理](#turncoordinator-状态管理)
-7. [依赖关系图](#依赖关系图)
-8. [性能与安全注意事项](#性能与安全注意事项)
-9. [故障排查表](#故障排查表)
-10. [结论](#结论)
+7. [请求快照与响应契约](#请求快照与响应契约)
+8. [错误分类、工具失败归类与 error settlement](#错误分类工具失败归类与-error-settlement)
+9. [提示词 token 锚点与窗口预算估算](#提示词-token-锚点与窗口预算估算)
+10. [依赖关系图](#依赖关系图)
+11. [性能与安全注意事项](#性能与安全注意事项)
+12. [故障排查表](#故障排查表)
+13. [结论](#结论)
 
 ## 引言
 本文解释 Agent 从渲染器发送消息到结束的最终结果之间，一次 turn 的完整时间线。重点不是“调用 Provider 得到一段文本”，而是：如何把用户意图、会话历史、分支、计划冻结、工具执行、继续推理、终止和错误统一成一个可恢复、可审计、受 budget 约束的流程。
@@ -35,14 +52,16 @@
 - final answer 与 continuation 的区别。
 - error settlement 如何将 LLM 错误、tool execution error 或 protocol error 投影回 session projection。
 - 最小调用序列、常见问题、token budget、stream 终止、计划冻结、CoT hidden vs reasoning delivery。
+- RequestTail、ToolSetChange、ToolCallDispatch、TurnCompletionValidator 的新契约；`TurnCompletionDeclaration` 的新字段；tightest-ledger 调度预算；PromptTokenAnchor 的窗口锚点与 compaction 继承。
 
 ## 项目结构定位
 Agent loop 不是孤立函数，而是一条多层流水线：
 - 交互层：`ConversationService` 负责消息去重、准备锁、分支、历史记录和 turn 启动。
-- 编排层：`TurnCoordinator` + `AgentOrchestrator` 负责每 session 的 active turn、abort 和 producer join。
-- 执行层：`AgentLoop` 是低层 transition 状态机；它驱动 prepare、provider 流和 tool round。
-- Prompt 层：`PromptPlanBuilder` 冻结 plan，`RequestEnvelopeBuilder` 脱敏构建请求信封。
+- 编排层：`TurnCoordinator` + `AgentOrchestrator` 负责每 session 的 active turn、abort、completion checklist 和 producer join。
+- 执行层：`AgentLoop` 是低层 transition 状态机；它驱动 prepare、provider 流、request tail、tool round 和 termination。
+- Prompt 层：`PromptPlanBuilder` 冻结 plan，`RequestEnvelopeBuilder` 脱敏构建请求信封；`PromptCacheCompiler` / `RequestSnapshotStore` 完成快照写入。
 - 持续边界：`RuntimeContinuationGuard` 负责 repeated terminal response 保护。
+- 预算层：`ExecutionLimitFacts`、`PromptTokenAnchor`、`PolicyBudgetState.reserveDispatchBudget/refuseToolCalls` 共同决定 request tail、输出上限与 dispatch 是否启动。
 
 ```mermaid
 graph TB
@@ -53,22 +72,21 @@ graph TB
   CTS --> PLB["PromptPlanBuilder"]
   CTS --> REB["RequestEnvelopeBuilder"]
   AO --> AL["AgentLoop"]
+  AL --> RT["RequestTail<br/>budget / permission / tail"]
   AL --> PROTO["Provider 适配层<br/>streaming"]
-  AL --> TE["ToolExecutor"]
-  AL --> RC["RuntimeContinuationGuard"]
+  AL --> TCD["ToolCallDispatch"]
+  TCD --> SCHED["ConcurrentToolScheduler<br/>reserve / group / notStarted"]
+  AL --> RCG["RuntimeContinuationGuard"]
   AL --> LPG["LoopProgressGuard"]
+  AL --> ANCH["PromptTokenAnchor"]
 ```
 
 **图示来源**
-- [ConversationService.ts:108-187](file://src/main/conversation/ConversationService.ts#L108-L187)
+- [ConversationService.ts:528-568](file://src/main/conversation/ConversationService.ts#L528-L568)
 - [ConversationTurnStarter.ts:132-194](file://src/main/conversation/ConversationTurnStarter.ts#L132-L194)
-- [AgentOrchestrator.ts:57-119](file://src/main/agent-runtime/orchestration/AgentOrchestrator.ts#L57-L119)
-- [AgentLoop.ts:200-300](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L300)
-
-**章节来源**
-- [ConversationService.ts:108-187](file://src/main/conversation/ConversationService.ts#L108-L187)
-- [AgentOrchestrator.ts:57-119](file://src/main/agent-runtime/orchestration/AgentOrchestrator.ts#L57-L119)
-- [AgentLoop.ts:200-300](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L300)
+- [AgentLoop.ts:390-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L390-L460)
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
+- [TurnCoordinator.ts:399-420](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L399-L420)
 
 ## 完整生命周期总览
 
@@ -81,26 +99,31 @@ sequenceDiagram
     participant Starter as "ConversationTurnStarter"
     participant Planner as "PromptPlanBuilder"
     participant Envelope as "RequestEnvelopeBuilder"
-    participant Orchestrator as "AgentOrchestrator / TurnCoordinator"
+    participant Coordinator as "TurnCoordinator"
     participant Loop as "AgentLoop"
+    participant Tail as "RequestTail"
     participant Provider as "Provider 适配器"
-    participant Exec as "ToolExecutor"
+    participant Dispatch as "ToolCallDispatch"
+    participant Validator as "TurnCompletionValidator"
 
     Renderer->>CS: "sendMessage(会话, 用户消息)"
     CS->>CS: "身份验证 + 防重 + 附件暂存"
     CS->>Starter: "startProfileTurn(...)"
     Starter->>Planner: "build(profile, tools, skills, maxTurns)"
     Starter->>Envelope: "build(preview plan, messages, controls)"
-    Starter->>Orchestrator: "sendPrepared / beginTurn"
-    Orchestrator->>Loop: "agentLoop(...)"
+    Starter->>Coordinator: "sendPrepared / beginTurn"
+    Coordinator->>Loop: "agentLoop(...)"
+    Loop->>Tail: "appendRequestTail(tail/budget/permission)"
     Loop->>Provider: "stream assistant response"
     Provider-->>Loop: "assistantMessage"
     alt stopReason === "toolUse"
-        Loop->>Exec: "execute(tool calls)"
-        Exec-->>Loop: "tool results"
-        Loop->>Loop: "append transcript + progress guard"
-        Loop->>Provider: "下一轮 (可能继续)"
+        Loop->>Dispatch: "executeToolCalls(...)"
+        Dispatch-->>Loop: "results"
+        Loop->>Loop: "append results + progress guard"
+        Loop->>Tail: "下一轮继续携带 tail"
+        Loop->>Provider: "可能继续"
     else stopReason !== "toolUse"
+        Loop->>Validator: "verify completion declaration"
         Loop->>Loop: "settleTerminalResponse"
     end
 ```
@@ -108,13 +131,13 @@ sequenceDiagram
 **图示来源**
 - [ConversationService.ts:528-568](file://src/main/conversation/ConversationService.ts#L528-L568)
 - [ConversationTurnStarter.ts:132-194](file://src/main/conversation/ConversationTurnStarter.ts#L132-L194)
-- [PromptPlanBuilder.ts:38-62](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L38-L62)
-- [RequestEnvelopeBuilder.ts:16-48](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts#L16-L48)
-- [AgentLoop.ts:200-300](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L300)
+- [AgentLoop.ts:430-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L430-L460)
+- [RequestTail.ts:1-53](file://src/main/agent-runtime/agent/RequestTail.ts#L1-L53)
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
 
 **章节来源**
 - [ConversationService.ts:528-568](file://src/main/conversation/ConversationService.ts#L528-L568)
-- [AgentLoop.ts:200-300](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L300)
+- [AgentLoop.ts:200-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L460)
 
 ## 核心组件职责
 
@@ -124,16 +147,19 @@ sequenceDiagram
 | `ConversationTurnStarter` | 将业务输入组装为“已准备好的 profile turn”。 | 决定 agent、model、route capability、请求指纹、提交对话并启动 run。 |
 | `PromptPlanBuilder` | 构建 prompt plan，包含 profile、工具、技能索引、预算上限。 | 注入 `ordinaryProviderLoopCeiling` 作为最大轮次约束的来源。 |
 | `RequestEnvelopeBuilder` | 构建发送给 provider 的请求信封。 | 对 requestPlan、promptPlan、messages、tools、controls 做 deep redact，生成事件 id 并保留 turnId。 |
-| `TurnCoordinator` | 按 sessionKey 管理 active turn、orphaned handle、producer abort/join。 | 提供 `beginTurn`、`abortAndJoin`、`endTurn`、whenSettled。 |
-| `AgentLoop` | 低层 agent 主循环。 | `init` → provider 流 → terminal or tool round → progress/continuation guard → `next_turn`。 |
-| `RuntimeContinuationGuard` | 防止重复 terminal response 无限继续。 | 对 same obligation continuation 返回 `AGENT_NO_PROGRESS`。 |
-| `LoopProgressGuard` | 检测连续 tool round 语义无变化。 | 第 2 次重复注入指导；第 3 次抛出 `AGENT_NO_PROGRESS`。 |
+| `TurnCoordinator` | 按 sessionKey 管理 active turn、orphaned handle、producer abort/join。 | 提供 `beginTurn`、`abortAndJoin`、`endTurn`、whenSettled、`noteCompletionAction`、`joinProducers`。 |
+| `AgentLoop` | 低层 agent 主循环。 | `init` → `appendRequestTail` → provider 流 → tool round → progress/continuation guard → `next_turn`。 |
+| `RequestTail` | 以最后一条 user message 形式附加本轮运行事实。 | 汇总 one-shot instruction、runtime permission 变更、host status 与 remaining turns 提示。 |
+| `ToolCallDispatch` | 把 assistant message 的工具调用分组、预约、执行、补全未启动项。 | 所有失败都带有注册码；拒绝的组记录 `TOOL_GROUP_NOT_STARTED`，预算不足返回 `POLICY_LIMIT_EXCEEDED`。 |
+| `ErrorClassification` | 纯规则映射 provider failure 文本与 HTTP status 到 recovery category。 | 不再独自承担 loop-level tool 失败归类；具体 code 由 tool executor/dispatch 与 ErrorRecovery 协作确定。 |
+| `PromptTokenAnchor` | 基于 provider reported `inputTokens` 建立锚点预测剩余提示长度。 | compaction 后用 adoptWindow 继承尾部 token 计数，继续估算 tail 部分。 |
 
 **章节来源**
-- [ConversationService.ts:108-187](file://src/main/conversation/ConversationService.ts#L108-L187)
 - [PromptPlanBuilder.ts:260-274](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L260-L274)
 - [RequestEnvelopeBuilder.ts:16-48](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts#L16-L48)
-- [AgentLoop.ts:200-260](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L260)
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
+- [ErrorClassification.ts:1-102](file://src/main/agent-runtime/agent/ErrorClassification.ts#L1-L102)
+- [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
 
 ## 详细阶段分析
 
@@ -171,143 +197,129 @@ flowchart TD
 **章节来源**
 - [ConversationService.ts:528-568](file://src/main/conversation/ConversationService.ts#L528-L568)
 - [ConversationTurnStarter.ts:132-194](file://src/main/conversation/ConversationTurnStarter.ts#L132-L194)
-- [PromptPlanBuilder.ts:260-274](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L260-L274)
-- [RequestEnvelopeBuilder.ts:16-48](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts#L16-L48)
 
 ### 第二阶段：TurnCoordinator.beginTurn → 模型流式响应
-`agentLoop` 本身只负责低层调度；高层会话控制通过 `AgentOrchestrator.abortAndJoin` 和 `TurnCoordinator` 完成。`TurnCoordinator` 的核心契约是：
+`AgentLoop` 内部通过 `runTurns` 维持单层 state machine：`init` 注入 pending message，然后反复调用 `runTurn`。每轮 `runTurn` 先 `beginTurn`，再推进 `remainingTurns = maxTurns - state.turn + 1`，回调 `onLoopBudget`，随后 `appendRequestTail`，最后 `streamAssistantResponseWithRecovery`。
 
-- 每个 sessionKey 只有一个 active `TurnHandle`。
-- `beginTurn` 会对上一个 handle 调用 `abortAndJoin`。
-- 若上一个 turn 处于 orphaned 且未 settled，新 turn 被拒绝。
-- 每次 new turn 递增 generation，用于 late write drop。
-- producer（如 provider stream、子 task）必须 registerProducer 并在完成后退出；join 失败也视为 settle 的一部分。
+`beginTurn` 的职责是：
+1. 复制上一轮 state。
+2. 若仍有 pending，先调用 `injectPending` 追加到上下文与事件流。
+3. 若 stream 已结束，直接返回 undefined 表示本轮不可继续。
+4. turn 递增后判断 `state.turn > maxTurns`，抛出 `AGENT_MAX_TURNS_EXCEEDED`。
+5. push `turn_start` 事件并返回 state。
 
 ```mermaid
-classDiagram
-    class TurnCoordinator {
-        -Map~string,TurnHandle~ activeBySession
-        -Map~string,TurnHandle~ orphanedBySession
-        -number generationSeq
-        +getActive(sessionKey)
-        +getOrphaned(sessionKey)
-        +beginTurn(input)
-        +endTurn(handle)
-        +abortSession(sessionKey, reason)
-        +abortAll(reason)
-    }
-
-    class TurnHandle {
-        +string sessionKey
-        +string turnId
-        +AbortController signal
-        -boolean aborted
-        -boolean orphaned
-        -boolean closed
-        +isAborted
-        +isSettled
-        +isOrphaned
-        +emitEvent(event, expectedGeneration)
-        +registerProducer(producer)
-        +abortAndJoin(options)
-        +whenSettled()
-        +close()
-    }
-
-    TurnCoordinator --> TurnHandle : "创建/持有/废弃"
+flowchart TD
+    Begin(["beginTurn(previous)"]) --> Pending{"pending.length > 0?"}
+    Pending -->|是| Inject["injectPending → append context + event"]
+    Pending -->|否| AbortCheck
+    Inject --> AbortCheck{"stream.isDone?"}
+    AbortCheck -->|是| ReturnUndef["返回 undefined，表示已中止"]
+    AbortCheck -->|否| Count["turn++"]
+    Count --> Budget{"turn > maxTurns?"}
+    Budget -->|是| MaxExceed["throw AGENT_MAX_TURNS_EXCEEDED"]
+    Budget -->|否| PushStart["push turn_start(turn)"]
+    PushStart --> Done(["返回新 state"])
 ```
 
 **图示来源**
-- [TurnCoordinator.ts:231-333](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L231-L333)
-- [TurnCoordinator.ts:647-703](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L647-L703)
-
-`AgentLoop` 接收上下文、配置、provider strategy 与 tool executor 后：
-1. 订阅外部 `signal`。
-2. push `agent_start`。
-3. 调用 `runTurns`，内部是一个 single-level state machine：状态快照、`init`/`next_turn`，而不是无界 while(true)。
-4. 每轮调用 `beginTurn`，注入 pending、检查 abort、计数 turn、检查 `maxTurns`。
-5. 调用 `streamAssistantResponseWithRecovery` 完成 provider 流。
+- [AgentLoop.ts:201-260](file://src/main/agent-runtime/agent/AgentLoop.ts#L201-L260)
 
 **章节来源**
-- [TurnCoordinator.ts:231-333](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L231-L333)
-- [TurnCoordinator.ts:647-703](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L647-L703)
-- [AgentLoop.ts:200-300](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L300)
+- [AgentLoop.ts:240-320](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L320)
 
-### 第三阶段：provider streaming → final answer vs continuation
+### 第三阶段：appendRequestTail → provider streaming
+`appendRequestTail` 在本轮首次 provider request 之前构造尾注。它会清空上一次的 `runtimeContinuationInstruction` 和 `runtimeNoProgressInstruction`，取得本次 host status，并按顺序组成 `composeRequestTail` 结果；若非空，则把最终字符串作为 user 角色 text 追加进 `context.messages`，同时带上 `hostOrigin: 'request-tail'`。这些 one-shot instruction 只消费一次，因此不会重复写入后续 provider request。
+
+tail 的内容包括：
+- 上轮遗留的 continuation instruction 与 no-progress guidance；
+- 权限模式变更通知；
+- 本次 host request status；
+- 根据 `remainingTurns` 与 `maxTurns` 生成的 `turn_budget_instruction`。
+
+当 `remainingTurns ≤ 5` 时，tail 会向模型说明当前处于第几条剩余请求，并在等于 1 时明确这是最后一个 text-only request，不会再提供工具；在等于 2 时要求本条必须 settle open Task，否则下次将是 text-only 最终请求。这意味着“达到轮次限制”不再只是测试里的例外断言，而是显式进入下一条 provider request 的运行时指令。
+
+**章节来源**
+- [AgentLoop.ts:330-400](file://src/main/agent-runtime/agent/AgentLoop.ts#L330-L400)
+- [RequestTail.ts:1-53](file://src/main/agent-runtime/agent/RequestTail.ts#L1-L53)
+
+### 第四阶段：provider streaming → final answer vs continuation
 Provider adapter 的 streaming 结果落在 `AgentLoop` 中的 assistant message。根据 `stopReason`：
 
 - `stopReason === 'toolUse'`：进入工具执行分支。
 - 其他 stopReason：进入 `settleTerminalResponse`。
 
-`settleTerminalResponse` 的行为很关键：它推送 `turn_end`，然后交给 `RuntimeContinuationGuard.next`。如果上层存在 `beforeTerminalResponse`，它可以要求再发起一次请求；否则本次最终答案结束。
+此外，`runTurn` 还有一条重要前置检查：当 `remainingTurns === 1` 且收到 `toolUse` 时，直接抛出 `AGENT_MAX_TURNS_EXCEEDED`。也就是说，即使在文本请求后模型仍尝试索要工具，也不会再给多一次请求机会。
+
+`settleTerminalResponse` 的行为很关键：它推送 `turn_end`，然后把 `stopReason`、`isDone`、`remaining`、`turn`、`maxTurns` 和可选的 `beforeTerminalResponse` 交给 `RuntimeContinuationGuard.next`。只有当上层 obligation 确实要求继续时，才把 instruction 放入 `runtimeContinuationInstruction` 返回 `continue`；否则会结束本轮。
+
+**final answer 与 continuation 的区别：**
+- **final answer**：模型不请求更多工具工作，且 runtime obligation 没有要求继续；此时 loop 返回 `end`。
+- **continuation**：仅当 `beforeTerminalResponse` 返回 truthy 值时才允许继续。如果该值是字符串，则作为下一次 request 的 one-shot tail 再次被送入 `appendRequestTail`；如果是对象化的 continuation 指令，也由同样的机制消费。继续后的 response 如果重复相同 instruction，会被 `RuntimeContinuationGuard` 判定为 `AGENT_NO_PROGRESS`。
 
 ```mermaid
 flowchart TD
     Response["Provider assistantMessage"] --> Check{"stopReason == 'toolUse'?"}
-    Check -->|否| Terminal["settleTerminalResponse"]
-    Terminal --> ContinuationCheck["RuntimeContinuationGuard.next"]
-    ContinuationCheck -->|需要继续| NextTurn["runtimeContinuationInstruction → next_turn"]
-    ContinuationCheck -->|不需要| End["loop 结束"]
     Check -->|是| Tools["runToolRound"]
+    Check -->|否| Terminal["settleTerminalResponse"]
+    Terminal --> Guard["RuntimeContinuationGuard.next"]
+    Guard -->|需要继续| NextTurn["设置 runtimeContinuationInstruction → next_turn"]
+    Guard -->|不需要| End["loop 结束"]
 ```
 
 **图示来源**
 - [AgentLoop.ts:300-400](file://src/main/agent-runtime/agent/AgentLoop.ts#L300-L400)
 - [RuntimeContinuation.ts:1-37](file://src/main/agent-runtime/agent/RuntimeContinuation.ts#L1-L37)
 
-**final answer 与 continuation 的区别：**
-- **final answer**：模型不请求更多工具工作，且 runtime obligation 也没有要求继续；此时 loop 返回 `end`。
-- **continuation**：仅当 `stopReason` 为 `stop`，stream 未完成，且 `beforeTerminalResponse` 指示仍存在未完成 obligation 时，才允许继续。并且继续后的 response 如果重复相同 instruction，会被 `RuntimeContinuationGuard` 判定为 `AGENT_NO_PROGRESS`。
-
 **章节来源**
 - [AgentLoop.ts:300-400](file://src/main/agent-runtime/agent/AgentLoop.ts#L300-L400)
-- [RuntimeContinuation.ts:1-37](file://src/main/agent-runtime/agent/RuntimeContinuation.ts#L1-L37)
 
-### 第四阶段：approved tool call → append transcript → termination check
+### 第五阶段：approved tool call → append transcript → termination check
 当 `stopReason === 'toolUse'`，`runToolRound` 会：
 
-1. 调用 `executeToolCalls`，传入 assistant message 中的 tool call content。
-2. 把所有 tool result 追加到 `context.messages`。
-3. 把这些结果加入 newMessages，供本轮 stream 最终结果收集。
-4. push `turn_end`，并带上 toolResults。
-5. 检查 host-side `shouldEndTurnAfterToolResult`；如果返回 true，则直接结束。
-6. 用 `LoopProgressGuard.observe` 判断是否重复无进展。
-7. 如果不是 `terminate`，则继续下一轮。
+1. 调用 `executeToolCalls(assistantMessage, toolExecutor, stream, config.maxToolConcurrency)`。
+2. 重置 `continuationGuard.reset()`，让 obligation tracker 从本次工具轮的结果重新评估。
+3. 把每个 result 先后写进 `context.messages` 和 `newMessages`。
+4. push 带 `toolResults` 的 `turn_end`。
+5. 若任一 result 满足 `shouldEndTurnAfterToolResult`，直接结束本轮。
+6. 调用 `progressGuard.observe(assistantMessage, toolResults.results, runtime.revision ?? current, activeTools ?? tools)`。
+7. 若 `progress.action === 'terminate'`，抛出 `AGENT_NO_PROGRESS`，并附上连续匹配次数。
+8. 若 `inject-guidance`，把 `RUNTIME_NO_PROGRESS_INSTRUCTION` 放入本轮下一次 request 的 one-shot tail。
+9. 若不是 terminate，返回 continue 并进入 `next_turn`。
+
+`executeToolCalls` 的重要语义：
+- 所有工具调用均来自 `assistantMessage.content.filter(type === 'toolCall')`。
+- 同一 message 内的连续 `isConcurrencySafe` 组可并发；默认与 unsafe 一律串行。
+- 每个调用无论是否成功都 push `tool_execution_start/update/end`。
+- `toolExecutor.execute` 抛错时，通过 `toolErrorCode(err)` 取码并以 `toolFailure('...','Error: ...')` 包装。
+- 没有配置 `toolExecutor` 时，每个 tool call 返回 `TOOL_CONTEXT_MISSING`。
+- 并发分组因 reservation 失败而被跳过时会收到 `TOOL_GROUP_NOT_STARTED`。
+- `blocksLaterCalls` 会把失败的 non-read-only call 视为阻断后续调用；read-only call 即使前面失败也会继续执行。
+- `shouldEndTurnAfterToolResult` 可在任何分组结束后立即停止整个 batch。
+- `policyLimitToolResult` 把预算/委派容量不足的情况统一记录为 `POLICY_LIMIT_EXCEEDED`。
 
 ```mermaid
 flowchart TD
     ToolUse["assistantMessage.stopReason == 'toolUse'"] --> Execute["executeToolCalls"]
-    Execute --> Append["append toolResults to context.messages"]
+    Execute --> Reset["continuationGuard.reset()"]
+    Reset --> Append["append toolResults to context.messages"]
     Append --> Event["push turn_end with toolResults"]
-    Event --> HostEnd{"host shouldEndTurnAfterToolResult"}
-    HostEnd -->|是| Exit["end"]
-    HostEnd -->|否| Guard["LoopProgressGuard.observe"]
-    Guard --> Outcome{"action: terminate/inject-guidance/continue"}
-    Outcome -->|terminate| Error["AgentLoopTerminationError AGENT_NO_PROGRESS"]
-    Outcome -->|inject-guidance| NextTurn["追加 RUNTIME_NO_PROGRESS_INSTRUCTION"]
+    Event --> HostEnd{"any shouldEndTurnAfterToolResult"}
+    HostEnd -->|是| Exit["end turn"]
+    HostEnd -->|否| Guard["progressGuard.observe"]
+    Guard --> Outcome{"action"}
+    Outcome -->|terminate| NoProgress["throw AGENT_NO_PROGRESS"]
+    Outcome -->|inject-guidance| OneShot["runtimeNoProgressInstruction"]
     Outcome -->|continue| Next["next_turn"]
 ```
 
 **图示来源**
-- [AgentLoop.ts:360-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L360-L460)
-- [LoopProgressGuard.ts:1-166](file://src/main/agent-runtime/agent/LoopProgressGuard.ts#L1-L166)
+- [AgentLoop.ts:400-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L400-L460)
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
 
 **章节来源**
-- [AgentLoop.ts:360-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L360-L460)
-- [LoopProgressGuard.ts:1-166](file://src/main/agent-runtime/agent/LoopProgressGuard.ts#L1-L166)
-
-### 第五阶段：error settlement 如何投影回会话投影
-Agent loop 的错误处理至少存在于两个层面：
-
-1. **loop 层**：`failLoop` 会把非 aborted 错误以 `error` event 推送，并通过 `stream.error(error)` 标记流结束。
-2. **LLM 恢复层**：`streamAssistantResponseWithRecovery` 根据 `ErrorRecovery` 决定是否 retry、reactive_compact、continue_prompt 或 abort。多次 compaction 失败还会被 circuit breaker 打断。
-3. **会话层**：`ConversationService` 的 persisted replay 逻辑会将 diagnostic 映射为 `errorViewModel`，让 renderer 显示结构化错误；conversation trace 与 branch/state 在 abort/edit_resend/switch_branch 中被稳定关闭或重建。
-
-因此，“LLM 错误”不会简单地变成 undefined；它会走 recovery flow，若 recovery 决定 abort，则回到 agent loop 的错误路径；若成功恢复，则继续 provider request。Tool execution error 通常作为 tool result 的一条消息进入 transcript，从而改变后续 fingerprint；真正的“不可恢复工具错误”则由 tool side 返回错误结构，仍属于 tool round 的一部分。
-
-**章节来源**
-- [AgentLoop.ts:240-280](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L280)
-- [ConversationService.ts:372-420](file://src/main/conversation/ConversationService.ts#L372-L420)
+- [AgentLoop.ts:400-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L400-L460)
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
 
 ## TurnCoordinator 状态管理
 
@@ -323,6 +335,33 @@ TurnCoordinator 管理的不是单纯的消息队列，而是一个按 session �
 | settled | `closed && producers.size === 0` | 所有已知 producer join 完成，且没有新 producer。 |
 | orphaned | `orphaned` 字段 | 加速窗口和强制窗口都结束后仍未 stabilize。 |
 
+`TurnHandle` 新增了与 turn complete 和委托治理相关的状态：
+
+| 字段 | 类型 | 行为 |
+|---|---|---|
+| `answerSurfaces` | `Set<string>` | 标记本轮已使用的答案承载面；供 host 保证同一个 answer 不被重复广播。 |
+| `closingReview` | `ClosingReviewGate \| null` | 已批准执行的 own turn 在完成时需要 review gate 接受 partial/blocked/delegated-complete 声明。 |
+| `requiresApprovedGoalClosure` | boolean | 为 true 时表示本轮执行 approved plan，不能在有待完成 delegation 时结束。 |
+| `requiredOutputs` | `CompletionRequirement[]` | approved plan 要求的 outputs；completed 需要每个 key 都有完成的 Task。 |
+| `reviewUserMessages` | `() => string[]` | root conversation human messages，作为 delegated turn 的审查依据。 |
+| `verifyUserOverrideMessage(userMessageId)` | `(id) => string\|null` | 用持久会话 user message 校验 `userOverride.userMessageId`，成功时返回原文。 |
+| `eligibleUserOverrideMessages()` | `() => Array` | 列出可能授权 userOverride 的人类审批后消息摘要，供 UI 展示。 |
+| `completionDeclaration` | `TurnCompletionDeclaration \| null` | 仅由 `turn_complete` 填充。 |
+| `completionReadinessGaps` | `CompletionReadinessGaps` | 冻结的 domain readiness 检查器，产出 checklist gaps。 |
+| `writtenArtifacts` / `reviewedArtifacts` | `Array<{uri,hash}>` | host 记录的 child 写入内容及外部审查结果。 |
+| `captureRestoreFailures` | `CaptureRestoreFailureEntry[]` | capture restoration 无法确认时的 host 报告。 |
+| `completionNotes` | `string[]`（private） | host 在本次 turn_complete 实际做了哪些 host-side 动作。 |
+| `noteCompletionAction(note)` / `takeCompletionNotes()` | void / string[] | 追加和取出 completion notes，供 `result.hostActions` 或诊断用途。 |
+| `providerLoopBudget` | `{remaining,limit}` | 在 request boundary 观察到的普通 loop budget。 |
+
+`reserverDispatchBudget` / `refuseToolCalls` 采用 tightest-ledger 语义：
+- `reserveDispatchBudget(policy, cost)` 先遍历 `policyBudgetChain(policy)`，检查 wall time、`maxToolCalls`、`maxSubagents` 三个维度；任一维度不允许就立即拒绝，不修改任何 ledger。
+- `cost.toolCalls > budget.toolCalls + maxToolCalls` 时走 `refuseToolCalls`。
+- `refuseToolCalls` 取 `tightestToolLedger(policy)`，用 `toolCallsLeft(ledger)` 计算最少剩余，然后构造 `POLICY_LIMIT_EXCEEDED` 风格的 reason：如果剩余多于 0，告诉 caller “this group needs N, send at most M, save findings first”；如果全部用完，告知 “all X tool calls are used… turn_complete is not charged”。
+- 只有在 all-chain 都通过后，才逐个 ledger 增加 `toolCalls` 与 `subagents`，并把 `reservedSubagentSlots` 累加，供 SubagentRunner 消费。
+
+`joinProducers` 和 `noteCompletionAction` 让外层不必关心 producer 数量：前者等待当前注册的全部 producer join，`abortAndJoin` 则负责在 grace/force 窗口内等待或后台清理；后者用于记录“我已 joined delegation 并完成了 capture restore”之类的宿主动作，避免再次执行。
+
 ```mermaid
 stateDiagram-v2
     [*] --> Active
@@ -336,42 +375,164 @@ stateDiagram-v2
 
 **图示来源**
 - [TurnCoordinator.ts:231-333](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L231-L333)
-- [TurnCoordinator.ts:647-703](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L647-L703)
+- [TurnCoordinator.ts:399-475](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L399-L475)
+- [TurnCoordinator.ts:560-646](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L560-L646)
 
-### 为什么不是简单 `while(true)`？
+### 为什么不是简单 while(true)？
 `AgentLoop` 虽然有一个 `while(true)`，但它的迭代并不是自由循环：
-- 每次迭代前会检查 stream 是否已结束。
-- 每轮计数并在 `turn > maxTurns` 时抛出 `AGENT_MAX_TURNS_EXCEEDED`。
-- provider request 后只有 `toolUse` 才会继续；普通 text-only response 进入 terminal settlement。
+- 每次迭代前调用 `runTurn`，其中 `beginTurn` 会在 turn 递增后立即比较 `turn > maxTurns`。
+- provider request 后只有 `stopReason === 'toolUse'` 才会进入 `runToolRound`；text-only response 进入 `settleTerminalResponse`。
 - 即使允许继续，也受 `LoopProgressGuard`（重复 tool round）和 `RuntimeContinuationGuard`（重复 obligation）约束。
-- 外层还绑定外部 `signal`，发生 abort 时立即 abort stream。
+- 外层通过 `subscribeExternalAbort` 订阅 signal，发生 abort 时立即 abort stream，使得新的 beginTurn 拿到 `stream.isDone` 而提前退出。
 
-因此“循环次数限制”不是只在最后做一次，而是在每个 turn start 和最后一次 tool-use 之后都生效。
+“循环次数限制”因此存在于三个位置：
+1. `beginTurn` 中 `turn > maxTurns` 的显式阈值。
+2. `runTurn` 中 `remainingTurns === 1 && toolUse` 的 final-text-only assertion。
+3. `appendRequestTail` 中的 turn-budget tail，把剩余次数交给模型决策。
 
 **章节来源**
-- [AgentLoop.ts:240-360](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L360)
-- [RuntimeContinuation.ts:1-37](file://src/main/agent-runtime/agent/RuntimeContinuation.ts#L1-L37)
-- [LoopProgressGuard.ts:1-166](file://src/main/agent-runtime/agent/LoopProgressGuard.ts#L1-L166)
+- [AgentLoop.ts:240-400](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L400)
+- [RequestTail.ts:17-35](file://src/main/agent-runtime/agent/RequestTail.ts#L17-L35)
 
-### Turn Coordinator 与其他组件的关系
+### Turn CompletionValidator 与 checklist
+`TurnCompletionValidator` 和 `TurnCompletionChecklist` 把 turn 声明收敛成一个统一的拒绝原因集。`collectCompletionGaps` 汇总：
+- direct tasks 未完成；
+- required outputs 未填充；
+- Mission report stages；
+- capture restoration；
+- incomplete delegation；
+- partial/blocked declaration 缺少 summary 或 unresolved blocker。
+
+每条 gap 都保持稳定的 `direct_task:<id>`、`required_output:<key>`、`mission_report:<stage>`、`delegation:<id>`、`capture_restore` 等形式，便于 UI 和用户反复修复。`missionReadinessGaps` 会按 checkpoint/report/binding/eligibility 切分，并且对 `completed` disposition 把后续 stage 显示为 pendingOn 前者，而不是隐藏。
 
 ```mermaid
-graph LR
-  CS["ConversationService"] -->|"cancelActiveTurn / abort"| CT["TurnCoordinator"]
-  AO["AgentOrchestrator"] -->|"abortAndJoin / endTurn"| TC["TurnCoordinator"]
-  TC -->|"generate new turnId/slot"| AL["AgentLoop"]
-  AL -->|"turn budgets/progress"| GC["guard layer"]
+flowchart LR
+    Declaration["TurnCompletionDeclaration"] --> Checklist["collectCompletionGaps"]
+    Checklist --> Direct["directTaskGaps"]
+    Checklist --> Outputs["requiredOutputGaps"]
+    Checklist --> Mission["missionReadinessGaps"]
+    Checklist --> Restore["completionReadinessGaps"]
+    Checklist --> Refusal["CompletionChecklistError"]
+    Refusal --> Reject["阻断 turn_complete"]
 ```
 
 **图示来源**
-- [AgentOrchestrator.ts:92-119](file://src/main/agent-runtime/orchestration/AgentOrchestrator.ts#L92-L119)
-- [ConversationService.ts:568-723](file://src/main/conversation/ConversationService.ts#L568-L723)
-- [TurnCoordinator.ts:647-703](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L647-L703)
+- [TurnCompletionChecklist.ts:20-80](file://src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts#L20-L80)
+- [TurnCompletionChecklist.ts:80-160](file://src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts#L80-L160)
 
 **章节来源**
-- [AgentOrchestrator.ts:92-119](file://src/main/agent-runtime/orchestration/AgentOrchestrator.ts#L92-L119)
-- [ConversationService.ts:568-723](file://src/main/conversation/ConversationService.ts#L568-L723)
-- [TurnCoordinator.ts:647-703](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L647-L703)
+- [TurnCompletionChecklist.ts:1-329](file://src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts#L1-L329)
+
+## 请求快照与响应契约
+
+本轮变更把“请求快照”拆分成由三部分组成的实现：
+
+| 文件 | 职责 |
+|---|---|
+| `requestSnapshotParts.ts` | 定义 `SnapshotPart = {json,hash}`，缓存消息级 redact 结果；`redactRequestMessages(messages)` 返回 value 与按 `messages[i].path` 展开的 redaction records；`encodePart(value)` 生成 sha256 名称。 |
+| `requestSnapshotBlobs.ts` | 管理 scope `.blobs/` 下的 part 文件。`store` 只做幂等落盘，命中则返回 0；`read(hash, schema)` 先比对 sha256 再 zod 校验，缺失给出 `STORAGE_CORRUPT`，读不出给出 `STORAGE_UNREADABLE`。 |
+| `requestSnapshotSchema.ts` | 以 zod 描述 `RequestManifest`、`Completion`、`MailboxDeliveries`、`PromptSegmentsSchema`、`UsageSchema` 以及 `StoredRequestManifest = RequestManifest & Partial<Completion>`。 |
+
+新增约定：
+- 请求 manifest 以 `NNN-<id>.json` 存放在 turn 目录下；large fields 由 manifest 中的 `requestPlan`、`promptPlan.systemPrompt`、`promptPlan.segments`、`messages`、`tools`、`controls` 等 part reference 间接引用。
+- `messages` 是一个按顺序排列的 part reference array，因为同 turn 的每条 request 都会 re-send history，所以每段 history 只需存储一次。
+- `ValidationRequest` 逻辑集中在 `VerdictRequest.ts`；`PromptPlanRuntimeIdentity.ts` 已删除，身份与版本约束改由 validator 层处理。
+- response 侧不再为 OpenAI responses 拼装 top_p；`responsesShared.ts` 移除了对 top_p 的注入，相关 provider test 也不再传 temperature/topP，并通过 bodyPatch 清空采样参数，只校验 appliedBindingIds。
+- `usageNormalizer` 现在会根据 `totalTokens == input + reportedOutput + reasoning` 推断是否需要在 output 上加上 `reasoningTokens`，使跨 provider usage 归一后可比。
+
+```mermaid
+flowchart TD
+    Compile["PromptCacheCompiler"] --> Builder["RequestEnvelopeBuilder"]
+    Builder --> Parts["encodePart / redactRequestMessages"]
+    Parts --> Blobs["RequestSnapshotBlobs.store(.blobs)"]
+    Manifest["manifest.json"] --> Schema["requestSnapshotSchema.ts"]
+    Blobs --> Store["RequestSnapshotStore.read/store"]
+    Store --> Usage["RequestUsageSnapshot"]
+    Store --> Verdict["VerdictRequest.validator"]
+```
+
+**图示来源**
+- [requestSnapshotParts.ts:1-56](file://src/main/agent-runtime/prompt/requestSnapshotParts.ts#L1-L56)
+- [requestSnapshotBlobs.ts:1-70](file://src/main/agent-runtime/prompt/requestSnapshotBlobs.ts#L1-L70)
+- [requestSnapshotSchema.ts:1-154](file://src/main/agent-runtime/prompt/requestSnapshotSchema.ts#L1-L154)
+
+**章节来源**
+- [requestSnapshotParts.ts:1-56](file://src/main/agent-runtime/prompt/requestSnapshotParts.ts#L1-L56)
+- [requestSnapshotBlobs.ts:1-70](file://src/main/agent-runtime/prompt/requestSnapshotBlobs.ts#L1-L70)
+- [requestSnapshotSchema.ts:1-154](file://src/main/agent-runtime/prompt/requestSnapshotSchema.ts#L1-L154)
+
+## 错误分类、工具失败归类与 error settlement
+
+### Provider 错误分类
+`ErrorClassification` 现在是纯 rule set：
+- 类别：`rate_limit`、`overloaded`、`prompt_too_long`、`max_tokens`、`auth_error`、`network_error`、`server_error`、`empty_stream`、`stream_protocol`、`unknown`。
+- `TRANSIENT_CATEGORIES` 包含 rate limit、overload、network error、server error、empty stream。
+- `classifyProviderText(raw, status)` 按 prompt length、rate limit、overload、auth、network、server 的顺序匹配第一条规则。
+- `extractErrorStatus` 兼容 `status`、`statusCode`、`response.status` 以及在 message 中出现的 4xx/5xx。
+
+这个模块只命名类别，不持有状态；`ErrorRecovery` 决定是否 retry、reactive_compact、continue_prompt 或 abort。多次 compaction 失败还会被 circuit breaker 打断。
+
+### Tool 失败的注册码语义
+本次更新明确了“每个失败的 tool 结果都必须有注册码”的落点：
+
+| 失败来源 | 注册码 | 落点 |
+|---|---|---|
+| `toolExecutor.execute` catch | `toolErrorCode(err)`，通常转为 `ERR_TOOL_EXECUTION` / `ERROR` 风格 | `ToolCallDispatch.executeOne` 的 `catch` |
+| 未配置 executor | `TOOL_CONTEXT_MISSING` | `ToolCallDispatch.executeOne` 无 executor branch |
+| 并发 reservation 失败 | `POLICY_LIMIT_EXCEEDED` | `ToolCallDispatch.policyLimitToolResult` |
+| 组未被调度执行 | `TOOL_GROUP_NOT_STARTED` | `executeConcurrentToolGroups.createNotStarted` |
+| schema、权限或未知名称导致未启动 | 由上游调度策略给出 reason，仍经 `TOOL_GROUP_NOT_STARTED` | `concurrency scheduling catch` |
+
+Tool 错误不再回到 loop-level classification 单独归类；它们以 `ToolResultMessage` 的形式加入 transcript，从而影响后续 fingerprint、compaction 选择和 request tail 内容。真正的 loop-level 故障（例如 AGENT_NO_PROGRESS、AGENT_MAX_TURNS_EXCEEDED、abort）仍然由 `AgentLoop` 抛给 `failLoop`。
+
+### error settlement 如何投影回会话投影
+Agent loop 的错误处理至少存在于两个层面：
+
+1. **loop 层**：`failLoop(stream, err)` 创建标准化错误，区分 aborted，在未完成的 stream 上推送 `{ type: 'error', error, aborted }` 后调用 `stream.error(error)` 终止。
+2. **LLM 恢复层**：`streamAssistantResponseWithRecovery` 根据 `ErrorRecovery` 决定是否 retry、reactive_compact、continue_prompt 或 abort。
+3. **会话层**：`ConversationService` 的 persisted replay 逻辑将 diagnostic 映射为 `errorViewModel`，renderer 据此显示结构化错误；conversation trace 与 branch/state 在 abort/edit_resend/switch_branch 中被稳定关闭或重建。
+
+因此，“LLM 错误”不会简单地变成 undefined；它会走 recovery flow，若 recovery 决定 abort，则回到 agent loop 的错误路径；若成功恢复，则继续 provider request。Tool execution error 作为 tool result 的一条消息进入 transcript；真正的“不可恢复工具错误”则由 tool side 返回结构化错误，仍属于 tool round 的一部分。
+
+**章节来源**
+- [AgentLoop.ts:240-280](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L280)
+- [ErrorClassification.ts:1-102](file://src/main/agent-runtime/agent/ErrorClassification.ts#L1-L102)
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
+
+## 提示词 token 锚点与窗口预算估算
+
+`PromptTokenAnchor` 解决的核心问题：compaction 之后，旧的本地 estimate 已经失效，但如果 provider 已经告诉我们某个 window 的 `inputTokens`，则可以只估算新增 tail，避免全量 token 估计带来的抖动和延迟。
+
+关键接口：
+
+| 方法 | 行为 |
+|---|---|
+| `hasAnchor()` / `isAnchoredTo(window)` | 查询是否已有 anchor、anchor 是否仍匹配 window 前缀。 |
+| `recordTransformResult(window)` | 记住 `transformContext` 输出的 window，供下次请求使用。 |
+| `recordCommittedRequest(requestId)` | 在 commit 前记录 requestId + window + overhead。 |
+| `observeResponseUsage(requestId, reportedInputTokens)` | 用 provider 报告的 inputTokens 安装 anchor，忽略非正数和 mismatch 的 requestId。 |
+| `adoptWindow(window, promptTokens)` | compaction 后把新 window 接入现有 anchor，并使用提供者计数的 promptTokens 继续预测。 |
+| `predictWindowPromptTokens(window)` | 匹配 prefix 时用 `durableInputTokens + overheadDelta + tailTokens`；否则回退到全量 local estimate。 |
+| `estimateTailTokens(window, startIndex)` | 按最近的历史 anchor 推算 startIndex 之后的 tokens，找不到时回退 local。 |
+| `predictForLlmMessages(llmMessages)` | 若无 lastWindow 则全量估计，否则沿用 lastWindow 的锚点预测。 |
+
+它通过 `WeakMap<message, hash>` 记录消息哈希，并在 matchesPrefix 逐条比较 identity 与 hash；compaction 会产生新的 message references，从而自然使 anchor 失效，再由下一次 `observeResponseUsage` 重建。`prefixHistory` 最多保存 64 个 anchor，用于 `estimateTailTokens` 在 compaction 后仍能找到最近的可用前缀。
+
+```mermaid
+flowchart TD
+    Transform["transformContext"] --> Record["recordTransformResult(lastWindow)"]
+    Record --> Commit["recordCommittedRequest(requestId)"]
+    Commit --> Observe["observeResponseUsage(requestId, inputTokens)"]
+    Observe --> Anchor["setAnchor(window,durableInputTokens,overhead)"]
+    Compaction["compaction"] --> Adopt["adoptWindow(newWindow, retainedTokens)"]
+    Adopt --> Predict["predictWindowPromptTokens / estimateTailTokens"]
+```
+
+**图示来源**
+- [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
+
+**章节来源**
+- [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
 
 ## 依赖关系图
 
@@ -385,49 +546,55 @@ graph TB
   CTS --> AO["AgentOrchestrator.ts"]
   AO --> TC["TurnCoordinator.ts"]
   AO --> AL["AgentLoop.ts"]
+  AL --> RT["RequestTail.ts"]
+  AL --> TCD["ToolCallDispatch.ts"]
   AL --> RPG["LoopProgressGuard.ts"]
   AL --> RCG["RuntimeContinuation.ts"]
+  AL --> PTA["PromptTokenAnchor.ts"]
+  TCD --> SCHED["ConcurrentToolScheduler.ts"]
 ```
 
 **图示来源**
 - [ConversationService.ts:528-723](file://src/main/conversation/ConversationService.ts#L528-L723)
 - [ConversationTurnStarter.ts:132-194](file://src/main/conversation/ConversationTurnStarter.ts#L132-L194)
-- [AgentOrchestrator.ts:57-119](file://src/main/agent-runtime/orchestration/AgentOrchestrator.ts#L57-L119)
 - [AgentLoop.ts:200-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L460)
+- [ToolCallDispatch.ts:1-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L1-L131)
 
 ## 性能与安全注意事项
 
 ### Token budget
 - Prompt plan 构建过程中会估算 token 并以 skill catalog budget 控制技能索引长度。
-- agent loop 的 budget 不是纯字符串长度，还包括 `onLoopBudget` 回调暴露的 remaining 与 limit，以及 `resolveMaxTokens`。
-- 近尾轮会通过 ephemeral instruction 提示模型减少工具调用，并在最后一轮禁止工具调用。
+- agent loop 的 budget 不仅是字符串长度，还包括 `onLoopBudget` 暴露的 remaining 与 limit，以及 `resolveMaxTokens` 输出上限。
+- 近尾轮会通过 `appendRequestTail` 的 turn-budget instruction 提醒模型减少工具调用；`last request with tools` 明确要求本条 settles open Tasks，否则最终请求只能返回文本。
+- `ExecutionLimitFacts` 的计划文本也已更新：当工具调用预算不足时，由运行时提示剩余次数，而不再次读取 Task/Capsule 余额。
+- `PromptTokenAnchor` 在 provider 已经报告 inputTokens 的情况下使用 anchored 预测，避免每次 compaction 后重新全量估计。
 
 **章节来源**
-- [PromptPlanBuilder.ts:120-168](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L120-L168)
-- [PromptPlanBuilder.ts:260-274](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L260-L274)
-- [AgentLoop.ts:200-260](file://src/main/agent-runtime/agent/AgentLoop.ts#L200-L260)
-- [AgentLoop.ts:280-360](file://src/main/agent-runtime/agent/AgentLoop.ts#L280-L360)
+- [AgentLoop.ts:260-330](file://src/main/agent-runtime/agent/AgentLoop.ts#L260-L330)
+- [RequestTail.ts:17-53](file://src/main/agent-runtime/agent/RequestTail.ts#L17-L53)
+- [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
 
 ### Stream 终止
-- 外部 abort signal 会在 loop 开始前立即 abort stream。
+- 外部 abort signal 会在 loop 开始前立即 abort stream，`subscribeExternalAbort` 在 signal 已经 fired 时直接放弃启动。
 - provider 错误或 compaction circuit breaker 会把错误抛回 loop。
 - TurnHandle.abortAndJoin 分为 grace window 和 force window；超时后标记 orphaned 并后台 join。
 - `emitEvent` 有 generation 守卫，避免 late event 污染已结束 turn。
+- `whenSettled` 在 join promise 完成后若仍然未 settle，会继续 `waitUntilProducersEmpty`，保证 orphans 也能稳定收敛。
 
 **章节来源**
 - [AgentLoop.ts:220-280](file://src/main/agent-runtime/agent/AgentLoop.ts#L220-L280)
-- [TurnCoordinator.ts:231-333](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L231-L333)
 - [TurnCoordinator.ts:494-646](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L494-L646)
 
 ### 冻结计划与策略一致性
 - Profile `maxTurns` 被编译进 prompt plan。
 - Request envelope 脱敏，确保日志中不泄漏 key、secret、credentials。
 - edit_resend 和 branch_switch 都会清理 slot、abort active turn，并重新 hydrate，避免 stale cached tool state。
+- Request snapshot 的 large parts 使用 `.blobs` 子目录 + sha256 文件名，避免重复写入大对象。
 
 **章节来源**
 - [PromptPlanBuilder.ts:260-274](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L260-L274)
 - [RequestEnvelopeBuilder.ts:16-48](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts#L16-L48)
-- [ConversationService.ts:630-723](file://src/main/conversation/ConversationService.ts#L630-L723)
+- [requestSnapshotBlobs.ts:1-70](file://src/main/agent-runtime/prompt/requestSnapshotBlobs.ts#L1-L70)
 
 ### CoT hidden vs reasoning delivery
 本仓库实现了对 reasoning/思考过程的脱敏和投影处理：
@@ -437,33 +604,50 @@ graph TB
 **章节来源**
 - [RequestEnvelopeBuilder.ts:16-48](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts#L16-L48)
 
+### Concurrency and compaction sizing
+`toolConcurrency.test.ts` 验证了以下真实表现：
+- read-only tool call 不受前面失败阻断；
+- group reservation 失败时整组不调用任何成员，但仍会收到 `TOOL_GROUP_NOT_STARTED`；
+- `shouldEndTurnAfterToolResult` 能在任意 call 结束后立刻终止该 batch；
+- compaction output sizing 在 append-only transcript 增长时仍能使用 anchored prompt token prediction；
+- 接近最大轮次时，request tail 中 turn-budget notice 会被纳入后续 provider request，而不是靠重试或隐式延长 turn。
+
+**章节来源**
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
+- [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
+
 ## 故障排查表
 
 | 现象 | 可能原因 | 关键代码位置 | 处理建议 |
 |---|---|---|---|
-| 无进展循环 | `LoopProgressGuard` 检测到连续 2 次相同 tool round；第三次终止。 | `LoopProgressGuard.ts:28-80`，`AgentLoop.ts:410-460` | 检查 tool input/output 是否语义重复；确认 deferred tool activation 是否改变了 runtime revision。 |
-| 达到最大轮次 | `turn > maxTurns` 或 provider 在最后一个 text-only turn 请求 toolUse。 | `AgentLoop.ts:320-360` | 调整 profile `maxTurns`；或在倒数第二轮完成 tool work。 |
+| 无进展循环 | `LoopProgressGuard` 检测到连续相同 tool round；第三次终止。 | `AgentLoop.ts:420-460`，`LoopProgressGuard.ts:1-166` | 检查 tool input/output 是否语义重复；确认 deferred tool activation 是否改变了 runtime revision。 |
+| 达到最大轮次 | `turn > maxTurns` 或 `remainingTurns === 1` 后仍收到 `toolUse`。 | `AgentLoop.ts:300-340`，`AgentLoop.ts:260-300` | 调整 profile `maxTurns`；或在倒数第二轮完成 tool work。 |
 | stop 无效 | 上游尚未 cancel active turn，或 orchestrator 未到达 `abortAndJoin`。 | `ConversationService.ts:140-200`，`AgentOrchestrator.ts:92-119` | 确认 `cancelActiveTurn` 使用了正确 `sessionId/turnId/requestId`。 |
 | turn 变成 orphaned | 某个 producer 没有在 grace/force window 内 join。 | `TurnCoordinator.ts:494-646` | 排查异步任务、provider stream、background subagent 是否正确释放。 |
 | 编辑并重发后卡住 | 下游 turn 未 join；orchestrator abortAndJoin 失败。 | `ConversationService.ts:568-630` | 观察 `reportProcessFault` 路径；确认 `syncSessionSlots` 后 turn 已退出 completeProfileTurn。 |
 | 切换分支后 UI 不一致 | 未刷新 visible messages / trace projection。 | `ConversationService.ts:723-771` | 确认 switchBranch 后发布 workflow trace 与 conversation trace。 |
 | 请求幂等冲突 | requestId 内容变更，或 catalogRevision 不同。 | `ConversationService.ts:420-520` | 不要重用 requestId 表达语义不同的操作；更新 configurationCommit。 |
+| 工具调用被整体拒绝 | reservation 失败，leading chain ceiling 不足。 | `TurnCoordinator.ts:110-175` | 查看 refusal reason 中 `POLICY_LIMIT_EXCEEDED` 给出的 left/needed 数字，缩小 group size 或提升额度。 |
+| 某工具调用无 start/end 时序 | reservation 失败或未 start 的 group。 | `ToolCallDispatch.ts:80-131` | 检查是否命中 `TOOL_GROUP_NOT_STARTED`，确认 `reserveDispatchBudget` 返回值。 |
+| turn_complete 被拒绝 | required output、direct task、capture restoration 未就绪。 | `TurnCompletionChecklist.ts:1-329` | 修复 checklist 中列出的第一个 gap，注意 `pendingOn` 顺序后再重试。 |
+| userOverride 不生效 | userMessageId 未在会话持久消息中找到，或 verification 失败。 | `TurnCoordinator.ts:420-475` | 通过 `verifyUserOverrideMessage` 校验 messageId，或改用 `reviewUserMessages` 提供的候选列表。 |
+| 提示长度频繁抖动 | compaction 后失去 provider anchor。 | `PromptTokenAnchor.ts:100-178` | 确认 `recordTransformResult` / `recordCommittedRequest` / `observeResponseUsage` 在同一 request lifetime 内配对调用。 |
 
 **章节来源**
-- [LoopProgressGuard.ts:1-166](file://src/main/agent-runtime/agent/LoopProgressGuard.ts#L1-L166)
-- [AgentLoop.ts:320-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L320-L460)
-- [ConversationService.ts:140-200](file://src/main/conversation/ConversationService.ts#L140-L200)
-- [ConversationService.ts:568-723](file://src/main/conversation/ConversationService.ts#L568-L723)
-- [TurnCoordinator.ts:494-646](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L494-L646)
+- [AgentLoop.ts:240-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L460)
+- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
+- [TurnCoordinator.ts:100-200](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L100-L200)
+- [TurnCompletionChecklist.ts:1-329](file://src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts#L1-L329)
+- [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
 
 ## 结论
 Agent 的 turn 生命周期不是一个“发消息等回复”的函数调用，而是由 `ConversationService`、`PromptPlanBuilder`、`RequestEnvelopeBuilder`、`TurnCoordinator`、`AgentLoop`、provider adapter、tool executor 共同实现的受控协议：
 
-- **preparation** 阶段冻结 plan、校验路由、建立去重键。
-- **execution** 阶段由 `AgentLoop` 的状态机驱动：init → stream → tool or terminal。
-- **termination** 不仅看 model 的 stopReason，还要经过 continuation guard 和 no-progress guard。
-- **concurrency** 通过 TurnCoordinator 的 activeOrphaned/Settled 状态区分，而不是靠进程级同步。
-- **budget** 体现在 profile maxTurns、request envelope redact、loop budget callback、turn near-limit instruction，以及 policy/subagent wall-time budget。
-- **recoverability** 体现为 edit_resend、branch_switch、replay recovery、compaction circuit breaker 与 turn orphan background settle。
+- **preparation** 阶段冻结 plan、校验路由、建立去重键，并由 `RequestSnapshotStore` 以 manifests + `.blobs` parts 形式持久化请求。
+- **execution** 阶段由 `AgentLoop` 的状态机驱动：`beginTurn` → `appendRequestTail` → stream → tool or terminal。
+- **termination** 不仅看 model 的 stopReason，还要经过 continuation guard、no-progress guard 和 checklist validator。
+- **concurrency** 通过 TurnCoordinator 的 activeOrphaned/Settled 状态区分，tool 组通过 reserve + tightest-ledger 调度，而非进程级同步。
+- **budget** 体现在 profile maxTurns、request envelope redact、`onLoopBudget` 回调、near-limit request tail、prompt token anchor 与 policy wall-time tool ledger。
+- **recoverability** 体现为 edit_resend、branch_switch、replay recovery、compaction circuit breaker 与 turn orphan background settle；tool failure 也通过注册码保持完整 trace。
 
-要理解这段系统，最有效的方式是从一次 `renderer.sendMessage` 开始，沿着 prepare → frozen plan → stream → tool round → progress guard → continue/end 的路径跟踪，并确保任何中断都能在 `TurnCoordinator.whenSettled` 处安全收敛。
+要理解这段系统，最有效的方式是从一次 `renderer.sendMessage` 开始，沿着 prepare → frozen plan → request tail → stream → tool round → progress guard → continue/end 的路径跟踪，并确保任何中断都能在 `TurnCoordinator.whenSettled` 处安全收敛。

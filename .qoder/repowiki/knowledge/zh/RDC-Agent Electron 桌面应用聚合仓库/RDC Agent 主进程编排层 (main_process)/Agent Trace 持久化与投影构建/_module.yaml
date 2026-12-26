@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: main_process/agent_trace
+title: Agent Trace 持久化与投影构建
+scope:
+    - src/main/agent-trace/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/work_trace
+      reason: agent_trace 与 agent_runtime/work_trace 共同组成 Agent 运行记录：前者负责 JSONL/JSON 持久化与投影构建，后者生成不可变的 ConversationWorkTrace 事件流。
+    - path: renderer_app/transcript_feature/subagent_delegation_plan
+      reason: agent_runtime/orchestration 协调 turn 生命周期时通过 agent_trace 写入 ConversationWorkTrace 并由 right rail feature 消费投影数据展示子代理委派。
+kk_module_id: 3d005868-46fd-4549-8a95-5a5ff9d6691a
+kk_cards:
+    architecture_design:
+        id: 7f7637a9-708a-461c-8e31-6d49ff2de49a
+        title: Agent Trace 持久化与投影构建
+    coding_conventions:
+        id: 0da89812-bf3d-487e-855b-92e098701f64
+        title: Agent Trace 持久化与投影构建
+    overview:
+        id: c79eb4aa-d16f-478d-8743-ec101551663c
+        title: Agent Trace 持久化与投影构建
+    tech_stack:
+        id: fe2c9f6e-9d3c-49dc-98da-619178c9f336
+        title: Agent Trace 持久化与投影构建

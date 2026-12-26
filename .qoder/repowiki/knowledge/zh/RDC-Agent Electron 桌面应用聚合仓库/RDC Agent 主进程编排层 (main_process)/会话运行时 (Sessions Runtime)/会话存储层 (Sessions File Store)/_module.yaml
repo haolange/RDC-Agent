@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/sessions/store
+title: 会话存储层 (Sessions File Store)
+scope:
+    - src/main/sessions/store/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/sidebar_feature
+      reason: sidebar_feature 的项目树与会话列表通过 platform_api 的 session/project 相关 electronAPI 调用主进程 Sessions File Store 获取项目元数据与会话清单。
+kk_module_id: 71d3dfa0-bfc2-4f2d-922c-ac69299a4575
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: fe3ed67f-b8bc-475d-bb2b-b5b8dd682080
+        title: 会话存储层 (Sessions File Store)
+    coding_conventions:
+        id: c3197127-fca0-4e0b-afea-7e6b1057427b
+        title: 会话存储层 (Sessions File Store)
+    overview:
+        id: a60bc1d4-c279-4095-a9c5-71c75fc951b0
+        title: 会话存储层 (Sessions File Store)
+    tech_stack:
+        id: b573ffb1-ae56-4795-8ee0-39f111cd7569
+        title: 会话存储层 (Sessions File Store)

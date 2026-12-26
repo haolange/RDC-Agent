@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/agent_runtime/capabilities
+title: Provider & Route Capability Discovery
+scope:
+    - src/main/agent-runtime/capabilities/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/provider_catalog
+      reason: provider_catalog 编译暴露只读查询 API 给 main_process/settings/provider_catalog 合并层以及 main_process/agent_runtime/capabilities 探测 provider 能力。
+kk_module_id: 0308b7b1-260a-4a16-baa8-d7207ebc6f97
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 41b21bc8-29eb-4980-99ee-7f51c5c9981b
+        title: Provider & Route Capability Discovery
+    coding_conventions:
+        id: 6ee84d53-581b-416a-bc7d-497efa50719b
+        title: Provider & Route Capability Discovery
+    overview:
+        id: 20915c19-44b5-4921-b589-6b464a8c6afc
+        title: Provider & Route Capability Discovery
+    tech_stack:
+        id: 224440cd-7861-4575-86af-fdc5e98df82b
+        title: Provider & Route Capability Discovery

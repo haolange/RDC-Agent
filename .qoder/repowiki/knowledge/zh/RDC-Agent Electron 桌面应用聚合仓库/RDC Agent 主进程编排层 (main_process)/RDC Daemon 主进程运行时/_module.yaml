@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: main_process/rdc_daemon
+title: RDC Daemon 主进程运行时
+scope:
+    - src/main/rdc/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/captures_feature
+      reason: captures_feature 的设备发现与准备 UI 通过 rdcRuntime/electronAPI 触发主进程的 adb 设备扫描与 RDC Daemon 会话创建/恢复。
+    - path: renderer_app/right_rail_feature/capture_workflow
+      reason: right_rail 捕获面板通过 electronAPI 触发 rdc_daemon 的设备发现、会话创建与回放控制；RDC Daemon 作为 Agent 工具的安全边界。
+kk_module_id: 03ec5691-7e1f-4d9d-88f1-4a795eef4130
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: 0201a0c0-371c-495d-8612-0f3265b4c835
+        title: RDC Daemon 主进程运行时
+    coding_conventions:
+        id: 04bc394a-c8a0-482b-ac98-1463c92f256d
+        title: RDC Daemon 主进程运行时
+    overview:
+        id: 9b67b537-c8cd-4dad-a863-91c58adc86db
+        title: RDC Daemon 主进程运行时
+    tech_stack:
+        id: 8108c76b-41c5-4c22-9879-6831b5e5ee7e
+        title: RDC Daemon 主进程运行时

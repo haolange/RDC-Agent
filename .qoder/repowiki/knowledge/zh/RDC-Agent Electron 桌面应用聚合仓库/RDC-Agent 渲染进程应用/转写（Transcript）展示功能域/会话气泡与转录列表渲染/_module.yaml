@@ -10,8 +10,8 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: renderer_app/transcript_feature/agent_chat_ui
-      reason: transcript message_bubble_view 渲染 Markdown/Mermaid/代码块样式，消费 AgentChat.css 主题定义。
+    - path: main_process/media_services
+      reason: media_services 提供获取、缓存并解码外部图片为 data URL 的 API，由 transcript message_bubble_view 等消费以展示附件图片与站点图标。
 kk_module_id: 021ed46e-2815-4f7b-99da-8e8d6a11dfad
 kk_ordinal: 2
 kk_cards:

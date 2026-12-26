@@ -8,9 +8,7 @@ scope:
     - src/renderer/features/transcript/SystemMessage.tsx
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/transcript_feature/plan_reader_panel
-      reason: plan_reader_panel 在计划审阅面板中复用 AgentChat markdown 渲染能力与调试工作区。
+related_to: []
 kk_module_id: 023b0a3f-0eab-445b-817d-488fdbe57a95
 kk_ordinal: 1
 kk_cards:

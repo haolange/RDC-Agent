@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/reports
+title: 会话输出、Artifacts 管理与开发者报告 ZIP
+scope:
+    - src/main/reports/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/investigation
+      reason: investigation 快照读层为 reports 组装开发者报告 ZIP 提供可审计的 Markdown 产物源，reports 依赖 investigation 事务式提交的 artifact 版本。
+kk_module_id: 7c2486b7-8dea-422c-afcd-b4095f700cc3
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: d68d7342-296f-4546-af7e-85b168010226
+        title: 会话输出、Artifacts 管理与开发者报告 ZIP
+    coding_conventions:
+        id: 945fb66f-9e60-44e2-9052-d16a9c86275a
+        title: 会话输出、Artifacts 管理与开发者报告 ZIP
+    overview:
+        id: 77a5251f-137e-48f8-a153-a140edfa9864
+        title: 会话输出、Artifacts 管理与开发者报告 ZIP
+    tech_stack:
+        id: 69a79e7f-8d0a-4f8e-a0c5-8b284962d993
+        title: 会话输出、Artifacts 管理与开发者报告 ZIP

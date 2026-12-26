@@ -8,8 +8,8 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: renderer_app/transcript_feature/message_bubble_view
-      reason: transcript_feature/conversation_threading 与 transcript_feature/message_bubble_view 分别渲染会话列表容器与消息气泡，是 transcript 的并列组件。
+    - path: main_process/conversation
+      reason: transcript_conversation_threading 消费 stores_state 的 conversationStore，并通过 platform_api 触发 UserMessageEditForm 的主进程消息重写链路。
 kk_module_id: 0048505a-1ee9-4441-944e-ab2c6c99617f
 kk_cards:
     architecture_design:

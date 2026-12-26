@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: main_process/settings/provider_catalog/projection_clock_routing
+title: Provider Catalog 路由投影与投影时钟
+scope:
+    - src/main/settings/provider-catalog/CatalogProjectionClock.ts
+    - src/main/settings/provider-catalog/ProviderRouteProjection.ts
+    - src/main/settings/provider-catalog/compiledAgentRoutes.ts
+source_files: []
+depends_on: []
+related_to: []
+similar_to:
+    - path: main_process/settings/agent_manifests
+      reason: settings/agent_manifests 与 settings/provider_catalog/projection_clock_routing 都从文件系统扫描（.agent.md 与 manifest）编译为受信任的有效清单/路由对象，结构相似但面向 Agent 能力与 Provider 模型两类目标。
+kk_module_id: 00bd31aa-8b91-487d-b533-f9e6df56238c
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: e2a457d2-19df-48bc-a6a3-79bf24f63caf
+        title: Provider Catalog 路由投影与投影时钟
+    coding_conventions:
+        id: 0482598d-07e7-4708-8043-9c3e4f54431e
+        title: Provider Catalog 路由投影与投影时钟
+    overview:
+        id: 0e2ec6b5-2f35-44fe-9128-47d9038064ce
+        title: Provider Catalog 路由投影与投影时钟
+    tech_stack:
+        id: 66d8cd03-9301-4d24-a489-c49a7fddcdc8
+        title: Provider Catalog 路由投影与投影时钟

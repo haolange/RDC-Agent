@@ -12,6 +12,11 @@
 - [运行时 Hook 分发](file://src/main/hooks/runtimeHookDispatch.ts)
 - [Hook 事件类型契约](file://src/shared/types/rdcRuntime.ts)
 - [会话生命周期触发点](file://src/main/rdc/sessionLifecycle.ts)
+- [Agent Turn Runner 触发点](file://src/main/agent-runtime/orchestration/AgentTurnRunner.ts)
+- [Tool Executor Factory 触发点](file://src/main/agent-runtime/orchestration/ToolExecutorFactory.ts)
+- [上下文窗口触发点](file://src/main/agent-runtime/context/ExecutionContextWindow.ts)
+- [计划审批事务注释](file://src/main/agent-runtime/interactions/PlanApprovalTransaction.ts)
+- [PromptPlanBuilder 系统提示构建](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts)
 </cite>
 
 ## 目录
@@ -29,14 +34,14 @@
 ## 引言
 本文围绕三个相互关联的运行期能力整理一份面向开发与运维的说明：
 
-1. **内存记忆存储**：`memory store` 以 Markdown 文件形式保存 per-session/per-project/scoped runtime resource 三类记忆，不自动注入上下文索引。
-2. **Hook 生命周期**：在 session、turn、tool、context 和 agent handoff 等关键事件处运行外部钩子脚本，但不得绕过主进程的权限验证、路径限制和用户审批。
-3. **知识库作用域**：Knowledge System 是六车道、Markdown-first 的知识检索系统；memory 偏向 agent/session 状态，两者都必须受 scope isolation 约束，不能因 memory 存在而直接访问 knowledge，也不能反过来。
+1. **内存记忆存储**：`memory store` 以 Markdown frontmatter + 正文形式保存 per-session、per-project 和 scoped runtime resource/memory 三类记忆，不提供自动索引或全量注入。
+2. **Hook 生命周期**：仓库仍保留 Hook Engine 以及 `session.before-start/end`、`turn.before-start/end`、`tool.before-call/after-call`、`context.before-compact/after-compact`、`agent.before-handoff/after-handoff`、`permission.denied` 等 Canonical HookEvent；但 `resources/agent-runtime/hooks/` 下的 `artifact-integrity`、`mission-plan-handoff-check`、`rdc-shell-audit`、`report-contract` 及其对应的 `.hook.yml` 已被删除，Hook 不再作为运行时装配的一部分。
+3. **知识库作用域**：Knowledge System 是 markdown-first、具备六车道组织能力的检索系统；memory 偏向 agent/session 状态，两者都必须受 scope isolation 约束。
 
-需要特别注意：**文档中的“memory”并非浏览器或 Node.js 进程内存，也不是 LLM 推理缓存；它是带作用域的前端可见持久化笔记。** 真正的运行时资源隔离信息来自 scoped runtime resource 规范以及 IPC 层的安全边界。
+需要特别注意：**“memory”不是浏览器或 Node.js 进程内存，也不是 LLM 推理缓存。** 它是带作用域的前端可见持久化笔记，所有写入必须经过主进程 IPC 和安全确认。真正的运行时资源隔离信息来自 scoped runtime resource 规范及 IPC 层安全边界。
 
 ## 项目结构
-本项目由四个进程相关目录构成：main 承担 Electron shell、IPC 处理器、agent 运行时、会话、知识系统和安全执行边界；preload 暴露受控窗口 API；renderer 呈现 UI；shared 提供跨层类型和常量。
+本项目由 main、preload、renderer、shared 四层构成：main 承担 Electron shell、IPC、agent 运行时、会话、知识系统与安全执行边界；preload 暴露受控窗口 API；renderer 呈现 UI；shared 提供跨层类型和资源作用域模型。
 
 ```mermaid
 graph TB
@@ -44,15 +49,17 @@ graph TB
     Preload --> Ipc["主进程 IPC 处理器"]
     Ipc --> MemoryApi["Memory IPC<br/>session/turn/tool 等调用入口"]
     Ipc --> KnowledgeIpc["Knowledge IPC<br/>六车道知识中心"]
-    Ipc --> HookDispatch["运行时 Hook 分发"]
-    HookDispatch --> HookEngine["Hook Engine"]
-    MemoryApi --> MemoryStore["MemoryStore<br/>用户/项目目录"]
+    Ipc --> HookDispatch["runRuntimeHooks / dispatchRuntimeHooks"]
+    HookDispatch --> HookEngine["HookEngine<br/>builtin / user / project"]
+    MemoryApi --> ScopedStores["scopedMemoryStores"]
+    ScopedStores --> MemoryStore["MemoryStore<br/>用户/项目 memory 目录"]
 ```
 
 **图示来源**
 - [架构总览:7-20](file://docs/architecture/overview.md#L7-L20)
 - [Memory IPC 处理器:18-122](file://src/main/ipc/memoryHandlers.ts#L18-L122)
-- [Hook 事件类型契约:28-49](file://src/shared/types/rdcRuntime.ts#L28-L49)
+- [Hook Engine 实现:1-40](file://src/main/hooks/HookEngine.ts#L1-L40)
+- [运行时 Hook 分发:1-16](file://src/main/hooks/runtimeHookDispatch.ts#L1-L16)
 
 **Section sources**
 - [架构总览:1-39](file://docs/architecture/overview.md#L1-L39)
@@ -64,11 +71,11 @@ graph TB
 ### 三类 memory 的作用域差异
 | 作用域 | 根路径 | 典型用途 | 读写边界 | 隔离保证 |
 |---|---|---|---|---|
-| Per-session | 当前会话的运行时资源目录 | 单次调查临时备注、会话级偏好、可回收观察结果 | 通过 `memory:write` 需用户审批；read/list/search/delete 走主进程 IPC | 随会话结束清理；不属于全局用户记忆 |
-| Per-project | 项目 `.rdc-agent/memory` | 项目级调查惯例、技能注释、与目标 capture 相关的重复性备忘 | 同样经过 IPC + 一次使用令牌审批 | 与不同 project root 下的 `project.yaml` 隔离 |
-| Scoped runtime resource / user-level memory | 用户 `~/.rdc-agent/memory` | 跨项目复用的提示模板、行为准则、诊断模式 | 写操作必须显式审批；只读列表/读取用于辅助判断 | 不受单个 project 覆盖关闭，但与 project memory 物理分离 |
+| Per-session | 当前会话的运行时资源目录 | 单次调查临时备注、会话级偏好、可回收观察结果 | write 需一次性 approval token；read/list/search/delete 走主进程 IPC | 随会话结束清理；不属于全局用户记忆 |
+| Per-project | 项目 `.rdc-agent/memory` | 项目级调查惯例、技能注释、与目标 capture 相关的重复性备忘 | 同样经过 IPC + 一次性使用令牌审批 | 与不同 project root 下的 `project.yaml` 物理隔离 |
+| Scoped runtime resource / user-level memory | 用户 `~/.rdc-agent/memory` | 跨项目复用的提示模板、行为准则、诊断模式 | 写操作必须显式审批；只读列表/读取用于辅助判断 | 不受单个 project 覆盖关闭，但与 project memory 分离 |
 
-仓库明确定义应用根 `~/.rdc-agent` 和项目根 `<project-root>/.rdc-agent` 两类资源目录。项目 `.gitignore` 排除 `inputs`、`artifacts`、`memory` 与运行时状态；这意味着默认情况下不应把大量 volatile 写入提交到代码仓库。
+仓库明确定义应用根 `~/.rdc-agent` 和项目根 `<project-root>/.rdc-agent` 两类资源目录。项目 `.gitignore` 排除 `inputs`、`artifacts`、`memory` 与运行时状态，因此默认不应把大量易变写入提交到代码仓库。
 
 **Section sources**
 - [Scoped Runtime Resources（产品规格）:3-46](file://docs/product/scoped-runtime-resources.md#L3-L46)
@@ -215,10 +222,10 @@ memory 不是任意 RDC CLI 工具。product spec 明确指出：
 - [架构总览:15-20](file://docs/architecture/overview.md#L15-L20)
 
 ### Hook Lifecycle
-Hook engine 负责加载 `builtin < user < project` 作用域的 `.hook.yml`，计算 trust fingerprint，并对每个运行时事件逐个触发。
+Hook engine 负责加载 `builtin < user < project` 作用域的 `.hook.yml`，计算 trust fingerprint，并对每个运行时事件逐个触发。当前 `resources/agent-runtime/hooks/` 已是空目录，`artifact-integrity`、`mission-plan-handoff-check`、`rdc-shell-audit`、`report-contract` 及其 YAML 描述都已移除，Hook 不再是运行时装配的默认组成部分；引擎仍可被业务层通过 `runRuntimeHooks` 或 `dispatchRuntimeHooks` 按需加载并触发。
 
 #### 官方 Hook 事件
-官方固定事件列表包括：
+Canonical HookEvent 由共享契约定义：
 
 - `session.before-start`
 - `session.after-end`
@@ -235,12 +242,13 @@ Hook engine 负责加载 `builtin < user < project` 作用域的 `.hook.yml`，�
 
 Hook 可以通过 matcher 限定 agentId 和 toolName。引擎加载后会过滤出启用的事件，然后逐一执行。
 
-#### 触发位置
-当前仓库中明确可见的调度位置包括：
+#### Agent Loop 与 PromptPlanBuilder
+`PromptPlanBuilder` 负责构建 agent system prompt，包括 core contract、effective agent profile、scoped instructions、preloaded skills、skill catalog、effective tools、runtime facts、profile loop ceilings、approved execution offer 和 extraSegments。Hook 现在不通过 prompt plan 注入；system prompt 中的执行约束来自 `promptPlanBuilder.build` 产出的 `tool-capability`、`runtime-fact`、`profile-limits` 等稳定分段，而 hook 只通过运行期触发点进行拦截或审计。
 
-1. **Session lifecycle**：创建会话前调用 `session.before-start`；销毁会话前调用 `session.after-end`。
-2. **Agent handoff**：plan review transaction 在交接前强制检查 `agent.before-handoff`，失败抛出 `HOOK_DENIED`；after-handoff 失败仅诊断，不阻塞已完成流程。
-3. **其他 key events**：文档中定义了完整 canonical 事件集，但不代表所有事件都在同一文件中触发；实际触发点应通过 runRuntimeHooks/dispatchRuntimeHooks 的调用方定位。
+由于 hook 已从默认 prompt 装配中移除，新的 action 不应假定“只要写了 `.hook.yml` 就会自动生成任务、注入 agent-loop 片段或授予 RDC CLI 执行权”。
+
+#### Session Lifecycle 触发点
+`createSessionWithHooks` 在创建会话前触发 `session.before-start`，payload 包含 `projectId` 和 `title`；若某个已启用 hook 返回不允许，则整体阻止新建会话。会话销毁阶段触发 `session.after-end`，携带 `sessionId` 和 payload，但不因 hook 失败回滚已提交的销毁步骤。
 
 ```mermaid
 sequenceDiagram
@@ -263,18 +271,26 @@ sequenceDiagram
 ```
 
 **图示来源**
-- [Hook Engine 实现:274-351](file://src/main/hooks/HookEngine.ts#L274-L351)
-- [运行时 Hook 分发:5-16](file://src/main/hooks/runtimeHookDispatch.ts#L5-L16)
-- [Hook 事件类型契约:33-47](file://src/shared/types/rdcRuntime.ts#L33-L47)
+- [Hook Engine 实现:200-273](file://src/main/hooks/HookEngine.ts#L200-L273)
+- [运行时 Hook 分发:1-16](file://src/main/hooks/runtimeHookDispatch.ts#L1-L16)
+- [Hook 事件类型契约:26-49](file://src/shared/types/rdcRuntime.ts#L26-L49)
+- [会话生命周期触发点:7-33](file://src/main/rdc/sessionLifecycle.ts#L7-L33)
 
-#### Hook 执行安全要点
-- 不允许 `shell: true`。
-- 子进程经由 processSupervisor 启动，标准输入传递 HookContext，输出限制最大 64 KiB。
-- 默认超时 30 秒。
-- 未信任的 user/project hook 会导致 allowed=false；block 策略下阻止后续匹配 hook，warn 策略下继续。
-- 子进程无法通过普通 stdin 注入 payload 后接管父进程控制流。
-- 信任凭证变更、PATH 解析到的可执行身份变化、definition 引用文件或 scope/provenance 变化都会导致 needsRetrust。
-- builtin hook 默认信任；user/project hook 必须显式信任。
+#### Tool Execution 触发点
+`ToolExecutorFactory` 在执行工具前后分别触发：
+
+- `tool.before-call`：携带 `toolName`、`toolCallId` 与 `arguments`。若任一 hook 返回不允许，框架抛出 `HOOK_DENIED`，阻止该次工具调用。
+- `tool.after-call`：携带 `toolName`、`toolCallId` 与 `isError`，用于观测成功或失败结果。
+
+engine 内部优先检查 `hasMatchingHooks`；如果没有匹配的 hook，则快速返回 `{ allowed: true }`，避免不必要的进程 spawn。
+
+#### Context Manager 与 Knowledge Scope
+Context manager 和 `ExecutionContextWindow` 在 context compaction 期间触发 `context.before-compact` 和 `context.after-compact`。before-compact 传递 token 估算和压缩阈值；after-compact 报告实际应用的 checkpoint uri 和 sourceHash。这两个钩子适合用于在上下文窗口压缩或安装 checkpoint 时审计 knowledge 的引用变更，但不能借此扩大 tool、shell 或 knowledge 的可用范围。
+
+knowledge scope isolation 要求 memory 不得作为 knowledge 索引的直接后备，也不能让一次 `memory_read` 变成一次全量 `knowledge_read`。memory 保存 agent/session state 快照，knowledge 提供 lane/space/version/scope 分页、contentHash 精读和 Candidate/Draft/Topic/Series 工作流。
+
+#### Plan Handoff 触发点
+计划在用户批准前强制检查 `agent.before-handoff`；如果被某个 block 策略 hook 拒绝，提交流程抛出 `HOOK_DENIED`。批准后的 `agent.after-handoff` 失败只会产生诊断消息，不会回滚已成功提交的 frozen plan、plan state、execution offer 或 session revision；这与“after-event 失败不回滚已完成交易”的一致设计保持一致。
 
 #### Hook Payload 结构
 HookContext 由触发方构造，包括：
@@ -288,14 +304,32 @@ HookContext 由触发方构造，包括：
 | projectRoot | 活跃项目根 | 真实项目绝对路径 |
 | payload | 可选的业务上下文对象 | `{ projectId, title }` 或工具参数摘要 |
 
-session before-start 的 payload 会包含 projectId 和 title；handoff 的 payload 可能包含 toAgentId、prompt、label。这些字段由具体触发点决定，不在 HookContext 类型中静态枚举。
+session before-start 的 payload 会包含 projectId 和 title；tool.* hook 的 payload 会包含 toolName、toolCallId 与 arguments；handoff 的 payload 可能包含 toAgentId、prompt、label。这些字段由具体触发点决定，不在 HookContext 类型中静态枚举全部取值。
+
+#### Hook 执行安全要点
+- 不允许 `shell: true`。
+- 子进程经由 processSupervisor 启动，标准输入传递 HookContext，输出限制最大 64 KiB。
+- 默认超时 30 秒。
+- 未信任的 user/project hook 会导致 allowed=false；block 策略下阻止后续匹配 hook，warn 策略下继续。
+- 子进程无法通过普通 stdin 注入 payload 后接管父进程控制流。
+- 信任凭证变更、PATH 解析到的可执行身份变化、definition 引用文件或 scope/provenance 变化都会导致 needsRetrust。
+- builtin hook 默认信任；user/project hook 必须显式信任。
 
 **Section sources**
-- [Hook Engine 实现:25-220](file://src/main/hooks/HookEngine.ts#L25-L220)
-- [Hook Engine 实现:274-449](file://src/main/hooks/HookEngine.ts#L274-L449)
-- [运行时 Hook 分发:5-16](file://src/main/hooks/runtimeHookDispatch.ts#L5-L16)
-- [Hook 事件类型契约:33-49](file://src/shared/types/rdcRuntime.ts#L33-L49)
-- [会话生命周期触发点:12-31](file://src/main/rdc/sessionLifecycle.ts#L12-L31)
+- [Hook Engine 实现:1-40](file://src/main/hooks/HookEngine.ts#L1-L40)
+- [Hook Engine 实现:200-457](file://src/main/hooks/HookEngine.ts#L200-L457)
+- [运行时 Hook 分发:1-16](file://src/main/hooks/runtimeHookDispatch.ts#L1-L16)
+- [Hook 事件类型契约:26-49](file://src/shared/types/rdcRuntime.ts#L26-L49)
+- [会话生命周期触发点:1-33](file://src/main/rdc/sessionLifecycle.ts#L1-L33)
+- [Agent Turn Runner 触发点:228-233](file://src/main/agent-runtime/orchestration/AgentTurnRunner.ts#L228-L233)
+- [Agent Turn Runner 触发点:713-718](file://src/main/agent-runtime/orchestration/AgentTurnRunner.ts#L713-L718)
+- [Tool Executor Factory 触发点:332-345](file://src/main/agent-runtime/orchestration/ToolExecutorFactory.ts#L332-L345)
+- [Tool Executor Factory 触发点:487-491](file://src/main/agent-runtime/orchestration/ToolExecutorFactory.ts#L487-L491)
+- [Tool Executor Factory 触发点:557-570](file://src/main/agent-runtime/orchestration/ToolExecutorFactory.ts#L557-L570)
+- [上下文窗口触发点:224-231](file://src/main/agent-runtime/context/ExecutionContextWindow.ts#L224-L231)
+- [上下文窗口触发点:294-298](file://src/main/agent-runtime/context/ExecutionContextWindow.ts#L294-L298)
+- [计划审批事务注释:62-65](file://src/main/agent-runtime/interactions/PlanApprovalTransaction.ts#L62-L65)
+- [PromptPlanBuilder 系统提示构建:81-238](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L81-L238)
 
 ### Memory vs Knowledge
 | 维度 | Memory Store | Knowledge System |
@@ -324,21 +358,28 @@ graph LR
     TrustStore["Trust Store"] --> HookEngine["Hook Engine"]
     ProcessSupervisor["Process Supervisor"] --> HookChild["Hook 子进程"]
     RuntimeHookDispatch["runRuntimeHooks / dispatchRuntimeHooks"] --> Session["Session Lifecycle"]
-    RuntimeHookDispatch --> PlanHandoff["Plan Handoff"]
+    RuntimeHookDispatch --> Turn["Agent Turn"]
+    RuntimeHookDispatch --> ToolExec["Tool Execution"]
+    RuntimeHookDispatch --> ContextMgr["Context Manager Compaction"]
+    RuntimeHookDispatch --> Handoff["Plan Handoff"]
     MemoryHandlers["Memory IPC"] --> ScopedStores["scopedMemoryStores"]
     ScopedStores --> MemoryStore["MemoryStore"]
 ```
 
 **图示来源**
 - [Hook Engine 实现:200-273](file://src/main/hooks/HookEngine.ts#L200-L273)
-- [会话生命周期触发点:1-31](file://src/main/rdc/sessionLifecycle.ts#L1-L31)
+- [会话生命周期触发点:1-33](file://src/main/rdc/sessionLifecycle.ts#L1-L33)
+- [Agent Turn Runner 触发点:228-233](file://src/main/agent-runtime/orchestration/AgentTurnRunner.ts#L228-L233)
+- [Tool Executor Factory 触发点:332-345](file://src/main/agent-runtime/orchestration/ToolExecutorFactory.ts#L332-L345)
+- [上下文窗口触发点:224-231](file://src/main/agent-runtime/context/ExecutionContextWindow.ts#L224-L231)
 - [MemoryStore 实现:287-369](file://src/main/agent-runtime/memory/MemoryStore.ts#L287-L369)
 
 ### Coupling 与 Cohesion
 - MemoryStore 与 IPC 解耦：store 只管存储契约，IPC 管授权、scope 和参数。
 - HookEngine 独立管理 load、trust、trigger；外部触发点通过 runtimeHookDispatch 注入 context。
-- MemoryStore 使用 AppPathService 决定用户/project memory 目录，但不理解 session/trurn/tool 的执行上下文。
+- MemoryStore 使用 AppPathService 决定用户/project memory 目录，但不理解 session/turn/tool 的执行上下文。
 - Hook execution 通过 processSupervisor 隔离 child 进程输出和超时，降低主线程阻塞风险，但不能替代权限校验。
+- PromptPlanBuilder 不再依赖 hook injection；hook 与 agent prompt 现在是两条并行通道：prompt 描述有效能力和工作约束，hook 在运行时拦截或记录副作用。
 
 ### 潜在循环依赖
 HookEngine 依赖 appPathService、processSupervisor、scopedResourceResolver 和 TrustStore；MemoryHandlers 依赖 ipcApprovalTokenService、appPathService 和 MemoryStore。二者互不直接 import，耦合点在主进程配置和初始化阶段，不是模块引用环。
@@ -380,6 +421,7 @@ HookEngine 依赖 appPathService、processSupervisor、scopedResourceResolver �
 | 删除 memory 无效 | 文件不存在、slug 归一化后不匹配、路径越界 | ENOENT、`MEMORY_PATH_ESCAPE` | 用 getMemory 获取稳定 name；确认 slug 解析与 displayName 一致 |
 | hook 子进程卡住 | 未读取 stdin 导致 stdin 积压；未退出导致 timeout；shell 解析失败 | stdout/stderr、exit code、reason | 让 hook 消费 stdin 或在有限时间内退出；避免 shell 语法，改用明确 args |
 | hook 不触发 | matcher.agents 或 matcher.tools 不匹配 | Hook definition matcher | 放开 agentId/toolName 匹配；确认 event 名称完全一致 |
+| hook 不再生成默认 audit 工件 | `artifact-integrity`、`mission-plan-handoff-check`、`rdc-shell-audit`、`report-contract` 已被删除 | `resources/agent-runtime/hooks` 目录是否为空 | 如需同类审计逻辑，只能在自定义 user/project hook 中实现，不能假设它由平台默认装配 |
 
 ### Hook 失败容忍与调试日志
 HookEngine 的 `trigger` 对单个 hook 的异常有 try/catch：
@@ -399,15 +441,17 @@ HookEngine 的 `trigger` 对单个 hook 的异常有 try/catch：
 5. command 是否可由 resolveHookSpawn 解析，且 PATH 中存在可执行文件。
 6. 子进程 stderr/stdout 是否截断在 64 KiB。
 7. hook-trigger 上游是否把 `allowed === false` 当作阻断信号。
+8. 本次调用是否发生在 `session.before-start`、`turn.before-start`、`tool.before-call` 等真正阻塞的位置，因为 `turn.after-end` 和 `context.after-compact` 属于收尾场景，失败通常不应再影响已完成 turn。
 
 **Section sources**
-- [Hook Engine 实现:274-449](file://src/main/hooks/HookEngine.ts#L274-L449)
+- [Hook Engine 实现:200-457](file://src/main/hooks/HookEngine.ts#L200-L457)
 - [MemoryStore 实现:233-369](file://src/main/agent-runtime/memory/MemoryStore.ts#L233-L369)
 
 ## 结论
 - MemoryStore 是一个作用域清晰但索引简单的 Markdown-backed 持久存储器。它擅长保存少量 user/project/scoped runtime state，不适合当全文搜索或知识库使用。
 - Knowledge System 才是为 markdown-first 六车道检索设计的信息系统，具备独立的索引、预览、草稿、候选和工作流。
-- Hook Engine 在关键运行时事件处拦截或观察行为，但不能绕过主进程权限验证。所有 hook 都受 enabled、matcher、trust、failurePolicy、timeout、path 和 no-shell 限制。
+- HookEngine 仍支持官方 canonical HookEvent，并被 session lifecycle、turn runner、tool execution、context compaction 和 plan handoff 调用；但 `resources/agent-runtime/hooks/` 中的示例 hook 已全部移除，Hook 不再默认嵌入运行时装配。
+- PromptPlanBuilder 当前只产出 profile、tools、facts、limits、skills 和 approved execution offer 等 prompt segment，不在其中注入 hook。
 - 安全扩展的关键原则是：只读可用，写必审批；只增收紧，不加宽；新 hook 与 skill 不会自动获得 shell、secrets 或任意 RDC CLI 执行权。
 
 [本节总结不涉及具体源码行分析]
@@ -424,7 +468,7 @@ HookEngine 的 `trigger` 对单个 hook 的异常有 try/catch：
 5. **审计影响**：write/delete 已经通过主进程对话和 token 审计；新增 policy 应复用同一 approvalToken 通道，不能旁路。
 
 ### 新增或修改 Hook
-新增 hook 时应遵循：
+虽然 `resources/agent-runtime/hooks/` 已清空，HookEngine 仍可按需加载 user 或 project scope 中的 `.hook.yml`。新增 hook 时应遵循：
 
 1. **事件选择**：仅在真正安全的生命周期节点注册，避免在高频 tool 调用链路上做昂贵副作用。
 2. **幂等性**：hook 可能多次触发（例如 error recovery、重试、handoff 前后），不应假定事件只在一次事务中发生。
@@ -433,6 +477,7 @@ HookEngine 的 `trigger` 对单个 hook 的异常有 try/catch：
 5. **信任审计**：任何 definition、script、parameter、realpath 或 executable identity 变化都应使 needsRetrust=true。
 6. **失败容忍**：测试用例应覆盖 untrusted、timeout、spawn_failed、non-zero exit、malformed yaml 和 match 为空的情况。
 7. **Hook 错误不影响无关 hook**：单个 hook 失败不应使整个 engine 崩溃，应由 trigger 收集结果并决定是否阻断。
+8. **不要用 hook 替代 prompt**：agent-loop、tool-evidence、identity-collaboration 等 core contract 由 `PromptPlanBuilder` 作为 stable segments 注入；hook 适合审计、拦截和告警，不适合直接改写有效工具集。
 
 ### 新增 Agent Skill 或 Hook 的能力门禁
 安全红线如下：
@@ -465,4 +510,5 @@ HookEngine 的 `trigger` 对单个 hook 的异常有 try/catch：
 - [Scoped Runtime Resources（产品规格）:44-116](file://docs/product/scoped-runtime-resources.md#L44-L116)
 - [Memory IPC 处理器:41-122](file://src/main/ipc/memoryHandlers.ts#L41-L122)
 - [MemoryStore 实现:201-231](file://src/main/agent-runtime/memory/MemoryStore.ts#L201-L231)
-- [Hook Engine 实现:305-449](file://src/main/hooks/HookEngine.ts#L305-L449)
+- [Hook Engine 实现:200-457](file://src/main/hooks/HookEngine.ts#L200-L457)
+- [PromptPlanBuilder 系统提示构建:81-238](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L81-L238)

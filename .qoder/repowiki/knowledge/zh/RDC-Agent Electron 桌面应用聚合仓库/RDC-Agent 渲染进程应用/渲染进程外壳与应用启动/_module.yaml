@@ -7,12 +7,9 @@ scope:
     - src/renderer/styles/
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/transcript_feature
-      reason: 渲染外壳装配 Transcript 为中央消息区域，并订阅跨会话 IPC 事件桥。
-    - path: main_process/browser_app_bridge
-      reason: renderer shell_and_layout 在 Electron dev 模式下通过 platform_api 反向代理启动 browser_app_bridge 提供的 Vite 开发渲染器。
+related_to: []
 kk_module_id: 9a7101d7-31b4-42ff-a205-f4d39b1f5049
+kk_ordinal: 5
 kk_cards:
     architecture_design:
         id: 9bf0f218-a8c8-4d0f-a37b-3fc75c9f5bc8

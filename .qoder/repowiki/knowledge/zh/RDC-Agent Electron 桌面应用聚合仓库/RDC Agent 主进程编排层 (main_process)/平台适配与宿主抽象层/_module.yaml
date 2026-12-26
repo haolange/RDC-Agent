@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: main_process/platform_utilities
+title: 平台适配与宿主抽象层
+scope:
+    - src/main/platform/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c778dc96-cb61-41e0-865a-18736bdcaf24
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: b7f50b8b-0a19-4d6e-b8de-baea590f12a2
+        title: 平台适配与宿主抽象层
+    coding_conventions:
+        id: 9254b799-5d23-49e1-a446-17c33b7c050c
+        title: 平台适配与宿主抽象层
+    overview:
+        id: 195ea54c-2087-4ea8-8d59-032a134708a3
+        title: 平台适配与宿主抽象层
+    tech_stack:
+        id: 38aca26f-cebb-4816-9976-3b038e5ef0d6
+        title: 平台适配与宿主抽象层
+    unique_setup_and_commands:
+        id: a6dbc193-8f55-4da5-b77f-271ccc3a0ef7
+        title: 平台适配与宿主抽象层

@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: main_process/settings/provider_auth
+title: LLM 提供商认证与凭据中心
+scope:
+    - src/main/settings/provider-auth/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/settings_feature
+      reason: settings_feature 的 Provider 连接设置（useProviderConnectionActions、useProviderConnectionDraft）通过 electronAPI 触发主进程的 provider-auth 登录/凭据刷新/连接校验服务。
+kk_module_id: 5c59aed7-15f2-4daf-9b76-240a45d40840
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: da327de6-b498-44ef-b80e-a681483728bc
+        title: LLM 提供商认证与凭据中心
+    coding_conventions:
+        id: 18f4cc2c-461a-43ba-b64f-e60c5b645958
+        title: LLM 提供商认证与凭据中心
+    overview:
+        id: b25ee38f-285a-46fe-a010-a4168c2b3080
+        title: LLM 提供商认证与凭据中心

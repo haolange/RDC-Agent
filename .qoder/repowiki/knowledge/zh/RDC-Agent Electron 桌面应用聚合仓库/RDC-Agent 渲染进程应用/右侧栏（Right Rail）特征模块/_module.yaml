@@ -5,11 +5,9 @@ scope:
     - src/renderer/features/right-rail/
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/shell_and_layout
-      reason: 渲染外壳在右侧装载 RightRailShell，按 session/项目切换面板视图。
+related_to: []
 kk_module_id: 6fc5fa0d-1179-46d8-8224-b6d45cd8ebe4
-kk_ordinal: 4
+kk_ordinal: 3
 kk_cards:
     architecture_design:
         id: 0ec56ea4-d870-4cdb-bad1-5fd247db7462

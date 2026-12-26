@@ -7,13 +7,7 @@ scope:
     - src/renderer/i18n.ts
 source_files: []
 depends_on: []
-related_to:
-    - path: shared_code/renderer_api
-      reason: app_entry 加载 shared_code/renderer_api 生成的类型安全 Electron API 对象并注入 window.electronAPI。
-    - path: shared_code/theme
-      reason: app_entry 的 main.tsx 初始化 shared_code/theme 的主题系统（CSS 变量注入）并在窗口启动时挂载 i18n 渲染上下文。
-    - path: renderer_app/i18n_and_assets
-      reason: i18n_and_assets 与 app_entry 共同提供 React Intl 的 locale 包与共享测试夹具，供渲染进程多语言支持。
+related_to: []
 kk_module_id: 2a2eff9c-c726-468f-9d0c-61693e4027c0
 kk_ordinal: 13
 kk_cards:

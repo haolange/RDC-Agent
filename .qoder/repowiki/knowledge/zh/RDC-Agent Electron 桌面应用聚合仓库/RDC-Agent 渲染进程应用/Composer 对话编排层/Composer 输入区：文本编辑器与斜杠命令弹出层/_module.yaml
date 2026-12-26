@@ -9,8 +9,9 @@ source_files: []
 depends_on: []
 related_to:
     - path: main_process/commands
-      reason: message_editor_input_flow 的斜杠命令 popover 调用 main_process/commands 的命令目录以获取可用命令分组过滤。
+      reason: composer 的 slashCommandPopover 使用 commands 子系统导出的命令目录 (electronAPI.commands) 展示斜杠命令分组过滤，slashCommandExecutor 将选中命令注入 Composer 编辑器。
 kk_module_id: d35de200-b504-4c3e-8d44-81f6290e6099
+kk_ordinal: 4
 kk_cards:
     architecture_design:
         id: cb43cff4-7a7c-4fdc-b785-07b90457259e

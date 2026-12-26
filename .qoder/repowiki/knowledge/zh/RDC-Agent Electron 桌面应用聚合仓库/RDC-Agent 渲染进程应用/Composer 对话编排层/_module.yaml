@@ -5,15 +5,9 @@ scope:
     - src/renderer/features/composer/
 source_files: []
 depends_on: []
-related_to:
-    - path: main_process/agent_runtime/interactions
-      reason: Composer 提交计划审批/拒绝通过 IPC 路由到 interaction handler（plan review）。
-    - path: main_process/conversation
-      reason: 渲染端 Composer 通过 platform_api 的 rdcIpc.invoke('conversation/new') → main 侧 ConversationService.newConversation。
-    - path: renderer_app/shell_and_layout
-      reason: 渲染外壳装配 Composer 为工作区左栏（对话面板），消费其 Context 暴露的 ComposerView。
+related_to: []
 kk_module_id: 4977d748-1be3-4228-a28f-8f0d01fb3d8b
-kk_ordinal: 2
+kk_ordinal: 1
 kk_cards:
     architecture_design:
         id: d9b7d883-38a5-4dc8-bcb8-ac5b4ae74690

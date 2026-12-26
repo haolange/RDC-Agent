@@ -1,0 +1,34 @@
+schema_version: 1
+module_path: main_process/ipc_layer
+title: 主进程 IPC 通道层
+scope:
+    - src/main/ipc/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/right_rail_feature/session_right_rail
+      reason: session_right_rail 通过 electronAPI 调用 ipc_layer 暴露的会话检查器通道读取任务、制品、输出、截屏等子面板数据。
+    - path: renderer_app/shell_and_layout
+      reason: shell 的 useIpcEventBridge 订阅 conversation/capture/session/shell/permission 等 IPC 事件，由 ipc_layer workbenchHandlers 通过 RendererEvents 分发。
+    - path: renderer_app/platform_api
+      reason: platform_api 的 electronAPI.* 调用集中通过 shared_renderer_api 转成 transport.invoke(channel)，由 ipc_layer workbenchHandlers 统一解析并分发到对应域 handler。
+    - path: renderer_app/settings_feature
+      reason: settings_feature 的 SettingsModal 通过 electronAPI 的 settings:providers、settings:setWebSearchKey、settings:checkWebSearchService 等通道操作主进程设置与 Provider Catalog。
+kk_module_id: 2f482dbd-bdfa-40c2-8226-e4575cafe291
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: a1db9f3a-ed01-4bdb-83d9-86f937ea8dbe
+        title: 主进程 IPC 通道层
+    coding_conventions:
+        id: 310270c1-f72f-4b78-98fc-3500a538da04
+        title: 主进程 IPC 通道层
+    overview:
+        id: cb14186b-5342-4fff-bb02-599924123758
+        title: 主进程 IPC 通道层
+    tech_stack:
+        id: f7b87ab5-1c24-4b02-aa96-4282f7d22e82
+        title: 主进程 IPC 通道层
+    unique_setup_and_commands:
+        id: 4b274292-479a-4ebf-91d5-db8a2740bb9d
+        title: 主进程 IPC 通道层

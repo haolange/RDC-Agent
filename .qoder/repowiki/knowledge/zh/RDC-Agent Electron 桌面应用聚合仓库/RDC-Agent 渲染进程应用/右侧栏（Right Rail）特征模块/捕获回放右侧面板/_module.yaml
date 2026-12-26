@@ -10,9 +10,7 @@ scope:
     - src/renderer/features/right-rail/useCaptureRecovery.test.ts
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/right_rail_feature/project_capture_import
-      reason: right_rail_feature/capture_workflow 与 right_rail_feature/project_capture_import 都提供右侧栏工作面板，但前者处理录制回放后者管理捕获文件导入。
+related_to: []
 kk_module_id: 6e8ef86a-654a-4372-bc35-714b4c00ab24
 kk_cards:
     architecture_design:

@@ -7,9 +7,7 @@ scope:
     - src/renderer/features/right-rail/RightRailTasks.css
 source_files: []
 depends_on: []
-related_to:
-    - path: main_process/sessions/run
-      reason: right_rail tasks_list 渲染 WorkProcess 进度，与 sessions/run 的计划评审状态同步以显示审批流转。
+related_to: []
 kk_module_id: c2d9ae31-6b57-4af3-9c8e-2f2f6682dee5
 kk_ordinal: 5
 kk_cards:

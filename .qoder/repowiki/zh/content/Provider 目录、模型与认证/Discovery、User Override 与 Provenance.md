@@ -240,6 +240,126 @@ classDiagram
 - [src/main/settings/provider-catalog/EffectiveCatalogService.ts:1-80](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L1-L80)
 - [src/main/settings/provider-catalog/EffectiveCatalogService.ts:80-200](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L80-L200)
 
+#### 单次请求弱引用快照缓存
+
+为了在“同一轮 turn”多次解析同一个 provider configuration 时不重复跑 merge，`EffectiveCatalogService` 用一层基于请求对象的 `WeakMap` 缓存构建结果：
+
+```ts
+private readonly snapshots = new WeakMap<EffectiveCatalogRequest, CachedSnapshot>();
+```
+
+其设计前提是 resolver 每次为一份 provider configuration 创建的是**同一个冻结 request 对象**——一旦传入后不再被修改，那么“同样的 request 对象 = 同样的 configuration”这一等价关系就成立，可以用身份代替结构比较作为缓存键。这样一轮对话里反复 `getSnapshot` 只会命中同一个 `CachedSnapshot`，跳过后续 merge。
+
+缓存条目的输入由 `snapshotInputs(key, request)` 汇总，涵盖快照的完整语义面：
+
+| 输入项 | 含义 |
+|---|---|
+| `discovery` | 来自 `state.discoveries[key]` 的 discovery 层。 |
+| `entitlement` | 来自 `state.entitlements[key]` 的 entitlement 层。 |
+| `observed` | `state.observed[evidenceKey(...)]`，即 per-provider/account 的观测证据数组。 |
+| `lastError` | 最近一次 refresh 失败的消息与是否鉴权被拒。 |
+| `refreshing` | 当前 key 是否存在活跃 refresh promise。 |
+| `quotaVersion` | transient quota 的全局版本号。 |
+| `generation` | `CatalogProjectionClock` 为该 key 生成的 generation。 |
+| `normalizer` | 当前生效的 `DiscoveryLayerNormalizer` 引用。 |
+
+`sameInputs(left, right)` 对上述每一项逐一做 `===` 深比较——其中 `discovery`、`entitlement`、`observed`、`lastError`、`normalizer` 都是不可变引用，一旦内容变化，上层就会重新生成新的对象/数组，因此引用相等即可判定“inputs 未变”。命中条件在 `createSnapshot` 中统一校验：
+
+```ts
+const cached = this.snapshots.get(request);
+if (
+  cached &&
+  sameInputs(cached.inputs, inputs) &&
+  this.now().getTime() < cached.validUntilMs &&
+  cached.snapshot.projectionVersion === this.projectionClock.version(key)
+) {
+  return cached.snapshot;
+}
+```
+
+四个条件缺一不可：inputs 全等、未过 `validUntilMs`、`projectionVersion` 仍与当前 clock 一致。任一不满足则调用 `buildSnapshot` 重建，并把新快照与重新采样的 inputs 一起写回 `snapshots.set(request, ...)`。注意 inputs 是在 build 之后再次读取的，因为 build 过程中可能已经丢弃了过期 quota 条目，需要让缓存条目反映“构建完成后的实际输入”，避免下一次误判命中。
+
+**小节来源**
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:96-131](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L96-L131)
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:153-156](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L153-L156)
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:259-289](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L259-L289)
+
+#### 过期时间由多层 expiry 推导
+
+单次请求快照不能只看 discovery 自己的 TTL。它可能在构建时被三类会独立到期的输入影响：
+
+1. **cached discovery** 的 `expiresAt`；
+2. **persistedObserved** 各观测层的 `expiresAt`；
+3. **transient quota** 条目的 `exhaustedUntil`。
+
+`firstExpiryAfter(nowMs, expiries)` 从中挑出“严格晚于 now 的最小值”，若无任何未到期项则返回 `Number.POSITIVE_INFINITY`。`buildSnapshot` 末尾据此计算 `validUntilMs`：
+
+```ts
+const validUntilMs = firstExpiryAfter(nowMs, [
+  cachedDiscovery?.expiresAt,
+  ...persistedObserved.map((layer) => layer.expiresAt),
+  ...quotaExpiries,
+]);
+return { snapshot: deepFreeze(snapshot), validUntilMs };
+```
+
+其中 `quotaExpiries` 仅在 quota 条目仍未过期时收集；一旦某条 quota 到期，遍历会将其从 `transientQuota` map 中 `delete` 并把 `this.quotaVersion += 1`——这会打破下一次 `sameInputs` 的相等性，使 `createSnapshot` 走到重建分支，从而自然驱动快照重算。这种“版本号自增代替主动 invalidate”的设计使得无需显式通知就能让 quota 生命周期变化传导到 visible provenance。
+
+**小节来源**
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:127-136](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L127-L136)
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:319-336](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L319-L336)
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:387-392](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L387-L392)
+
+#### 幂等 observed 写入
+
+`recordObserved` 承载 capability probe 等观测证据的落盘。为避免每一轮 turn 都无谓地重写磁盘，它在追加前先查找同 `protocol` + `evidenceKey` 的既有层，并对“永不失效且内容完全相同”的情况短路：
+
+```ts
+const recorded = this.state.observed[key]?.find(
+  (layer) => layer.protocol === request.protocol && layer.evidenceKey === evidenceId,
+);
+if (
+  !ttlMs &&
+  recorded &&
+  !recorded.expiresAt &&
+  recorded.detail === detail &&
+  isDeepStrictEqual(recorded.models, models)
+) {
+  return;
+}
+```
+
+只有当以下任一条件成立才会真正写入：
+- 本次带 `ttlMs`（表示这是一条有时效性的证据，需要重新计时）；
+- 之前没有同 key 的记录；
+- 之前的记录带有 `expiresAt`；
+- `detail` 字符串发生变化；
+- `models` 数组经 `isDeepStrictEqual` 判定不相等。
+
+写入路径本身也不做增量 diff：它将旧数组中“已过期的层 + 同 protocol/evidenceKey 的旧层”一并剔除，再把新层追加进去，然后交给 `writeFileAtomicLatest` 全量覆盖整个 `PersistedCatalogState`。这里的“atomic”指的是文件名级的 latest-swap 语义（写临时文件后 rename 替换），并非原地 partial overwrite；也就是说每一次写入都会重写整份 JSON，成本换来了任意时刻读到的都是一份完整合法的 state。
+
+**小节来源**
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:473-510](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L473-L510)
+
+#### state 目录懒创建
+
+`persistState` 只在真正要写盘时才创建父目录，且只做一次：
+
+```ts
+private persistState(): void {
+  if (!this.stateDirectoryReady) {
+    fs.mkdirSync(path.dirname(this.statePath), { recursive: true });
+    this.stateDirectoryReady = true;
+  }
+  writeFileAtomicLatest(this.statePath, JSON.stringify(this.state, null, 2));
+}
+```
+
+`stateDirectoryReady` 是实例级标志位，意味着进程内第一次 persist 后就不再重复 `mkdir`，后续写入直接调用 `writeFileAtomicLatest`。这也是 `readState` 能对损坏文件保持容错的前提：如果 state 文件从未存在，`stateDirectoryReady` 保持 false，直到第一次成功写入才落地目录，不会因为构造阶段就尝试建目录而抛错。
+
+**小节来源**
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:628-641](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L628-L641)
+
 ### UserModelOverride 解析、合并与持久化
 
 仓库中没有单独名为 `UserModelOverride` 的类文件，但 `EffectiveCatalogService` 与 effective catalog merging 体系共同实现了对用户 models.json 覆盖的配置：
@@ -351,6 +471,10 @@ graph LR
 - Ollama discovery 使用并行请求观察已安装模型的事实，但某一条事实失败不会中断整体 discovery。
 - Projection clock 确保相同 configuration 不会因重复订阅触发不必要的重建。
 - sanitize 与 enforce admission 会在 state 持久化前裁剪无效数据，减少脏快照体积。
+- `snapshots` 以 request 对象为键做弱引用缓存，同一 configuration 的多次 `getSnapshot` 不重复 merge。
+- `sameInputs` 依赖不可变层对象的引用相等来判定 inputs 未变，避免深层结构比对开销。
+- `recordObserved` 在同 protocol/evidenceKey 且内容 `isDeepStrictEqual` 时直接 return，不落盘。
+- `persistState` 通过 `stateDirectoryReady` 保证 state 目录只在进程内创建一次。
 
 优化机会：
 - 对于频繁刷新的 network catalogs，应考虑请求去重与并发上限控制。
@@ -389,7 +513,7 @@ graph LR
 
 4. **检查 effective catalog snapshot**  
    通过 `EffectiveCatalogService.getSnapshot` 取得当前快照，并对比 expected provenance。  
-   如果 snapshot.stale 为 true，说明需要刷新。
+   如果 snapshot.stale 为 true，说明需要刷新。此外，排查 `snapshots` 弱引用缓存是否被复用：只要 inputs 全部引用相等且未过 `validUntilMs`，service 就会返回上一轮的冻结快照而不重新 merge，此时问题往往不在缓存本身，而在 inputs 是否真的变了。
 
 5. **检查 rebuild effective catalog 调用点**  
    确保 settings 写入后调用了 effective catalog 的重建或 invalidate。  
@@ -400,7 +524,8 @@ graph LR
 6. **通过 catalogRevision 或 provenance 定位 root cause**  
    - 如果 `catalogRevision` 没有变化，但 UI 已更新，说明可能是 UI 订阅或 snapshot 引用不一致。  
    - 如果 provenance 仍为 `builtin`，而期望是 `user`，说明 merge 阶段没有正确覆盖；优先检查 protected field 冲突与 layer priority。  
-   - 如果 provenance 变成 `discovered`，但实际模型来自 catalog or user override，说明 discovery 覆盖了原始声明；应检查 `authoritative-list`、`enforceDiscoveryAdmission` 与 `mergeEffectiveCatalog`。
+   - 如果 provenance 变成 `discovered`，但实际模型来自 catalog or user override，说明 discovery 覆盖了原始声明；应检查 `authoritative-list`、`enforceDiscoveryAdmission` 与 `mergeEffectiveCatalog`。  
+   - 如果发现 provenance 长时间不随 quota 变化，检查 `recordTransientQuota` 是否递增了 `quotaVersion`，以及快照是否在 quota 到期后被重建。
 
 7. **排除 unknown 模型泄漏**  
    若用户能看到 `unknown` 模型，检查：
@@ -414,6 +539,8 @@ graph LR
 - [src/main/settings/provider-catalog/ProviderModelDiscovery.ts:452-527](file://src/main/settings/provider-catalog/ProviderModelDiscovery.ts#L452-L527)
 - [src/main/settings/provider-catalog/ProviderModelDiscovery.ts:536-562](file://src/main/settings/provider-catalog/ProviderModelDiscovery.ts#L536-L562)
 - [src/main/settings/provider-catalog/EffectiveCatalogService.ts:120-200](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L120-L200)
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:259-289](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L259-L289)
+- [src/main/settings/provider-catalog/EffectiveCatalogService.ts:473-510](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L473-L510)
 
 ## 结论
 本项目的模型发现与有效目录机制分为两层：
@@ -426,4 +553,4 @@ graph LR
 - 将 user-level 配置持久化到 settings store，并使其影响全局 effective catalog。
 - 将 per-conversation 临时覆盖限制在当前对话作用域，不写进 settings stores，也不传给 subagent。
 
-认证凭据变化、catalog 刷新和用户配置修改都应导致 visible provenance 重新计算；但计算过程必须保证 protocol 相关字段不变，以避免出现“同一个模型走错协议或后端”的问题。
+认证凭据变化、catalog 刷新和用户配置修改都应导致 visible provenance 重新计算；但计算过程必须保证 protocol 相关字段不变，以避免出现“同一个模型走错协议或后端”的问题。在服务层，这套“重新计算”由三条互补机制保障：以 request 对象身份为键的 `WeakMap` 快照缓存、由 discovery/observed/quota 多层 expiry 推导出的 `validUntilMs`，以及 `recordObserved` 的幂等短路与 `persistState` 的懒建目录——它们共同保证了既能在无变化时零成本复用快照，又能在任一输入真变时立刻反映到可见的 provenance 上。

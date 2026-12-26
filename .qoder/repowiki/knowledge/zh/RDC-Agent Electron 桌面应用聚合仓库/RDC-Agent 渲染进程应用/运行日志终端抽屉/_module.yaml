@@ -6,10 +6,8 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: renderer_app/shell_and_layout
-      reason: 渲染外壳在主菜单下打开运行日志 Drawer，与 terminalStore 同步。
     - path: main_process/runtime_framework
-      reason: terminal_feature 的终端日志消费 rdcIpc.invoke('logs/stream')，与 runtime_framework 审计日志订阅对接。
+      reason: terminal_feature 通过 electronAPI 订阅主进程 runtime_framework 输出的审计日志与子进程事件，在右侧 Drawer 中按筛选搜索展示。
 kk_module_id: 4a5621ec-cd7f-42f5-8d85-c3bd7205c4e5
 kk_ordinal: 8
 kk_cards:

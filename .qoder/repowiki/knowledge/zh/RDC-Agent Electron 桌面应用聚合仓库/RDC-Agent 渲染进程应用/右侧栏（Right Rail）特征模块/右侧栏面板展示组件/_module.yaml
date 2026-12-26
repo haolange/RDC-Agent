@@ -9,7 +9,9 @@ scope:
     - src/renderer/features/right-rail/RightRailEmptyState.tsx
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: main_process/agent_trace
+      reason: agent_trace 的投影服务向 renderer_app/right_rail_feature/panel_widgets 提供 agent 运行轨迹的 JSON/JSONL 读取接口以渲染右侧面板。
 kk_module_id: 21e7b3b7-e312-42a0-a74f-e1cf74dede9f
 kk_ordinal: 6
 kk_cards:

@@ -6,13 +6,8 @@ scope:
     - src/renderer/patterns/
 source_files: []
 depends_on: []
-related_to:
-    - path: shared_code/constants
-      reason: ui_library 消费 shared_code/constants 的能力清单与枚举定义以渲染可用命令、模型能力等 UI 元素。
-    - path: main_process/commands
-      reason: 命令面板通过 rdcIpc.invoke('commands/execute') 调用主进程 commands 子系统的斜杠命令处理器。
+related_to: []
 kk_module_id: 5e61e7ab-be61-42cf-8ebe-47237b15edcf
-kk_ordinal: 1
 kk_cards:
     architecture_design:
         id: 95b6cfee-1a68-4043-a4d2-9a3917560056

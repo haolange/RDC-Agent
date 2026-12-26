@@ -21,9 +21,7 @@ scope:
     - src/renderer/features/transcript/workProcessOutcome.ts
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/transcript_feature/subagent_delegation_plan
-      reason: hooks_models_utils 提供的工作流展示建模被 subagent_delegation_plan 与 tasks_list 共享用于 WorkProcess 行聚合。
+related_to: []
 kk_module_id: 3bcda994-f99a-468d-8634-108e33de1309
 kk_ordinal: 5
 kk_cards:

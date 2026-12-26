@@ -3,7 +3,7 @@ RDC-Agent 采用**“单一注册表 ErrorCode + 统一 `AppError` 类”**的�
 
 ## 核心文件
 - `src/shared/errors/appError.ts` — `AppError`、`RendererIpcError`、`toIpcErrorPayload`、`errorCodeOf` 以及 IPC 跨边界数据结构 `IpcErrorPayload` / `IpcErrorResult`
-- `src/shared/errors/errorCodes.ts` — `ERROR_REGISTRY` 闭元表，按 `security | integrity | availability` 三类组织全部 ErrorCode，每个条目附带 zod schema
+- `src/shared/errors/errorCodes.ts` — `ERROR_REGISTRY` 闭元表，按 `security | integrity | availability` 三类组织全部 ErrorCode，每个条目附带 zod strict schema
 - `src/main/ipc/invokeRegistry.ts` — 全局重写 `ipcMain.handle`，将所有 handler 异常统一收口为 `{ [IPC_ERROR_KEY]: payload }`
 - `src/renderer/i18n/humanizeError.ts` — 渲染侧基于 code + params 选择 i18n 文案
 - 各类域内扩展子类：`ToolValidationError`、`SettingsFileError`、`ProviderHttpError`、`InvestigationError`、`StoredFileError` 等（均 `extends AppError`），见 `main/**/*Error*.ts` 列表

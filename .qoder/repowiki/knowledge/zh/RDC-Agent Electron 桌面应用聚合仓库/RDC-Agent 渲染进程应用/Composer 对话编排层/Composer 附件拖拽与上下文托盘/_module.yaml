@@ -7,9 +7,7 @@ scope:
     - src/renderer/features/composer/ComposerSkillChips.tsx
 source_files: []
 depends_on: []
-related_to:
-    - path: shared_code/utils
-      reason: composer_feature 的 attachments_and_context_tray 使用 shared_code/utils 的附件工具进行文件校验与文本抽取。
+related_to: []
 kk_module_id: c1843ad6-a158-455f-a296-8fd01c10e451
 kk_ordinal: 5
 kk_cards:

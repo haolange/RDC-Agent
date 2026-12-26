@@ -7,11 +7,8 @@ scope:
     - src/shared/attachmentPresentation.ts
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/knowledge_feature
-      reason: knowledge feature 的知识卡片导入使用 shared_code/utils 的附件哈希与文本提取工具进行文件校验与内容抽取。
+related_to: []
 kk_module_id: e9684880-5e22-43ce-8852-1e445afa5526
-kk_ordinal: 1
 kk_cards:
     architecture_design:
         id: a70d7641-1ca9-4913-987d-ca0020084909

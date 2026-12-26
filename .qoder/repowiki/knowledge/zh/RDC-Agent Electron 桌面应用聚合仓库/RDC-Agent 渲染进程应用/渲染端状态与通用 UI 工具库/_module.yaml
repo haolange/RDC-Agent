@@ -7,10 +7,8 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: main_process/platform_utilities
-      reason: platform_utilities 提供的加密存储服务被 hooks、tools_shell_invocation、sessions store 等主进程模块共享使用以持久化敏感凭据。
-    - path: main_process/settings/settings_core
-      reason: settings/settings_core 提供设置持久化服务，而 renderer_app/stores_state 在渲染层使用 Zustand store 镜像当前设置状态。
+    - path: shared_code/constants
+      reason: shared_code/constants 中的枚举、能力清单、工具允许名单（如 web search tools、provider abilities）被 renderer_app/stores_state 和 main_process/ipc_layer validation schemas 共同消费。
 kk_module_id: 4bef3888-6f13-4a4f-b427-e5561740406c
 kk_ordinal: 11
 kk_cards:

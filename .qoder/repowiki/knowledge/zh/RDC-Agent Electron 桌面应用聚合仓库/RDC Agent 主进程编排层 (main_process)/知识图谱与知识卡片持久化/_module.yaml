@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/knowledge
+title: 知识图谱与知识卡片持久化
+scope:
+    - src/main/knowledge/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/knowledge_feature
+      reason: knowledge_feature 的 KnowledgeCenterModal 通过 electronAPI 的 knowledge:* 通道（如 knowledge:query、knowledge:rebuild）调用主进程知识图谱服务完成检索与索引。
+kk_module_id: 0fbd81f1-73ec-43b8-a12c-dfa92ba5f4bc
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 0d95abed-35ba-44a9-8ef2-949b9092bd51
+        title: 知识图谱与知识卡片持久化
+    coding_conventions:
+        id: 37c03838-5bbf-4a88-9b50-b7da5723c3a7
+        title: 知识图谱与知识卡片持久化
+    overview:
+        id: ccfd24f5-0463-4df3-8558-018f0bdfb1e7
+        title: 知识图谱与知识卡片持久化
+    tech_stack:
+        id: e92ff2c1-4fff-4316-86ad-ec6cab5db487
+        title: 知识图谱与知识卡片持久化

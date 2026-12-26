@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: main_process/conversation
+title: 对话回合与流式输出主进程实现
+scope:
+    - src/main/conversation/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/composer_feature/message_editor_input_flow
+      reason: composer 的 sendFlow/stopHandoffSend/userInputRequestSubmit 通过 electronAPI 调用 ipc_layer 的 conversation/send 通道启动主进程对话回合并接收流式 patch。
+    - path: renderer_app/transcript_feature/plan_reader_panel
+      reason: plan_reader_panel 展示已批准 Agent 计划并通过 usePlanReviewSubmit 触发 conversations 层 answerPlanReview 执行 approved handoff。
+kk_module_id: 7548f566-35c2-4ac7-af0d-c435a4793edd
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 65de5e43-7647-477c-98e2-b4af9db53e55
+        title: 对话回合与流式输出主进程实现
+    coding_conventions:
+        id: 6a451196-2598-4056-870d-a1588e0088b0
+        title: 对话回合与流式输出主进程实现
+    overview:
+        id: 6877e053-e2d4-4378-862c-848dfdf6a9e3
+        title: 对话回合与流式输出主进程实现
+    tech_stack:
+        id: 37844d80-8fd3-4430-a018-407597001718
+        title: 对话回合与流式输出主进程实现
+    unique_setup_and_commands:
+        id: 1ac9659e-b6df-49fa-9bf3-95ea83a980d5
+        title: 对话回合与流式输出主进程实现

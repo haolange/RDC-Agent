@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: main_process/settings/agent_manifests
+title: Agent Manifest 加载与运行时快照
+scope:
+    - src/main/settings/agent-manifests/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 5ec189e6-4efb-4271-bf12-12a67694a39a
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 9b32fc35-b6a9-4a2a-a448-1c16e51e786a
+        title: Agent Manifest 加载与运行时快照
+    coding_conventions:
+        id: 9bb613d8-97ea-4340-b6a7-a540194b320c
+        title: Agent Manifest 加载与运行时快照
+    overview:
+        id: 82a8aea1-e04f-46b3-bcc9-0a5367d2d5e0
+        title: Agent Manifest 加载与运行时快照
+    tech_stack:
+        id: 73c5c7c3-d3e0-474a-b47f-dedf10a24921
+        title: Agent Manifest 加载与运行时快照

@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/provider_catalog
+title: Provider Catalog 编译与运行时暴露
+scope:
+    - src/main/provider-catalog/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/settings
+      reason: provider_catalog 编译暴露只读查询 API 供 provider_catalog 主进程层及 settings_core/settings 统一入口消费模型清单。
+kk_module_id: 9ca9d0d9-2f9c-41c0-8ee5-34fd7705765f
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: e4266414-f0fe-4f59-8ab6-ac306dffe6d9
+        title: Provider Catalog 编译与运行时暴露
+    coding_conventions:
+        id: a20211eb-6f61-425a-8360-ed47aee1fd98
+        title: Provider Catalog 编译与运行时暴露
+    overview:
+        id: 3b72473c-da6f-4236-92bd-5c6a9a6851fb
+        title: Provider Catalog 编译与运行时暴露
+    tech_stack:
+        id: a9f9dee6-d44f-4711-a00a-8fa390ee0d5a
+        title: Provider Catalog 编译与运行时暴露

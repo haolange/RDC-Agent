@@ -6,12 +6,10 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: main_process/ipc_layer
-      reason: shared_code/renderer_api 生成类型安全的 Electron IPC client，其 channel 名与能力标签与 main_process/ipc_layer 的注册 handler 一一对应。
     - path: renderer_app/platform_api
-      reason: shared_code 生成类型安全的渲染器 API，由 renderer platform_api 注入为 window.electronAPI。
+      reason: platform_api 的 installRendererApi 基于 createDesktopTransport 调用 @shared/renderer-api 构建 window.electronAPI，并共享 RENDERER_INVOKE_CHANNEL_TABLE 与通道契约。
 kk_module_id: 2a7d2b4e-dea5-4800-9bce-478f044b19e3
-kk_ordinal: 5
+kk_ordinal: 4
 kk_cards:
     architecture_design:
         id: 6e784a99-9544-4a7f-add3-f488ee754e72

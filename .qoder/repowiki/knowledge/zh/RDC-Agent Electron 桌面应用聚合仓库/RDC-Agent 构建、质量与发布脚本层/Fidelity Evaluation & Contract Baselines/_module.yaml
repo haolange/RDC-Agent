@@ -6,9 +6,7 @@ scope:
     - scripts/evals/
 source_files: []
 depends_on: []
-related_to:
-    - path: shared_code/constants
-      reason: fidelity_evals 与 visual_diff_tool 共同维护 scripts/fidelity 下的回放夹具与基线数据，作为 RDC-Agent 保真度审计的联合入口。
+related_to: []
 kk_module_id: 6ef91956-6054-4aa0-85b7-8b300d7f2d67
 kk_ordinal: 2
 kk_cards:

@@ -5,7 +5,9 @@ scope:
     - designs/rdc-agent-design-system/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer_app/ui_library
+      reason: design_system_preview 基于 Vite+React 直接引用 production UI 组件并按契约化描述渲染展示，与 renderer_app/ui_library 的原子组件保持同源契约。
 kk_module_id: 3b4b2f50-9429-4541-bda8-be809959c0e2
 kk_ordinal: 5
 kk_cards:

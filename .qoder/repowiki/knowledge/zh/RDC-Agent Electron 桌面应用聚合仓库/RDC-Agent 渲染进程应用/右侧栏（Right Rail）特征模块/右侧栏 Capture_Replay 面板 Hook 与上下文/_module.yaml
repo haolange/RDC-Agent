@@ -11,9 +11,7 @@ scope:
     - src/renderer/features/right-rail/capturePanelActions.ts
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/right_rail_feature/capture_workflow
-      reason: capture_workflow 与 project_capture_import 共享 right_rail/shared_hooks_and_state 中的 CaptureContext 与队列机制。
+related_to: []
 kk_module_id: 522546ae-1ab7-4a62-8810-ec936679e075
 kk_ordinal: 2
 kk_cards:

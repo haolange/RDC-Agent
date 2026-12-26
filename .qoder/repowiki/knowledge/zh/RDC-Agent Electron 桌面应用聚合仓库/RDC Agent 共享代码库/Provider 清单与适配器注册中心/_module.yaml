@@ -5,11 +5,9 @@ scope:
     - src/shared/provider-catalog/
 source_files: []
 depends_on: []
-related_to:
-    - path: main_process/provider_catalog
-      reason: provider_catalog 构建期 compile_index.ts 读取 src/shared/provider-catalog/manifests/*.json，生成主进程侧的有效目录索引。
+related_to: []
 kk_module_id: 846502a4-84b7-4ffe-8527-919ad6c0cdc8
-kk_ordinal: 4
+kk_ordinal: 3
 kk_cards:
     architecture_design:
         id: 7bb5ebfc-aeff-48e0-9ad0-2a373749d1f6

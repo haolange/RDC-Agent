@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: main_process/hooks
+title: Hook 引擎与执行框架
+scope:
+    - src/main/hooks/
+source_files: []
+depends_on: []
+related_to:
+    - path: main_process/agent_runtime/tools
+      reason: hooks 引擎按事件匹配触发外部的 .hook.js 脚本，agent_runtime/tools 中的工具（如 Web Search、Shell）会按需调用 hook 钩点执行宿主侧逻辑。
+kk_module_id: 4195b80d-eaee-4922-a814-097ad944a656
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: c7bb21f8-8822-49b7-afbd-9754316d2ef2
+        title: Hook 引擎与执行框架
+    coding_conventions:
+        id: 538e76c2-2326-4ba1-b48f-416a58dac454
+        title: Hook 引擎与执行框架
+    overview:
+        id: f7fc377b-14e3-4e14-a89d-3e3ba6f19b1f
+        title: Hook 引擎与执行框架
+    tech_stack:
+        id: 79a5e345-5eeb-4a71-aa45-0f57bc3ca5ee
+        title: Hook 引擎与执行框架

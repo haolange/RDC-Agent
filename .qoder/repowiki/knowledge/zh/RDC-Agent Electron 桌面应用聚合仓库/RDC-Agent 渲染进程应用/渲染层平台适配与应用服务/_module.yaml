@@ -9,11 +9,9 @@ source_files: []
 depends_on: []
 related_to:
     - path: main_process/browser_app_bridge
-      reason: browser_app_bridge 在端口 0 上托管 HTTP 服务器并通过 Cookie+Bearer Token 认证将渲染进程以同源方式挂载到本端口。
-    - path: main_process/settings/settings_core
-      reason: platform_api 的 rdcIpc 通过 IPC channel 'settings/*' 调用 main_process/settings/settings_core 的用户设置服务。
-    - path: main_process/lifecycle_and_window
-      reason: platform_api 暴露快照服务，通过 rdcIpc.invoke('snapshot/*') 调用主进程生命周期/窗口模块的截图与录制能力。
+      reason: browser_app_bridge 在主进程中托管 HTTP/HTTPS 服务器把 Electron 渲染器挂载到同源端口，为 platform_api 在浏览器 QA 场景提供 BrowserAppBridgeClient 的 fetch /invoke + EventSource /events 目标。
+    - path: shared_code/utils
+      reason: shared_code/utils 的错误分类模型（AppError、IpcValidationError）被 renderer_app/platform_api 的 failingOnErrorResults 包装为 RendererIpcError 统一上抛到组件。
 kk_module_id: af0bfdd9-0090-44ad-af23-d9c69f5d55cb
 kk_ordinal: 10
 kk_cards:

@@ -5,8 +5,13 @@ scope:
     - src/shared/types/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: shared_code/renderer_api
+      reason: renderer_api 生成的 ElectronAPI 类型定义依赖 shared_code/types 中声明的 ipc/mcp/session/workflow 等 TypeScript 类型，保持渲染侧与主进程契约一致。
+    - path: main_process/settings/provider_auth/core_connection_services
+      reason: settings_provider_auth/core_connection_services 依赖 shared_code/types 中声明的 ElectronAPI、ProviderProfile、MCP 等跨模块类型契约以保持 IPC 两侧一致。
 kk_module_id: 27fb909d-9883-4141-a87b-316b00325688
+kk_ordinal: 5
 kk_cards:
     architecture_design:
         id: 5c0eae31-2796-4313-9ab5-49f9934b8d60

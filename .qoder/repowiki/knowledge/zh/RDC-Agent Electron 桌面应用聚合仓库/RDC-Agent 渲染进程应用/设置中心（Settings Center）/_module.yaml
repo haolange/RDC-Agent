@@ -6,14 +6,8 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: main_process/settings/settings_core
-      reason: settings_feature 的 Providers 面板消费 settings_core 的用户设置来显示当前 Provider 认证状态。
-    - path: main_process/runtime_framework
-      reason: settings_feature 打开 Runtime tab 时调用 rdcIpc.invoke('settings/runtime') → runtime_framework 提供的环境信息与服务状态。
     - path: main_process/tools_shell_invocation
-      reason: settings_core 在 Settings UI 打开 Tooling tab 时调用 tools_shell_invocation 检查系统 RDC-Tool CLI 是否可执行。
-    - path: main_process/settings/provider_catalog/effective_catalog_service
-      reason: settings_feature Provider 设置页通过 rdcIpc.invoke('providers/discover') 触发 effective catalog service 重新探测模型清单。
+      reason: tools_shell_invocation 作为主进程内对 RDC-Tool CLI 的进程启动/超时封装边界，被 settings_feature 在 Agent Shell Tool 配置处调用。
 kk_module_id: c9968c56-d4a9-4657-b16b-1683d4aaa68b
 kk_ordinal: 6
 kk_cards:

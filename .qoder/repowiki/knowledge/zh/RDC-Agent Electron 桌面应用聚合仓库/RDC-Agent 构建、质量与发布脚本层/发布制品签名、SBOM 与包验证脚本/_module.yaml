@@ -5,7 +5,9 @@ scope:
     - scripts/release/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: build_and_scripts/launch_and_dev_helpers
+      reason: release_artifacts 生成的 SHA-256 校验列表与 CycloneDX SBOM 输出被 launch_and_dev_helpers 的 QA 辅助脚本与发布流水线读取用于制品验证。
 kk_module_id: a9b35f9b-9470-47da-9628-cbe7c5fbcd8d
 kk_ordinal: 3
 kk_cards:

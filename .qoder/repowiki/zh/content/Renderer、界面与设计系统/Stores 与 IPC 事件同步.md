@@ -2,19 +2,36 @@
 
 <cite>
 **本文引用的文件**
-- [preload/index.ts](file://src/preload/index.ts)
-- [App.tsx](file://src/renderer/app/App.tsx)
-- [bootstrap/useIpcEventBridge.ts](file://src/renderer/app/bootstrap/useIpcEventBridge.ts)
-- [bootstrap/captureSubscriptions.ts](file://src/renderer/app/bootstrap/captureSubscriptions.ts)
-- [services/conversationTimeline.ts](file://src/renderer/services/conversationTimeline.ts)
-- [stores/layoutStore.ts](file://src/renderer/stores/layoutStore.ts)
-- [stores/projectStore.ts](file://src/renderer/stores/projectStore.ts)
-- [stores/sessionStore.ts](file://src/renderer/stores/sessionStore.ts)
-- [stores/captureStore.ts](file://src/renderer/stores/captureStore.ts)
-- [stores/terminalStore.ts](file://src/renderer/stores/terminalStore.ts)
-- [stores/appSettingsStore.ts](file://src/renderer/stores/appSettingsStore.ts)
-- [stores/sessionRecordStore.ts](file://src/renderer/stores/sessionRecordStore.ts)
-- [stores/sessionProjectionStore.ts](file://src/renderer/stores/sessionProjectionStore.ts)
+- [src/preload/index.ts](file://src/preload/index.ts)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts](file://src/renderer/app/bootstrap/useIpcEventBridge.ts)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts)
+- [src/renderer/app/bootstrap/captureSubscriptions.ts](file://src/renderer/app/bootstrap/captureSubscriptions.ts)
+- [src/renderer/app/bootstrap/permissionSubscriptions.ts](file://src/renderer/app/bootstrap/permissionSubscriptions.ts)
+- [src/renderer/app/bootstrap/conversationSubscriptions.ts](file://src/renderer/app/bootstrap/conversationSubscriptions.ts)
+- [src/renderer/app/bootstrap/sessionSubscriptions.ts](file://src/renderer/app/bootstrap/sessionSubscriptions.ts)
+- [src/renderer/app/bootstrap/shellSubscriptions.ts](file://src/renderer/app/bootstrap/shellSubscriptions.ts)
+- [src/renderer/app/storesReset.ts](file://src/renderer/app/storesReset.ts)
+- [src/renderer/stores/layoutStore.ts](file://src/renderer/stores/layoutStore.ts)
+- [src/renderer/stores/projectStore.ts](file://src/renderer/stores/projectStore.ts)
+- [src/renderer/stores/sessionStore.ts](file://src/renderer/stores/sessionStore.ts)
+- [src/renderer/stores/settingsStore.ts](file://src/renderer/stores/settingsStore.ts)
+- [src/renderer/stores/terminalStore.ts](file://src/renderer/stores/terminalStore.ts)
+- [src/renderer/stores/workspaceStore.ts](file://src/renderer/stores/workspaceStore.ts)
+- [src/renderer/stores/sessionLru.ts](file://src/renderer/stores/sessionLru.ts)
+- [src/renderer/stores/sessionTraceLoad.ts](file://src/renderer/stores/sessionTraceLoad.ts)
+- [src/renderer/stores/sessionLifecycle.ts](file://src/renderer/stores/sessionLifecycle.ts)
+- [src/renderer/stores/workflowStore.ts](file://src/renderer/stores/workflowStore.ts)
+- [src/renderer/stores/conversationStore.ts](file://src/renderer/stores/conversationStore.ts)
+- [src/renderer/stores/composerModelDraftStore.ts](file://src/renderer/stores/composerModelDraftStore.ts)
+- [src/renderer/stores/planReviewStore.ts](file://src/renderer/stores/planReviewStore.ts)
+- [src/renderer/hooks/useIpcEventBridge.ts](file://src/renderer/hooks/useIpcEventBridge.ts)
+- [src/renderer/hooks/useSyncCapturesFromSnapshot.ts](file://src/renderer/hooks/useSyncCapturesFromSnapshot.ts)
+- [scripts/session-profile.mjs](file://scripts/session-profile.mjs)
+- [scripts/lib/requestSnapshots.mjs](file://scripts/lib/requestSnapshots.mjs)
+- [scripts/lib/sessionCompactions.mjs](file://scripts/lib/sessionCompactions.mjs)
+- [scripts/lib/sessionPermissions.mjs](file://scripts/lib/sessionPermissions.mjs)
+- [scripts/lib/workProcessMotion.mjs](file://scripts/lib/workProcessMotion.mjs)
+- [scripts/replay-verdicts.mjs](file://scripts/replay-verdicts.mjs)
 </cite>
 
 ## 目录
@@ -22,673 +39,629 @@
 2. [整体数据流模型](#整体数据流模型)
 3. [项目结构概览](#项目结构概览)
 4. [核心 Store 职责](#核心-store-职责)
-5. [IPC 事件同步机制](#ipc-事件同步机制)
-6. [捕获快照同步逻辑](#捕获快照同步逻辑)
-7. [架构总览图](#架构总览图)
-8. [依赖关系分析](#依赖关系分析)
+5. [工作区与会话生命周期](#工作区与会话生命周期)
+6. [IPC 事件同步机制](#ipc-事件同步机制)
+7. [捕获快照同步逻辑](#捕获快照同步逻辑)
+8. [会话统计与回放裁决校验](#会话统计与回放裁决校验)
 9. [性能约束与优化建议](#性能约束与优化建议)
 10. [常见问题排查](#常见问题排查)
 11. [结论](#结论)
 
 ## 简介
-本文面向 Renderer 层的状态管理接口，围绕五个重点 store —— `layoutStore`、`projectStore`、`sessionStore`、`settingsStore`、`terminalStore` —— 及其与 preload bridge、主进程 IPC 事件的同步路径进行 API 级说明。目标是让读者能够准确理解：哪些状态由用户操作直接更新，哪些状态来自 main 进程推送；为什么每个 store 都是一种“投影”而不是对 main object 的引用代理；以及当 capture、session、settings、runtime log 等数据变化时，Zustand-like store 和组件如何安全地重渲染。
+本文说明 renderer 层的状态管理、IPC 事件同步、工作区投影以及会话启动清理边界，覆盖 `layoutStore`、`projectStore`、`sessionStore`、settings store、`terminalStore`，并新增 `workspaceStore`、`sessionLru`、`sessionTraceLoad` 和 bootstrap 拆分组件。目标是让读者能够回答：
+
+- 哪些状态由用户操作写入，哪些由 main 推送驱动；
+- 为什么这些 store 是“投影”而不是主进程对象的引用代理；
+- `useIpcEventBridge` 如何把 channel、typed event handler、初始 hydration 和 cleanup 统一到同一个 effect；
+- session 切换时 workspace、usage、conversation snapshot、trace cache 如何恢复；
+- 大型 transcript/capture 数据和 event handler 应如何避免全量重建、泄漏与竞态。
 
 ## 整体数据流模型
-整个 UI 状态更新遵循统一路径：
+UI 更新仍遵循“交互 → local action → IPC → main domain service → event → store projection → component re-render”，但本次变更把 bootstrap 责任拆到多个模块，并由 session lifecycle 统一管理按作用域的 store 恢复。
 
 ```mermaid
 flowchart TD
-    User["用户交互<br/>按钮、拖拽、输入、设置变更"] --> Action["store action<br/>立即写入本地 Zustand store"]
-    Action --> Persist{"是否需要持久化或回写 main？"}
-    Persist -->|是| Bridge["调用 window.electronAPI / rdcIpc<br/>触发 preload IPC invoke 或 subscribe"]
-    Persist -->|否| Render["Zustand store 通知订阅者"]
-    Bridge --> Main["main IPC handler<br/>domain service / session / capture / knowledge"]
-    Main --> Event["IPC event / 反向查询结果"]
-    Event --> Handler["事件处理函数<br/>conversation / capture / settings / terminal subscriptions"]
-    Handler --> Projection["局部 store 投影更新"]
-    Projection --> Selector["selector 派生视图或缓存投影"]
-    Selector --> Render
-    Render --> Component["React 组件重新渲染"]
+    User["用户交互<br/>按钮、拖拽、输入、设置、tab 切换"] --> Action["Zustand store action"]
+    Action --> Persist{"需要写回主进程？"}
+    Persist -->|命令或订阅初始化| Bridge["window.electronAPI / rdcIpc"]
+    Persist -->|只读本地 state| Render["store selector 通知"]
+    Bridge --> Main["main IPC handler"]
+    Main --> Event["IPC event、查询结果或 push"]
+    Event --> Surface["useSessionSurfaceBootstrap<br/>usage / workflow / conversation history"]
+    Event --> ChannelBridge["useIpcEventBridge<br/>channel → subscription factory"]
+    ChannelBridge --> Workspace["workspaceStore.attachWorkspace"]
+    ChannelBridge --> Capture["captureProjection / useSyncCapturesFromSnapshot"]
+    ChannelBridge --> Session["projectStore / sessionStore"]
+    Surface --> Project["projectStore / workflowStore / conversationStore"]
+    Surface --> Usage["sessionStore.usage"]
+    Usage --> Terminal["terminalStore.refreshEntries"]
+    Render --> Component["组件重新渲染"]
 ```
 
 要点：
-- user interaction → local store action 必须是幂等且尽快可见的乐观写入。
-- IPC 是副作用边界：invoke 用于命令，subscribe 用于流式事件。
-- store 不是 main object 的引用代理；它可以是一次快照、一次增量 patch、一次按会话分键的投影，或被 intent overlay 覆盖的结果。
-
-**图表来源**
-- [bootstrap/useIpcEventBridge.ts:45-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L45-L105)
-- [preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
-- [services/conversationTimeline.ts:1-77](file://src/renderer/services/conversationTimeline.ts#L1-L77)
+- 本地 action 应是快速、幂等且可被 UI 乐观消费的；只有涉及持久化、会话作用域或跨进程一致性时才跨过 bridge。
+- preload 仍然维护通道白名单；renderer bootstrap 通过 `window.electronAPI` 调用 invoke/subscribe，不直接触碰 Node API。
+- `useIpcEventBridge` 负责统一安装各领域 subscription，并把事件投影到 project、capture、settings、conversation、workflow、terminal、device 等 store。
+- `useSessionSurfaceBootstrap` 负责一次 session id 的 usage、workflow 状态、conversation history 与 trace 加载，而不仅仅是注册 channel。
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:1-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L105)
-- [preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-117](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L117)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts:1-108](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts#L1-L108)
+- [src/renderer/app/bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
+- [src/preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
 
 ## 项目结构概览
-Renderer 端的 state 和事件通道分为三类：
+Renderer 的状态和事件链路可归纳为五类。
 
-- **Domain stores**：保存可直接被 UI 消费的状态，如布局、当前项目、会话上下文、设置投影、终端日志。
-- **Sync & bootstrap**：位于 `app/bootstrap`，负责注册、去重、生命周期清理 ipc 事件订阅。
-- **Services / helpers**：不持有 React state，只做纯计算，例如 capture 快照合并、会话记录视图组合。
+| 分层 | 职责 | 主要实现位置 |
+|---|---|---|
+| Domain stores | 保存布局、项目、会话运行期、终端日志、工作区 tab 状态 | `stores/*.ts` |
+| Bootstrap | 按 channel 安装订阅、创建 session surface 读取、收集错误日志并释放 listener | `app/bootstrap/*.ts` |
+| Lifecycle | 激活、切换、遗忘 session 的 conversation/workflow/capture/usage 等 slice | `stores/sessionLifecycle.ts` |
+| LRU 和 trace | 缓存多 session slice、按 session 懒加载 trace，并与 reduced motion 协作 | `stores/sessionLru.ts`、`stores/sessionTraceLoad.ts` |
+| Services | 纯计算，如 capture snapshot 合并、时间线组装 | `services/*` |
 
 ```mermaid
 graph TB
-    App["renderer/app/App.tsx<br/>应用入口"] --> Bootstrap["app/bootstrap/useIpcEventBridge.ts<br/>事件桥"]
-    Bootstrap --> Subs["captureSubscriptions.ts<br/>sessionSubscriptions.ts<br/>shellSubscriptions.ts"]
-    Subs --> Layout["stores/layoutStore.ts"]
-    Subs --> Project["stores/projectStore.ts"]
-    Subs --> Session["stores/sessionStore.ts"]
-    Subs --> Capture["stores/captureStore.ts"]
-    Subs --> Settings["stores/appSettingsStore.ts"]
-    Subs --> Terminal["stores/terminalStore.ts"]
-    Subs --> Projection["stores/sessionProjectionStore.ts"]
-    Preload["preload/index.ts<br/>rdcIpc bridge"] --> ElectronAPI["window.electronAPI"]
-    Browser["浏览器组件 selector"] --> Store["Zustand-like store"]
-    Store --> Components["UI 组件"]
+    App["应用入口"] --> Bridge["useIpcEventBridge"]
+    App --> Surface["useSessionSurfaceBootstrap"]
+    Bridge --> Perm["permissionSubscriptions"]
+    Bridge --> Conv["conversationSubscriptions"]
+    Bridge --> Cap["captureSubscriptions"]
+    Bridge --> Sess["sessionSubscriptions"]
+    Bridge --> Shell["shellSubscriptions"]
+    Bridge --> LS["layoutStore"]
+    Bridge --> PS["projectStore"]
+    Bridge --> SS["sessionStore"]
+    Bridge --> CS["captureStore"]
+    Bridge --> Settings["appSettingsStore"]
+    Bridge --> TS["terminalStore"]
+    Surface --> Wf["workflowStore"]
+    Surface --> ConvStore["conversationStore"]
+    Surface --> Tl["terminalStore"]
+    Workspace["workspaceStore + sessionLru"] --> Surface
+    Trace["sessionTraceLoad"] --> Wf
 ```
 
 **图表来源**
-- [App.tsx](file://src/renderer/app/App.tsx)
-- [bootstrap/useIpcEventBridge.ts:1-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L105)
-- [preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-117](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L117)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts:1-108](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts#L1-L108)
+- [src/renderer/stores/workspaceStore.ts:1-124](file://src/renderer/stores/workspaceStore.ts#L1-L124)
+- [src/renderer/stores/sessionTraceLoad.ts:1-47](file://src/renderer/stores/sessionTraceLoad.ts#L1-L47)
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:1-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L105)
-- [preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-117](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L117)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts:1-108](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts#L1-L108)
+- [src/renderer/stores/workspaceStore.ts:1-124](file://src/renderer/stores/workspaceStore.ts#L1-L124)
 
 ## 核心 Store 职责
+本节不再把每个 store 视为 main object 的引用代理，而是按“当前作用域的一次投影”说明字段、更新来源和主要消费者。
 
-### layoutStore：布局投影
-
-`useLayoutStore` 维护左右侧边栏、右侧面板和终端的高度状态，并提供折叠、宽度调整、高度调整以及持久化方法。它通过调用设置补丁将布局写入持久化配置，但在浏览器自动化测试场景下写入失败时仍保持内存可用。
-
-| 字段 | 类型 | 职责 | 更新来源 | 主要使用者 |
-|---|---|---|---|---|
-| `leftSidebarCollapsed` | `boolean` | 左侧边栏是否折叠 | 用户操作；从 AppSettings hydrate | 工作区容器、侧边栏控件 |
-| `rightPanelCollapsed` | `boolean` | 右侧面板是否折叠 | 用户操作；从 AppSettings hydrate | 右侧面板容器 |
-| `leftSidebarWidth` / `rightPanelWidth` | `number` | 当前面板宽度 | 用户拖拽；hydrate + clamp | 工作区尺寸计算 |
-| `leftSidebarExpandedWidth` / `rightPanelExpandedWidth` | `number` | 展开宽度记忆 | 用户拖拽 | 取消折叠后恢复大小 |
-| `terminalHeight` | `number` | 终端抽屉高度 | 用户拖拽；hydrate + clamp | 终端抽屉、工作区布局 |
-| `hydrateFromSettings` | function | 用 AppSettings 中的 layout 投影填充 store | 设置初始值 | 应用启动 |
-| `persistLayout` | async function | 调用 settings.patch 持久化布局 | action 之后异步保存 | 所有布局 mutation |
-
-**设计要点**：
-- 所有 width/height 都会做 min/max clamp，避免非法布局。
-- `hydratFromSettings` 不仅赋值，还会把 collapsed 分支映射到固定收起宽度。
-- `persistLayout` 调用 `window.electronAPI.settings.patch([op:'layout', value])`；异常仅 warn，不影响内存状态。
-- 此 store 不持有 project/session/capture 业务数据，只负责可视布局。
-
-**章节来源**
-- [stores/layoutStore.ts:1-148](file://src/renderer/stores/layoutStore.ts#L1-L148)
-
-### projectStore：活跃项目、会话与工作区目标
-
-`useProjectStore` 维护项目列表、会话列表、当前选中项目和当前激活会话 id，并暴露 `RightRailTarget`（project 或 session）以控制右侧栏的目标视图。它还缓存当前会话的项目输入项。
+### layoutStore：可视布局投影
+`useLayoutStore` 维护左侧栏、右侧面板、终端抽屉高度和折叠记忆，并通过 settings patch 尝试持久化。
 
 | 字段 | 类型 | 职责 | 更新来源 | 主要使用者 |
 |---|---|---|---|---|
-| `projects` | `ProjectRecord[]` | 已知项目集合 | main 推送 / sidebar 加载 | 侧边栏、导航 |
-| `sessions` | `SessionRecord[]` | 已知会话集合 | main 推送 / sidebar 加载 | 侧边栏、历史记录 |
-| `currentProject` | `ProjectRecord \| null` | 当前选中项目 | 用户选择、sidebar loader | 会话加载、权限 scope |
-| `currentSessionId` | `string \| null` | 当前活动会话 | 用户切换、reset flow | 事件 gate、conversation、capture |
-| `rightRailTarget` | `'project' \| 'session'` | 右侧面板聚焦项目还是会话 | 用户切换 | right rail 组件 |
-| `projectInputs` | `ProjectInputRecord[]` | 当前项目的输入项投影 | main 事件或 setProjectInputs | transcript 面板 |
-| `addProjectRequest` | `number` | 触发打开“添加项目”对话框的 bump | 用户点击 add | sidebar |
+| `leftSidebarCollapsed` | `boolean` | 左侧边栏折叠态 | 用户交互；`hydrateFromSettings` | 工作区容器、侧边栏 |
+| `rightPanelCollapsed` | `boolean` | 右侧面板折叠态 | 用户交互；`hydrateFromSettings` | 右侧面板 |
+| `leftSidebarWidth` / `rightPanelWidth` | `number` | 当前宽度 | 拖拽；hydrate 后 clamp | 工作区尺寸计算 |
+| `terminalHeight` | `number` | 终端抽屉高度 | 拖拽；hydrate 后 clamp | 终端抽屉 |
+| `hydrateFromSettings` | function | 用 AppSettings 中的 layout 填充投影 | 应用启动 | 所有布局 consumers |
+| `persistLayout` | async function | 调用 settings patch | mutation 完成后 | 布局 action |
 
-`updateProjectInputs` 做了增量比较：只有当 projectId 匹配、输入内容实际变化时才会更新 `projectInputs`、当前 `currentProject.inputs` 以及全局 `projects`。
-
-**重要语义**：这个 store 是项目域在 renderer 的一次投影，不是 remote project object 的引用代理。main 可能随时重置 `projects/sessions/currentProject`，所以每次 update 都应视为新的状态片段。
+设计要点：
+- width/height 会做 min/max clamp，防止浏览器自动化或异常交互产生非法尺寸。
+- `hydrateFromSettings` 还会把收起分支映射为固定收起宽度。
+- `persistLayout` 失败仅 warn，不影响内存中的布局投影。
+- layout store 不持有 project/session/capture 业务数据。
 
 **章节来源**
-- [stores/projectStore.ts:1-97](file://src/renderer/stores/projectStore.ts#L1-L97)
+- [src/renderer/stores/layoutStore.ts:1-148](file://src/renderer/stores/layoutStore.ts#L1-L148)
+
+### projectStore：项目选择与会话作用域
+`useProjectStore` 维护 project/sessions/currentProject/currentSessionId/rightRailTarget，并以 `currentSessionId` 作为大多数 bootstrap subscription 的作用域 gate。
+
+| 字段 | 类型 | 职责 | 更新来源 | 主要使用者 |
+|---|---|---|---|---|
+| `projects` | `ProjectRecord[]` | 已知项目列表 | main 推送 / sidebar loader | 侧边栏、导航 |
+| `sessions` | `SessionRecord[]` | 已知会话列表 | main 推送 / sidebar loader | 侧边栏 |
+| `currentProject` | `ProjectRecord \| null` | 当前选中项目 | 用户选择、sidebar loader | 权限 scope、session bootstrap |
+| `currentSessionId` | `string \| null` | 当前活动会话 | 用户切换、reset | event gate、surface bootstrap |
+| `rightRailTarget` | `'project' \| 'session'` | 右侧面板目标 | 用户切换 | right rail |
+| `projectInputs` | `ProjectInputRecord[]` | 项目输入项投影 | main event / setter | transcript 面板 |
+
+`updateProjectInputs` 只做 projectId 匹配与 shallow content comparison，避免相等列表反复触发 update。该 store 应被视为一次可由 main reset 的项目域投影，而不是一次 remote reference。
+
+**章节来源**
+- [src/renderer/stores/projectStore.ts:1-97](file://src/renderer/stores/projectStore.ts#L1-L97)
 
 ### sessionStore：会话运行期投影
-
-`useSessionStore` 聚焦当前活动会话的运行期投影，包括：
-
-- 当前 run summary；
-- context usage projection；
-- 对话准备阶段；
-- 已准备 turn 的 context 摘要；
-- turn terminal 标记；
-- 跨 store reset 协调（project、capture、conversation、workflow）。
-
-| 字段 | 类型 | 职责 | 更新来源 | 主要使用者 |
-|---|---|---|---|---|
-| `currentRun` | `RunSummary \| null` | 当前 active run 的呈现信息 | run status / usage events | transcript、trace |
-| `currentRunUsage` / `lastKnownUsage` / `usageStale` | context usage fields | token usage 增量投影 | usage event | usage display |
-| `preparedTurnContext` | context 摘要投影 | 准备阶段可被使用的上下文 | conversation prepare events | composer、transcript |
-| `conversationPreparationPhase` | enum | 对话准备阶段 | conversation event | 进度条、提示 |
-| `conversationTerminalTurnId` | string? | 最后一个已 terminal 的 turn | markConversationTurnTerminal | terminal usage marker |
-
-**重置行为**：`reset()` 会清空当前 session id、right rail target，并重设 capture、conversation、workflow 及自身 usage 状态。它是会话切换时的重要协同点。
-
-**章节来源**
-- [stores/sessionStore.ts:1-54](file://src/renderer/stores/sessionStore.ts#L1-L54)
-
-### settingsStore：设置投影与 intent 叠加
-
-`useAppSettingsStore`（简称 settings store）是当前文档中最重要的投影型 store 之一。它不仅存储最终设置的投影 `settings`，还维护：
-
-- `providerCatalog`：模型 provider 目录；
-- `hydrated`：是否完成初次装载；
-- `systemTheme`：系统主题；
-- `intents`：待确认的设置修改覆盖层；
-- `viewSync`：settings view 的 stale/fresh/ownWrite 同步器；
-- `settings`：always-projected 的最终设置视图。
+`useSessionStore` 维护活跃 run 的呈现信息、context usage 增量、对话准备阶段、terminal turn marker，并在 session 切换时联合重置自身及其它子 store。
 
 | 字段 | 类型 | 职责 | 更新来源 |
 |---|---|---|---|
-| `settings` | `AppSettings` | 已 adopted view + in-flight intent 的最终投影 | adopt / patch / change / refresh |
-| `providerCatalog` | `LlmProviderCatalogResponse \| null` | LLM provider catalog | initial read / background refresh |
-| `hydrated` | `boolean` | 首次 hydration 完成标志 | hydration actions |
-| `systemTheme` | `dark | light` | 系统主题 | system theme event |
+| `currentRun` | `RunSummary \| null` | 当前 run 展示信息 | run status / usage events |
+| `currentRunUsage` / `lastKnownUsage` / `usageStale` | context usage fields | token usage 增量投影 | usage event |
+| `preparedTurnContext` | context 摘要投影 | prepare phase 可复用上下文 | conversation prepare |
+| `conversationPreparationPhase` | enum | 对话准备阶段 | conversation event |
+| `conversationTerminalTurnId` | string? | 最后一个 terminal turn | markConversationTurnTerminal |
 
-关键 API：
-- `hydrate(view, providerCatalog, systemTheme)`：应用主进程下发的初始 settings。
-- `patchSettings(ops)`：乐观 begin intent → 立刻更新 `settings` → 调用 `window.electronAPI.settings.patch` → commit 或 fail。
-- `adoptView(view)`：接纳主进程推来的完整 settings view。
-- `adoptSettingsChange(change)`：增量 merge 一个 changed view。
-- `reloadSettings(forProjectId?)`：如果 view stale，则按需读取最新 settings。
-- `refreshSettings()`：强制拉取 fresh view。
-- `updateProfile`、`setCustomPermissionRules`、`setCompactionThresholdPercent`：高层意图封装。
-
-**投影语义**：store 的 `settings` 永远是对 main 发来的 `SettingsView` 做一次 join，并以本地 pending intents 做 overlay。它不是对 main Settings object 的引用代理，而是一个可以 snapshot 替换或增量合并的投影。
+`reset()` 清空 currentSessionId、rightRailTarget，并重设 capture/conversation/workflow/usage；它是切换到空 session 时的协同重置点。
 
 **章节来源**
-- [stores/appSettingsStore.ts:1-88](file://src/renderer/stores/appSettingsStore.ts#L1-L88)
+- [src/renderer/stores/sessionStore.ts:1-54](file://src/renderer/stores/sessionStore.ts#L1-L54)
 
-### terminalStore：运行时日志终端投影
+### settings store：最终设置投影与 intent overlay
+settings store（简称 settings store）同时保存最终 settings view、provider catalog、hydration 标志、system theme、pending intent overlay 和 settings view syncer。它暴露 `patchSettings`、`adoptView`、`adoptSettingsChange`、`reloadSettings`、`refreshSettings` 等高层语义。
 
-`useTerminalStore` 是一个带过滤、分页、滚动跟随能力的运行时日志 store。它会按 scope（app / current-session / current-run / all-sessions）、namespace、severity、query 和 density 展示日志条目，并通过 `window.electronAPI.runtimeLog.list` 刷新。
+关键语义：
+- `settings` 永远是对 main `SettingsView` 做一次 join，并按本地 pending intent overlay，因此它是一个可 snapshot 替换或增量合并的投影。
+- `patchSettings` 应先乐观更新本地 view，再调用 `electronAPI.settings.patch`；fail path 要转换为 intent fail 并保留原始错误。
+- 首次 hydrate 可与 provider catalog 一起初始化；catalog 缺失且 view sync 决定刷新时可并行拉取。
+
+**章节来源**
+- [src/renderer/stores/appSettingsStore.ts:1-88](file://src/renderer/stores/appSettingsStore.ts#L1-L88)
+
+### terminalStore：运行时日志投影
+`useTerminalStore` 提供按 app/session/run/all 过滤、namespace/severity 过滤、query/density 过滤和分页能力，并通过 `runtimeLog.list` 刷新。
 
 | 字段 | 类型 | 职责 | 更新来源 |
 |---|---|---|---|
-| `isOpen` | `boolean` | 终端抽屉开关 | 用户点击、command palette |
-| `scopeFilter` | `TerminalScopeFilter` | app / current-session / current-run / all-sessions | 过滤器 UI |
-| `namespaceFilter` / `severityFilter` | enums | 日志命名空间和严重级别过滤 | 过滤器 UI |
-| `density` | `compact | expanded` | 日志密度 | 工具栏 |
-| `sessionId/projectId/runId` | string? | 当前终端作用域上下文 | `setActiveContext` |
-| `entries` | `RuntimeLogEntry[]` | 当前过滤后的日志列表 | append / refresh |
-| `isLoading` | `boolean` | 列表刷新态 | refreshEntries |
-| `followOutput` | `boolean` | 自动跟随新日志 | 终端 UI |
-| `expandedEntryIds` | string[] | 展开的日志行 | toggle |
+| `isOpen` | `boolean` | 终端抽屉开关 | UI 点击 |
+| `scopeFilter` | enum | app/session/run/all | 过滤器 |
+| `namespaceFilter` / `severityFilter` | enums | 命名空间与严重级别 | 过滤器 |
+| `density` | enum | 显示密度 | 工具栏 |
+| `sessionId/projectId/runId` | string? | 终端作用域上下文 | `setActiveContext` |
+| `entries` | `RuntimeLogEntry[]` | 当前过滤条目 | append / refresh |
+| `followOutput` | `boolean` | 自动跟随新日志 | UI |
+| `expandedEntryIds` | string[] | 展开行 | toggle |
 
-**刷新语义**：`refreshEntries` 会先记录请求时的 scope 和项目上下文，再判断响应返回时是否为“最晚请求”；如果是，则将服务器返回列表与会话期间追加的条目合并；如果响应失败，也会保留追加项但不中断 UI 显示。
+`refreshEntries` 应在发起请求时记录 scope 指纹，并用它判断返回响应是否仍是“最晚请求”；success 和 failure 路径都应尽量保留会话期间追加的 entry。
 
 **章节来源**
-- [stores/terminalStore.ts:1-188](file://src/renderer/stores/terminalStore.ts#L1-L188)
+- [src/renderer/stores/terminalStore.ts:1-188](file://src/renderer/stores/terminalStore.ts#L1-L188)
+
+## 工作区与会话生命周期
+新增的工作区和会话切片缓存使“当前页面只有一个投影”的概念更加严格。
+
+### workspaceStore：项目维度的 tab、active 与 views
+`useWorkspaceStore.current` 保存一个 `Entry`，其中包含 sessionId、value (`SessionWorkspace`)、loaded、recent attachment、actions 和 change wrapper。
+
+职责包括：
+- `tabs` 表示打开页签；`active` 表示当前标签；`views` 保存视图级滚动、缩放等投影数据；
+- `draft`、`steering`、`schema` 等属于 `SessionWorkspace`，代表会话级编辑器状态；
+- `attachWorkspace(sessionId, api, fail)` 建立 session × tab 作用域，先以 empty projection 发布，再通过 `api.readWorkspace` 回填；
+- `openTab/closeTab/open/select/update/view` 构成基于 `workplaceKey(tab)` 的稳定 key；view map 超过 1500 个键时会淘汰最旧视图；
+- attach 返回 cleanup，用于把 `current` 置空并停止后续 save。
+
+注意：tab 限制、view evict、readWorkspace 失败后的 blocked mode、以及 `change` 中跳过 value equality 的判断，都是减少重渲染和无效 persistence 的关键行为。
+
+**章节来源**
+- [src/renderer/stores/workspaceStore.ts:1-124](file://src/renderer/stores/workspaceStore.ts#L1-L124)
+
+### sessionLru：session × slice 的多值缓存
+`sessionLru.ts` 定义了 `SessionCacheState<Slice>`：`activeSessionId`、`bySessionId`、`lruOrder`，并提供：
+
+- `activateSessionSlice`：保存 outgoing active slice，按 lru 插入 new active，然后按 `MAX_SESSION_CACHE_SIZE` 和非保护条件淘汰过期 slice；
+- `updateSessionSlice`：更新 one session slice，仅在它是 active 时才把切片提升为顶层字段；
+- `applyActiveSlicePatch`：active session 的普通 patch 也会落回 `bySessionId[activeSessionId]`；
+- `removeSessionSlice`：删除 session，如果它是 active，则切回 empty slice。
+
+默认最大缓存大小为 16；`isProtected` 通常用来保护 active 或当前正在使用的会话切片，避免切换回旧会话时丢失 trace、conversation 或 capture 状态。
+
+**章节来源**
+- [src/renderer/stores/sessionLru.ts:1-143](file://src/renderer/stores/sessionLru.ts#L1-L143)
+
+### sessionTraceLoad：按需加载 trace 与 reduced motion 协作
+`loadSessionTrace(sessionId, options?)` 在 `force` 未开启时去重重复读取，使用 `RevisionLanes` 保证后续 read 或 push 会让旧答案失效。成功后写入 `useWorkflowStore` 对应 session 的 trace presentation；失败则记录 `failSessionTraceLoad`，并在 finally 中删除 in-flight promise。
+
+配合工作区阅读位置时：
+- `useReadingPosition` 从 `useWorkspaceStore` 读取 sessionId 和 tab key，保存当前页面的滚动位置；
+- 页面进入动画会检查 `prefersReducedMotion()`；如果启用了降低动效，则以无动画方式恢复阅读位置；
+- 因此，“reduced motion 下位置计算未跳过”不是指 trace 不加载，而是指视差、animate 和过渡应被跳过，但仍需完成位置 restore。
+
+**章节来源**
+- [src/renderer/stores/sessionTraceLoad.ts:1-47](file://src/renderer/stores/sessionTraceLoad.ts#L1-L47)
+- [src/renderer/app/useReadingPosition.ts:1-75](file://src/renderer/app/useReadingPosition.ts#L1-L75)
+
+### sessionLifecycle：会话激活、切换与 forget
+`hydrateLoadedSessionSurface` 负责把后端历史 message 与 plan review 写入 conversation/planReview store，并在必要时无条件激活目标 session。
+
+`activateSessionStores(null)` 会把 conversation/workflow/capture/session 四个 store 的 activeSessionId 置空，是“没有当前会话”的路径入口。
+
+`switchSessionStores` 先把 previous session 标记为“已离开但仍有缓存”，再把 next session 标记为 active，随后清空 transcript 的 `surfaceSessionId`，并调用 composer context reset，避免上一个会话的临时 composer draft 影响下一个会话。
+
+`forgetSessionStores` 依次移除 conversation、workflow、trace、capture、session slice；trace 卸载由 `forgetSessionTrace` 一并处理，从而释放 lane 和 inFlightLoads。
+
+**章节来源**
+- [src/renderer/stores/sessionLifecycle.ts:1-69](file://src/renderer/stores/sessionLifecycle.ts#L1-L69)
 
 ## IPC 事件同步机制
 
-### preload bridge：`rdcIpc`
+### preload bridge：rdcIpc 与 electronAPI 分工
+preload 脚本是唯一向 renderer world 暴露的安全 IPC 桥：
 
-preload 脚本是唯一向 renderer world 暴露的安全 IPC 能力：
+- `platform`：运行平台字符串；
+- `invoke(channel, ...args)`：走 shared channel guard 的调用；
+- `subscribe(channel, callback)`：返回 cleanup 函数；
+- `getPathForFile(file)`：对 webUtils 的安全包装。
 
-- `platform`：运行平台字符串。
-- `invoke(channel, ...args)`：调用 channel-checked 的主进程方法。
-- `subscribe(channel, callback)`：订阅 channel-checked 的主进程事件；返回 cleanup 函数。
-- `getPathForFile(file)`：安全包装的 webUtils 文件路径读取。
+renderer bootstrap 通过 `window.electronAPI.events.onXxx / getXxx` 调用具体通道，因此 bootstrap 不再直接访问底层 RDC agent runtime，但仍然受到共享通道白名单的保护。
 
-任何未声明为 `isRendererInvokeChannel` 或 `isRendererEventChannel` 的 channel 都会被拒绝，从而防止任意字符串 channel 绕过校验。
-
-| 维度 | 实现说明 |
+| 维度 | 行为 |
 |---|---|
-| 通道校验 | invoke 和 subscribe 都使用 shared channels guard |
-| invoke 错误处理 | electron 底层 reject 会通过 Promise reject 传到上层 typed error |
-| subscribe 清理 | 返回移除监听器的回调，供上层在 cleanup 中调用 |
-| Node 导入 | preload 不直接引入 fs/path/child_process |
+| 通道校验 | 来自 preload 的 invoke/subscribe 受 shared channels guard 保护 |
+| error 传播 | electron 底层 reject 向上抛给上层 typed error |
+| 生命周期 | subscribe 返回值必须由 bootstrap 在 effect cleanup 中调用 |
+| 安全性 | preload 不引入 fs/path/child_process |
 
 **章节来源**
-- [preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
+- [src/preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
 
-### `useIpcEventBridge`：唯一的事件安装与释放协调入口
+### useIpcEventBridge：channel → eventHandler 的统一安装点
+`useIpcEventBridge(options)` 现在是一个“通道安装器”：
 
-`useIpcEventBridge(options)` 是 renderer bootstrap 的核心：它收集一组 subscription factory，建立所有 IPC 订阅，触发初始 hydration，并保证在所有生命周期结束后释放订阅。
+1. 通过 `optionsRef` 引用最新的 bootstrap options，允许 effect 内部异步 handler 访问最新 settings/modal/window handlers。
+2. 从 settings store 取出 `setSystemTheme`，并用 ref 转发以避免 stale listener。
+3. 订阅 permission、session record changed、run usage、trace projection。
+4. 用 `createCaptureProjection(electronAPI, syncCaptures)` 建立 two-level 投影，并把 initial hydration 暂存到 `hydrateCapturesRef`。
+5. 订阅 conversation、capture status changed、run status changed、device status changed、project inputs、opened capture state、runtime log appended、app theme changed、shell commands。
+6. effect cleanup 依次清空 hydration reference、dispose conversation batcher、release 每一个 unsubscribe、并关闭 shell command 监听。
+7. 第二个 effect 在 `activeSessionId` 变化时调用 `hydrateCapturesRef.current?.()`，使 capture/devices/context/opened capture 随 session 作用域重新获取。
+
+值得注意的是：**它不再直接内联 conversationSubscriptions/captureSubscriptions/sessionSubscriptions 的具体订阅体**；这些模块各自负责自己的 channel、scope gate 和 release。bridge 的职责退化为按 dependency graph 组织订阅、分发项目作用域、并执行统一 cleanup。
 
 ```mermaid
 sequenceDiagram
-    participant App as "应用"
-    participant Bridge as "useIpcEventBridge"
-    participant Perms as "permissionSubscriptions"
-    participant SessionSubs as "sessionSubscriptions"
+    participant Hook as "useIpcEventBridge"
+    participant Perm as "permissionSubscriptions"
+    participant Sess as "sessionSubscriptions"
     participant Conv as "conversationSubscriptions"
-    participant CapSubs as "captureSubscriptions"
+    participant Cap as "captureSubscriptions"
     participant Shell as "shellSubscriptions"
-    participant Store as "各 zustand store"
 
-    App->>Bridge: 调用 useIpcEventBridge(options)
-    Bridge->>Perms: subscribePermissionState()
-    Bridge->>SessionSubs: subscribeSessionRecordChanged(), subscribeRunUsageChanged(), subscribeTraceProjectionChanged()
-    Bridge->>CapSubs: createCaptureProjection(syncCapturesFromSnapshot)
-    CapSubs->>Store: deviceStore.loadDevices / project/capture hydration
-    Bridge->>Conv: subscribeConversation(), subscribeToolExecutionComplete()
-    Bridge->>CapSubs: subscribeCaptureStatusChanged(), subscribeDeviceStatusChanged()
-    Bridge->>Shell: subscribeRuntimeLogAppended(), subscribeShellCommands(), subscribeAppThemeChanged()
-    Bridge->>Bridge: captureProjection.hydrate()
-    Note over Bridge: useEffect cleanup<br/>先丢弃批次、再关闭订阅
+    Hook->>Perm: subscribePermissionState(electronAPI)
+    Hook->>Sess: subscribeSessionRecordChanged()
+    Hook->>Sess: subscribeRunUsageChanged()
+    Hook->>Sess: subscribeTraceProjectionChanged()
+    Hook->>Cap: createCaptureProjection(electronAPI, syncCaptures)
+    Cap-->>Hook: { projectScopedContext, projectScopedOpenedCapture, hydrate }
+    Hook->>Cap: hydrate()（当 activeSessionId 变化时）
+    Hook->>Conv: subscribeConversation()
+    Hook->>Cap: subscribeCaptureStatusChanged(projectScopedContext)
+    Hook->>Sess: subscribeRunStatusChanged()
+    Hook->>Cap: subscribeDeviceStatusChanged()
+    Hook->>Sess: subscribeProjectInputsChanged()
+    Hook->>Sess: subscribeProjectInputsError(tForward)
+    Hook->>Hook: onOpenedCaptureStateChanged(projectScopedOpenedCapture)
+    Hook->>Shell: subscribeRuntimeLogAppended()
+    Hook->>Shell: subscribeAppThemeChanged(setSystemTheme)
+    Hook->>Shell: subscribeShellCommands(options)
+    Note over Hook: cleanup：丢弃 hydrateRef、dispose batcher、unsubscribe all
 ```
-
-**注册顺序与生命周期**：
-- effect 内按权限、会话记录、usage、trace、上下文、对话、证据、设备、项目输入、opened-capture、runtime log、主题、shell commands 的顺序订阅。
-- `conversation.disposeBatcher()` 在 cleanup 中首先处理批量对话消息，避免高频 patch 的延迟批处理泄漏。
-- 返回值数组中的 unsubscribe 函数在 component unmount 时被调用。
-- dependency array 包含 `activeSessionId` 等值，以便会话切换时重建桥接。
 
 **错误处理原则**：
-- 单个 subscribe 内部的 promise catch 通常 `undefined`，表示非致命错误。
-- main 返回的错误通常以 typed error 形式传播给上层 setter，再由 UI 组件或 toast 展示。
-- terminal store 的 `refreshEntries` 显式 `console.warn` 并在 failure path 尽量保留已追加日志。
-- settings store 会将 `patchSettings` 的失败转为 intent fail 并抛出原始错误。
-
-**与 preload API 的关系**：
-- bootstrap 依赖 `window.electronAPI.events` 和 `window.electronAPI.capture/context/shell/settings/runtimeLog`。
-- preload 暴露的是更底层的 `rdcIpc.invoke` 和 `rdcIpc.subscribe`；`electronAPI` 的 channel 也建立在相同通道白名单之上。
-
-```mermaid
-flowchart TD
-    Hook["useIpcEventBridge"] --> Create["createCaptureProjection"]
-    Hook --> SubPerm["permissionSubscriptions"]
-    Hook --> SubSession["sessionSubscriptions"]
-    Hook --> SubConv["conversationSubscriptions"]
-    Hook --> SubShell["shellSubscriptions"]
-    Create --> Hydrate["hydrate(): load devices, get context/opened capture"]
-    Hook --> Cleanup["return: dispose batchers + remove listeners"]
-```
-
-**图表来源**
-- [bootstrap/useIpcEventBridge.ts:45-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L45-L105)
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
+- 单条 subscription 内部的 promise catch 通常忽略非致命网络或权限错误。
+- main 返回的错误通过上层 typed error、notify 或 toast 表达。
+- terminal 的 refresh path 明确 warn 并在失败 path 尽量保留追加日志。
+- settings patch 失败转为 intent fail，不吞掉原始 error。
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:1-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L105)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-117](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L117)
+- [src/renderer/app/bootstrap/shellSubscriptions.ts:1-54](file://src/renderer/app/bootstrap/shellSubscriptions.ts#L1-L54)
 
-### `useSyncCapturesFromSnapshot`：捕获描述符投影更新
+### useSessionSurfaceBootstrap：session surface 读取与 usage lane
+`useSessionSurfaceBootstrap(shellReady)` 与事件订阅互补：
 
-`useSyncCapturesFromSnapshot` 返回一个 memoized callback，用于将 `ContextSnapshot.captureDescriptors` 投影到 `useCaptureStore` 的 `captures`。
+- 第一个 effect 根据 currentProject/currentSessionId/currentRun 更新 terminal active context，并立即 `refreshEntries`。
+- 第二个 effect：
+  - 无 sessionId 时调用 `activateSessionStores(null)`；
+  - 总是激活 workflow 的 session，避免“右轨 projection 不在任何 slice 上”的问题；
+  - shell 未 ready 时不拉取 history；
+  - 用 `RevisionLanes('surface')` 开始一次 workflow 状态读取、`loadSessionTrace` 和 conversation history 拉取；
+  - 若 conversation 已经加载过同 session 历史则跳过；
+  - cleanup 调用 `reads.forget('surface')`，并只在 `historyLoadingSessionId === sessionId` 时才清标；
+- 第三个 effect 使用 `'usage'` lane 读取 session/workflow usage，并根据 current run id 决定是否传 runId。
 
-更新规则如下：
-
-```mermaid
-flowchart TD
-    Start["收到 ContextSnapshot"] --> Empty{"没有 captureDescriptors？"}
-    Empty -->|是| Clear["清空 captureStore.captures"]
-    Empty -->|否| Run{"有 active run？"}
-    Run -->|是| Replace["用 snapshot.captureDescriptors 全量替换 captures"]
-    Run -->|否| Merge["mergeCapturesWithSnapshot(current, snapshot)"]
-    Merge --> SetMerge["写入合并后的 captures"]
-    Clear --> End["结束"]
-    Replace --> End
-    SetMerge --> End
-```
-
-| 场景 | 行为 | 原因 |
-|---|---|---|
-| snapshot 中没有 capture descriptors | 清空 capture store | 表明该 session 当前没有捕获描述符 |
-| 当前存在 active run | 直接替换为快照列表 | active run 代表完整回放上下文，不需要增量合并 |
-| 没有 active run | 合并已有 captures | 允许 UI 保留先前增量更新的捕获状态 |
-
-注意：这里做的是 “projection update”，不是 lease、replay 或 device capability 的逻辑。它只影响 captures 列表，真正回放、设备能力和 replay session 则由上层 domain service 管理。
+这套 design 确保：**一次 session 的 surface load 和 usage read 是同一 bootstrap 的两个 lane，后到的 session 会使先前 read 失效**。
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:20-44](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L20-L44)
-- [services/conversationTimeline.ts:1-23](file://src/renderer/services/conversationTimeline.ts#L1-L23)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts:1-108](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts#L1-L108)
 
-### capture 订阅与 session scope 隔离
+### captures 的两级投影与 opened capture
+`captureSubscriptions.createCaptureProjection` 返回三个成员：
 
-`captureSubscriptions.ts` 将 IPC 事件转换为 two-level 投影：
+| 方法 | 职责 |
+|---|---|
+| `projectScopedContext` | 写入 `captureStore.setSessionContextSnapshot(sessionId, payload, captureDescriptors)`；若处于 active scope，再更新全局 contextSnapshot 并触发 `syncCapturesFromSnapshot` |
+| `projectScopedOpenedCapture` | 写入 `captureStore.setSessionOpenedCapture(sessionId, payload)`，active session 同时更新 `openedCapture` |
+| `hydrate` | 加载 device list，并在存在 currentProject+currentSessionId 时主动查询 opened capture 和 context snapshot |
 
-1. **session projection**：写入 `useSessionProjectionStore.projectContextSnapshot(projectId, sessionId, snapshot)`，用于非活跃会话的离线缓存。
-2. **active store**：只对属于 `isActiveSessionScope(event)` 的事件写入 `useCaptureStore`。
-3. 首次挂载时调用 `hydrate()` 主动拉取 opened-capture 和 context snapshot。
-
-```mermaid
-flowchart TD
-    Ipc["IPC event<br/>onCaptureStatusChanged"] --> Gate{"isActiveSessionScope(scoped)？"}
-    Gate -->|是| Fetch["context.get(projectId, sessionId)"]
-    Gate -->|否| Skip["跳过 active store"]
-    Fetch --> Map["拼装 SessionScopedPayload<ContextSnapshot|null>"]
-    Map --> Projection["sessionProjectionStore.projectContextSnapshot"]
-    Projection --> Active{"是活跃会话？"}
-    Active -->|是| CaptureStore["useCaptureStore.setContextSnapshot"]
-    Active -->|是| Sync["syncCapturesFromSnapshot"]
-    Active -->|否| End
-    Skip --> End
-```
-
-**图表来源**
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
+`subscribeCaptureStatusChanged` 拿到 `scoped` 后，先用 `isActiveSessionScope(scoped)` 做 gate，再从 context API 取得完整 snapshot，包装成 `SessionScopedPayload`，交给 `projectScopedContext`。
 
 **章节来源**
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
+- [src/renderer/app/bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
 
 ## 捕获快照同步逻辑
 
-### 快照 vs 增量 vs 列表
+### useSyncCapturesFromSnapshot：snapshot → captures 投影
+`useSyncCapturesFromSnapshot` 返回 memoized callback，把 `ContextSnapshot.captureDescriptors` 投影进 capture store：
 
-| 概念 | 位置 | 含义 | 与 UI 的关系 |
-|---|---|---|---|
-| `ContextSnapshot.captureDescriptors` | IPC context event / 查询结果 | 某个 session/project 的捕获描述符快照 | 用于生成 `useCaptureStore.captures` |
-| `CaptureDescriptor[]` | `useCaptureStore` | renderer 端的 captures 列表 | transcript 和 capture panel 的直接数据源 |
-| `OpenedCaptureState` | `useCaptureStore.openedCapture` | 当前已打开捕获详情 | 详情面板展示 |
-| `ContextSnapshot.contextSnapshot` | 多个 store | 最近一次快照的全局对象，可能为空 | 触发 captures sync、会话投影 |
-| capture lease | 上层 domain service | 获取捕获回放权 | 决定 UI 能否进入 capture playback |
-| capture replay | 上层 domain service | 回放 captured rendering | 播放画面、时间轴 |
-| device capability | device store / runtime service | 当前设备能力 | 决定 UI 中可用的 capture 按钮 |
+| 输入场景 | 行为 | 原因 |
+|---|---|---|
+| snapshot.captureDescriptors 为空 | `setCaptures([])` | 当前 session 不存在捕获描述符 |
+| `sessionStore.currentRun` 存在 | 直接用 snapshot.captureDescriptors 替换 | active run 代表完整回放上下文，不需要增量 merge |
+| 没有 active run | `mergeCapturesWithSnapshot(current.captures, snapshot)` | 保留 UI 已有的增量捕获状态 |
 
-`useSyncCapturesFromSnapshot` 的职责只到第 2 项；lease/replay/device capability 不在这个 hook 中。
-
-### mergeCapturesWithSnapshot 复杂度
-
-- 输入：现有 `CaptureDescriptor[]` 与新快照的 `captureDescriptors[]`。
-- 时间复杂度：O(n+m)，其中 n 为现有 capture 数量，m 为快照中新增数。
-- 空间复杂度：O(n)，因为会构造新的合并数组。
-- 策略：以 snapshot 为准更新已有 id，补充缺失 id，保留旧列表中不在快照中的元素。
-
-对于大型 transcript/capture 数据，应避免每次 event 都无条件重建整个 store 树；应优先使用 incremental update、按 id map 查找，或者只在 active run 场景下进行明确替换。
+这个 hook 的职责仅限于 captures 列表；capture lease、replay、device capability 由上层 domain service 管理。
 
 **章节来源**
-- [services/conversationTimeline.ts:1-23](file://src/renderer/services/conversationTimeline.ts#L1-L23)
-- [bootstrap/useIpcEventBridge.ts:20-44](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L20-L44)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-44](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L44)
 
-## 架构总览图
+### 快照 vs 增量 vs 列表 vs lease/replay/device capability
 
-```mermaid
-graph LR
-    subgraph "Renderer State"
-      LS["layoutStore"]
-      PS["projectStore"]
-      SS["sessionStore"]
-      AS["appSettingsStore"]
-      TS["terminalStore"]
-      CS["captureStore"]
-      PRS["sessionProjectionStore"]
-    end
+| 概念 | 含义 | UI 关系 |
+|---|---|---|
+| `ContextSnapshot.captureDescriptors` | session/project 的捕获描述符快照 | 生成 captures 投影 |
+| `CaptureDescriptor[]` | renderer captureStore 列表 | transcript 和 capture panel 的数据源 |
+| `openedCapture` | 当前已打开捕获详情 | 详情面板 |
+| `contextSnapshot` | 最近一次快照的全局对象 | 触发 captures sync、session projection |
+| capture lease | 上层 domain service | 决定 UI 能否进入 playback |
+| capture replay | 上层 domain service | 播放画面和时间轴 |
+| device capability | device store/runtime service | 决定可用的 capture UI 按钮 |
 
-    subgraph "Bootstrap / Sync"
-      UIB["useIpcEventBridge"]
-      CCS["captureSubscriptions"]
-    end
-
-    subgraph "IPC"
-      PLD["preload/index.ts<br/>rdcIpc"]
-      MAIN["main IPC handlers"]
-    end
-
-    LS --> UIB
-    PS --> UIB
-    SS --> CCS
-    AS --> UIB
-    TS --> UIB
-    CS --> CCS
-    PRS --> CCS
-
-    UIB --> PLD
-    CCS --> PLD
-    PLD --> MAIN
-    MAIN --> CCS
-    MAIN --> PS
-    MAIN --> SS
-    MAIN --> AS
-    MAIN --> TS
-```
-
-**图表来源**
-- [bootstrap/useIpcEventBridge.ts:45-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L45-L105)
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
-- [preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
-
-## 依赖关系分析
-
-```mermaid
-classDiagram
-    class UseIpcEventBridge {
-        +useIpcEventBridge(options)
-        +useSyncCapturesFromSnapshot()
-    }
-    class CaptureSubscriptions {
-        +subscribeCaptureStatusChanged(electronAPI, projectScopedContext)
-        +subscribeDeviceStatusChanged(electronAPI)
-        +createCaptureProjection(electronAPI, syncCapturesFromSnapshot)
-    }
-    class ProjectStore {
-        +projects
-        +sessions
-        +currentProject
-        +currentSessionId
-        +projectInputs
-    }
-    class SessionStore {
-        +currentRun
-        +contextUsageProjectionState
-        +reset()
-    }
-    class CaptureStore {
-        +captures
-        +contextSnapshot
-        +openedCapture
-        +setCaptures(captures)
-        +updateCapture(id, patch)
-        +removeCapture(id)
-    }
-    class AppSettingsStore {
-        +settings
-        +providerCatalog
-        +hydrated
-        +patchSettings(ops)
-        +adoptSettingsChange(change)
-        +reloadSettings()
-        +refreshSettings()
-    }
-    class TerminalStore {
-        +entries
-        +filters
-        +appendEntry(entry)
-        +refreshEntries()
-    }
-
-    UseIpcEventBridge --> CaptureSubscriptions : "创建和销毁"
-    UseIpcEventBridge --> ProjectStore : "读取 currentSessionId"
-    UseIpcEventBridge --> SessionStore : "读取 currentRun"
-    UseIpcEventBridge --> AppSettingsStore : "读取 systemTheme setter"
-    CaptureSubscriptions --> CaptureStore : "更新 captures"
-    CaptureSubscriptions --> ProjectStore : "检查 session scope"
-    UseIpcEventBridge --> TerminalStore : "通过 shell subscription 追加日志"
-    UseIpcEventBridge --> AppSettingsStore : "apply settings changes"
-```
-
-**图表来源**
-- [bootstrap/useIpcEventBridge.ts:1-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L105)
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
-- [stores/projectStore.ts:1-97](file://src/renderer/stores/projectStore.ts#L1-L97)
-- [stores/sessionStore.ts:1-54](file://src/renderer/stores/sessionStore.ts#L1-L54)
-- [stores/captureStore.ts:1-46](file://src/renderer/stores/captureStore.ts#L1-L46)
-- [stores/appSettingsStore.ts:1-88](file://src/renderer/stores/appSettingsStore.ts#L1-L88)
-- [stores/terminalStore.ts:1-188](file://src/renderer/stores/terminalStore.ts#L1-L188)
+`mergeCapturesWithSnapshot` 的复杂度为 O(n+m)，按 id 做查找和补充；不要在外层再次复制整个 descriptor 数组。
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:1-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L105)
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
-- [stores/appSettingsStore.ts:1-88](file://src/renderer/stores/appSettingsStore.ts#L1-L88)
+- [src/renderer/hooks/useSyncCapturesFromSnapshot.ts:1-100](file://src/renderer/hooks/useSyncCapturesFromSnapshot.ts#L1-L100)
+
+## 会话统计与回放裁决校验
+本组变更在 scripts 层增加了对会话运行结果的验证面，这些校验结果会反向指导 renderer 的 session/capture/knowledge 数据消费是否正确。
+
+### session-profile：turn 结果、delegation、capsule、knowledge/web、investment、compaction
+`scripts/session-profile.mjs` 读取已导出的 session 导出，输出以下分析结果：
+
+| 字段 / 类别 | 校验内容 |
+|---|---|
+| turns | 逐个 session 的 agent、status、disposition、closingReview |
+| delegation | delegation 目标和 capsule 填充情况 |
+| knowledge/web | knowledge 与 web search 调用记录 |
+| investment records | session 投资记录 |
+| WorldState | kind、validity 等投影结果 |
+| failures by code | failure code 分布 |
+| compactions | compaction 数量与形态 |
+
+这些字段用于确认：renderer 通过 session projection、workflow、conversation、knowledge、capture、usage store 消费的投影是否与 main 输出的 session 产物一致。
+
+**章节来源**
+- [scripts/session-profile.mjs:1-200](file://scripts/session-profile.mjs#L1-L200)
+
+### 拆分后的 request snapshots 与 session 校验库
+renderer-contract 校验被拆分为更细的可复用脚本：
+
+| 脚本 | 职责 |
+|---|---|
+| `scripts/lib/requestSnapshots.mjs` | 构建/提交 render snapshot 请求 |
+| `scripts/lib/sessionCompactions.mjs` | 解析并输出 session compaction |
+| `scripts/lib/sessionPermissions.mjs` | 输出 session permission 记录 |
+| `scripts/lib/workProcessMotion.mjs` | work-process 呈现与 motion 相关数据的比较 |
+| `scripts/replay-verdicts.mjs` | 回放 verdict 读取与对比 |
+
+这种拆分让 `session-profile.mjs` 不必承担 snapshot 请求或回放裁决细节，也便于其它评测脚本直接复用。
+
+**章节来源**
+- [scripts/lib/requestSnapshots.mjs:1-200](file://scripts/lib/requestSnapshots.mjs#L1-L200)
+- [scripts/lib/sessionCompactions.mjs:1-200](file://scripts/lib/sessionCompactions.mjs#L1-L200)
+- [scripts/lib/sessionPermissions.mjs:1-200](file://scripts/lib/sessionPermissions.mjs#L1-L200)
+- [scripts/lib/workProcessMotion.mjs:1-200](file://scripts/lib/workProcessMotion.mjs#L1-L200)
+- [scripts/replay-verdicts.mjs:1-200](file://scripts/replay-verdicts.mjs#L1-L200)
 
 ## 性能约束与优化建议
 
-1. **大型 transcript 和 capture 不应频繁全量重建 store**  
-   - `captureStore.updateCapture` 是增量 patch，应避免用无差别的 `{...state, captures: newItems}` 替换整张表。
-   - `sessionProjectionStore` 用 `bySessionId` 分键缓存会话投影，并按需要 evict。
-   - `mergeCapturesWithSnapshot` 已经以 Map 做 id 查找；不要在外部再复制一遍全部 descriptor。
+1. **不要在每个 page 里各自创建 subscribe factory**  
+   所有 `window.electronAPI.*` 订阅应集中在 `useIpcEventBridge` 和各 `*Subscriptions` module。页面只应消费 Zustand selector。
 
-2. **store action 应按能力粒度拆分**  
-   - `appSettingsStore.patchSettings` 使用 intent overlay，不必因一次 setting 变更重建 provider catalog。
-   - `projectStore.updateProjectInputs` 只在 inputs 变化时更新 current project、project list 和 renderer 投影。
-   - `sessionStore.reset` 联合 reset 多个子 store，但应仅在明确切换到空会话或切换项目时使用。
+2. **避免对 large transcript/capture data 做全量重建**  
+   - `captureStore.updateCapture` 是增量 patch；`sessionProjectionStore` 通过 `bySessionId` 分键缓存；`sessionLru` 默认最多缓存 16 个 session slice。
+   - `sessionTraceLoad` 只把 newest read/push 的 `SessionTracePresentation` 写入 `useWorkflowStore`，旧 lane 自动丢弃。
+   - workspace `views` 超过 1500 个键时淘汰最旧视图，避免 DOM 或 JSON 状态无限增长。
 
-3. **event handler 必须稳定**  
-   - `useIpcEventBridge` 中的 subscribe 工厂集中在 bootstrap 模块；`useSyncCapturesFromSnapshot` 用 useCallback 保证签名稳定。
-   - cleanup 必须成对释放：conversation 批次器、所有 unsubscribe、shell commands、permission session。
+3. **store action 应按能力粒度拆分**  
+   - settings patch 使用 intent overlay，不应重建 provider catalog。
+   - `projectStore.updateProjectInputs` 只做 shallow 比较和最小集合更新。
+   - `sessionStore.reset` 联合多个子 store，但应仅在会话或 project 明确 reset 时调用。
+   - `sessionLifecycle.activateSessionStores(null)` 用于无 active session 的情况；真实切换应由 `switchSessionStores` 控制。
 
-4. **异步 action 竞态**  
-   - `terminalStore.refreshEntries` 用 request scope fingerprint 判断是否为最晚请求；失败时也保留追加项。
-   - `sessionRecordStore` 用 revision epoch/n 保证 older snapshot 不会覆盖 newer one。
-   - `appSettingsStore` 用 intents + revision tracking 处理 owner-write 与 main 推送之间的竞态。
+4. **event handler 必须稳定，cleanup 必须成对**  
+   - `useIpcEventBridge` 在每个 effect cleanup 中释放 `unsubscribePermissionState`、`unsubscribeSessionRecordChanged`、conversation batcher、所有 session/capture/shell 订阅。
+   - `useSessionSurfaceBootstrap` 分别保管 `'surface'` 和 `'usage'` 两个 lane。
+   - `useReadingPosition` 会在 reduced motion 下跳过动画，但仍取消 animation handle、MutationObserver、scroll/wheel/keydown/pointerdown listeners。
+   - `workspaceStore.attachWorkspace` 返回 cleanup，把 `useWorkspaceStore.current` 还原为 null。
 
-5. **避免订阅泄漏**  
-   - 不要在各组件内部独立 `ipcRenderer.on(...)`；统一走 bootstrap subscription modules。
-   - 切会话时应销毁旧 session 的消息批处理器，并重新初始化 capture projection 的 project-scoped context。
+5. **异步 action 不能假设发起时的 state 仍然有效**  
+   - terminal refresh 使用 scope fingerprint。
+   - `sessionRecordStore` 用 revision epoch/n 过滤旧 snapshot。
+   - settings store 使用 intent id + result revision settle owner-write 与 main 推送的冲突。
+   - surface bootstrap 用 `read.isLatest` 拒绝已被新 session or newer read superseded 的结果。
 
-[本节提供通用指导，不直接分析具体代码段]
+6. **workspace、trace、usage 的 session boundary**  
+   - workspace 只属于 `attachWorkspace(sessionId)` 对应的 entry。
+   - trace only belongs to `loadSessionTrace(sessionId)` / `acceptPushedSessionTrace` / `forgetSessionTrace(sessionId)`。
+   - usage 在 `useSessionSurfaceBootstrap` 中与 `'usage'` lane 绑定，并在 sessionId 变为 null 时 clear usage snapshot。
+
+**章节来源**
+- [src/renderer/stores/sessionLru.ts:1-143](file://src/renderer/stores/sessionLru.ts#L1-L143)
+- [src/renderer/stores/sessionTraceLoad.ts:1-47](file://src/renderer/stores/sessionTraceLoad.ts#L1-L47)
+- [src/renderer/stores/workspaceStore.ts:1-124](file://src/renderer/stores/workspaceStore.ts#L1-L124)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-117](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L117)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts:1-108](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts#L1-L108)
+- [src/renderer/app/useReadingPosition.ts:1-75](file://src/renderer/app/useReadingPosition.ts#L1-L75)
 
 ## 常见问题排查
 
-### 问题 1：store 状态不同步
-
-**表现**：main 已更新，但 renderer store 仍是旧值。
+### 问题 1：hydration 后缺少 session trace
+**表现**：session 已切换到正确 ID，但右侧 trace 面板为空或停留在上一次 trace。
 
 **可能原因**：
-- 订阅尚未连接：在 bootstrap 前直接读取 store。
-- 事件被 session gate 过滤：只有 `isActiveSessionScope` 的 event 才写 active store。
-- settings 变更用了 `adoptSettingsChange` 但 revision 没更新，导致 merge 被忽略。
-- projectStore 的 `updateProjectInputs` 做了 shallow equality，相等 input 列表不会触发更新。
+- `useSessionSurfaceBootstrap` 的 `shellReady` 仍为 false，导致 skip history 与 trace load。
+- `loadSessionTrace` 返回的 promise 已被 newer read 或 pushed projection 取代。
+- `forgetSessionStores(sessionId)` 已在别处调用了 trace forget，但尚未重新 load。
+- `activateSessionStores(nextSessionId)` 没有把 workflow/capture/conversation/session 的 activeSessionId 同步。
 
 **排查方向**：
-- 确认 `useIpcEventBridge` 已执行，且 `captureProjection.hydrate()` 成功。
-- 检查 incoming event 的 `projectId/sessionId` 是否匹配当前 `projectStore.currentSessionId`。
-- 对 settings，打印 `hydrated`、`providerCatalog`、`settings` 的 revision。
+- 打印 `sessionTraceLoad` 的 inFlightLoads 和 workflow store 的 trace loading/failure states。
+- 确认 `useSessionSurfaceBootstrap` 依赖 `[sessionId, shellReady]`，并在 sessionId 变化后重新读取。
 
 **章节来源**
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
-- [stores/projectStore.ts:1-97](file://src/renderer/stores/projectStore.ts#L1-L97)
-- [stores/appSettingsStore.ts:1-88](file://src/renderer/stores/appSettingsStore.ts#L1-L88)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts:1-108](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts#L1-L108)
+- [src/renderer/stores/sessionTraceLoad.ts:1-47](file://src/renderer/stores/sessionTraceLoad.ts#L1-L47)
+- [src/renderer/stores/sessionLifecycle.ts:42-69](file://src/renderer/stores/sessionLifecycle.ts#L42-L69)
 
-### 问题 2：IPC event 丢失或重复
-
-**表现**：某些事件没有出现，或多次触发了相同的更新。
+### 问题 2：tab 切换丢失阅读位置
+**表现**：在同一 session 的 chat/evidence/investigation tab 之间切换后，滚动位置没有恢复，或发生了不必要的位置写入。
 
 **可能原因**：
-- 使用了未声明的 IPC channel，被 preload reject。
-- 组件卸载时没有调用 `unsubscribe()`。
-- 会话切换重建 bridge 时，未等待上一次的 subscription cleanup 完成。
-- conversation 高频事件依赖 batcher，未在 cleanup 中 `disposeBatcher()`。
+- `useReadingPosition` 的 key 不是 `workspaceKey(active tab)`；如果 key 不稳定，每次渲染都会重建 observer。
+- `active` 是新的，但没有在 views 中写入，也未在 MutationObserver 恢复后写出 target scroll。
+- reduced motion 被启用后只禁用了动画，却没有跳过 scroll 保存或使用初始 `initial` view。
+- component unmount 后没有 removeEventListener，造成多次保存冲突。
+
+**排查方向**：
+- 检查 `key === 'chat'` 时是否正确回到 `pane.nextElementSibling`。
+- 在 scroll、wheel、keydown、pointerdown 回调中添加 `!target && body.isConnected && !pane.hidden` 守卫。
+- 观察 `useWorkspaceStore.current.value.views` 中是否出现大于 1500 的 keys 并提前 evict。
+
+**章节来源**
+- [src/renderer/app/useReadingPosition.ts:1-75](file://src/renderer/app/useReadingPosition.ts#L1-L75)
+- [src/renderer/stores/workspaceStore.ts:78-124](file://src/renderer/stores/workspaceStore.ts#L78-L124)
+
+### 问题 3：old ipc handlers 泄漏
+**表现**：切换 session 后仍收到上个 session 的事件、terminal 刷新了错误的 run、captures 被非 active session 覆盖。
+
+**可能原因**：
+- 组件自己调用过 `electronAPI.events.onXxx`，但没有记住返回的清理函数。
+- 新 bridge 创建了新的 conversation batcher，但旧 instance 的 dispose 未被调用。
+- `useSessionSurfaceBootstrap` 的 `'surface'` / `'usage'` lane 未在 cleanup 中 `forget`。
+- workspace attach 组件未调用返回的 cleanup，导致旧 `entry` 残留于 `useWorkspaceStore.current`。
 
 **修复建议**：
-- 始终通过 `window.electronAPI` 和 shared channel 白名单调用。
-- 在自定义 effect 中记住 `electronAPI.events.subscribe(...)` 的返回函数并 cleanup。
-- 不在多个组件里同时订阅同一领域事件；统一使用 bootstrap subscription modules。
+- 所有 event 订阅统一归入 `useIpcEventBridge` 或其 submodule。
+- 自定义 subscriptions 必须在 return cleanup 中调用 `off/on.remove/removeAllListeners` 或等价方法。
+- 切会话优先调用 `sessionLifecycle.switchSessionStores`，让 conversation/workflow/capture/session 的 activeSessionId、surfaceSessionId 和 composer context 保持一致。
+- workspace 副作用只在 `attachWorkspace` 返回的清理函数中释放。
 
 **章节来源**
-- [preload/index.ts:1-42](file://src/preload/index.ts#L1-L42)
-- [bootstrap/useIpcEventBridge.ts:45-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L45-L105)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:70-117](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L70-L117)
+- [src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts:54-108](file://src/renderer/app/bootstrap/useSessionSurfaceBootstrap.ts#L54-L108)
+- [src/renderer/stores/workspaceStore.ts:110-124](file://src/renderer/stores/workspaceStore.ts#L110-L124)
 
-### 问题 3：snapshot 替换后组件不更新
+### 问题 4：reduced motion 下位置计算未跳过
+**表现**：无障碍测试或低性能设备下，滚动计算仍触发动画或额外 frame。
 
-**表现**：`ContextSnapshot` 更新后，captures 或 transcript 不变化。
+**行为说明**：
+- `useReadingPosition` 在 `page.animate` 前检查 `prefersReducedMotion()`；为 true 时不会调用 `page.animate`，也不会构造 entrance animation，但依然会正常恢复 scrollTop。
+- reading position 不是 trace 数据本身；它不应阻止 trace、conversation history 或 terminal usage 的读取。
+- CSS 层面的 transition、transform 动画已由 `design-reduced-motion.css` 控制，不应依赖 JS animation 实现视觉过渡。
+
+**章节来源**
+- [src/renderer/app/useReadingPosition.ts:20-45](file://src/renderer/app/useReadingPosition.ts#L20-L45)
+
+### 问题 5：snapshot 替换后组件不更新
+**表现**：`ContextSnapshot` 更新，但 captures 或 transcript 不变。
 
 **排查清单**：
-- `useSyncCapturesFromSnapshot` 是否接收到了新的 snapshot？
-- 是否传入 empty captureDescriptors？此时会清空 captures。
-- 是否存在 active run？active run 下会直接替换 captures，而不是 merge。
-- `captureStore.setCaptures` 后 selector 是否指向了 `state.captures`？
+- `useSyncCapturesFromSnapshot` 是否被 `captureProjection.projectScopedContext` 调用？
+- 是否在 empty captureDescriptors 场景中被误认为是 update 而非 clear。
+- active run 是否存在？此时应直接替换，而不是 merge。
+- selector 是否指向 `state.captures` 而非旧 snapshot 变量。
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:20-44](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L20-L44)
-- [bootstrap/captureSubscriptions.ts:29-62](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L29-L62)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-44](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L44)
+- [src/renderer/app/bootstrap/captureSubscriptions.ts:31-56](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L31-L56)
 
-### 问题 4：异步 action 竞态导致乱序结果
-
-**表现**：terminal log 刷新后丢条目，或 history 被旧回复覆盖。
-
-**典型场景**：
-- 用户在刷新过程中仍然产生新的 append entry。
-- 在会话切换后旧 request 返回。
-- 多个 settings patch 并发，commit 顺序不确定。
-
-**现有防护**：
-- `terminalStore.refreshEntries` 对比 latest state 的 scope、sessionId、projectId、runId。
-- `sessionRecordStore` 用 revision epoch+n 过滤旧 snapshot。
-- `appSettingsStore` 使用 intent id 和 result revision settle。
-
-**建议**：
-- 不要在异步回调中假设 store 仍是发起时的值；始终以 `get().*` 重新读取最新状态。
-- 对 long-running 操作保存 cancellation token 或使用 isCurrent check。
+### 问题 6：store 拆分后的常见症状
+| 症状 | 可能根因 | 推荐修复 |
+|---|---|---|
+| workspace 打开 tab 后没有 save | `attachWorkspace` 的 `blocked = true` | 检查 readWorkspace 失败后是否仍在 fail handler 里 |
+| session trace 在切换后被清空 | `forgetSessionStores` 调用了 `forgetSessionTrace` | 下一轮 `useSessionSurfaceBootstrap` 应重新 `loadSessionTrace(sessionId)` |
+| terminal 被非预期清空 | terminal active context 未及时随 `currentRun` 更新 | 让 `useSessionSurfaceBootstrap` 的第一个 effect 更新 `setActiveContext` 并 refresh |
+| old subscription 继续写入 | 旧 page 未 cleanup 或在多个 component 里重复订阅 | 只使用 bootstrap modules，并把 `onXxx` 返回清理函数传给 useEffect |
+| activity 状态不一致 | 直接改 store field 而非 `switchSessionStores`/`activateSessionStores` | 改用 `sessionLifecycle` 提供的动作 |
 
 **章节来源**
-- [stores/terminalStore.ts:72-188](file://src/renderer/stores/terminalStore.ts#L72-L188)
-- [stores/sessionRecordStore.ts:1-123](file://src/renderer/stores/sessionRecordStore.ts#L1-L123)
-- [stores/appSettingsStore.ts:20-88](file://src/renderer/stores/appSettingsStore.ts#L20-L88)
+- [src/renderer/stores/workspaceStore.ts:1-124](file://src/renderer/stores/workspaceStore.ts#L1-L124)
+- [src/renderer/stores/sessionLifecycle.ts:1-69](file://src/renderer/stores/sessionLifecycle.ts#L1-L69)
+- [src/renderer/app/storesReset.ts:1-28](file://src/renderer/app/storesReset.ts#L1-L28)
 
-### 问题 5：useEffect cleanup 遗漏
+### 问题 7：会话统计与回放裁决不一致
+**表现**：renderer 显示的 turn status、delegation、knowledge/web、investment 或 replay verdict 与 `session-profile`、`replay-verdicts` 的输出不一致。
 
-**表现**：切换会话后仍有旧会话事件继续写 store，造成越界数据。
-
-**重点检查**：
-- 是否在组件内自行订阅了 `ipcRenderer` 或 `electronAPI.events` 但没有返回 cleanup。
-- 是否重复调用 `useIpcEventBridge` 但未区分活跃作用域。
-- 是否在 custom subscription 中调用了 `conversation.disposeBatcher()`。
+**排查方向**：
+- 核对 `session-profile.mjs` 输出的 `agent/status/disposition/closing-review`，确认 conversation timeline 的最终 turn 投影。
+- 检查 `sessionCompactions.mjs` 报告的实际 compaction count，确认 session 历史记录没有在不该 compaction 时被丢弃。
+- 核对 `sessionPermissions.mjs` 与实际 granted permission 范围，避免 renderer 只看到部分 capability。
+- 用 `workProcessMotion.mjs` 确认 work-process presentation 字段没有在 UI 和校验间差异。
+- 用 `replay-verdicts.mjs` 比对回放 verdict，而不是只比较截图。
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:45-105](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L45-L105)
+- [scripts/session-profile.mjs:1-200](file://scripts/session-profile.mjs#L1-L200)
+- [scripts/lib/sessionCompactions.mjs:1-200](file://scripts/lib/sessionCompactions.mjs#L1-L200)
+- [scripts/lib/sessionPermissions.mjs:1-200](file://scripts/lib/sessionPermissions.mjs#L1-L200)
+- [scripts/lib/workProcessMotion.mjs:1-200](file://scripts/lib/workProcessMotion.mjs#L1-L200)
+- [scripts/replay-verdicts.mjs:1-200](file://scripts/replay-verdicts.mjs#L1-L200)
 
 ## 使用示例指引
 
 ### 示例 1：监听 capture progress
-
-1. 通过 `useIpcEventBridge` 注册的 `subscribeCaptureStatusChanged` 获取 `ContextSnapshot`。
-2. 事件经 `projectScopedContext` 写入 `useSessionProjectionStore` 的对应 session projection。
-3. 若属于活跃会话，更新 `useCaptureStore.contextSnapshot`。
-4. `useSyncCapturesFromSnapshot` 根据是否有 active run 替换或合并 `useCaptureStore.captures`。
-5. 使用 `useCaptureStore((s) => s.captures)` 的 selector 触发组件更新。
+1. `useIpcEventBridge` 创建 `createCaptureProjection(electronAPI, syncCaptures)`。
+2. `subscribeCaptureStatusChanged` 经过 `isActiveSessionScope(scoped)` 后拉取 full snapshot，包装为 `SessionScopedPayload<ContextSnapshot|null>`。
+3. `projectScopedContext` 写入 `captureStore.setSessionContextSnapshot(sessionId, payload, captureDescriptors)`，并对 active session 触发 `syncCapturesFromSnapshot`。
+4. `useSyncCapturesFromSnapshot` 根据是否有 active run 决定 replace 还是 merge。
+5. 组件使用 `useCaptureStore((s) => s.captures)` 或按 id 的 selector 触发重渲染。
 
 **章节来源**
-- [bootstrap/useIpcEventBridge.ts:20-44](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L20-L44)
-- [bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
+- [src/renderer/app/bootstrap/useIpcEventBridge.ts:1-44](file://src/renderer/app/bootstrap/useIpcEventBridge.ts#L1-L44)
+- [src/renderer/app/bootstrap/captureSubscriptions.ts:1-73](file://src/renderer/app/bootstrap/captureSubscriptions.ts#L1-L73)
 
 ### 示例 2：settings changed 时刷新 provider catalog
-
-1. 当 settings view 到达时，settings store 会通过 `adoptSettingsChange` 或 `hydrate` 更新 `hydrated` 和 `settings`。
-2. provider catalog 在首次 hydration 中与 settings 一起拉取。
-3. 如果 catalog 不存在且 view sync 触发读取，会并行调用 `settings.getProviderCatalog()`。
-4. 需要显式刷新 catalog 时，可调用 `refreshSettings` 或在 UI 中触发设置加载流程。
-5. 组件订阅 `useAppSettingsStore((s) => s.providerCatalog)` 以响应目录变化。
+1. main 推送 settings view 或 change 时，settings store 通过 adopt/hydrate/adoptSettingsChange 更新 `hydrated`、`settings` 与 provider catalog。
+2. 首次 hydrate 可携带 catalog；catalog 缺失且 view sync 认为 stale 时，再调用 provider catalog query。
+3. UI 订阅 `useAppSettingsStore((s) => s.providerCatalog)` 响应变化。
+4. 需要强制刷新时使用 `refreshSettings`，而不是手动重建目录。
 
 **章节来源**
-- [stores/appSettingsStore.ts:1-88](file://src/renderer/stores/appSettingsStore.ts#L1-L88)
+- [src/renderer/stores/appSettingsStore.ts:1-88](file://src/renderer/stores/appSettingsStore.ts#L1-L88)
 
 ### 示例 3：session turn settled 时更新 transcript pointer
-
-1. 对话事件经过 `conversationSubscriptions` 和 `sessionSubscriptions` 进入。
-2. terminal 类事件（turn settled）应写入 `useConversationStore` 的时间线、reasoning summaries 或 monotonic stopped ids。
-3. 如果使用 session projection，应通过 `useSessionProjectionStore.projectConversationTerminal` 标注 turn。
-4. 如果后续还有 late usage，可使用 `markConversationTurnTerminal(turnId, awaitLateUsage)` 延迟结算。
-5. transcript 组件通过 selector 读取 timeline 和 reasoning summaries，实现最终一致性。
+1. 对话事件经 `conversationSubscriptions` 和 `sessionSubscriptions` 进入。
+2. terminal 事件应写入 `useConversationStore` 的 timeline、reasoning summaries 或 monotonic stopped ids。
+3. 如果使用了 session projection，应通过 projection store 标注 turn terminal 状态。
+4. late usage 可通过 `markConversationTurnTerminal(turnId, awaitLateUsage)` 延迟结算。
+5. transcript 组件读取 timeline 和 reasoning summaries，实现最终一致性。
 
 ```mermaid
 flowchart TD
-    ConvEvent["对话事件"] --> Assembler["conversation pipeline"]
-    Assembler --> ConversationStore["useConversationStore"]
-    Assembler --> ProjectionStore["useSessionProjectionStore.projectConversationTerminal"]
-    UsageUpdate["晚期 usage event"] --> MarkTerminal["markConversationTurnTerminal"]
-    MarkTerminal --> Transcript["transcript 组件 selector"]
+    ConversationEvent["对话事件"] --> Pipeline["conversation pipeline"]
+    Pipeline --> ConversationStore["useConversationStore"]
+    Pipeline --> Projection["session projection"]
+    LateUsage["晚期 usage event"] --> MarkTerminal["markConversationTurnTerminal"]
+    MarkTerminal --> Transcript["transcript selector"]
     ConversationStore --> Transcript
-    ProjectionStore --> Transcript
+    Projection --> Transcript
 ```
 
-**图表来源**
-- [stores/sessionProjectionStore.ts:53-114](file://src/renderer/stores/sessionProjectionStore.ts#L53-L114)
-- [stores/sessionStore.ts:21-54](file://src/renderer/stores/sessionStore.ts#L21-L54)
-
 **章节来源**
-- [stores/sessionProjectionStore.ts:1-160](file://src/renderer/stores/sessionProjectionStore.ts#L1-L160)
-- [stores/sessionStore.ts:1-54](file://src/renderer/stores/sessionStore.ts#L1-L54)
+- [src/renderer/stores/sessionStore.ts:1-54](file://src/renderer/stores/sessionStore.ts#L1-L54)
+- [src/renderer/stores/sessionLifecycle.ts:1-41](file://src/renderer/stores/sessionLifecycle.ts#L1-L41)
 
 ## 结论
-renderer 的状态管理采用多层投影模型：
+renderer 的状态管理在本组变更后形成了更清晰的四层结构：
 
-- **布局层**：`layoutStore` 是可视布局投影，受 AppSettings hydrate 和用户交互共同驱动。
-- **项目层**：`projectStore` 是项目与当前会话的选择投影，也是大多数 bootstrap subscription 的作用域依据。
-- **会话层**：`sessionStore` 是活跃 run、usage 和 conversation preparation 的运行时投影。
-- **设置层**：`appSettingsStore` 是 settings view、intent overlay 和 provider catalog 的聚合投影。
-- **终端层**：`terminalStore` 是过滤后的 runtime log 展示投影。
-- **会话缓存层**：`sessionProjectionStore` 是历史会话 conversation、workflow、trace、capture snapshot 的键控缓存。
+- **布局与项目层**：`layoutStore` 负责可视布局投影，`projectStore` 负责项目选择和 session scope。
+- **会话运行期层**：`sessionStore`、`workflowStore`、`conversationStore`、`captureStore` 共享 activeSessionId 与 `sessionLifecycle`。
+- **会话缓存层**：`workspaceStore`、`sessionLru`、`sessionTraceLoad` 负责 session×tab 工作区、LRU 分片、trace 懒加载与 reduced motion 协作。
+- **设置与终端层**：settings store 负责最终 settings 投影和 intent overlay；terminal store 负责过滤后的运行时日志。
 
-IPC 事件通过 `useIpcEventBridge` 集中安装与释放，通过 preload `rdcIpc` 进行通道校验。store 不是 main object 的引用代理，而是可被 snapshot 替换或增量更新的 UI 投影。为保证可靠性和性能，应以 session scope 为边界、按能力拆分 action、维护稳定的 event handler，并对异步竞争和 lifecycle cleanup 保持严格约定。
+IPC 事件通过 `useIpcEventBridge` 集中安装，通过 preload 的通道白名单保证安全，由 `useSessionSurfaceBootstrap` 负责 session surface 的一次性 lane 读取。store 不再是 main object 的引用代理，而是可以 snapshot 替换、按 session key 分片或被 pending intent 覆盖的 UI 投影。要保证可靠性和性能，应以 session/workspace 为作用域边界、拆分高粒度的 action、维护稳定的 event handler，并对 lane、trace cache、subscription cleanup 和 reduced motion 保持一致的约定。
+
+会话统计脚本和回放裁决脚本提供了独立的观测通道：renderer 的 store 投影必须能被 `session-profile`、`requestSnapshots`、`sessionCompactions`、`sessionPermissions`、`workProcessMotion`、`replay-verdicts` 等可复用校验用例对齐，这样才能在 bug 回归时先定位是 IPC 协议、main 投影还是 renderer store projection 的问题。

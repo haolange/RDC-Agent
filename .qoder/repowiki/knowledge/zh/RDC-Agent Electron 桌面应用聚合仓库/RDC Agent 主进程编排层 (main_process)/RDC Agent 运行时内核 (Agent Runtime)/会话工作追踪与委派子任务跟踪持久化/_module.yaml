@@ -1,0 +1,19 @@
+schema_version: 1
+module_path: main_process/agent_runtime/work_trace
+title: 会话工作追踪与委派子任务跟踪持久化
+scope:
+    - src/main/agent-runtime/workTrace/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer_app/transcript_feature/subagent_delegation_plan
+      reason: transcript_feature/subagent_delegation_plan 分页拉取委派正文的 API 由 agent_runtime/work_trace 写入 JSONL 委托跟踪文件并投影到 renderer 端。
+kk_module_id: 6ae8ed39-0b45-4cc8-8770-956e7c9a0404
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: 4653bc82-74dd-4e98-ba4b-bd070c7d11a8
+        title: 会话工作追踪与委派子任务跟踪持久化
+    overview:
+        id: 11278812-e065-4043-a84b-9a9c745f13d1
+        title: 会话工作追踪与委派子任务跟踪持久化

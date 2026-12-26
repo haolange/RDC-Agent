@@ -7,13 +7,8 @@ scope:
     - src/renderer/features/composer/UserInputRequestPanel.tsx
 source_files: []
 depends_on: []
-related_to:
-    - path: main_process/conversation
-      reason: composer_feature/tool_invocation_and_pending_requests 在工具调用期间订阅 main_process/conversation/stream-events IPC channel 以实时刷新挂起面板。
-    - path: main_process/agent_runtime/permissions
-      reason: composer_feature 的挂起请求面板通过 rdcIpc.invoke('agent-runtime/permissions/*') 向 permissions 模块提交审批结果。
+related_to: []
 kk_module_id: 7469e5e2-5dbb-4eb0-832f-2e77337ead1e
-kk_ordinal: 1
 kk_cards:
     architecture_design:
         id: ea5909c3-2092-4e74-b8ad-61e07d7faabd

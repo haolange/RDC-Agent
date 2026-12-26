@@ -7,11 +7,7 @@ scope:
     - src/renderer/features/right-rail/RightRailRows.css
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer_app/right_rail_feature/session_right_rail
-      reason: right_rail_feature/right_rail_shell 组合 session_right_rail 展示会话检查器与任务/制品列表。
-    - path: renderer_app/right_rail_feature/capture_workflow
-      reason: right_rail_feature/right_rail_shell 组合 capture_workflow、project_capture_import、session_right_rail、tasks_list 等右侧栏子模块为统一布局。
+related_to: []
 kk_module_id: 320ef28f-3135-4182-ba9b-2fa20dba9dcf
 kk_ordinal: 3
 kk_cards:

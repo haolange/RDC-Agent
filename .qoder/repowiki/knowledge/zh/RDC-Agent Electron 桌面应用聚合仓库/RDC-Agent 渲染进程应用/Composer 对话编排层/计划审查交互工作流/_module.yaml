@@ -7,11 +7,9 @@ scope:
     - src/renderer/features/composer/usePlanReviewSubmit.ts
 source_files: []
 depends_on: []
-related_to:
-    - path: main_process/agent_runtime/interactions
-      reason: composer plan_review_workflow 向 agent_runtime/interactions 提交 PlanReviewHandler 审批回调，触发重规划或执行 turn。
+related_to: []
 kk_module_id: 52b1a13f-2d14-4a77-9b56-95f71f56f205
-kk_ordinal: 2
+kk_ordinal: 1
 kk_cards:
     architecture_design:
         id: 27912f5e-d1ae-40e6-a957-8a3275161c6c

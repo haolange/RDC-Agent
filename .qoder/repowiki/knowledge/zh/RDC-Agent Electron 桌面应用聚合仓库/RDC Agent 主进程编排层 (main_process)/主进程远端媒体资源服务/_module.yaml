@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: main_process/media_services
+title: 主进程远端媒体资源服务
+scope:
+    - src/main/media/
+source_files: []
+depends_on: []
+related_to: []
+similar_to:
+    - path: main_process/agent_runtime/providers
+      reason: agent_runtime/providers 与 main_process/media_services 都是为渲染层提供数据的“远端资源获取”模块（Provider API 流式响应 vs 外部图片嗅探/缓存），实现模式相似但服务目的不同。
+kk_module_id: 82df57ad-b240-45a4-a131-c0ec0220df31
+kk_ordinal: 19
+kk_cards:
+    architecture_design:
+        id: 66f46386-8507-4780-9db9-1c00dde6c4e6
+        title: 主进程远端媒体资源服务
+    coding_conventions:
+        id: d32c93b0-3878-479b-8c74-232a16725ce2
+        title: 主进程远端媒体资源服务
+    overview:
+        id: 086307d0-1004-4ea8-93e4-dfb38fe17634
+        title: 主进程远端媒体资源服务
+    tech_stack:
+        id: a799ff34-1c7a-4858-83ed-31d9e293cd07
+        title: 主进程远端媒体资源服务
+    unique_setup_and_commands:
+        id: 07a18e39-86aa-4804-9380-131352fccb55
+        title: 主进程远端媒体资源服务

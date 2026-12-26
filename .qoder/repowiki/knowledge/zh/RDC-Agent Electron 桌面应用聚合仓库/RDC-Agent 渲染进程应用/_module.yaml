@@ -5,11 +5,8 @@ scope:
     - src/renderer/
 source_files: []
 depends_on: []
-related_to:
-    - path: main_process
-      reason: 渲染进程应用通过 Electron IPC 与主进程模块交互，是前后端边界的主消费者。
+related_to: []
 kk_module_id: 343637cc-86db-45ac-8b7f-5bb2d84c0932
-kk_ordinal: 1
 kk_cards:
     architecture_design:
         id: 52840d28-dbc2-422b-8d31-3336a4547a86
