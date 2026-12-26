@@ -284,10 +284,12 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
     }
     const summary =
       summarizer.trySummarize(input.toolName, result, 400) ?? `[${input.toolName}] ${record.size} bytes stored`;
+    // Delegated reads use the exact hash pinned by grantDelegatedOutput above.
+    const expectedHash = ownerSessionId === sessionId ? written.hash : undefined;
     const textReads = storedContent
       .flatMap((block, index) =>
         block.type === 'text' && block.text
-          ? [{ uri: written.uri, expectedHash: written.hash, textPointer: `/content/${index}/text` }]
+          ? [{ uri: written.uri, expectedHash, textPointer: `/content/${index}/text` }]
           : [],
       )
       .slice(0, 8);

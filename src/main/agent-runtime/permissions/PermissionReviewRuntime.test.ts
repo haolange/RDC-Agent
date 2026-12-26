@@ -187,7 +187,7 @@ it('keeps the authority prefix stable and sends only exact host actions and whit
   providerResult('{"verdict":"allow","failedChecks":[],"reason":"Within the explicit request."}');
   const action = {
     ...input.action,
-    arguments: { ...input.action.arguments, rationale: 'unreviewed hypothesis' },
+    arguments: { command: 'python report.py', rationale: 'unreviewed hypothesis' },
     reason: 'experimental rationale',
     facts: { workspaceRoot: '/project', experimentId: 'private-experiment', diff: 'raw diff' },
   };
@@ -196,11 +196,7 @@ it('keeps the authority prefix stable and sends only exact host actions and whit
     ...input,
     action: { tool: 'code_interpreter', arguments: { code: 'print(123)' } },
   });
-  await executePermissionReview({
-    ...input,
-    action: { tool: 'web_fetch', arguments: { url: 'https://registry.khronos.org/SPIR-V/' }, outbound: true },
-  });
-  const [first, second, third] = mock.write.mock.calls.map(([snapshot]) => snapshot.value);
+  const [first, second] = mock.write.mock.calls.map(([snapshot]) => snapshot.value);
   expect(first.promptPlan.systemPrompt).toBe(second.promptPlan.systemPrompt);
   expect(first.promptPlan.stablePrefix).toEqual(second.promptPlan.stablePrefix);
   expect(first.promptPlan.systemPrompt).toContain(input.authority);
@@ -212,10 +208,48 @@ it('keeps the authority prefix stable and sends only exact host actions and whit
     pendingAction: { tool: 'code_interpreter', code: 'print(123)', language: 'python' },
     hostContext: { workspaceRoot: null },
   });
-  expect(JSON.parse(third.messages[0].content)).toEqual({
-    pendingAction: { tool: 'web_fetch', outboundRequest: { url: 'https://registry.khronos.org/SPIR-V/' } },
-    hostContext: { workspaceRoot: null },
+});
+const url =
+  'https://dev.epicgames.com/documentation/unreal-engine/performance-guidelines-for-mobile-devices-in-unreal-engine?lang=en-US';
+it('sends just the destination without delegated authority or host context', async () => {
+  providerResult('{"verdict":"allow","risk":null,"reason":"Public documentation."}');
+  await expect(executePermissionReview({ ...input, action: { url } })).resolves.toMatchObject({
+    verdict: 'allow',
+    failedChecks: [],
   });
+  const { promptPlan, messages } = mock.write.mock.calls[0][0].value;
+  expect(promptPlan.systemPrompt).not.toContain(input.authority);
+  expect(JSON.parse(messages[0].content)).toEqual({ url });
+});
+it('permits ordinary raw document switches without treating them as provider payloads', async () => {
+  providerResult('{"verdict":"allow","risk":null,"reason":"Public."}');
+  await expect(
+    executePermissionReview({ ...input, action: { url: 'https://a.test/docs?raw=1' } }),
+  ).resolves.toMatchObject({ verdict: 'allow' });
+});
+it.each(['destination', 'payload'])('binds a URL refusal to %s risk', async (risk) => {
+  providerResult(JSON.stringify({ verdict: 'deny', risk, reason: 'Blocked.' }));
+  await expect(executePermissionReview({ ...input, action: { url } })).resolves.toMatchObject({
+    verdict: 'deny',
+    failedChecks: ['effects-bounded'],
+  });
+});
+it.each([
+  '{"verdict":"deny","failedChecks":["authorized"],"reason":"not requested"}',
+  '{"verdict":"undecidable","risk":null,"reason":"ask"}',
+  '{"verdict":"allow","risk":"payload","reason":"unsafe"}',
+])('rejects a foreign URL verdict %s', async (text) => {
+  providerResult(text);
+  await expect(executePermissionReview({ ...input, action: { url } })).rejects.toThrow('PERMISSION_REVIEW_INVALID');
+});
+it.each([
+  'https://a.test/?token=private',
+  'https://user:password@a.test',
+  'https://a.test/?q=Bearer%20abcdefgh&q=foo',
+  'https://a.test/%73k-abcdefghijkl',
+])('blocks protected URL material before dispatch %s', async (url) => {
+  await expect(executePermissionReview({ ...input, action: { url } })).rejects.toThrow('SENSITIVE_INPUT');
+  expect(mock.stream).not.toHaveBeenCalled();
 });
 
 it.each([

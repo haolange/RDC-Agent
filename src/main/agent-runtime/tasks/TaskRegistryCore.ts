@@ -83,7 +83,7 @@ export class TaskRegistryCore {
       'TASK_STATE_INVALID',
       candidates.length > 1
         ? `The result reference ${ref} names several current session results: ${candidates.join(', ')}. Settle with the exact session:// URI of the one this Task delivers.`
-        : 'The result reference names no current session result. Settle with the exact session:// URI the result was saved under.',
+        : 'The result reference names no current session result. For an inline answer, omit resultRef and use result.outputs. For saved work or a source for independent review, supply the exact session:// URI of the saved result.',
     );
   }
 

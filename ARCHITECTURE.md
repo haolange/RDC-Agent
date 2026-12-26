@@ -187,7 +187,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 ### 安全与信任
 
 - **Secret**：`safeStorage` 不可用则 fail-closed；secret 不进入 renderer / IPC 明文 / Trace / RequestPlan。
-- **自动审查**依据实际工具、当前权限模式和有效策略。Default 与 Auto-review 均直接执行通过宿主校验的例行原生操作和可逆干预。普通 shell 或 Python 需要自动审核时，由独立、无工具的权限模型判断文件、网络与进程影响。判定为 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与支持覆盖的既有文件按权限合同处理。硬拒绝、profile、路径、租约和恢复约束对所有模式有效。审核模型路由取自 Settings 并随回合冻结（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`）。见 [工具权限合同](docs/contracts/permissions.md)。
+- **自动审查**依据实际工具、当前权限模式和有效策略。Default 与 Auto-review 均直接执行通过宿主校验的例行原生操作和可逆干预。Auto-review 下，声明了目标参数的网页读取每次只送审实际 URL，主子执行共用目标和外发内容检查。网站授权只在 Default 与 Custom 生效。普通 shell 或 Python 需要自动审核时，由独立、无工具的权限模型判断文件、网络与进程影响。判定为 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与支持覆盖的既有文件按权限合同处理。硬拒绝、profile、路径、租约和恢复约束对所有模式有效。审核模型路由取自 Settings 并随回合冻结（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`）。见 [工具权限合同](docs/contracts/permissions.md)。
 - **IPC Zod**：全部 IPC handler 经 `parseIpcArgs`；非法 payload fail-closed；`approvalToken` 单次消费。
   - 反方向同样在边界校验一次：main 推送给 renderer 的每个事件在任何监听器之前按 `src/shared/renderer-api/eventPayloads.ts` 的通道 schema 检查，非法 payload 丢弃并记一条 renderer console 警告（只含通道与失败路径）。
   - 流式 `conversation:event` 与体量大的投影只校验信封。

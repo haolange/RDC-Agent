@@ -110,6 +110,8 @@
   font-size: var(--type-reading-size);
   line-height: var(--type-reading-line);
 }
+/* The excerpt has a separate title. Keep the first list item’s margin from adding to the grid gap. */
+.plan-card__preview .markdown-body > :is(ul, ol):first-child > li:first-child,
 .plan-card__preview .markdown-body > :first-child {
   margin-top: 0;
 }
@@ -166,6 +168,7 @@
   padding-inline-start: var(--plan-card-indent);
 }
 .plan-reply-card__body .plan-document > .markdown-body > h1:first-child {
+  margin-block-end: var(--space-2);
   font-size: var(--type-title-size);
   line-height: var(--type-title-line);
   font-weight: var(--font-semibold);
@@ -177,10 +180,6 @@
 .plan-reply-card__excerpt {
   display: grid;
   gap: var(--space-2);
-}
-.plan-reply-card [aria-busy='true'] .plan-card__preview {
-  opacity: 0.72;
-  transition: opacity var(--transition-slow);
 }
 
 .plan-reply-card__actions {

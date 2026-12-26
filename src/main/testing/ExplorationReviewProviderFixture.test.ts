@@ -460,7 +460,7 @@ it(
         expect(text).toContain(raw.hash);
         const block = message.content.find((part) => part.type === 'text');
         if (!block || block.type !== 'text') throw new Error('Missing structured child result');
-        const projection = JSON.parse(block.text) as { resultRef: string; resultHash: string };
+        const { result: projection } = JSON.parse(block.text) as { result: { resultRef: string; resultHash: string } };
         expect(projection.resultRef).toMatch(/^session:\/\//);
         expect(projection.resultHash).toMatch(/^[a-f0-9]{64}$/);
         const restored = readArtifactPage(resolver, SESSION_ID, projection.resultRef, {

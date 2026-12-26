@@ -12,6 +12,7 @@ import { requestSnapshotStore } from '../prompt';
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { addTaskChangeListener } from '../tasks/taskChangeListeners';
+import { TURN_COMPLETION_SHAPE } from './turnCompletionContract';
 import { policyBudgetChain } from './DelegationBudget';
 import {
   persistSubagentResult,
@@ -263,7 +264,7 @@ export class BackgroundSubagentService {
     });
     const capsule = {
       ...input.capsule,
-      outputRequirements: `${input.capsule.outputRequirements}\nBefore returning, call turn_complete with top-level disposition and evidenceRefs, and result containing summary, outputs, counterevidence, unresolved, scope, sideEffects, and recoveryState.`,
+      outputRequirements: `${input.capsule.outputRequirements}\nBefore returning, call turn_complete with a structured result. ${TURN_COMPLETION_SHAPE}`,
     };
     let value: {
       text: string;

@@ -228,7 +228,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 - 不带指针时：`json-chunks` 拼接后解析；工具回执只有一个文本块时显示该文本块，其余显示整个值。字符串原样显示；装着 JSON 的字符串、对象与数组按两格缩进显示，其中装着 JSON 的字符串逐层展开。分页与 `search` 都在显示的文本上进行。
 - `textPointer` 是 RFC 6901 指针，从解码后的根开始走；走到一段装着 JSON 的字符串而后面还有路径时，解析它继续走；可以选中任何值。工具回执从根找不到时，在它唯一的文本块里再走一次。键不存在时报出走到的位置与那里有的键（数组给长度）；走进普通文本时报出该停在哪里。
-- `expectedHash` 可省略，返回的 sha256 钉住读到的版本；给了且不符时按 `ARTIFACT_HASH_MISMATCH` 拒绝并写出当前 hash，委派读取写出授权钉住的 hash。
+- `expectedHash` 可省略，返回的 sha256 钉住读到的版本；给了且不符时按 `ARTIFACT_HASH_MISMATCH` 拒绝并写出当前 hash，委派读取写出授权钉住的 hash。子执行自己的工具输出已在写入时绑定精确版本，回执里的正文读取示例只传 URI 和指针，读取时从授权取回完整 hash 校验。
 - 原制品 URI/hash 保持，`textView` 另列起始指针、每层解码来源与所显示文本的 UTF-8 字节数/SHA-256 及已知生产截断状态；不能用文本 hash 冒充原文件 hash。
 - 指针不能读取其他文件或执行代码；无效 UTF-8、非法 JSON 与非 JSON 制品上的 `textPointer` 明确拒绝，委派仍只读原精确授权 URI/hash。
 
@@ -618,9 +618,9 @@ Task 转为 `completed` 时（执行结算或 `task_update`），主进程沿结
 
 每个 Task 在创建时得到会话内编号（`TaskRecord.number`，从 1 递增、取消或删除后不回收；之前写下的记录按创建顺序补号），右栏、对话任务卡与 `task_create` / `task_update` / `task_list` / `task_stop` 的输出都用它（`#3 task_…`），提示词要求对用户说「任务 3」、不写内部 ID；工具参数仍是 Task ID。`task_create` 批量创建时，`blockedBy` 只能引用已存在的 Task ID；同批任务的 ID 在返回后才可用于 `task_update.addBlockedBy`。`task_update.removeBlockedBy` 摘除先决边（同步更新对方的 `blocks`，范围检查与 `addBlockedBy` 相同），下游因此不被已取消的任务卡住；已取消的子 Task 不阻止父 Task 完成，依赖未满足的拒绝点名是哪个依赖及原因。任务正文里的顺序不会自动生成结构化依赖，需在启动前建立。
 
-task_update(in_progress)只启动调用者自己的direct execution；Task托管的subagent在wait/background两种模式都由runner独占启动，父级不得先占用同一Task。活跃执行未结算或取消并join之前不能改成pending，也不能再次派发；错误提示保留当前归属并说明恢复边界。误启动的direct execution只能诚实结算未完成结果，重试保留历史、generation和已消费预算，不移除互斥检查或自动改派。
+创建 Task 只产生 `pending` 记录。调用者自己执行时先用 `task_update(status=in_progress)` 启动 direct execution，工作完成后另一次调用结算。委派时把 `taskId` 传给 `subagent`，wait 与 background 都由 runner 独占启动和结算，父级不再代为更新。未绑定 Task 的 wait 委派不改变任何 Task。子执行不继承父对话。指定网页时，父级在 Capsule 的 `task` 里传入所需的公开 URL（含查询参数），读取仍按实际地址审核。同步委派回执标明 `taskId`（未绑定为 null）及绑定的 `executionId`，与后台结果一样把子执行的结果放在 `result` 下。活跃执行未结算或取消并join之前不能改成pending，也不能再次派发；错误提示保留当前归属并说明恢复边界。误启动的direct execution只能诚实结算未完成结果，重试保留历史、generation和已消费预算，不移除互斥检查或自动改派。
 
-`task_update.result` 由当前 direct execution 原子结算：与 `status=completed`、`partial` 或 `blocked` 同次提交；只给 `result` 时状态取自 `result.disposition`，`outputs` 里的字符串数组以 `, ` 连接，重复当前状态不是冲突，都在工具结果里写明。在启动或其他状态更新时附带结果仍明确拒绝，不改变 Task 投影或执行记录。从未启动的 Task 可凭 `statusReason` 直接置为 `blocked`，不需要执行。已结算的执行结果不可替换；仍有可执行工作时可在既有合同内重新启动同一 Task 的下一代，包括已完成的 Task。部分结果不使要求完整完成的依赖自动解锁。
+`task_update.result` 由当前 direct execution 原子结算：与 `status=completed`、`partial` 或 `blocked` 同次提交；只给 `result` 时状态取自 `result.disposition`，两者同时给出时必须一致。取消用 `status=cancelled` 或 `task_stop`，不传 `result`。普通文本交付写在 `result.outputs` 中，字符串数组以 `, ` 连接。只有已有落盘成果才填 `result.resultRef`，独立复审依赖的来源 Task 必须给出可核验引用。先检查执行归属，再解析引用并绑定哈希。仅重复当前状态时回执说明没有变化。在启动或其他状态更新时附带结果仍明确拒绝，不改变 Task 投影或执行记录。从未启动的 Task 可凭 `statusReason` 直接置为 `blocked`，没有执行可接收结果时拒绝 `result`。已结算的执行结果不可替换；仍有可执行工作时可在既有合同内重新启动同一 Task 的下一代，包括已完成的 Task。部分结果不使要求完整完成的依赖自动解锁。
 
 委派方报告子执行完成、但 Task 因开放的 Challenge、未完成的子 Task 等原因不能记为完成时，主进程按 partial 结算该执行，原因写入 `summary` 与 `missingRequirements`，产出保留（`src/main/agent-runtime/orchestration/TaskSubagentExecution.ts`）。
 
@@ -647,7 +647,7 @@ subagent（mode=background） 必须绑定 Task，持久化启动状态后返回
 
 后台 subagent 的生命周期由持久 Task 与 mailbox 投影，不进入父回复的同步 subagent continuation，也不由父回复 finalizeTrace 提前结束；审批/信息请求仍走受控入口。
 
-- 结构化 turn_complete 的 disposition、evidenceRefs 位于顶层，result 包含 summary、outputs（非字符串值由程序序列化为 JSON）、counterevidence、unresolved、scope、sideEffects、recoveryState，其中 summary 必填。
+- `turn_complete` 的 `disposition` 和证据引用 `evidenceRefs` 位于顶层。普通完成声明可省略 `result`，委派交付需要结构化结果。传入 `result` 时，summary、outputs（非字符串值由程序序列化为 JSON）、counterevidence、unresolved、scope、sideEffects、recoveryState 七项全部必填且只在该对象内。工具定义、后台委派与收尾纠错共用同一份字段路径。子执行回执只提供本轮判断的依据，不能作为本轮声明直接提交。
 - unresolved 最多 32 项，每项为 `{ gap, attempted, blocker, resumeWhen }`，四个文本字段均非空且各最多 1000 字符，blocker 取 capability／permission／budget／strategy／external／not_required，任一项不合格则整次声明被拒；`not_required` 表示不属于目标所需的工作，不满足真实阻塞要求。
 - 获批目标的 partial／blocked／budget_paused 须有 summary，且至少一项 blocker 不为 not_required。
 - `budget_paused` 另须同时满足：（1）运行时经共享校验 `src/main/runtime/completionBudgetEvidence.ts` 观察到当前 root 预算证据——Provider 轮次剩余 1–5（且不超过上限），或工具调用消耗已达有限上限（`turn_complete` 本身豁免 `maxToolCalls` 额度拒绝，以便额度用尽后仍可提交停点声明）；未观察到 root 预算上限则拒绝；（2）同一 mission 存在 ready/draft Checkpoint，其 `unresolvedFrontier` 非空，且 `evidenceRefs` 以 uri+hash 引用该 Checkpoint。

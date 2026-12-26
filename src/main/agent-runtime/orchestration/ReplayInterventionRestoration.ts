@@ -109,7 +109,7 @@ export function replayInterventionRestorationFeedback(
       directions.push(
         `Revert ${change.evidence.replacementId} in experiment ${change.experimentId} with ${rollbacks.map((tool) => tool.name).join(' or ')}. ` +
           (attempted
-            ? `If the failure from tool call ${attempted} still prevents recovery, record that call ID and actual failure in recoveryState and the remaining recovery in unresolved, then report partial or blocked.`
+            ? `If the failure from tool call ${attempted} still prevents recovery, record that call ID and actual failure in result.recoveryState and the remaining recovery in result.unresolved, then report partial or blocked.`
             : 'Use the same owning replay and wait for the signed rollback receipt.'),
       );
     }
@@ -126,7 +126,7 @@ export function replayInterventionRestorationFeedback(
     return {
       title: 'Replay Restoration Unconfirmed',
       observed: error instanceof Error ? error.message : String(error),
-      next: `Record ${code} and the actual failure in recoveryState and the remaining recovery in unresolved before reporting partial or blocked.`,
+      next: `Record ${code} and the actual failure in result.recoveryState and the remaining recovery in result.unresolved before reporting partial or blocked.`,
     };
   }
 }

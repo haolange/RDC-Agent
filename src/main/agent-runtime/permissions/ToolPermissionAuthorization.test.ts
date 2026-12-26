@@ -16,7 +16,10 @@ import { grantedNetworkHosts } from './NetworkHostGrants';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 
 const input = {
-  decision: { toolCall: { type: 'toolCall' as const, id: 'tc-1', name: 'read_file', arguments: { path: 'a.txt' } } },
+  decision: {
+    tool: { spec: {} },
+    toolCall: { type: 'toolCall' as const, id: 'tc-1', name: 'read_file', arguments: { path: 'a.txt' } },
+  },
   assertLive: vi.fn(),
 } as unknown as Parameters<typeof authorizeToolPermission>[0];
 const state = {} as RuntimePermissionState;

@@ -8,6 +8,12 @@ import { profileSession, renderText } from './session-profile.mjs';
 
 const SECRET = 'ARGUMENT-AND-MESSAGE-SENTINEL';
 
+function profileFixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
 const call = (id, name, args = {}) => ({ type: 'toolCall', id, name, arguments: args });
 const assistant = (...content) => ({ role: 'assistant', content, timestamp: 1 });
 const result = (id, name, text, extra = {}) => ({
@@ -267,8 +273,8 @@ function writeSnapshots(root) {
   return dir;
 }
 
-test('profiles how a session was divided up, without any argument or message text', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+test('profiles how a session was divided up, without any argument or message text', (t) => {
+  const root = profileFixture(t);
   const profile = profileSession(writeSession(root), writeSnapshots(root));
 
   assert.deepEqual(
@@ -357,8 +363,8 @@ function writeCompactions(dir, cards) {
   fs.appendFileSync(path.join(dir, 'conversation.jsonl'), `${JSON.stringify(message)}\n`);
 }
 
-test('sets each compaction card beside what the main chain reported around it', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+test('sets each compaction card beside what the main chain reported around it', (t) => {
+  const root = profileFixture(t);
   const session = writeSession(root);
   const calls = path.join(root, 'llm-calls');
   const start = Date.parse('2026-11-18T00:00:00.000Z');
@@ -419,15 +425,15 @@ test('sets each compaction card beside what the main chain reported around it', 
   );
 });
 
-test('without llm-calls it reports the session alone', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+test('without llm-calls it reports the session alone', (t) => {
+  const root = profileFixture(t);
   const profile = profileSession(writeSession(root));
   assert.equal(profile.llmCalls, null);
   assert.equal(profile.toolCalls.subagent, null);
 });
 
-test('groups approval cards and refused calls by the mechanism that decided them, and counts repeated reads', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+test('groups approval cards and refused calls by the mechanism that decided them, and counts repeated reads', (t) => {
+  const root = profileFixture(t);
   const { approvals, refusals, reads } = profileSession(writeSession(root), writeSnapshots(root));
 
   assert.deepEqual(
@@ -472,8 +478,8 @@ test('groups approval cards and refused calls by the mechanism that decided them
   ]);
 });
 
-test('a malformed journal line fails naming the file and line', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+test('a malformed journal line fails naming the file and line', (t) => {
+  const root = profileFixture(t);
   const dir = writeSession(root);
   fs.appendFileSync(path.join(dir, 'session-context.jsonl'), '{not json\n');
   assert.throws(() => profileSession(dir), /session-context\.jsonl:4/);

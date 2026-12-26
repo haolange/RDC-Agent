@@ -38,6 +38,7 @@ it('retains the outgoing layer, reverses at its current height and retires only 
     frame.style.setProperty('--duration-slow', '240ms');
     expect(animations).toHaveLength(0);
     await render(true);
+    expect(animations).toHaveLength(1);
     const first = animations.at(-1)!;
     expect(first.frames.map((f) => f.height)).toEqual(['40px', '156px']);
     expect(host.querySelector('[aria-hidden="true"]')?.textContent).toBe('excerpt');
@@ -45,6 +46,7 @@ it('retains the outgoing layer, reverses at its current height and retires only 
     expect(first.cancel).toHaveBeenCalled();
     expect(first.onfinish).toBeNull();
     expect(host.querySelector('[aria-hidden="true"]')?.textContent).toBe('verified body');
+    expect(animations).toHaveLength(2);
     const reverse = animations.at(-1)!;
     expect(reverse.frames.map((f) => f.height)).toEqual(['72px', '40px']);
     await act(async () => reverse.onfinish?.());

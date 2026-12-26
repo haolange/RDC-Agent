@@ -235,8 +235,8 @@ const createToolApprovalPresentation = (
 ): WorkProcessToolApproval | undefined => {
   if (!approval) return undefined;
   const isAutoReview = isAutomaticToolApproval(approval);
-  const reason = formatToolApprovalReason(approval.reason, t);
-  const answer = formatToolApprovalReason(approval.answer, t);
+  const reason = formatToolApprovalReason(approval.reason, t, isAutoReview);
+  const answer = formatToolApprovalReason(approval.answer, t, isAutoReview);
   const messageSource =
     approval.status === 'approved'
       ? isGenericDecisionText(answer)

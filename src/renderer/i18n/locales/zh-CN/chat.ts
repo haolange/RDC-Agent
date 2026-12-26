@@ -595,7 +595,7 @@ export const zhChat = {
   'chat.toolDisplay.investigation_list.category': '调查列表',
   'chat.toolDisplay.present_ui.category': '界面',
   'chat.toolDisplay.present_ui.groupUnit': '个界面',
-  'chat.approvalRequiredTool': '当前权限模式要求先审批 {tool}。',
+  'chat.approvalRequiredTool': '当前权限模式要求先审批{tool}。',
   'chat.runtimeDiagnostic': '运行时诊断',
   'chat.compactionUsage': '压缩供应商用量：输入 {input} / 输出 {output} tokens',
   'chat.compactionMessages': '{before} → {after} 条消息',

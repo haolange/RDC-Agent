@@ -35,7 +35,10 @@ export const SubagentRow: React.FC<{ row: SubagentWorkRow; sessionId?: string | 
   const pending = expanded && (headerLoading || task.pending);
   const statusKey = subagentStatusLabelKey(status);
   const progressDots = (
-    <SubagentProgressDots state={active ? 'active' : status === 'complete' ? 'complete' : 'stopped'} />
+    <SubagentProgressDots
+      delegationId={row.id}
+      state={active ? 'active' : status === 'complete' ? 'complete' : 'stopped'}
+    />
   );
   return (
     <li className="work-process-step kind-subagent" data-work-process-block-id={row.id}>

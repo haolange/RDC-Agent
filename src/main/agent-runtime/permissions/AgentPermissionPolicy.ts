@@ -380,11 +380,11 @@ function applyPolicyFloor(
 
 /**
  * A destination the model chooses can carry session data to any host; a fixed public service cannot, so only the first
- * reaches here. A user approval covers the host for the rest of the session.
+ * reaches here. Only modes that ask per host can reuse the session grant.
  */
 function networkDecision(input: AgentPermissionDecisionInput, mode: AgentPermissionMode): AgentPermissionDecision {
   const host = networkHostOf(input.tool, input.toolCall.arguments);
-  if (host && input.grantedNetworkHosts?.has(host))
+  if ((mode === 'default' || mode === 'custom') && host && input.grantedNetworkHosts?.has(host))
     return {
       action: 'allow',
       risk: 'low',
@@ -479,7 +479,7 @@ export class AgentPermissionPolicyService {
     }
 
     const baseline = this.evaluateBaseline(input, permissions, mode, workspaceRoot);
-    // The review model judges what it can see whole: a host program's text, or an outbound request's query or URL.
+    // The review model judges what it can see whole: a host program's text, or an outbound request's URL.
     const modelReviewable = !!spec.shellCommand || !!spec.hostCode || !!input.tool.effects?.network?.url;
     if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !modelReviewable) baseline.action = 'ask_user';
     return applyPolicyFloor(input, observed ? { ...baseline, operation: observed } : baseline);

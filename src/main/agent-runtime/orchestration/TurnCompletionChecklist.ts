@@ -173,7 +173,7 @@ async function requiredOutputGaps(sessionId: string, turnHandle: TurnHandle): Pr
     id: `required_output:${key}`,
     code: 'TASK_EXECUTION_REQUIREMENTS',
     reason: `the approved plan requires ${JSON.stringify(key)}: ${reason}`,
-    fix: `Complete a Task whose result.outputs carries ${JSON.stringify(key)} as the plan contract describes it, or declare partial or blocked with it in unresolved.`,
+    fix: `Complete a Task whose result.outputs carries ${JSON.stringify(key)} as the plan contract describes it, or declare partial or blocked with it in result.unresolved.`,
   }));
 }
 
@@ -189,7 +189,7 @@ function declarationShapeGaps({ turnHandle, declaration }: ChecklistInput): Comp
       id: 'declaration:unresolved',
       code: 'TURN_COMPLETION_INVALID',
       reason: `${declaration.disposition} needs a summary and at least one unresolved item whose blocker prevents the work now.`,
-      fix: 'Add result.summary and the unresolved item with its blocker (capability, permission, budget, strategy or external). If nothing blocks a remaining item, continue it instead of stopping.',
+      fix: 'Add result.summary and an item in result.unresolved with its blocker (capability, permission, budget, strategy or external). If nothing blocks a remaining item, continue it instead of stopping.',
       declarationOnly: true,
     });
   }
@@ -228,7 +228,7 @@ async function delegatedOutputGaps(
         id: 'owning_task',
         code: 'TASK_NOT_FOUND',
         reason: 'the owning Task of this delegated execution is missing.',
-        fix: 'Declare blocked with the missing Task in unresolved.',
+        fix: 'Declare blocked with the missing Task in result.unresolved.',
       },
       {
         id: 'task_outputs',

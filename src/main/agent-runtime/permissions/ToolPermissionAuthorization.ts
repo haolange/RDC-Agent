@@ -17,7 +17,7 @@ import { grantNetworkHost, grantedNetworkHosts } from './NetworkHostGrants';
 import { isToolDeniedByPolicy } from './PolicyCompiler';
 import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
-import type { PermissionReviewer } from './PermissionReviewRuntime';
+import type { PermissionReviewAction, PermissionReviewer } from './PermissionReviewRuntime';
 
 /** The refusal names its source, the failed checks and the available remedies. */
 interface AdmissionDenial {
@@ -68,6 +68,17 @@ export interface ToolPermissionAuthorizationInput {
   assertLive: () => void;
 }
 
+function reviewAction(input: ToolPermissionAuthorizationInput['decision']): PermissionReviewAction {
+  const { tool, toolCall, executionContext, projectRootPath } = input;
+  const destination = tool.effects?.network?.url;
+  if (destination) return { url: toolCall.arguments[destination] };
+  return {
+    tool: toolCall.name,
+    arguments: structuredClone(toolCall.arguments),
+    facts: { workspaceRoot: executionContext?.workspaceRoot ?? projectRootPath ?? null },
+  };
+}
+
 /** Every authorization attempt belongs to exactly one main-owned revision. */
 export async function authorizeToolPermission(
   input: ToolPermissionAuthorizationInput,
@@ -82,8 +93,14 @@ export async function authorizeToolPermission(
   const toolCall = input.decision.toolCall;
   const argumentsSha256 = auditArgumentsHash(toolCall.arguments);
   const operation = decision.operation ?? toolCall.name;
+  const destination = input.decision.tool.effects?.network?.url;
   const approval = input.approval
-    ? { ...input.approval, toolName: operation, argumentsPreview: redactedArgumentsPreview(toolCall.arguments) }
+    ? {
+        ...input.approval,
+        toolName: operation,
+        argumentsPreview:
+          destination && decision.action === 'auto_review' ? undefined : redactedArgumentsPreview(toolCall.arguments),
+      }
     : undefined;
   const policy = input.decision.compiledPolicy;
   const request = {
@@ -164,17 +181,7 @@ export async function authorizeToolPermission(
       ...approval,
       argumentsSha256,
       route,
-      action:
-        route.route === 'model'
-          ? {
-              tool: toolCall.name,
-              arguments: structuredClone(toolCall.arguments),
-              outbound: !!input.decision.tool.effects?.network?.url,
-              facts: {
-                workspaceRoot: input.decision.executionContext?.workspaceRoot ?? input.decision.projectRootPath ?? null,
-              },
-            }
-          : undefined,
+      action: route.route === 'model' ? reviewAction(input.decision) : undefined,
       reviewer: input.review?.reviewPermission,
       reason: decision.reason ?? 'Tool requires review.',
       risk: decision.risk,

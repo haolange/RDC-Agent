@@ -97,7 +97,7 @@ export function decideAdmission(
 
 /**
  * The review model sees an action whole only when it is a host command, actual interpreter source, or an outbound
- * request whose query or URL is its entire effect; anything else is decided by host rules or the user.
+ * request whose URL is its entire effect; anything else is decided by host rules or the user.
  */
 export function routeAdmissionRequest(
   request: AdmissionRequest,

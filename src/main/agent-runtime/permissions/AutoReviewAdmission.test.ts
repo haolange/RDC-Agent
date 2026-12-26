@@ -33,12 +33,18 @@ function flow(
   admission = turn(),
   onEvent: (event: AgentEvent) => void = () => {},
   mode: RuntimePermissionState['mode'] = 'auto-review',
+  url?: string,
 ) {
   return authorizeToolPermission(
     {
       decision: {
-        toolCall: { type: 'toolCall', id: 'call', name: 'admission-flow', arguments: { command: 'git status' } },
-        tool: { spec: { shellCommand: 'command' } },
+        toolCall: {
+          type: 'toolCall',
+          id: 'call',
+          name: 'admission-flow',
+          arguments: url ? { target: url, offset: 42 } : { command: 'git status' },
+        },
+        tool: url ? { spec: {}, effects: { network: { url: 'target' } } } : { spec: { shellCommand: 'command' } },
       },
       approval: {
         agentId: 'general',
@@ -185,9 +191,28 @@ describe('auto-review admission', () => {
     }));
     const admission = turn();
     await expect(flow(reviewer, admission)).rejects.toBeInstanceOf(ToolPermissionDenied);
-    expect(reviewer.mock.calls[0]?.[0].facts).toEqual({ workspaceRoot: null });
+    expect(reviewer.mock.calls[0]?.[0]).toMatchObject({ facts: { workspaceRoot: null } });
     await expect(flow(reviewer, admission)).rejects.toBeInstanceOf(ToolPermissionDenied);
     expect(reviewer).toHaveBeenCalledOnce();
+  });
+
+  it('reviews each successful destination anew and reuses only an unchanged refusal', async () => {
+    assessment = null;
+    const admission = turn();
+    const reviewer = vi
+      .fn<PermissionReviewer>()
+      .mockResolvedValue({ verdict: 'allow', failedChecks: [], reason: 'Public.' });
+    const events: AgentEvent[] = [];
+    const request = (url: string) => flow(reviewer, admission, (event) => events.push(event), 'auto-review', url);
+    const first = 'https://a.test/docs';
+    const second = 'https://a.test/reference';
+    await request(first);
+    await request(first);
+    reviewer.mockResolvedValue({ verdict: 'deny', failedChecks: ['effects-bounded'], reason: 'Payload.' });
+    await expect(request(second)).rejects.toBeInstanceOf(ToolPermissionDenied);
+    await expect(request(second)).rejects.toBeInstanceOf(ToolPermissionDenied);
+    expect(reviewer.mock.calls.map(([action]) => action)).toEqual([{ url: first }, { url: first }, { url: second }]);
+    expect(JSON.stringify(events)).not.toContain('https://a.test');
   });
 
   describe('when the review cannot decide', () => {

@@ -29,8 +29,8 @@
   container-name: settings-shell;
   position: relative;
   z-index: var(--z-modal);
-  width: min(64rem, calc(100vw - 2 * var(--modal-workbench-inset)));
-  height: min(46rem, calc(100dvh - 2 * var(--modal-workbench-inset)));
+  width: min(72rem, calc(100vw - 2 * var(--modal-workbench-inset)));
+  height: min(50rem, calc(100dvh - 2 * var(--modal-workbench-inset)));
   min-width: min(45rem, calc(100vw - 2 * var(--modal-workbench-inset)));
   min-height: min(30rem, calc(100vh - 2 * var(--modal-workbench-inset)));
   display: grid;

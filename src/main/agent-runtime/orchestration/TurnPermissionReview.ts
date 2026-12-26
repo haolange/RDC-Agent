@@ -8,7 +8,7 @@ import { TurnAdmission } from '../permissions/PermissionAdmission';
 import { withFrozenReviewRoute } from './ReviewRoutes';
 import type { AgentTurnRun } from './AgentTurnRunner';
 
-/** Admission owns the host checks. The model sees the pending command and explicit human intent. */
+/** Admission owns the host checks. Only host programs need human intent. URL review has no conversation input. */
 export function createTurnPermissionReview(run: AgentTurnRun): {
   admission: TurnAdmission;
   reviewPermission: PermissionReviewer;
@@ -26,9 +26,13 @@ export function createTurnPermissionReview(run: AgentTurnRun): {
   });
   const reviewPermission: PermissionReviewer = async (action, signal) => {
     signal?.throwIfAborted();
-    const delegated = !!effectivePlan.delegationCapsule;
-    const userMessages = turnHandle.reviewUserMessages?.() ?? [];
-    const authority = permissionReviewAuthority({ userMessages, delegated });
+    const authority =
+      'url' in action
+        ? undefined
+        : permissionReviewAuthority({
+            userMessages: turnHandle.reviewUserMessages?.() ?? [],
+            delegated: !!effectivePlan.delegationCapsule,
+          });
     return withFrozenReviewRoute(
       await preparedRuntime.permissionReview(signal),
       { providerId: requestPlan.providerId, credentialHandle: preparedRuntime.credentialHandle },

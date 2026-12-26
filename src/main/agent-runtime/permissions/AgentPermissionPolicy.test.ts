@@ -512,6 +512,14 @@ describe('AgentPermissionPolicyService network tools', () => {
     },
   );
 
+  it('checks every destination in automatic mode even with a delegated session grant', () => {
+    const grants = new Set(['dev.epicgames.com']);
+    const call = fetchCall('https://dev.epicgames.com/documentation/?lang=en-US');
+    for (const mode of ['default', 'auto-review', 'custom'] as const) {
+      mockSettings.agentRuntime.permissions.mode = mode;
+      expect(evaluateNetwork(fetchTool, call, grants).action).toBe(mode === 'auto-review' ? 'auto_review' : 'allow');
+    }
+  });
   it('sends a fetch to the review model in auto-review mode, without a session grant', () => {
     mockSettings.agentRuntime.permissions.mode = 'auto-review';
     const toolCall = fetchCall('https://registry.khronos.org/SPIR-V/');

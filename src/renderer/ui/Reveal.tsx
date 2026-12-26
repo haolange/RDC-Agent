@@ -57,9 +57,7 @@ export function Reveal({ open, preview, children, animate = true }: RevealProps)
     const to = incoming?.getBoundingClientRect().height ?? 0;
     const opacity = (el: HTMLElement | null, initial: number) =>
       el && running.length ? Number(getComputedStyle(el).opacity) : initial;
-    const full = body.current;
-    const short = excerpt.current;
-    const seam = short && running.length ? getComputedStyle(short).maskPosition : null;
+    const swapping = body.current && excerpt.current;
     const enter = opacity(incoming, 0);
     const leave = opacity(outgoing, 1);
     stop();
@@ -73,17 +71,7 @@ export function Reveal({ open, preview, children, animate = true }: RevealProps)
       return;
     }
     setSettled(null);
-    if (short && full) {
-      // Exchange the two texts along one shared edge. A crossfade would superimpose unrelated lines.
-      const bottom = `center calc(100% + ${short.getBoundingClientRect().height}px + var(--space-10))`;
-      const top = 'center 100%';
-      const frames = [
-        { maskPosition: seam ?? (open ? bottom : top), opacity: 1 },
-        { maskPosition: open ? top : bottom, opacity: 1 },
-      ];
-      const timing = { duration, easing, fill: 'forwards' as const };
-      running.push(full.animate(frames, timing), short.animate(frames, timing));
-    } else {
+    if (!swapping) {
       if (incoming)
         running.push(incoming.animate([{ opacity: enter }, { opacity: 1 }], { duration, easing, fill: 'forwards' }));
       if (outgoing)

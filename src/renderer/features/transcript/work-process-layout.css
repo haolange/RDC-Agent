@@ -326,6 +326,7 @@
   margin-inline-start: calc(var(--work-rail-hang) * -1 - var(--space-4) / 2);
   padding-inline-start: calc(var(--work-rail-hang) + var(--space-4) / 2);
   margin-inline-end: calc(var(--work-scrollbar-gutter) * -1);
+  padding-inline-end: var(--space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;

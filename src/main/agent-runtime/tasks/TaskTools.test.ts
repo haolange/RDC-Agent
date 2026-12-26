@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { toolToDefinition } from '../agent/AgentTool';
 import { TaskRegistry } from './TaskRegistry';
 import { FileTaskStore } from './TaskStore';
 import { createTaskTools } from './TaskTools';
@@ -63,7 +64,7 @@ describe('TaskTools', () => {
     });
     await expect(
       update.execute('result-alone-running', { taskId: task.id, result: { ...result, disposition: 'cancelled' } }),
-    ).rejects.toThrow('result must accompany');
+    ).rejects.toThrow('disposition');
     await expect(registry.updateTask(task.id, { result: { ...result, resultHash: 'a'.repeat(64) } })).rejects.toThrow(
       'execution',
     );
@@ -139,11 +140,13 @@ describe('TaskTools', () => {
     expect(textOf(created)).toContain('task_update');
     expect(textOf(created)).toContain('addBlockedBy');
     expect(textOf(created)).toContain('independentOfTaskIds');
-    await byName.task_update!.execute('link', {
+    const linked = await byName.task_update!.execute('link', {
       taskId: reviewId,
       addBlockedBy: [sourceId],
       executionRequirements: { mode: 'subagent', profileId: 'verifier', independentOfTaskIds: [sourceId] },
     });
+    expect(textOf(linked)).toContain('subagent(taskId)');
+    expect(textOf(linked)).not.toContain('status=in_progress');
     const review = (await registry.getTask(reviewId!))!;
     expect(review.blockedBy).toEqual([sourceId]);
     expect(review.executionRequirements?.independentOfTaskIds).toEqual([sourceId]);
@@ -171,7 +174,8 @@ describe('TaskTools', () => {
     expect(textOf(created)).toContain('Created');
     const taskId = (created.details as { ids: string[] }).ids[0]!;
     // The session number the rail and transcript show comes first; the ID the tools take follows it.
-    expect(textOf(created)).toContain(`Created #1 ${taskId}: Ship feature`);
+    expect(textOf(created)).toContain(`Created #1 ${taskId}: Ship feature [pending]`);
+    expect(textOf(created)).toContain('status=in_progress');
 
     const listed = await byName.task_list!.execute('l1', {});
     expect(textOf(listed)).toContain(`#1 ${taskId}: Ship feature`);
@@ -205,7 +209,7 @@ describe('TaskTools', () => {
     await expect(registry.getTask(childTaskId)).resolves.toMatchObject({ parentTaskId });
   });
 
-  it('rejects a Task rule violation with a registered code', async () => {
+  it('refuses premature settlement without starting work and accepts a separate start and result', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
@@ -214,6 +218,14 @@ describe('TaskTools', () => {
     await expect(update.execute('unstarted', { taskId: task.id, status: 'completed' })).rejects.toMatchObject({
       code: 'TASK_STATE_INVALID',
     });
+    expect(await registry.listExecutions(task.id)).toEqual([]);
+    const result = { disposition: 'completed', summary: 'Done', outputs: {} };
+    await expect(
+      update.execute('implicit', { taskId: task.id, result: { ...result, resultRef: 'unsaved answer' } }),
+    ).rejects.toThrow('status=in_progress');
+    await update.execute('start', { taskId: task.id, status: 'in_progress' });
+    await update.execute('finish', { taskId: task.id, result });
+    expect(await registry.listExecutions(task.id)).toMatchObject([{ status: 'completed', generation: 1 }]);
     await expect(update.execute('missing', { taskId: 'no-such-task', status: 'in_progress' })).rejects.toMatchObject({
       code: 'TASK_NOT_FOUND',
     });
@@ -311,6 +323,53 @@ describe('TaskTools', () => {
       const again = await update.execute('again', { taskId: task.id, status: 'in_progress' });
       expect(textOf(again)).toContain('already in_progress; nothing changed');
       expect((await registry.getTask(task.id))?.executionIds).toHaveLength(1);
+    });
+
+    it('advertises cancellation only as a status and never drops a supplied result', async () => {
+      const { registry, update } = await open();
+      const props = toolToDefinition(update).parameters.properties!;
+      expect(props.status.enum).toContain('cancelled');
+      expect(props.result.properties!.disposition.enum).toEqual(['completed', 'partial', 'blocked']);
+      const task = await registry.createTask('Not started');
+      const result = { disposition: 'blocked', summary: 'Missing device', outputs: {} };
+      await expect(update.execute('conflict', { taskId: task.id, status: 'completed', result })).rejects.toThrow(
+        'matching status',
+      );
+      await expect(update.execute('block', { taskId: task.id, result })).rejects.toThrow('statusReason');
+      expect(await registry.getTask(task.id)).toMatchObject({ status: 'pending', executionIds: [] });
+    });
+
+    it('keeps the same direct execution open when an inline answer is mistaken for a saved reference', async () => {
+      const { registry, update } = await open();
+      const task = await registry.createTask('Calculate', {
+        completionRequirements: [{ key: 'answer', kind: 'text' }],
+      });
+      const taskId = task.id;
+      const started = await update.execute('start', { taskId, status: 'in_progress' });
+      expect(textOf(started)).toContain('["answer"] in result.outputs');
+      const result = { disposition: 'completed', summary: 'Calculated', outputs: { answer: '126' } };
+      await expect(
+        update.execute('wrong', { taskId, result: { ...result, resultRef: 'calc 18×7: 126' } }),
+      ).rejects.toThrow('omit resultRef');
+      expect((await registry.getTask(taskId))?.status).toBe('in_progress');
+      await update.execute('correct', { taskId, result });
+      expect(await registry.listExecutions(taskId)).toMatchObject([{ generation: 1, status: 'completed', result }]);
+    });
+
+    it('only suggests delegation for a pending Task assigned to an Agent', async () => {
+      const { registry, update } = await open();
+      const create = createTaskTools(registry).find((tool) => tool.name === 'task_create')!;
+      const created = await create.execute('delegate', {
+        tasks: [{ subject: 'Check source', executionRequirements: { mode: 'subagent', profileId: 'researcher' } }],
+      });
+      expect(textOf(created)).toContain('subagent(taskId)');
+      expect(textOf(created)).not.toContain('status=in_progress');
+      const taskId = (created.details as { ids: string[] }).ids[0]!;
+      await expect(update.execute('premature', { taskId, status: 'completed' })).rejects.toThrow('subagent(taskId)');
+      await expect(update.execute('direct', { taskId, status: 'in_progress' })).rejects.toMatchObject({
+        code: 'TASK_EXECUTION_REQUIREMENTS',
+      });
+      expect(await registry.listExecutions(taskId)).toEqual([]);
     });
 
     it('blocks a Task that never started with its reason and without an execution', async () => {

@@ -61,7 +61,12 @@ describe('orchestratorReplayDenial', () => {
 describe('validateToolArguments', () => {
   it('publishes the same closed completion contract through discovery and guides a single correction', () => {
     const tool = createTurnCompletionTool();
-    const { parameters } = toolToDefinition(tool);
+    const { parameters, description } = toolToDefinition(tool);
+    const fields = Object.keys(parameters.properties!.result.properties!);
+    expect(parameters.properties!.result.required).toEqual(fields);
+    for (const key of fields) expect(description).toContain('result.' + key);
+    const minimal = { disposition: 'completed' };
+    expect(validateToolArguments(tool, call(tool, minimal).toolCall)).toEqual({ ok: true, value: minimal });
     expect(searchTools([tool]).matches[0].parameters).toEqual(parameters);
     expect(parameters.additionalProperties).toBe(false);
     expect(parameters.properties!.evidenceRefs.items!.additionalProperties).toBe(false);

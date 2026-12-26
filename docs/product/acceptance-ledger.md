@@ -1,5 +1,41 @@
 # Acceptance Ledger
 
+## 2026-12-27：指定网址的三路委派与收尾
+
+- 提交：`7cc23da1b`（本轮基线及工作区改动）。
+- 证据：本地：`node_modules/electron/dist/electron.exe .`（隔离 Browser QA）。
+- 追加任务时曾出现遗漏网址、误启动委派任务和抄错产物哈希，纠正后累计完成 6 项。调整委派、启动和读取提示后用新会话同题复验，General 和三位并发 Researcher 均读取指定网址，4 项全部完成。主子各一次 turn_complete，七个字段均在 result 内，无工具失败和人工介入。
+
+## 2026-12-27：主子执行与内联交付
+
+- 提交：`7cc23da1b`（本轮基线及工作区改动）。
+- 证据：本地：`node_modules/electron/dist/electron.exe .`（隔离 Browser QA）。
+- 首轮 General 把心算说明写入 resultRef，校验拒绝。调整交付提示后用新会话同题复验，General 先启动再用 outputs 结算，Researcher 绑定另一 Task 自行结算。两项均完成，主子各一次结构化声明，七个字段均在 result 内，无失败调用和人工介入。
+
+## 2026-12-27：原始网页任务收尾复验
+
+- 提交：`7cc23da1b`（本轮基线及工作区改动）。
+- 证据：本地：`node_modules/electron/dist/electron.exe .`（隔离 Browser QA）。
+- 复用 rdc 与本机配置副本，General、Researcher 各自搜索和读取 Epic 指南，分别核对 LDR 和 Basic Lighting。两个 Task 均完成，主子各一次收尾，主任务与委派均无工具失败，无人工介入。
+
+## 2026-12-27：同站不同路径的主子审核
+
+- 提交：`7cc23da1b`（本轮基线及工作区改动）。
+- 证据：本地：`node_modules/electron/dist/electron.exe .`（隔离 Browser QA）。
+- General 和 Researcher 分别检索 MDN，各抓取 204 与 205 文档。两次搜索直接执行，四次抓取分别送审实际 URL，全部获批并读到正文，无人工批准。重开历史计划，收展前后标题与列表首项坐标分别一致。
+
+## 2026-12-27：原始网页与并发委派
+
+- 提交：`7cc23da1b`（本轮基线及工作区改动）。
+- 证据：本地：`node_modules/electron/dist/electron.exe .`（隔离 Browser QA）。
+- General 首次委派遗漏指定网址，随后自行补齐。General 与三位 Researcher 分别读取带语言参数的同一 Epic 指南，独立审核四次，均获放行并收到响应。Full HDR 一项仅确认请求成功。一次 task_update 在没有执行记录时尝试结算，被拒后自行修正。三张活动卡的点阵周期与相位有别，无人工批准。
+
+## 2026-12-27：公开资料与命令授权分离
+
+- 提交：`7cc23da1b`（本轮基线及工作区改动）。
+- 证据：本地：`node_modules/electron/dist/electron.exe .`（隔离 Browser QA）。
+- 在 rdc 与本机用户数据副本中核对 Epic 移动照明资料，未指定联网方式。General 读取一次，Researcher 首次读取成功，再次获批后因网页内容哈希变化未合并分页。三次自动审核的业务输入都只有网址，无人工批准。General 一次收尾参数层级错误由模型自行修正。
+
 ## 2026-12-26：主子 Agent 收尾参数与来源滚动
 
 - 提交：`7e26edf64`（本轮基线及工作区改动）。

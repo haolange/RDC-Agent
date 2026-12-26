@@ -126,7 +126,7 @@ it.each(['wait', 'background'] as const)(
       } else {
         expect(response.isError).toBe(true);
         expect(response.details).toMatchObject({ code: 'ARTIFACT_NOT_FOUND' });
-        result = JSON.parse((response.content[0] as { text: string }).text);
+        result = JSON.parse((response.content[0] as { text: string }).text).result;
       }
       expect(result).toMatchObject({
         disposition: 'blocked',
@@ -177,7 +177,7 @@ it('returns a tool image cited without its read to the parent with the way to co
     });
     expect(response.isError).toBe(true);
     expect(response.details).toMatchObject({ code: 'ARTIFACT_IMAGE_RECEIPT_MISSING' });
-    expect(JSON.parse((response.content[0] as { text: string }).text)).toMatchObject({
+    expect(JSON.parse((response.content[0] as { text: string }).text).result).toMatchObject({
       error: 'ARTIFACT_IMAGE_RECEIPT_MISSING',
       summary: expect.stringContaining("Cite the read's Evidence ref"),
     });
@@ -224,7 +224,10 @@ it('does not promote a child exception into a trusted source-grant failure', asy
     });
     expect(sendProfileMessage).toHaveBeenCalledOnce();
     const result = JSON.parse((response.content[0] as { text: string }).text);
-    expect(result).toMatchObject({ disposition: 'blocked', error: 'SUBAGENT_EXECUTION_FAILED' });
+    expect(result).toMatchObject({
+      taskId: null,
+      result: { disposition: 'blocked', error: 'SUBAGENT_EXECUTION_FAILED' },
+    });
     expect(JSON.stringify(result)).not.toContain('child-private-text');
   } finally {
     if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
@@ -374,9 +377,10 @@ it.each([
       const background = createBackgroundSubagentService(runner);
       runner.setBackgroundStarter((input) => background.start(input));
       const tool = runner.createSubagentTools('general', sessionId)[0]!;
+      const referencePage = 'https://example.org/guide?lang=en-US&section=lighting';
       const capsule: DelegationCapsule = {
         goal: 'Review findings',
-        task: 'Review',
+        task: `Review against ${referencePage}`,
         scope: 'fixture',
         acceptedFacts: [],
         hypotheses: [],
@@ -402,7 +406,23 @@ it.each([
         return response;
       };
       // The source Task's settled result is granted without naming it.
-      await dispatch('review-first', [], capsule.budget);
+      expect(tool.description).toContain('exact public URL');
+      const receipt = await dispatch('review-first', [], capsule.budget);
+      if (mode === 'wait') {
+        const parentView = JSON.parse((receipt.content[0] as { text: string }).text);
+        expect(parentView).toMatchObject({
+          taskId: review.id,
+          executionId: expect.any(String),
+          result: {
+            disposition: firstDisposition,
+            scope: 'fixture',
+            counterevidence: [],
+            unresolved: expect.any(Array),
+          },
+        });
+        expect(parentView).not.toHaveProperty('counterevidence');
+      }
+      expect(sendProfileMessage.mock.calls[0]![1]).toContain(referencePage);
       expect(sendProfileMessage.mock.calls[0]![1]).toContain(
         `Runtime-granted artifact references (read by URI; each is bound to its granted version):\n${source.uri}\n`,
       );

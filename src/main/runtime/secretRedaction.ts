@@ -40,6 +40,14 @@ export function redactCredentialLikeText(value: string): string {
     .replace(JWT_TOKEN, '[REDACTED]');
 }
 
+/** URL query keys are not provider object fields (e.g. raw=1 is a normal documentation link). */
+export function containsUrlCredentials(url: URL): boolean {
+  if (url.username || url.password) return true;
+  for (const key of url.searchParams.keys()) if (SECRET_KEY.test(key)) return true;
+  const decoded = decodeURIComponent(url.href.replaceAll('+', ' '));
+  return redactCredentialLikeText(decoded) !== decoded;
+}
+
 /** A bounded, redacted one-line preview of tool arguments for the visible work process. */
 export function redactedArgumentsPreview(value: unknown): string {
   return ((JSON.stringify(redactSecretsDeep(value ?? {}).value) as string | undefined) ?? '{}').slice(0, 600);

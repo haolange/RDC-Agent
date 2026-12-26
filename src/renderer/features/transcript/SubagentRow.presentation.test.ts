@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { useSettingsNavigationStore } from '../../stores/settingsNavigationStore';
+import { subagentRhythm } from './SubagentProgressDots';
 import { SubagentRow } from './SubagentRow';
 import { WorkProcessContent } from './WorkProcessContent';
 import { WorkProcessContentContext } from './workProcessContentContext';
@@ -368,4 +369,12 @@ it('shows the child failure once, without a duplicate technical diagnostic or em
     state.terminalError = '';
     state.expanded = state.workOpen = false;
   }
+});
+
+it('keeps each delegation on its own stable breathing cycle', () => {
+  const ids = ['call_1', 'call_2', 'call_3'];
+  const rhythms = ids.map(subagentRhythm);
+  expect(ids.map(subagentRhythm)).toEqual(rhythms);
+  for (const key of ['--subagent-period', '--subagent-phase'] as const)
+    expect(new Set(rhythms.map((rhythm) => rhythm[key])).size).toBe(3);
 });

@@ -775,7 +775,7 @@ describe('Work Process behavioral presentation contracts', () => {
       (row): row is Extract<WorkProcessRow, { type: 'tool' }> => row.type === 'tool' && row.toolName === 'web_search',
     );
     expect(approvalRow?.approval?.verb).toBe('自动审查中');
-    expect(approvalRow?.approval?.message).toContain('web_search');
+    expect(approvalRow?.approval?.message).toBe('联网搜索');
     expect(approvalRow?.previewLines).toHaveLength(0);
 
     const askUserPresentation = buildWorkProcessPresentation(

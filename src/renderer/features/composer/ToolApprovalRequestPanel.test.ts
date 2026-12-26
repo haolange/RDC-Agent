@@ -43,7 +43,8 @@ it('says on the approve button that approving a fetch lets the session reach tha
   const request = findPendingToolApproval([message])!;
   expect(request.sessionHost).toBe('docs.unrealengine.com');
   const markup = renderToStaticMarkup(createElement(ToolApprovalRequestPanel, { request }));
-  expect(markup).toContain('docs.unrealengine.com');
+  expect(markup).toContain('当前权限模式要求先审批网页抓取。');
+  expect(markup).not.toContain('web_fetch');
   expect(markup).toContain('本会话允许 docs.unrealengine.com');
   expect(markup).not.toContain('批准一次');
   const once = renderToStaticMarkup(

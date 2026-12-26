@@ -15,15 +15,10 @@
   pointer-events: none;
 }
 
-/* Both masks move the same distance (the preview height), even on a document several screens tall.
- * Their feathered edges meet at zero opacity so two lines of text never print over one another. */
-.ui-reveal.is-transitioning:has(> .ui-reveal-preview) > .ui-reveal-layer {
-  mask-size: 100% calc(200% + var(--space-10));
-  mask-repeat: no-repeat;
-  mask-position: center 100%;
-  mask-image: linear-gradient(to bottom, transparent 50%, black calc(50% + var(--space-4)));
+/* Keep the full text still behind the moving edge. The preview only supplies the folded height. */
+.ui-reveal.is-transitioning > .ui-reveal-preview {
+  visibility: hidden;
 }
-.ui-reveal.is-transitioning:has(> .ui-reveal-preview) > .ui-reveal-preview {
-  mask-position: center 0%;
-  mask-image: linear-gradient(to bottom, black calc(50% - var(--space-4)), transparent 50%);
+.ui-reveal.is-transitioning > .ui-reveal-preview + .ui-reveal-layer {
+  opacity: 1;
 }

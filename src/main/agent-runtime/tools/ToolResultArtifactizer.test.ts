@@ -92,6 +92,37 @@ function pngWithTextBytes(count: number): Buffer {
 }
 
 describe('ToolResultArtifactizer', () => {
+  it('pins delegated text reads to the grant without asking the model to transcribe a hash', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegated-text-'));
+    roots.push(root);
+    fs.writeFileSync(path.join(root, 'session.json'), '{}');
+    const resolver = resolverFor(root);
+    const release = grantDelegatedArtifactAccess('reader', 'sess-1', [], [], resolver);
+    try {
+      const text = 'page'.repeat(TOOL_RESULT_ARTIFACTIZE_THRESHOLD_BYTES);
+      const output = artifactizeToolResult({
+        sessionId: 'reader',
+        toolCallId: 'web',
+        toolName: 'web_fetch',
+        result: { content: [{ type: 'text', text }], details: {} },
+        resolver,
+      });
+      const receipt = (output.content[0] as { text: string }).text;
+      const selection = JSON.parse(receipt.split('\n').find((line) => line.startsWith('{"uri":'))!);
+      expect(selection).not.toHaveProperty('expectedHash');
+      const access = resolveDelegatedArtifactRead('reader', selection.uri);
+      expect(access.expectedHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(
+        readArtifactPage(resolver, access.sessionId, selection.uri, { ...selection, expectedHash: access.expectedHash })
+          .hash,
+      ).toBe(access.expectedHash);
+      expect(() => resolveDelegatedArtifactRead('reader', selection.uri, access.expectedHash!.slice(0, 36))).toThrow(
+        'ARTIFACT_HASH_MISMATCH',
+      );
+    } finally {
+      release();
+    }
+  });
   it('delivers executable decoded-text selections for offloaded pages without changing their bytes', () => {
     const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-text-view-'));
     roots.push(sessionPath);

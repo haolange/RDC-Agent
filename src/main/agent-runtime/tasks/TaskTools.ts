@@ -82,6 +82,16 @@ interface TaskCreateParams {
   tasks: TaskCreateItem[];
 }
 
+/** Give only the start routes permitted by the current Task definition. */
+function taskStartRoute(task: TaskRecord): string {
+  const mode = task.executionRequirements?.mode;
+  const direct = 'Direct: task_update(taskId, status=in_progress), work, then submit result.';
+  const delegated = 'Delegated only: subagent(taskId) handles both start and settlement.';
+  if (mode === 'subagent') return delegated;
+  if (mode === 'direct') return direct;
+  return direct + ' Or delegate via subagent(taskId).';
+}
+
 /** 构造 `task_create` 工具。 */
 export function createTaskCreateTool(
   registry: TaskRegistry,
@@ -157,7 +167,7 @@ export function createTaskCreateTool(
             task.blockedBy.length > 0
               ? ` (blockedBy: ${task.blockedBy.map((id) => taskReference(id, numbers)).join(', ')})`
               : '';
-          return `Created ${taskReference(task.id, numbers)}: ${task.subject}${depsText}`;
+          return `Created ${taskReference(task.id, numbers)}: ${task.subject}${depsText} [${task.status}] ${taskStartRoute(task)}`;
         })
         .join('\n');
       if (created.length > 1)
@@ -174,6 +184,8 @@ export function createTaskCreateTool(
 
 // ── task_update ───────────────────────────────────────────────
 
+const SETTLING_STATUSES = ['completed', 'partial', 'blocked'] as const satisfies readonly TaskStatus[];
+
 interface TaskUpdateParams {
   taskId: string;
   status?: TaskStatus;
@@ -189,7 +201,7 @@ interface TaskUpdateParams {
   executionRequirements?: Partial<TaskExecutionRequirements>;
   estimatedToolCalls?: number;
   result?: {
-    disposition: 'completed' | 'partial' | 'blocked' | 'cancelled';
+    disposition: (typeof SETTLING_STATUSES)[number];
     summary: string;
     outputs: Record<string, string>;
     missingRequirements?: string[];
@@ -204,7 +216,7 @@ interface TaskUpdateDetails {
 }
 
 const TASK_UPDATE_DESCRIPTION =
-  "Update an existing Task. Unfinished prerequisites keep a Task pending; blocked records a real obstacle or failed execution result (a Task that never started may be blocked with statusReason alone), while partial settles an execution that delivered partial output with remaining gaps; blocked is never used for ordinary dependency waiting. status=in_progress starts a new direct execution; call it once per execution, never as a progress note or before dispatching Task-owned delegated work. After the user explicitly requests continuation in a later turn, resumeCancelled=true can continue the same cancelled goal after all producers joined; history and consumed budgets remain. A completed Task may run again: status=in_progress starts its next direct execution, and subagent with its taskId the next delegated one; a completed review Task runs again when the delegation brings material it has not covered. Prior executions and results remain; each execution counts its own consumption. The delegated runner claims its own execution in both wait and background modes. Do the Task work before status=completed, partial, or blocked settles its direct execution. Send result in the same call as status=completed, partial, or blocked (status may be omitted: it is taken from result.disposition; repeating the current status changes nothing); a settled execution cannot be rewritten. To continue useful work, start a new execution of the same Task. For independent review, result.resultRef must identify the actual result being reviewed, not merely a supporting receipt; a record id or an older version of that result resolves to its current version when it names one, and the runtime binds its current hash. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. executionRequirements may carry only the fields to change; they merge into the Task's current requirements. removeBlockedBy drops prerequisite edges, for example one that was cancelled. Omit status for description or metadata edits.";
+  "Direct work: task_update(taskId, status=in_progress) starts one execution. Do the work, then send taskId and result in a separate call. The status defaults to result.disposition and must match it. Delegated work: subagent with taskId starts and settles the execution in both wait and background modes. Without taskId it changes no Task. Unfinished prerequisites keep a Task pending. Before any execution, record a real obstacle with status=blocked and statusReason alone. Repeating a status alone changes nothing. To continue work (including a completed Task or a review of new material), start another execution on the same Task; prior results and consumption remain. After explicit user continuation in a later turn and all producers joined, resumeCancelled=true can resume a cancelled goal. Put inline answers in result.outputs and omit resultRef. A source Task for independent review must instead also reference the saved result. For a workspace text result, a permitted read_file with pinEvidence=true can provide a session URI for the returned window; verify completeness and explicitly grant every needed window. A later revision is a different result version. status=pending cannot release an active execution. Use task_get to inspect currentExecutionId before starting again. executionRequirements may carry only the fields to change; they merge into the Task's current requirements. removeBlockedBy drops prerequisite edges, for example one that was cancelled. Omit status for description or metadata edits.";
 
 const TASK_UPDATE_PARAMETERS: AgentTool['parameters'] = {
   type: 'object',
@@ -212,7 +224,9 @@ const TASK_UPDATE_PARAMETERS: AgentTool['parameters'] = {
     taskId: { type: 'string' },
     status: {
       type: 'string',
-      enum: ['pending', 'in_progress', 'partial', 'blocked', 'completed', 'cancelled'],
+      enum: ALLOWED_STATUS,
+      description:
+        'Start direct work with in_progress alone. Only an active direct execution can become completed or partial. Cancel with status=cancelled alone.',
     },
     statusReason: { type: 'string' },
     resumeCancelled: {
@@ -245,8 +259,10 @@ const TASK_UPDATE_PARAMETERS: AgentTool['parameters'] = {
     estimatedToolCalls: ESTIMATED_TOOL_CALLS_JSON_SCHEMA,
     result: {
       type: 'object',
+      description:
+        'Settle a started direct execution. For partial work, list remaining gaps in result.missingRequirements.',
       properties: {
-        disposition: { type: 'string', enum: ['completed', 'partial', 'blocked', 'cancelled'] },
+        disposition: { type: 'string', enum: [...SETTLING_STATUSES] },
         summary: { type: 'string' },
         outputs: {
           type: 'object',
@@ -256,7 +272,7 @@ const TASK_UPDATE_PARAMETERS: AgentTool['parameters'] = {
         resultRef: {
           type: 'string',
           description:
-            'Exact session:// URI of the actual result under review, not an unrelated supporting receipt. A record id or an older version resolves to its current version when it names one. The runtime reads and binds its current hash.',
+            'Omit for inline answers. Only for a saved result: its exact session:// URI, never answer text or a supporting receipt. A record ID or older version resolves to the current version when unambiguous. The host binds its hash.',
         },
       },
       required: ['disposition', 'summary', 'outputs'],
@@ -292,8 +308,6 @@ export function createTaskUpdateTool(
   };
 }
 
-const SETTLING_STATUSES: readonly TaskStatus[] = ['completed', 'partial', 'blocked'];
-
 /** What a status update does to a Task; each branch is the one place the program already knows the answer. */
 async function applyStatusUpdate(
   registry: TaskRegistry,
@@ -304,7 +318,7 @@ async function applyStatusUpdate(
     statusReason: string | undefined;
     resumeCancelled: boolean;
     definition: ReturnType<typeof readDefinitionUpdates>;
-    result: ResultWithHash | undefined;
+    result: TaskUpdateParams['result'];
     notes: string[];
   },
 ): Promise<TaskRecord> {
@@ -313,6 +327,11 @@ async function applyStatusUpdate(
   if (status === 'in_progress') {
     const startOptions = await context.startOptions?.(taskId);
     await registry.startExecution(taskId, { mode: 'direct', ...startOptions, resumeCancelled });
+    const keys = task.completionRequirements.map(({ key }) => key);
+    if (keys.length)
+      notes.push(
+        `Deliver ${JSON.stringify(keys)} in result.outputs. For inline answers omit resultRef; a source for independent review needs a saved result URI.`,
+      );
     return (await registry.getTask(taskId))!;
   }
   if (status === 'cancelled') {
@@ -320,15 +339,20 @@ async function applyStatusUpdate(
     return registry.cancelTask(taskId, statusReason ?? 'Cancelled by task owner.');
   }
   if (status === 'blocked' && task.executionIds.length === 0) {
+    if (result)
+      throw new AppError(
+        'TASK_STATE_INVALID',
+        'This Task has no execution to receive a result. Record the obstacle with status=blocked and statusReason alone.',
+      );
     // A Task that never started has no execution to settle; its obstacle is its status reason.
     notes.push('The Task had not started, so it was blocked without an execution.');
-    return registry.updateTask(taskId, { status, statusReason: statusReason ?? result?.summary });
+    return registry.updateTask(taskId, { status, statusReason });
   }
   if (status === 'completed' || status === 'partial' || status === 'blocked') {
     if (!task.currentExecutionId)
       throw new AppError(
         'TASK_STATE_INVALID',
-        'Task must be started (task_update status=in_progress) before it can be settled.',
+        `Task ${task.id} is ${task.status} with no execution. ${taskStartRoute(task)}`,
       );
     const execution = await registry.getExecution(task.currentExecutionId);
     if (!execution) throw new AppError('TASK_STATE_INVALID', 'Current task execution is missing.');
@@ -340,12 +364,12 @@ async function applyStatusUpdate(
     const effective = result ?? { disposition: status, summary: statusReason ?? `Task ${status}.`, outputs: {} };
     await registry.settleExecution(execution.id, {
       status,
-      result: effective,
+      result: await withResultHash(registry, effective, notes),
       expectedGeneration: execution.generation,
     });
     return (await registry.getTask(taskId))!;
   }
-  return registry.updateTask(taskId, { status, statusReason, ...definition, result });
+  return registry.updateTask(taskId, { status, statusReason, ...definition });
 }
 
 async function executeTaskUpdate(
@@ -357,11 +381,11 @@ async function executeTaskUpdate(
   await assertTaskInScope(registry, taskId, context.scopeRootTaskId, false);
   const notes: string[] = [];
   const definition = readDefinitionUpdates(params);
-  const result = await withResultHash(registry, readCompletionResult(params.result, notes), notes);
+  const result = readCompletionResult(params.result, notes);
   const given = readEnum(params, 'status', ALLOWED_STATUS);
-  const derived = !given && result && SETTLING_STATUSES.includes(result.disposition) ? result.disposition : undefined;
+  const derived = given ? undefined : result?.disposition;
   if (derived) notes.push(`status was taken from result.disposition: ${derived}.`);
-  const status = given ?? (derived as TaskStatus | undefined);
+  const status = given ?? derived;
   if (definition.executionRequirements && status && status !== 'pending')
     throw new AppError(
       'TASK_EXECUTION_REQUIREMENTS',
@@ -385,10 +409,10 @@ async function executeTaskUpdate(
     ...(definition.removeBlockedBy ?? []),
   ];
   for (const linkedTaskId of linked) await assertTaskInScope(registry, linkedTaskId, context.scopeRootTaskId, false);
-  if (result && status !== 'completed' && status !== 'partial' && status !== 'blocked') {
+  if (result && status !== result.disposition) {
     throw new AppError(
       'TASK_STATE_INVALID',
-      'Task result must accompany status=completed, partial, or blocked (or give result alone: status is taken from result.disposition, which cannot be cancelled here; use status=cancelled or task_stop) when settling a direct execution. A settled execution cannot be rewritten; start a new execution of the same Task to continue.',
+      'Task result must accompany its matching status or omit status to use result.disposition. Start or cancel separately without result.',
     );
   }
   const task = await registry.getTask(taskId);
@@ -421,6 +445,7 @@ async function executeTaskUpdate(
     result,
     notes,
   });
+  if (definitionChanged && updated.status === 'pending') notes.push(taskStartRoute(updated));
   const unblocked = status === 'completed' || status === 'partial' ? await registry.getUnblockedTasks(updated.id) : [];
   const numbers = await sessionTaskNumbers(registry);
   return textResult(
@@ -749,10 +774,10 @@ type ResultWithHash = NonNullable<TaskUpdateParams['result']> & { resultHash?: s
 /** The model names its result by reference; the host resolves it to the current result and binds that hash. */
 async function withResultHash(
   registry: TaskRegistry,
-  result: TaskUpdateParams['result'],
+  result: NonNullable<TaskUpdateParams['result']>,
   notes: string[],
-): Promise<ResultWithHash | undefined> {
-  if (!result?.resultRef) return result;
+): Promise<ResultWithHash> {
+  if (!result.resultRef) return result;
   const resolved = await registry.resolveResultReference(result.resultRef);
   if (resolved.note) notes.push(resolved.note);
   return { ...result, resultRef: resolved.uri, resultHash: resolved.hash };
@@ -763,7 +788,7 @@ function readCompletionResult(value: unknown, notes: string[]): TaskUpdateParams
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new AppError('TASK_ARGUMENT_INVALID', '参数 "result" 必须是对象');
   const record = value as Record<string, unknown>;
-  const disposition = readEnum(record, 'disposition', ['completed', 'partial', 'blocked', 'cancelled'] as const);
+  const disposition = readEnum(record, 'disposition', SETTLING_STATUSES);
   const summary = readString(record, 'summary', true);
   if (!disposition) throw new AppError('TASK_ARGUMENT_INVALID', '参数 "result.disposition" 不能为空');
   const outputsValue = record.outputs;

@@ -57,13 +57,16 @@ function subagentResultText(
   result: { status: string; notGranted?: string[]; childOutputs?: string[] },
   capsule: DelegationCapsule,
   notes: readonly string[],
+  execution: TaskExecutionRecord | undefined,
 ): string {
   const admitted = delegationAdmissionNotes(capsule);
   const notGranted = result.notGranted ?? [];
   const written = result.status === 'complete' ? [] : (result.childOutputs ?? []);
   const latest = written.slice(-WRITTEN_BEFORE_STOP_LIMIT);
   return JSON.stringify({
-    ...projectSubagentResult(envelope),
+    taskId: execution?.taskId ?? null,
+    executionId: execution?.id,
+    result: projectSubagentResult(envelope),
     ...(notes.length ? { notes } : {}),
     ...(admitted.length ? { admitted } : {}),
     ...(notGranted.length ? { notGranted } : {}),
@@ -260,7 +263,7 @@ export function createSubagentTools(
     name: 'subagent',
     label: 'Subagent',
     description:
-      'Delegate a structured Delegation Capsule to an isolated sub-agent. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Mission (Debugger, Analyzer, Optimizer) is never a target, so a Mission always names the Agent it delegates to. A Task with a required profile and methods supplies them when the Capsule omits profile or requiredSkillIds (the result says so); naming a different profile is refused. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
+      'Delegate a self-contained task to an isolated sub-agent. It does not see your conversation. Put the necessary inputs directly in task, including the exact public URL with query parameters for a specified page. Include the goal, scope, evidence, challenges, required methods, output and stopping conditions. Set profile to the required Agent ID: naming an Agent in task text does not select it, and omitting profile selects the caller. A Mission (Debugger, Analyzer, Optimizer) is never a target, so a Mission always names the Agent it delegates to. A Task with a required profile and methods supplies them when the Capsule omits profile or requiredSkillIds (the result says so); naming a different profile is refused. Name the records it is about in subjectIds; inputArtifactRefs grants raw artifacts no record references. An ID in prose is not a grant. mode=wait waits; mode=background requires taskId. Capability requests do not grant authority. The selected Agent supplies its own model and reasoning configuration.',
     parameters: {
       ...DELEGATION_CAPSULE_JSON_SCHEMA,
       properties: {
@@ -268,7 +271,7 @@ export function createSubagentTools(
         taskId: {
           type: 'string',
           description:
-            'Optional logical Task to own this execution. For the same Task across delegations or evidence follow-up, pass its existing taskId each time; repeating a role or goal does not bind executions. In either wait or background mode, leave it unclaimed: do not start a direct execution with task_update(in_progress) first. Settle an existing execution before dispatching another.',
+            'Pass the ID to run and settle that Task automatically. Without taskId this call changes no Task. For the same Task across delegations or evidence follow-up, pass its existing taskId each time; repeating a role or goal does not bind executions. In either wait or background mode, leave it unclaimed: do not start a direct execution with task_update(in_progress) first. Settle an existing execution before dispatching another.',
         },
         parentExecutionId: { type: 'string', description: 'Optional parent Task execution.' },
         mode: {
@@ -461,7 +464,7 @@ export function createSubagentTools(
         sourceSignal.removeEventListener('abort', forwardAbort);
       }
       return delegationResult(
-        subagentResultText(envelope, result, capsule, notes),
+        subagentResultText(envelope, result, capsule, notes, execution),
         {
           subagentId: result.subagentId,
           profile: targetProfile,

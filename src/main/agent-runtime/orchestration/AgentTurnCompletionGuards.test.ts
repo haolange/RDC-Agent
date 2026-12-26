@@ -317,7 +317,7 @@ describe('capture restoration guard exits (R2)', () => {
     expect(rejection).toContain('Checked:');
     expect(rejection).toContain('TASK_EXECUTION_REQUIREMENTS (exit: ask-user)');
     expect(rejection).toContain('RDC_SWITCH_BINDING_CHANGED (exit: ask-user)');
-    expect(rejection).toContain('Declare blocked or partial with unresolved');
+    expect(rejection).toContain('Declare blocked or partial with result.unresolved');
     expect(rejection).toContain('Do not declare completed');
   });
 

@@ -7,7 +7,7 @@
 Composer 暴露：`Default`、`Auto-review`、`Full access`、`Custom`。主进程 `AgentPermissionPolicy` 为权威，结合 profile 天花板、permission mode、workspace root、tool metadata、`CompiledPolicy`。可读根、可写根、允许/拒绝命令前缀只在 Custom 生效，在 Settings 的 Custom 规则中编辑；保存等待主进程确认，不乐观生效。
 
 - `Default`：例行 workspace 只读、允许目录内新建取证文件及所属回放上通过现场检查的读取和可逆干预可直接执行。外部文件、由模型指定目标的网络请求和受限变更按策略询问用户；网络请求的审批卡按网站批准，批准后本会话访问同一网站不再询问（仅内存，重启后重新询问）。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
-- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令、Python 与由模型指定目标的网络请求（`web_fetch`）需要自动审核时，独立的权限模型看完整动作评估实际影响；网络请求只看网址带出了什么、去往哪里（凭据、源码、文件内容、长串编码或内网地址即拒绝），某个名称是否公开、页面是否相关不是权限问题，判决只有放行或拒绝。其它需要人工确认的动作询问用户。shell 与 Python 的审核无法判断时弹一次绑定本次调用的人工批准卡。子执行发起的审批卡显示脱敏后的实际参数。
+- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令、Python 与由模型指定目标的网络请求（`web_fetch`）需要自动审核时，独立的权限模型看完整动作评估实际影响；网络请求只看网址带出了什么、去往哪里（凭据、源码、文件内容、长串编码或内网地址即拒绝），某个名称是否公开、页面是否相关不是权限问题，判决只有放行或拒绝。其它需要人工确认的动作询问用户。shell 与 Python 的审核无法判断时弹一次绑定本次调用的人工批准卡。子执行发起的人工审批卡显示脱敏后的实际参数。
 - `Full access`：显式信任本地文件与命令；仍受 primitive 硬约束（二进制/`.rdc`、realpath、灾难 shell、SSRF）。capture、Git 元数据、规范 Knowledge 与应用自有文件在任何挡位都不是写入目标；写入受保护的配置或凭据路径在 Full access 下仍需用户确认。
 - `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀；由模型指定目标的网络请求仍按网站审批。
 - 目标固定的公共检索（`web_search`）在任何挡位直接执行：它只把一句查询发给工具内置的搜索服务，发出的内容是模型服务每次请求都已收到的上下文的一部分。
@@ -70,7 +70,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 |---|---|
 | `shellCommand` | 该参数的命令文本先过灾难硬拒绝与文件工具绕行检查（任何模式都先于权限求值），再按自定义拒绝/允许前缀、风险分析、工作区外路径与例行命令集分级；内置只有 `shell` 声明 |
 | `hostCode` | 任意宿主代码。`code_interpreter` 声明 Python 代码参数，进入模型审核时只发送实际代码及相关宿主上下文 |
-| `effects.network` | 请求离开本机。`url` 指出决定目标的参数：有它时 Auto-review 下进入模型审核（只发送实际网址），Default 与 Custom 下按网站询问用户，批准记入本会话（`src/main/agent-runtime/permissions/NetworkHostGrants.ts`）；没有它的工具只访问自身固定的公共服务，直接执行 |
+| `effects.network` | 请求离开本机。`url` 指出决定目标的参数：有它时 Auto-review 每次独立审核实际网址，重复请求和同站不同路径均不复用网站批准，Default 与 Custom 下按网站询问用户，批准记入本会话（`src/main/agent-runtime/permissions/NetworkHostGrants.ts`）；没有它的工具只访问自身固定的公共服务，直接执行 |
 | `capture.nativeOperation` | 原生 RDC 操作（`shell.rdc`）交给注册的 RDC 操作策略判定，再取 policy 审批下限 |
 | `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。准入与工具 schema 用同一谓词 `ownsReplayLifecycle`（General 且 `full`）：不拥有回放的回合，`rdc_probe` 的 schema、说明与输入校验里没有这三个动作。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
 | `knowledgeRoots: 'read-access'` | 冻结的 Knowledge 读根并入本次调用的免审批读根 |
@@ -212,6 +212,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 |---|---|---|
 | 计划批准（人） | 是否按这份计划开始调查 | 用户请求、计划正文、执行合同（交付项与独立核验）与声明式交接 |
 | 原生准入（宿主） | 具体回放动作是否合规、范围是否受控 | 冻结操作合同、归属、路径与宿主回执 |
+| 网页读取审核（Auto-review） | 目标是否为公网，网址是否夹带受保护内容 | 仅实际 URL |
 | 宿主命令审核（Auto-review） | 此次 shell 命令或 Python 的宿主影响是否符合用户意图 | 实际命令或代码、明确用户消息与宿主上下文 |
 | 独立审查员 | 证据是否支撑结论 | 原始证据，含图像 |
 
@@ -220,7 +221,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 1. 本回合同一动作（工具名与参数 sha256）此前被拒且事实未变，或曾被人工拒绝：按规则拒绝，不再送审。
 2. 任何宿主硬检查失败都按规则拒绝，指出失败项。显式 user floor 和宿主敏感路径仍需要单次人工批准。
 3. 在允许该工具的权限模式下，例行原生动作与通过现场检查的可逆干预直接执行。普通会话和 Mission 交接后的会话共用这条规则。工具身份、真实效果和显式策略下限决定是否弹卡，每次执行都要复核当前绑定与权限版本。
-4. 任意宿主命令或代码在需要自动审核时送模型；其余没有规则许可的动作需要人工批准。
+4. 指定目标的网页读取、任意宿主命令或代码在需要自动审核时送模型；其余没有规则许可的动作需要人工批准。
 
 检查项由 `src/shared/constants/admissionChecks.ts` 定义。`agent` 表示 Agent 可补齐事实，`host-or-user` 表示需要宿主或用户提供条件。工具结果保留拒绝来源、失败项和补救方式。宿主准入或执行前复核拒绝使用 `TOOL_PERMISSION_DENIED`，要先满足现场条件；自动审查拒绝使用 `AUTO_REVIEW_DENIED`，按实际决定给出可行出口。
 
@@ -249,15 +250,16 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 **模型审核**（`src/main/agent-runtime/permissions/PermissionReviewRuntime.ts`）是一次独立、无工具的请求，经 `src/main/agent-runtime/prompt/VerdictRequest.ts` 发出。
 
+- 主子 Agent 均按工具声明的 `effects.network.url` 提取目标。宿主先拒绝无效地址、非 HTTP(S) 协议、嵌入身份信息和可识别的凭据。网页审核只传 `{ url }`，省略用户消息、委派、工作区与其他参数。允许要求 `risk: null`，拒绝须给出 `destination` 或 `payload` 风险和原因，统一记为 `effects-bounded`。非法或无法判断的判决阻止执行，不转人工。放行后仍逐跳执行公网检查。
 - 判断实际命令或 Python 的文件、网络与进程影响是否有用户授权、是否受控。影响依赖未见的脚本内容或 shell 未冻结的工作目录时，可判为无法决定。
 - 只对命令自带的数据做计算并打印结果、不读写文件、不联网、不启动其他程序的命令影响有界，服务于用户请求时即在意图之内；向网络主机发送数据的命令须有用户消息明确要求这次传输，与数据内容无关。
-- 判决是严格封闭的 `{ verdict: allow | deny | undecidable, failedChecks, reason }`。`allow` 不列检查项，其它结论至少列一项，模型只可使用 `authorized` 和 `effects-bounded`。理由写给用户，说明具体动作和限制。
+- 命令与 Python 的判决是严格封闭的 `{ verdict: allow | deny | undecidable, failedChecks, reason }`。`allow` 不列检查项，其它结论至少列一项，模型只可使用 `authorized` 和 `effects-bounded`。理由写给用户，说明具体动作和限制。
 
-**无法判断**：判决为 `undecidable` 时弹一张人工批准卡，说明审核无法确认的检查项，绑定本次调用、单次有效。人工拒绝即终局，同一动作在本回合不再送审，也不再弹卡。任何情形都不切换到 Full access，也不改动权限模式。审计分两阶段：自动审查记录 `verdict: undecidable`，人工决定记录 `escalatedFrom: auto-review`。
+**宿主命令与 Python 无法判断**：判决为 `undecidable` 时弹一张人工批准卡，说明审核无法确认的检查项，绑定本次调用、单次有效。人工拒绝即终局，同一动作在本回合不再送审，也不再弹卡。任何情形都不切换到 Full access，也不改动权限模式。审计分两阶段：自动审查记录 `verdict: undecidable`，人工决定记录 `escalatedFrom: auto-review`。
 
 **审核模型与路由**：模型取 Settings → 模型服务「模型分工」里的「自动审查模型」（`agentModels.review`），逐字段回落到默认模型，见 [`../product/agent-manifest-models.md`](../product/agent-manifest-models.md)。模型选择随回合固定，规则未能决定且需要模型时才加载目录、解析并冻结 RequestPlan 与推理合同（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`，与收尾复核共用路由与凭据租用）；每次审核按该路由的 provider 单独租用凭据并在请求结束后释放，与回合同一 provider 时复用回合凭据。路由不可用或凭据租用失败以 `PERMISSION_REVIEW_ROUTE_UNAVAILABLE` 拒绝，从不回落到回合模型。
 
-**输入与缓存**：规则与当前会话分支中有明确来源的真实用户消息构成稳定前缀，包含已送达的插话，随后是实际命令或 Python 和已知的工作区边界。计划交接、报表或生成界面组装的请求、模型文本、原生结果及调查材料不进入审核。子执行（含多级委派）送审时带根会话的同一组用户消息判断意图，并标明动作来自替用户请求工作的子 Agent；委派任务文本、父级的批准、允许规则与网站授权不随委派传递。用户文案脱敏，待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
+**输入与缓存**：宿主命令与 Python 的规则与当前会话分支中有明确来源的真实用户消息构成稳定前缀，包含已送达的插话，随后是实际命令或 Python 和已知的工作区边界。计划交接、报表或生成界面组装的请求、模型文本、原生结果及调查材料不进入审核。子执行（含多级委派）送审时带根会话的同一组用户消息判断意图，并标明动作来自替用户请求工作的子 Agent；委派任务文本、父级的批准、允许规则与网站授权不随委派传递。用户文案脱敏，待执行源码含凭据时发送前拒绝。审核使用独立缓存亲和（`<session>#permission-review`）。
 
 每个待审批调用最多一次模型审核，30 秒上限；输入最多 32768 估算 tokens，并服从审核路由的更紧输入预算及扣除 1024 输出预留后的窗口；输出最多 1024 tokens。超限、缺路由、服务失败、非法响应、超时、取消或过期 generation 均拒绝并保留原因；不重试、不静默 fallback、不自动重启 Turn。明确的 user policy floor 仍人工审批，deny 仍不可覆写。
 
@@ -327,7 +329,7 @@ Agent 只绑定同安装捆绑 Python（按宿主布局，见 docs/architecture/
 
 ### 自动审查展示
 
-自动审查以主进程 reviewer=auto_review 识别。审核无法判断时转交的人工批准带 `escalatedFrom`，Work Process 显示「自动审查无法判断 · 询问你」，Composer 展示审查员给出的具体理由和未确认的检查项。人工拒绝后，General 收到该理由和拒绝结果。原生人工批准卡显示具体 RDC 操作，真实人工请求逐次结算。审核来源由主进程标记。
+自动审查以主进程 reviewer=auto_review 识别。宿主命令或 Python 审核无法判断时转交的人工批准带 `escalatedFrom`，Work Process 显示「自动审查无法判断 · 询问你」，Composer 展示审查员给出的具体理由和未确认的检查项。人工拒绝后，General 收到该理由和拒绝结果。原生人工批准卡显示具体 RDC 操作，真实人工请求逐次结算。审核来源由主进程标记。
 
 ## 会话 Remote 自动准备
 

@@ -352,13 +352,13 @@ describe('PromptPlanBuilder', () => {
     expect(plan.systemPrompt).toContain('Create the full multi-step list in one task_create call.');
     expect(plan.systemPrompt).toContain('use the returned IDs with task_update(addBlockedBy)');
     expect(plan.systemPrompt).toContain('independentOfTaskIds');
-    expect(plan.systemPrompt).toContain('For work you perform directly');
+    expect(plan.systemPrompt).toContain('Creation leaves Tasks pending.');
+    expect(plan.systemPrompt).toContain('task_update(taskId, status=in_progress)');
+    expect(plan.systemPrompt).toContain('task_update(taskId, result)');
     expect(plan.systemPrompt).toContain('Set executionRequirements.requiredSkillIds only when');
     expect(plan.systemPrompt).toContain('use its number (#3 in tool output is Task 3)');
     expect(plan.systemPrompt).not.toContain('mark exactly one task in_progress');
-    expect(plan.systemPrompt.includes('For Task-owned subagent work in either mode=wait or mode=background')).toBe(
-      includeSubagent,
-    );
+    expect(plan.systemPrompt.includes('pass taskId to subagent in wait or background mode')).toBe(includeSubagent);
     expect(plan.systemPrompt).not.toContain('Tasks are read-only in this turn.');
   });
 

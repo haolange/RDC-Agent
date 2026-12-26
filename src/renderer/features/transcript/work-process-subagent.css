@@ -75,7 +75,6 @@
   color: var(--token-text-secondary);
   cursor: pointer;
 }
-.work-card-preview[aria-busy='true'],
 .work-disclosure-header[aria-busy='true'] .work-disclosure-preview {
   opacity: 0.72;
   transition: opacity var(--transition-slow);
@@ -145,13 +144,14 @@
   background: var(--token-status-success);
 }
 .work-process-subagent-dots.is-active > span {
-  animation: subagent-progress-breathe 2.8s ease-in-out infinite;
+  animation: subagent-progress-breathe var(--subagent-period) ease-in-out infinite;
+  animation-delay: var(--subagent-phase);
 }
 .work-process-subagent-dots.is-active > span:nth-child(2n) {
-  animation-delay: 0.4s;
+  animation-delay: calc(var(--subagent-phase) + 0.4s);
 }
 .work-process-subagent-dots.is-active > span:nth-child(3n) {
-  animation-delay: 0.8s;
+  animation-delay: calc(var(--subagent-phase) + 0.8s);
 }
 @keyframes subagent-progress-breathe {
   50% {
@@ -169,7 +169,7 @@
 }
 .work-process-subagent-task {
   min-width: 0;
-  padding: var(--space-1) var(--space-3) var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
 }
 /* Why a delegation failed sits in the card's padding above the task, not on the card's edge. */
 .work-process-subagent-body > .ui-inline-error {

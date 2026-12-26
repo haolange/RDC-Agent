@@ -400,7 +400,7 @@ function buildEffectiveToolContent(tools: readonly string[]): string {
       '## Tasks capability',
       'Tasks are writable in this turn. Create, update, inspect, list, or stop Tasks only through the effective task tools shown above.',
       'Create the full multi-step list in one task_create call. Do not create Tasks one by one.',
-      'For work you perform directly, task_update(status=in_progress) starts its direct execution. Settle that execution when the work is done; dependencies govern which Tasks may run.',
+      'Creation leaves Tasks pending. Start direct work with task_update(taskId, status=in_progress), do the work, then settle with task_update(taskId, result). Respect dependencies.',
       'Use Tasks only for work whose dependencies or progress are worth tracking; chat, questions, single-step and trivial work need none. Keep Task status truthful; blocked requires a statusReason.',
     );
     if (toolSet.has('task_create') && toolSet.has('task_update'))
@@ -410,7 +410,7 @@ function buildEffectiveToolContent(tools: readonly string[]): string {
       );
     if (toolSet.has('subagent'))
       lines.push(
-        'For Task-owned subagent work in either mode=wait or mode=background, pass taskId without first starting a direct execution. The subagent runner claims and settles its own execution.',
+        'For delegated work, pass taskId to subagent in wait or background mode. The runner starts and settles the Task. Without taskId, no Task changes.',
         'Changing status to pending does not release an active execution. Inspect and honestly settle a mistaken direct execution before delegating; never wait for your own direct execution as if it were a child.',
       );
   } else if (readableTasks) {

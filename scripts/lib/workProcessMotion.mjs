@@ -19,7 +19,7 @@ const stack = '.chat-surface.is-entering > .surface-stack > ';
 const loops = [
   [signal, 'active-signal-shimmer', '1.6s'],
   [sweep, 'composerEnergyOrbit', '2.85s'],
-  [dots, 'subagent-progress-breathe', '2.8s'],
+  [dots, 'subagent-progress-breathe', 'var(--subagent-period)'],
   ['.session-item-running', 'session-running-breathe', '1.6s'],
   ['.composer-agent-menu-item-running-dot', 'composer-agent-running-pulse', '1.8s'],
   ['.work-process-status-dot.status-running', 'work-process-dot-pulse', '1.5s'],
@@ -61,8 +61,9 @@ export function missingWorkProcessMotion(root = path.resolve(import.meta.dirname
   expect('.composer-energy', 'filter', /drop-shadow\(/);
   expect(sweep, 'background', /conic-gradient\(/);
   expect(sweep, 'display', 'none', reduced);
-  expect(dots + ':nth-child(2n)', 'animation-delay', '0.4s');
-  expect(dots + ':nth-child(3n)', 'animation-delay', '0.8s');
+  expect(dots, 'animation-delay', 'var(--subagent-phase)');
+  expect(dots + ':nth-child(2n)', 'animation-delay', 'calc(var(--subagent-phase) + 0.4s)');
+  expect(dots + ':nth-child(3n)', 'animation-delay', 'calc(var(--subagent-phase) + 0.8s)');
   if (!/@keyframes\s+subagent-progress-breathe\s*\{\s*50%\s*\{[^}]*background:\s*var\(--token-status-info\)/.test(css))
     missing.push('subagent breathing peak');
   expect(dots, 'background', 'var(--token-status-info)', reduced);

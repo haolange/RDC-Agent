@@ -11,6 +11,7 @@ import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from '../permissions
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { isMissionCompletionError } from '../../investigation/missionCompletionContract';
+import { TURN_COMPLETION_SHAPE } from './turnCompletionContract';
 import { captureRestoreExitFor, type CaptureRestoreFailureEntry } from './ApprovedCaptureController';
 import { declaredTaskSettlement, listActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import { completionBudgetEvidence } from './CompletionBudgetEvidence';
@@ -83,7 +84,7 @@ function restorationEntriesNotice(
     return {
       title: 'Capture Restoration Unconfirmed',
       observed,
-      next: 'These cannot be lifted inside this turn. Declare blocked or partial with unresolved listing the remaining recovery; the host records these codes in the receipt. Do not declare completed.',
+      next: 'These cannot be lifted inside this turn. Declare blocked or partial with result.unresolved listing the remaining recovery; the host records these codes in the receipt. Do not declare completed.',
     };
   }
   return {
@@ -395,7 +396,7 @@ export function createTerminalResponseGuard(
       return `# Unsettled Direct Tasks\nThe current turn still owns unfinished direct Tasks: ${unfinished.map((item) => item.taskId).join(', ')}. Continue useful work within the authorized scope, or use task_update to record a concrete blocker or partial result. Settle the Tasks before ending the turn; do not reset consumption or alter the deadline.${redeclare}`;
     }
     if (capsule && !turnHandle.completionDeclaration?.result) {
-      return '# Delegated Result Required\nThe delegated execution has not declared a structured result. Use turn_complete with result.summary, result.outputs (including the Task completion keys), counterevidence, unresolved, scope, sideEffects and recoveryState. Preserve the actual evidence and choose an honest partial or blocked disposition when work cannot be completed. Do not invent results, reset consumption or alter the deadline.';
+      return `# Delegated Result Required\nThe delegated execution has not declared a structured result. Call turn_complete. ${TURN_COMPLETION_SHAPE} Include the Task completion keys in result.outputs. Preserve the actual evidence and choose an honest partial or blocked disposition when work cannot be completed. Do not invent results, reset consumption or alter the deadline.`;
     }
     const planningFeedback = missionPlanningFeedback();
     if (planningFeedback) return planningFeedback;
