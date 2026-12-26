@@ -580,6 +580,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.GIT_COMMAND_FAILED': 'Git 命令执行失败。',
   'errors.NOTEBOOK_INVALID': '该笔记本文件格式不正确。',
   'errors.WEB_SOURCE_CHANGED': '网页内容已变化，无法接着读取。',
+  'errors.WEB_SOURCE_EMPTY': '网页没有返回正文。',
   'errors.WEB_SOURCE_UNREADABLE': '网页过大或不是文本，无法读取。',
   'errors.FILE_ACCESS_FAILED': '无法访问该文件，请重试。',
   'errors.TOOL_EXECUTION_FAILED': '工具执行出错。',

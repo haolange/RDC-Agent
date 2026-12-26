@@ -515,6 +515,7 @@ const ERROR_REGISTRY = {
   USER_INPUT_REQUEST_NOT_FOUND: integrity(),
   VISION_INPUT_UNSUPPORTED: integrity(),
   WEB_SOURCE_CHANGED: integrity(),
+  WEB_SOURCE_EMPTY: integrity(),
   WEB_SOURCE_UNREADABLE: integrity(),
   WORKBENCH_COMMAND_COPY_MISSING: integrity(),
   WRITE_PARENT_MISSING: integrity(),

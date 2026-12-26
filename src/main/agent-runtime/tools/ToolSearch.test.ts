@@ -149,6 +149,7 @@ describe('searchTools', () => {
     );
     expect(page.matches[0]?.parameters).toEqual({
       type: 'object',
+      additionalProperties: false,
       properties: { path: { type: 'string' } },
       required: ['path'],
     });

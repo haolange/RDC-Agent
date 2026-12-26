@@ -155,6 +155,8 @@ async function fetchPublicText(
     'text/plain,text/markdown,text/html,application/json;q=0.9,*/*;q=0.5',
     WEB_MAX_SOURCE_BYTES,
   );
+  if (response.bytes === 0)
+    throw new AppError('WEB_SOURCE_EMPTY', `Web source returned no content (HTTP ${response.status}).`);
   if (response.truncated)
     throw new AppError('WEB_SOURCE_UNREADABLE', `Web source exceeds the ${WEB_MAX_SOURCE_BYTES} byte source limit.`);
   if (createHash('sha256').update(response.text, 'utf8').digest('hex') !== response.bodyHash) {

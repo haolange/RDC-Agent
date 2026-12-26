@@ -26,6 +26,13 @@ export function answerSources(trace: ConversationWorkTrace | null | undefined): 
   const sources = new Map<string, MarkdownSource>();
   for (const call of calls) {
     if (call.toolName !== 'web_fetch' || call.status !== 'complete') continue;
+    const { webPages } = extractWebToolPresentation(
+      call.toolName,
+      parsePreview(call.resultPreview),
+      call.argsPreview,
+      call.status,
+    );
+    if (webPages?.[0]?.state === 'failed') continue;
     for (const ref of call.resourceRefs ?? []) {
       if (ref.kind !== 'web' || !ref.url) continue;
       const key = normalizeWebUrl(ref.url);

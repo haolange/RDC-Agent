@@ -566,8 +566,10 @@ for (const toolName of allTools) {
       `web_fetch shows the page it read, got ${JSON.stringify(row.webPages)}`,
     );
     assert(
-      row.webMeta?.status === 200 && !row.bodyText,
-      'web_fetch keeps the HTTP status in its expanded facts, not on the card',
+      row.diagnostics?.some(({ value }) => value === fixture.resultPreview) &&
+        !row.bodyText &&
+        !row.previewLines.length,
+      'web_fetch keeps the complete HTTP receipt in copy diagnostics and out of the card',
     );
     assert(row.icon === 'web-fetch', 'web_fetch icon key must be webFetch');
     assert(row.verb === '已抓取', `web_fetch verb should be 已抓取, got "${row.verb}"`);

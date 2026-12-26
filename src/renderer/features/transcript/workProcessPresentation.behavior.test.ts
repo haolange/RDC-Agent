@@ -943,7 +943,9 @@ describe('Work Process behavioral presentation contracts', () => {
       title: 'Example Guide',
       state: 'done',
     });
-    expect(webFetchRow?.webMeta).toEqual({ path: '/docs/guide', status: 200, bytes: 2048 });
+    expect(webFetchRow?.diagnostics).toContainEqual(
+      expect.objectContaining({ value: expect.stringContaining('"bytes":2048') }),
+    );
     expect(webFetchRow?.bodyText).toBeUndefined();
     expect(webFetchRow?.previewLines).toHaveLength(0);
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { toolToDefinition } from '../agent/AgentTool';
+import { searchTools } from '../tools/ToolSearch';
 import { shellTool } from '../tools/primitives/ShellTool';
+import { createTurnCompletionTool } from './TurnControlTools';
 import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
 import {
   admitToolCall,
@@ -56,6 +59,32 @@ describe('orchestratorReplayDenial', () => {
 });
 
 describe('validateToolArguments', () => {
+  it('publishes the same closed completion contract through discovery and guides a single correction', () => {
+    const tool = createTurnCompletionTool();
+    const { parameters } = toolToDefinition(tool);
+    expect(searchTools([tool]).matches[0].parameters).toEqual(parameters);
+    expect(parameters.additionalProperties).toBe(false);
+    expect(parameters.properties!.evidenceRefs.items!.additionalProperties).toBe(false);
+    expect(parameters.properties!.result.properties!.outputs.additionalProperties).toBeUndefined();
+    const misplaced = { disposition: 'completed', counterevidence: [], unresolved: [] };
+    const invalid = validateToolArguments(tool, call(tool, misplaced).toolCall);
+    if (invalid.ok) throw new Error('Flat completion fields must be rejected');
+    const feedback = JSON.stringify(invalid.result);
+    expect(feedback).toContain('args.result.counterevidence');
+    expect(feedback).toContain('args.result.unresolved');
+    const result = {
+      summary: 'Checked',
+      outputs: { report: 'done' },
+      counterevidence: [],
+      unresolved: [],
+      scope: 'web',
+      sideEffects: [],
+      recoveryState: [],
+    };
+    const args = { disposition: 'completed', result };
+    expect(validateToolArguments(tool, call(tool, args).toolCall)).toEqual({ ok: true, value: args });
+  });
+
   it('gives a deferred tool its parameter schema when the call does not fit it', () => {
     const tool = {
       name: 'mcp__kb__search',

@@ -69,7 +69,8 @@ export async function fetchPublic(rawUrl: string, options: PublicFetchOptions): 
       } catch (error) {
         throw new PublicRequestFailedError(current.href, error);
       }
-      if (response.status < 300 || response.status >= 400) return { response, finalUrl: current.href };
+      if (response.status < 300 || response.status === 304 || response.status >= 400)
+        return { response, finalUrl: current.href };
       if (carried)
         throw new PublicRequestFailedError(
           current.href,

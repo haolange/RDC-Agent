@@ -1,4 +1,5 @@
 import { toolAccessOf } from '@shared/constants/toolAccess';
+import { toolParameterSchema } from '../core/toolParameterSchema';
 import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { RdcOutputIdentity } from '../../rdc/rdcOutputIdentity';
 import type { RdcTurnBinding } from '../../rdc/RdcTurnBindings';
@@ -229,7 +230,7 @@ export function toolToDefinition(
   return {
     name: tool.name,
     description: tool.description,
-    parameters: tool.parameters,
+    parameters: toolParameterSchema(tool.parameters),
     ...(tool.pollable ? { pollable: true } : {}),
   };
 }

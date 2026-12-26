@@ -155,7 +155,7 @@ export function SubagentRowBody({
           disclosureScope={`${sessionId ?? ''}\u0000${row.id}`}
         />
       </WorkDisclosure>
-      {!state.finalShownInProcess && (
+      {!state.finalShownInProcess && (status !== 'failed' || state.finalAvailable) && (
         <WorkDisclosure
           title={t('chat.subagentFinal')}
           preview={state.finalPreview}

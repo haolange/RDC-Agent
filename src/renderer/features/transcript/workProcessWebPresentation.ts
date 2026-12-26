@@ -1,6 +1,8 @@
 import { webHostname } from '@shared/utils/webUrl';
+import { humanizeError } from '../../i18n/humanizeError';
 import { toRecord, readNestedValue, stringifyPreview, parsePreview } from './workProcessContentText';
 import { normalizeToolName } from './workProcessToolCatalog';
+import type { Translator } from '../../i18n/messages';
 import type { WorkProcessRowStatus, WorkProcessWebPage } from './workProcessTypes';
 
 /**
@@ -41,13 +43,17 @@ const pageState = (status: WorkProcessRowStatus): WorkProcessWebPage['state'] =>
       ? 'done'
       : 'pending';
 
+function webFailureText(result: unknown, empty: boolean, t: Translator) {
+  if (empty) return t('errors.WEB_SOURCE_EMPTY');
+  const code = readNestedValue(toRecord(result) ?? {}, ['error', 'details', 'code']);
+  return humanizeError(code, t, 'chat.webPageUnavailable');
+}
+
 export interface WebToolPresentation {
-  /** Search results, or the one page a read targets, in order; each renders as a pill. */
+  /** Search results, or the one page a read targets, in order. */
   webPages?: WorkProcessWebPage[];
   /** The query a search ran. */
   webQuery?: string;
-  /** Technical facts of a read, shown only in the expanded detail. */
-  webMeta?: { path?: string; status?: number; bytes?: number };
 }
 
 /**
@@ -59,49 +65,41 @@ export const extractWebToolPresentation = (
   parsedResult: unknown,
   argsPreview: string | undefined,
   status: WorkProcessRowStatus,
+  t?: Translator,
 ): WebToolPresentation => {
   const normalized = normalizeToolName(toolName);
   if (normalized !== 'web_fetch' && normalized !== 'web_search') return {};
   const details = getDetailsRecord(toRecord(parsedResult));
   const display = toRecord(details?.display);
   const args = toRecord(parsePreview(argsPreview));
-  const state = pageState(status);
-
-  if (normalized === 'web_search') {
-    const source = display ?? details;
-    const webQuery = stringifyPreview(source?.query ?? args?.query) || undefined;
-    const results = getRecordArray(source?.results);
-    const webPages = results.flatMap((result) => {
-      const url = stringifyPreview(result.url);
-      if (!url) return [];
-      const title = stringifyPreview(result.title) || undefined;
-      const snippet = readableExcerpt(stringifyPreview(result.snippet)) || undefined;
-      return [{ url, domain: webHostname(url), title, snippet, state: 'done' as const }];
-    });
-    return { ...(webQuery ? { webQuery } : {}), ...(webPages.length ? { webPages } : {}) };
-  }
-
   const source = display ?? details;
+  if (normalized === 'web_search') return searchPresentation(source, args);
+  const state = pageState(status);
   const url = stringifyPreview(source?.url ?? args?.url);
   if (!url) return {};
   const title = stringifyPreview(source?.title) || undefined;
   const statusCode = typeof source?.status === 'number' && Number.isFinite(source.status) ? source.status : undefined;
   const bytes = typeof details?.bytes === 'number' && Number.isFinite(details.bytes) ? details.bytes : undefined;
-  let path: string | undefined;
-  try {
-    const parsed = new URL(url);
-    const combined = `${parsed.pathname || '/'}${parsed.search || ''}`;
-    path = combined !== '/' ? combined : undefined;
-  } catch {
-    path = undefined;
-  }
-  const failed = state === 'failed' || (statusCode !== undefined && statusCode >= 400);
+  const empty = bytes === 0 || statusCode === 204 || statusCode === 205 || statusCode === 304;
+  const failed = state === 'failed' || empty || (statusCode !== undefined && statusCode >= 400);
+  const failure = failed && t ? webFailureText(parsedResult, empty, t) : undefined;
   return {
-    webPages: [{ url, domain: webHostname(url), title, state: failed ? 'failed' : state }],
-    webMeta: {
-      ...(path ? { path } : {}),
-      ...(statusCode !== undefined ? { status: statusCode } : {}),
-      ...(bytes !== undefined ? { bytes } : {}),
-    },
+    webPages: [{ url, domain: webHostname(url), title, failure, state: failed ? 'failed' : state }],
   };
 };
+
+function searchPresentation(
+  source: Record<string, unknown> | null,
+  args: Record<string, unknown> | null,
+): WebToolPresentation {
+  const webQuery = stringifyPreview(source?.query ?? args?.query) || undefined;
+  const results = getRecordArray(source?.results);
+  const webPages = results.flatMap((result) => {
+    const url = stringifyPreview(result.url);
+    if (!url) return [];
+    const title = stringifyPreview(result.title) || undefined;
+    const snippet = readableExcerpt(stringifyPreview(result.snippet)) || undefined;
+    return [{ url, domain: webHostname(url), title, snippet, state: 'done' as const }];
+  });
+  return { ...(webQuery ? { webQuery } : {}), ...(webPages.length ? { webPages } : {}) };
+}

@@ -35,7 +35,7 @@ export async function fetchRemoteImage(url: string): Promise<RemoteImageResult> 
     };
   }
   const { response } = fetched;
-  if (!response.ok) return { dataUrl: null, error: 'REMOTE_IMAGE_UNAVAILABLE' };
+  if (!response.ok || !response.body) return { dataUrl: null, error: 'REMOTE_IMAGE_UNAVAILABLE' };
   const bytes = await readLimitedBytes(response, REMOTE_IMAGE_MAX_BYTES);
   if (!bytes) return { dataUrl: null, error: 'REMOTE_IMAGE_TOO_LARGE' };
   const mime = sniffRasterImageMime(bytes);

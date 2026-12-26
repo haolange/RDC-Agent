@@ -41,10 +41,13 @@ export function useSubagentRow(
   const trace = React.useMemo<ConversationWorkTrace>(
     () => ({
       status: subagentTraceStatus(status),
-      blocks: page.steps.map((step) => step.block),
+      // The footer owns the terminal error and its copy action.
+      blocks: page.steps
+        .map((step) => step.block)
+        .filter((block) => !(header?.error && block.kind === 'diagnostic' && block.summary === header.error)),
       updatedAt: header?.completedAt ?? Date.now(),
     }),
-    [status, page.steps, header?.completedAt],
+    [status, page.steps, header?.completedAt, header?.error],
   );
   const localized = React.useMemo(() => withLanguage(t, language), [t, language]);
   // Thinking rows are re-judged once the Markdown parser arrives.

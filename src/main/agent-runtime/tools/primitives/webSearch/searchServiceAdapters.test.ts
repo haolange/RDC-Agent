@@ -37,6 +37,14 @@ describe('search service adapters', () => {
     requestPinnedMock.mockReset();
   });
 
+  it('reports a service with no response body as unavailable', async () => {
+    requestPinnedMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(searchWithService(webSearchService('tavily'), call('fixture'))).resolves.toMatchObject({
+      ok: false,
+      failure: 'unavailable',
+      detail: 'HTTP 204',
+    });
+  });
   it('splits Exa text into results even when a highlight contains a rule', () => {
     const results = parseExaText(exaText());
 

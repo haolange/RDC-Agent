@@ -87,6 +87,7 @@ it('joins reads across steps into one card that spans their whole time, and mark
   ]);
   expect(group?.type === 'webGroup' && group.duration).toBe('1.2秒');
   const search = rows.find((row) => row.type === 'tool' && row.toolName === 'web_search');
+  expect(search?.type === 'tool' && toolHeadline(search, t)).toBe('2 个来源 · “vkcube”');
   expect(search?.type === 'tool' && search.webPages?.map((page) => page.read)).toEqual([true, false]);
 });
 
@@ -107,8 +108,88 @@ it('titles a card with what was done to what', () => {
   const tools = flatten(presentation.rows).filter(
     (row): row is Extract<WorkProcessRow, { type: 'tool' }> => row.type === 'tool',
   );
-  expect(tools.map((row) => toolHeadline(row, t))).toEqual([
-    '读取 platform.claude.com 的《Models overview》',
-    '搜索「vkcube」',
-  ]);
+  expect(tools.map((row) => toolHeadline(row, t))).toEqual(['已浏览', '搜索「vkcube」']);
+});
+
+it('keeps the child web approval actionable but never reports an allowed relay as another read', () => {
+  const relay: ConversationToolCall = {
+    id: 'proxy',
+    toolName: 'web_fetch',
+    status: 'complete',
+    startedAt: now,
+    delegatedRequest: { executionId: 'exec', childSessionId: 'child', turnId: 'turn', toolCallId: 'read' },
+    approval: { approvalId: 'review', status: 'approved' },
+  };
+  const rows = flatten(
+    buildWorkProcessPresentation(
+      {
+        status: 'running',
+        updatedAt: now,
+        blocks: [
+          turn('one', [
+            relay,
+            { ...relay, id: 'query', toolName: 'web_search' },
+            { ...relay, id: 'denied', status: 'error', approval: { approvalId: 'no', status: 'rejected' } },
+            { ...relay, id: 'waiting', status: 'running', approval: { approvalId: 'pending', status: 'pending' } },
+          ]),
+        ],
+      },
+      t,
+    ).rows,
+  );
+  expect(rows.filter((r) => r.type === 'tool').map((r) => r.id)).toEqual(['denied', 'waiting']);
+});
+
+it('groups approved reads across steps, retaining receipts and marking only successful sources read', () => {
+  const url = 'https://example.org/empty';
+  const ok = {
+    ...fetchCall('a', 'https://example.org/ok', 'Loaded', now, now + 10),
+    approval: { approvalId: 'approved', status: 'approved' as const },
+  };
+  const empty: ConversationToolCall = {
+    ...ok,
+    id: 'b',
+    argsPreview: JSON.stringify({ url }),
+    status: 'error',
+    error: 'no content',
+    resultPreview: JSON.stringify({ ok: false, error: { details: { code: 'WEB_SOURCE_EMPTY' } } }),
+  };
+  const rows = flatten(
+    buildWorkProcessPresentation(
+      {
+        status: 'complete',
+        updatedAt: now + 30,
+        blocks: [turn('a', [searchCall('search', ['https://example.org/ok', url]), ok]), turn('b', [empty])],
+      },
+      t,
+    ).rows,
+  );
+  expect(rows.find((r) => r.type === 'webGroup')).toMatchObject({
+    status: 'complete',
+    pages: [{ state: 'done' }, { state: 'failed', failure: '网页没有返回正文。' }],
+    members: [{ approval: { status: 'approved' } }, { approval: { status: 'approved' } }],
+  });
+  expect(rows.find((r) => r.id === 'search')).toMatchObject({ webPages: [{ read: true }, { read: false }] });
+});
+
+it('does not combine an unresolved review with running or finished reads', () => {
+  const a = fetchCall('a', 'https://example.org/a', 'A', now, now + 10);
+  const rows = flatten(
+    buildWorkProcessPresentation(
+      {
+        status: 'running',
+        updatedAt: now,
+        blocks: [
+          turn('step', [
+            a,
+            { ...a, id: 'pending', status: 'running', approval: { approvalId: 'r', status: 'pending' } },
+            { ...a, id: 'c', status: 'running', resultPreview: undefined },
+          ]),
+        ],
+      },
+      t,
+    ).rows,
+  );
+  expect(rows.some((r) => r.type === 'webGroup')).toBe(false);
+  expect(rows.find((r) => r.id === 'c')).toMatchObject({ webPages: [{ state: 'pending', domain: 'example.org' }] });
 });

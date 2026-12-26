@@ -39,6 +39,16 @@ describe('WebTools', () => {
     vi.clearAllMocks();
   });
 
+  it.each([204, 205, 304, 403, 200])(
+    'rejects an empty HTTP %i instead of sending an empty source block',
+    async (status) => {
+      requestPinnedMock.mockResolvedValueOnce(new Response(null, { status }));
+      await expect(webFetchTool.execute('empty', { url: 'https://example.com' })).rejects.toMatchObject({
+        code: 'WEB_SOURCE_EMPTY',
+      });
+    },
+  );
+
   it('fetches public HTTP text and returns structured details', async () => {
     requestPinnedMock.mockResolvedValue(
       responseWithUrl('Example Domain', 'https://example.com/', { status: 200, statusText: 'OK' }),

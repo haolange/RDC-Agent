@@ -5,8 +5,8 @@
  * `AgentTool.spec`, never from the tool name.
  */
 
-import { toolToDefinition } from '../agent/AgentTool';
 import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
+import { toolParameterSchema } from '../core/toolParameterSchema';
 import { ToolValidationError, toolValidator } from '../core/ToolValidator';
 import { toolErrorCode, toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import { reserveDispatchBudget, type TurnHandle } from './TurnCoordinator';
@@ -163,9 +163,8 @@ export function validateToolArguments(
     };
   }
   try {
-    const definition = toolToDefinition(tool);
     const validatedArgs = toolValidator.validate(
-      tool.argumentSchema ? { ...definition, parameters: tool.argumentSchema } : definition,
+      tool.argumentSchema ? { name: tool.name, description: tool.description, parameters: tool.argumentSchema } : tool,
       toolCall.arguments,
     );
     tool.validateArgs?.(validatedArgs);
@@ -178,7 +177,7 @@ export function validateToolArguments(
         : `TOOL_SCHEMA_VIOLATION: ${error instanceof Error ? error.message : String(error)}`;
     // An MCP tool may be called before its definition was ever shown; the refusal carries it.
     const schema = isMcpPrefixedToolName(normalizeToolName(tool.name))
-      ? `\nParameters of ${tool.name}: ${JSON.stringify(tool.argumentSchema ?? toolToDefinition(tool).parameters).slice(0, 6_000)}`
+      ? `\nParameters of ${tool.name}: ${JSON.stringify(toolParameterSchema(tool.argumentSchema ?? tool.parameters)).slice(0, 6_000)}`
       : '';
     return {
       ok: false,

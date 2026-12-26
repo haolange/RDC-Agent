@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toolValidator } from '../core/ToolValidator';
+import { toolToDefinition } from './AgentTool';
 import { compileMcpInputSchema } from './mcpInputSchema';
 
 /** The shape common MCP SDKs emit: draft metadata, shared definitions, nullable unions and annotations. */
@@ -30,6 +31,10 @@ describe('MCP input schema compilation', () => {
     const compiled = compileMcpInputSchema(SDK_SCHEMA, 'search');
     if (!compiled.ok) throw new Error(compiled.reason);
     expect(compiled.schema).not.toHaveProperty('$defs');
+    const wire = toolToDefinition({ name: 'search', description: '', parameters: compiled.schema });
+    expect(wire.parameters.properties?.options.additionalProperties).toBe(false);
+    expect(wire.parameters.properties?.extra.additionalProperties).toBe(true);
+    expect(SDK_SCHEMA.$defs.Options).not.toHaveProperty('additionalProperties');
     expect(compiled.schema.properties?.since).toEqual({ anyOf: [{ type: 'string' }, { type: 'null' }] });
     const definition = { name: 'search', description: '', parameters: compiled.argumentSchema };
     expect(

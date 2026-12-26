@@ -158,6 +158,7 @@ const TURN_COMPLETE_PARAMETERS: AgentTool['parameters'] = {
     },
     result: {
       type: 'object',
+      description: 'Keep counterevidence and unresolved inside result, never at the top level.',
       required: ['summary', 'outputs', 'counterevidence', 'unresolved', 'scope', 'sideEffects', 'recoveryState'],
       additionalProperties: false,
       properties: {
@@ -214,7 +215,7 @@ export function createTurnCompletionTool(
     name: 'turn_complete',
     label: 'Complete Turn',
     description:
-      'Declare structured turn completion. Use dryRun: true to preview readiness without spending a closing review attempt. For partial or blocked, supply result.summary and result.unresolved with a real blocker. If the user explicitly takes remaining work out of scope, use blocker strategy and also attach userOverride. In an investigation, save the same waived checks in the delivered report as record.waivedChecks entries with check, reason and the host-provided userMessageId, then cite that report version. Continue useful authorized work and preserve actual failures and limits. In an approved investigation, completed, partial and blocked take effect after an independent closing review accepts them. Call this tool alone in its response.',
+      'Declare turn completion with disposition. If a structured result is required, provide every required field under result. Use dryRun: true to preview readiness without spending a closing review attempt. For partial or blocked, supply result.summary and result.unresolved with a real blocker. If the user explicitly takes remaining work out of scope, use blocker strategy and also attach userOverride. In an investigation, save the same waived checks in the delivered report as record.waivedChecks entries with check, reason and the host-provided userMessageId, then cite that report version. Continue useful authorized work and preserve actual failures and limits. In an approved investigation, completed, partial and blocked take effect after an independent closing review accepts them. Call this tool alone in its response.',
     parameters: TURN_COMPLETE_PARAMETERS,
     permissionHint: 'readonly',
     spec: {

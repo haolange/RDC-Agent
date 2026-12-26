@@ -58,7 +58,15 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const restore = toolName === 'rdc_probe' && toRecord(parsePreview(call.argsPreview))?.action === 'capture_restore';
   // The approval card states what is asked; the refusal the call returned meanwhile adds nothing to it.
   const suppressApprovalPreview = Boolean(approval) && isApprovalRequiredResult(parsedResult);
-  const status = deriveToolStatus(call, parsedResult);
+  const toolStatus = deriveToolStatus(call, parsedResult);
+  const webPresentation = extractWebToolPresentation(
+    call.toolName,
+    call.error ? parsePreview(call.resultPreview) : parsedResult,
+    call.argsPreview,
+    toolStatus,
+    t,
+  );
+  const status = toolStatus === 'complete' && webPresentation.webPages?.[0]?.state === 'failed' ? 'error' : toolStatus;
   // A failure's own text belongs in the caption below the header and the copied receipt.
   const unwrapped =
     suppressApprovalPreview ||
@@ -70,7 +78,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
       ? emptyUnwrappedContent()
       : unwrapToolContentLayer(call.toolName, parsedResult, call.resultPreview, call.argsPreview, t);
   const previewLines = unwrapped.previewLines;
-  const webPresentation = extractWebToolPresentation(call.toolName, parsedResult, call.argsPreview, status);
+
   // A failed read or search already says so in its title and on its pill; the HTTP reason stays in the raw receipt.
   const failure =
     status === 'error' && !webPresentation.webPages && !webPresentation.webQuery
@@ -82,6 +90,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
       : undefined;
 
   const diagnosticCaption = toolFailureCaption(toolName, failure, t);
+
   const outcome = status === 'complete' ? getToolOutcome(toolName, parsedResult, call.argsPreview) : undefined;
   const diagnostics = [
     { label: t('chat.workProcessArgs'), value: call.argsPreview },

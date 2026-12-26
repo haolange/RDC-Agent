@@ -1,76 +1,145 @@
-/*
- * Page pills: one line, never wraps and never counts what is left. Pills past the edge run under a fade that starts at
- * 70% of the width. Search results a later read opened stay bright; the rest dim one text level.
- */
-.work-process-web-pills {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--space-2);
-  min-width: 0;
-  overflow: hidden;
-  mask-image: linear-gradient(to right, rgb(0 0 0) 70%, transparent);
+/* A search and its sources form one surface. Consecutive reads share the same surface. */
+.kind-web > .work-process-step-content > .work-process-tool-card {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--token-text-primary) 5%, transparent);
 }
 
-.work-process-web-pill {
-  display: inline-flex;
-  flex: 0 0 auto;
+.kind-web .work-process-tool-card > .work-process-tool-card-body.family-web {
+  padding: var(--space-1) 0;
+  margin-right: calc(-1 * var(--space-3));
+}
+.kind-web .work-process-tool-card:has(> .work-process-tool-card-body) > .work-card-trigger .work-process-row-caret {
+  opacity: 1;
+}
+
+.kind-web .work-process-tool-card:has(> .work-process-web-site) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-1);
-  max-width: 18rem;
-  height: var(--chip-height);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--token-border-muted);
-  border-radius: var(--radius-full);
-  background: var(--token-surface-sunken);
+  column-gap: var(--space-2);
+}
+.kind-web .work-process-tool-card > .work-process-web-site ~ * {
+  grid-column: 1/-1;
+}
+.work-process-web-site {
   color: var(--token-text-primary);
-  font-size: var(--type-body-size);
-  line-height: var(--chip-height);
-  text-decoration: none;
-  transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast);
-  animation: rise-in-2px var(--duration-base) var(--ease-decelerate) both;
+  max-width: min(22rem, 40cqi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-underline-offset: var(--space-0-5);
 }
-
-a.work-process-web-pill:hover,
-a.work-process-web-pill:focus-visible {
-  border-color: var(--token-border-strong);
+a.work-process-web-site {
+  text-decoration: underline;
 }
-
-.work-process-web-pill.is-unread {
+a.work-process-web-site:is(:hover, :focus-visible) {
   color: var(--token-text-secondary);
 }
 
-.work-process-web-pill.is-unread .favicon-image {
-  opacity: 0.6;
+.work-process-web-pills {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  user-select: none;
 }
-
+.work-process-web-pills.is-scrollable {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-start, 0px),
+    black calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+}
+.work-process-web-pills:is([data-fade='start'], [data-fade='both']) {
+  --fade-start: var(--space-8);
+}
+.work-process-web-pills:is([data-fade='end'], [data-fade='both']) {
+  --fade-end: var(--space-8);
+}
+.work-process-web-track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  padding-right: var(--space-3);
+}
+.work-process-web-pills.is-scrollable,
+.work-process-web-pills.is-scrollable .work-process-web-pill {
+  cursor: grab;
+}
+.work-process-web-pills.is-dragging,
+.work-process-web-pills.is-dragging .work-process-web-pill {
+  cursor: grabbing;
+}
+.work-process-web-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--token-text-primary) 8%, transparent);
+  color: var(--token-text-primary);
+  font-size: var(--type-meta-size);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+[data-resolved-theme='light'] .work-process-web-pill {
+  background: var(--token-surface-raised-solid);
+}
+.work-process-web-pill.is-unread,
 .work-process-web-pill.is-pending {
   color: var(--token-text-secondary);
 }
-
-.work-process-web-pill.is-failed {
-  border-color: color-mix(in srgb, var(--token-status-error) 40%, transparent);
-  color: var(--token-text-secondary);
-  text-decoration: line-through;
+a.work-process-web-pill:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--token-text-primary) 14%, transparent);
+  color: var(--token-text-primary);
 }
-
+.work-process-web-pill:focus-visible {
+  outline: 2px solid var(--token-border-focus);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+.work-process-web-pill .favicon-image {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+.work-process-web-pill .favicon-image.is-monogram {
+  background: color-mix(in srgb, var(--token-text-primary) 11%, transparent);
+  color: var(--token-text-primary);
+}
 .work-process-web-pill-mark {
-  flex: 0 0 auto;
   color: var(--token-status-error);
 }
-
-.work-process-web-pill-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: clip;
-  white-space: nowrap;
+.kind-web .work-process-tool-card > .ui-reveal > .ui-reveal-layer > .work-process-tool-card-expand {
+  border: none;
+  background: none;
+  margin: 0;
+  padding: var(--space-2) 0;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .work-process-web-pill {
-    animation: none;
-  }
+.work-process-steps.work-process-read-members:has(> .work-process-web-read) {
+  gap: var(--space-3);
+}
+.work-process-web-read > .work-process-tool-card-expand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0;
+  align-items: start;
+}
+.work-process-web-read .work-process-tool-hook-details {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
+.work-process-web-item.is-failed .work-process-web-item-snippet {
+  color: var(--token-status-error);
 }
 
 /* Expanded list: every page with its title, address and first lines. */
@@ -110,7 +179,7 @@ a.work-process-web-pill:focus-visible {
   white-space: nowrap;
 }
 
-a.work-process-web-item-title:hover {
+a.work-process-web-item-title:is(:hover, :focus-visible) {
   text-decoration: underline;
 }
 
@@ -129,21 +198,6 @@ a.work-process-web-item-title:hover {
   color: var(--token-text-secondary);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.work-process-web-item-facts {
-  color: var(--token-text-secondary);
-  font-size: var(--type-meta-size);
-}
-
-.work-process-web-item.is-failed .work-process-web-item-title {
-  color: var(--token-text-secondary);
-  text-decoration: line-through;
-}
-
-.work-process-web-group-members {
-  gap: var(--space-2);
-  padding: var(--space-3) 0 0;
 }
 
 .favicon-image {
@@ -168,10 +222,4 @@ a.work-process-web-item-title:hover {
   font-size: var(--type-meta-size);
   font-weight: var(--font-semibold);
   line-height: var(--leading-none);
-}
-
-/* A page that cannot be opened still takes focus for its tooltip; focus shows the ring, not the hover surface. */
-span.work-process-web-pill:focus-visible {
-  outline: 2px solid var(--token-border-focus);
-  outline-offset: var(--focus-ring-offset);
 }

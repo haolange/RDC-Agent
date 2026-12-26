@@ -87,19 +87,26 @@ export async function requestPinned(pinned: PinnedPublicHttpUrl, init: PinnedFet
         });
         incoming.on('end', () => {
           if (exceeded) return;
-          const body = Buffer.concat(chunks);
-          const headerEntries: [string, string][] = [];
-          for (const [key, value] of Object.entries(incoming.headers)) {
-            if (value === undefined) continue;
-            headerEntries.push([key, Array.isArray(value) ? value.join(', ') : value]);
+          try {
+            const status = incoming.statusCode ?? 0;
+            // Even a zero-length Buffer counts as a body to the Fetch Response constructor.
+            const noBody = init.method?.toUpperCase() === 'HEAD' || status === 204 || status === 205 || status === 304;
+            const body = noBody ? null : Buffer.concat(chunks);
+            const headerEntries: [string, string][] = [];
+            for (const [key, value] of Object.entries(incoming.headers)) {
+              if (value === undefined) continue;
+              headerEntries.push([key, Array.isArray(value) ? value.join(', ') : value]);
+            }
+            resolve(
+              new Response(body, {
+                status,
+                statusText: incoming.statusMessage ?? '',
+                headers: headerEntries,
+              }),
+            );
+          } catch (error) {
+            reject(error);
           }
-          resolve(
-            new Response(body, {
-              status: incoming.statusCode ?? 0,
-              statusText: incoming.statusMessage ?? '',
-              headers: headerEntries,
-            }),
-          );
         });
         incoming.on('error', reject);
       },

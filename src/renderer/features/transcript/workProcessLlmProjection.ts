@@ -13,6 +13,14 @@ import type {
 } from './workProcessBlockProjection';
 
 export function isVisibleToolCall(call: ConversationToolCall): boolean {
+  // The child owns the actual search/read. An approved relay has no page or query of its own.
+  if (
+    call.delegatedRequest &&
+    call.approval?.status === 'approved' &&
+    call.status === 'complete' &&
+    (call.toolName === 'web_fetch' || call.toolName === 'web_search')
+  )
+    return false;
   if (call.approval || call.planReview || call.userInputQuestions) return true;
   return (
     call.status === 'error' ||

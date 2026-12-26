@@ -5,9 +5,18 @@ import type { AppLanguage } from '@shared/types/settings';
 type ToolRow = Extract<WorkProcessRow, { type: 'tool' }>;
 type WebGroupRow = Extract<WorkProcessRow, { type: 'webGroup' }>;
 
+export function isGroupableWebRead(row: WorkProcessRow): row is ToolRow & { toolName: 'web_fetch' } {
+  return (
+    row.type === 'tool' &&
+    row.toolName === 'web_fetch' &&
+    Boolean(row.webPages?.length) &&
+    (!row.approval || row.approval.status === 'approved')
+  );
+}
+
 function isRead(row: WorkProcessRow): row is ToolRow {
+  if (isGroupableWebRead(row)) return true;
   if (row.type !== 'tool' || row.approval) return false;
-  if (row.toolName === 'web_fetch') return true;
   return (
     row.toolName === 'artifact_read' &&
     row.status === 'complete' &&

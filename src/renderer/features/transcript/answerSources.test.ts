@@ -47,6 +47,14 @@ it('lists pages the turn read, titled from the read and summarized by the search
             ],
           },
           {
+            id: 'empty',
+            toolName: 'web_fetch',
+            status: 'complete',
+            startedAt: 0,
+            resultPreview: JSON.stringify({ data: { details: { url: 'https://empty.dev', status: 403, bytes: 0 } } }),
+            resourceRefs: [{ id: 'empty', kind: 'web', url: 'https://empty.dev', label: 'empty.dev' }],
+          },
+          {
             id: 'x',
             toolName: 'web_fetch',
             status: 'error',

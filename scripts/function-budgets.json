@@ -166,9 +166,6 @@
     "src/renderer/features/transcript/workProcessFileContent.ts": {
       "complexity": 44
     },
-    "src/renderer/features/transcript/WorkProcessRowParts.tsx": {
-      "complexity": 56
-    },
     "src/renderer/features/transcript/workProcessToolContentShared.ts": {
       "complexity": 45
     },

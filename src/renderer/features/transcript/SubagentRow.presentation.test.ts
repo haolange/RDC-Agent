@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   workOpen: false,
   finalOpen: false,
   projectedFinal: false,
+  terminalError: '',
 }));
 const task = 'Use glob to inspect the project root.';
 const body = JSON.stringify({
@@ -72,7 +73,8 @@ vi.mock('./useDelegationTrace', () => ({
           : {
               task,
               profile: 'general',
-              status: state.configurationError || state.taskRefused ? 'failed' : 'complete',
+              ...(state.terminalError ? { error: state.terminalError } : {}),
+              status: state.terminalError || state.configurationError || state.taskRefused ? 'failed' : 'complete',
               mode: 'wait',
               startedAt: 1,
               ...(state.configurationError
@@ -82,37 +84,54 @@ vi.mock('./useDelegationTrace', () => ({
               taskAvailable: !state.taskRefused,
               finalAvailable: state.projectedFinal,
             },
-      steps: state.projectedFinal
+      steps: state.terminalError
         ? [
             {
-              id: 'loop',
+              id: 'error',
               revision: 1,
               block: {
-                id: 'loop',
-                kind: 'llm_turn',
-                title: 'Loop',
-                status: 'complete',
-                startedAt: 1,
+                id: 'error',
+                kind: 'diagnostic',
+                title: 'Agent Loop failed',
+                status: 'error',
                 toolCalls: [],
-                items: [
-                  {
-                    kind: 'text',
-                    providerOutputRef: {
-                      protocol: 'test',
-                      providerBlockKey: 'text',
-                      contentIndex: 0,
-                    },
-                    text: 'Final child reply',
-                    phase: 'final_answer',
-                    status: 'complete',
-                    displayOrder: 1,
-                  },
-                ],
+                diagnosticSeverity: 'error',
+                summary: state.terminalError,
+                startedAt: 1,
               },
             },
           ]
-        : [],
-      total: state.projectedFinal ? 1 : 0,
+        : state.projectedFinal
+          ? [
+              {
+                id: 'loop',
+                revision: 1,
+                block: {
+                  id: 'loop',
+                  kind: 'llm_turn',
+                  title: 'Loop',
+                  status: 'complete',
+                  startedAt: 1,
+                  toolCalls: [],
+                  items: [
+                    {
+                      kind: 'text',
+                      providerOutputRef: {
+                        protocol: 'test',
+                        providerBlockKey: 'text',
+                        contentIndex: 0,
+                      },
+                      text: 'Final child reply',
+                      phase: 'final_answer',
+                      status: 'complete',
+                      displayOrder: 1,
+                    },
+                  ],
+                },
+              },
+            ]
+          : [],
+      total: state.terminalError || state.projectedFinal ? 1 : 0,
       revision: 1,
     },
     loading: false,
@@ -315,5 +334,23 @@ it('shows why a delegation was refused before its child received the task, not a
   } finally {
     state.taskRefused = false;
     state.expanded = false;
+  }
+});
+
+it('shows the child failure once, without a duplicate technical diagnostic or empty final', () => {
+  state.expanded = state.workOpen = true;
+  state.terminalError = 'AGENT_RECOVERY_ABORTED: provider failed';
+  try {
+    const opened = new DOMParser().parseFromString(
+      renderToStaticMarkup(inWorkProcess({ row, sessionId: 's1' })),
+      'text/html',
+    );
+    expect(opened.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(opened.querySelector('[role="alert"] button[aria-label="app.copyDetails"]')).not.toBeNull();
+    expect(opened.body.textContent).not.toContain(state.terminalError);
+    expect(opened.body.textContent).not.toContain('chat.subagentFinal');
+  } finally {
+    state.terminalError = '';
+    state.expanded = state.workOpen = false;
   }
 });

@@ -2,6 +2,7 @@
  * ToolSearch — 运行时工具发现 AgentTool。
  */
 import { createHash } from 'node:crypto';
+import { toolParameterSchema } from '../core/toolParameterSchema';
 import { toolMayRequireApproval, type AgentTool, type AgentToolResult } from '../agent/AgentTool';
 
 export type ToolSearchToolInfo = Pick<
@@ -92,7 +93,7 @@ export function searchTools(tools: ToolSearchToolInfo[], params: ToolSearchParam
     description: tool.description,
     category: tool.spec.category,
     requiresApproval: toolMayRequireApproval(tool),
-    parameters: tool.parameters,
+    parameters: toolParameterSchema(tool.parameters),
   }));
 
   return {
@@ -143,7 +144,7 @@ export function createToolSetFingerprint(tools: readonly ToolSearchToolInfo[]): 
     .map((tool) => ({
       name: tool.name,
       description: tool.description,
-      parameters: tool.parameters,
+      parameters: toolParameterSchema(tool.parameters),
       spec: tool.spec,
       permissionHint: tool.permissionHint,
       effects: tool.effects,

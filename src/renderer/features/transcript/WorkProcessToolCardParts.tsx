@@ -1,5 +1,5 @@
 import React from 'react';
-import { WebPageList, WebPillStrip } from './WorkProcessWebParts';
+import { WebPageList, WebPillStrip, WebSite } from './WorkProcessWebParts';
 import { WorkProcessImageThumbs } from './WorkProcessImageThumbs';
 import { ToolOutcomeSummary } from './ToolOutcomeSummary';
 import {
@@ -73,12 +73,11 @@ export const CardBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   if (isDedicatedFamily(row.family)) return <FamilyLayerBody row={row} />;
 
   if (row.family === 'web') {
-    // A search lists its results; a read shows the site it opened (the title already names the page). One line of pills.
     if (!row.webPages?.length) return null;
-    const isSearch = row.toolName === 'web_search';
+    if (row.toolName === 'web_fetch') return <WebSite page={row.webPages[0]} />;
     return (
-      <div className={`work-process-tool-card-body family-web${isSearch ? ' is-search' : ' is-read'}`}>
-        <WebPillStrip pages={row.webPages} marksRead={isSearch} showDomains={!isSearch} />
+      <div className="work-process-tool-card-body family-web">
+        <WebPillStrip pages={row.webPages} marksRead />
       </div>
     );
   }
@@ -161,7 +160,7 @@ export const FamilyDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
     if (!row.webPages?.length) return null;
     return (
       <div className="work-process-tool-card-detail family-web">
-        <WebPageList pages={row.webPages} meta={row.webMeta} />
+        <WebPageList pages={row.webPages} />
       </div>
     );
   }

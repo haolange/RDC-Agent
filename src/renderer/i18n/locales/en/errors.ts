@@ -617,6 +617,7 @@ export const enErrors = {
   'errors.GIT_COMMAND_FAILED': 'The Git command failed.',
   'errors.NOTEBOOK_INVALID': "That notebook file isn't valid.",
   'errors.WEB_SOURCE_CHANGED': "The web page changed, so reading can't continue from there.",
+  'errors.WEB_SOURCE_EMPTY': 'The page returned no content.',
   'errors.WEB_SOURCE_UNREADABLE': "The web page is too large or isn't text.",
   'errors.FILE_ACCESS_FAILED': "The file couldn't be accessed. Try again.",
   'errors.TOOL_EXECUTION_FAILED': 'The tool ended with an error.',

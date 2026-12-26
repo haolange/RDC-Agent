@@ -4,6 +4,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import { AppError } from '@shared/errors/appError';
 import { canonicalJson } from '../../rdc/RdcOperationCatalog';
+import { subschemaEntries, toolParameterSchema } from './toolParameterSchema';
 import type AjvCore from 'ajv/dist/core';
 import type { JsonSchema, ToolDefinition } from './types';
 
@@ -60,23 +61,6 @@ function withFormats<T extends AjvCore>(ajv: T): T {
 const SAFE_PARAM_KEY =
   /^(?:path|.*_?path|cwd|command|url|uri|source|destination|notebook_path|file|filename|dir|directory)$/i;
 
-/** Keywords whose value is a subschema, a list of subschemas, or a map of subschemas. */
-const SUBSCHEMA_KEYS = new Set([
-  'items',
-  'additionalProperties',
-  'not',
-  'if',
-  'then',
-  'else',
-  'contains',
-  'propertyNames',
-  'unevaluatedItems',
-  'unevaluatedProperties',
-  'additionalItems',
-]);
-const SUBSCHEMA_LIST_KEYS = new Set(['anyOf', 'oneOf', 'allOf', 'prefixItems']);
-const SUBSCHEMA_MAP_KEYS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']);
-
 /** Schema size bounds, checked before Ajv compiles: an MCP server's schema is external input. */
 const MAX_SCHEMA_DEPTH = 12;
 const MAX_SCHEMA_NODES = 256;
@@ -124,7 +108,7 @@ export class ToolValidator {
     assertArgumentBounds(args, 'args', toolDef.name);
     const { validate } = this.compiled.get(schemaHash(schema)) ?? this.compileBuiltin(schema, toolDef.name);
     const data = coerceArguments(structuredClone(args), schema, schema, undefined);
-    if (!validate(data)) throw validationError(validate.errors ?? [], data, toolDef.name);
+    if (!validate(data)) throw validationError(validate.errors ?? [], data, toolDef.name, schema);
     if (data === null || typeof data !== 'object' || Array.isArray(data)) {
       throw new ToolValidationError('参数必须是对象', 'args', toolDef.name);
     }
@@ -171,7 +155,7 @@ function schemaHash(schema: JsonSchema): string {
  */
 function compileWith(ajv: AjvCore, schema: JsonSchema, toolName: string): ValidateFunction {
   assertSchemaBounds(schema, 'parameters', toolName, 0, { nodes: 0 });
-  const closed = closeDeclaredObjects(schema) as JsonSchema;
+  const closed = toolParameterSchema(schema);
   try {
     return ajv.compile(closed);
   } catch (error) {
@@ -183,19 +167,6 @@ function compileWith(ajv: AjvCore, schema: JsonSchema, toolName: string): Valida
   } finally {
     ajv.removeSchema(closed);
   }
-}
-
-/** The subschemas directly under a schema node, each with its path suffix. */
-function subschemaEntries(node: Record<string, unknown>): Array<[string, unknown]> {
-  const entries: Array<[string, unknown]> = [];
-  for (const [key, value] of Object.entries(node)) {
-    const list = SUBSCHEMA_LIST_KEYS.has(key) || (SUBSCHEMA_KEYS.has(key) && Array.isArray(value));
-    if (list && Array.isArray(value)) value.forEach((child, index) => entries.push([`${key}.${index}`, child]));
-    else if (SUBSCHEMA_KEYS.has(key)) entries.push([key, value]);
-    else if (SUBSCHEMA_MAP_KEYS.has(key) && isRecord(value))
-      for (const [name, child] of Object.entries(value)) entries.push([`${key}.${name}`, child]);
-  }
-  return entries;
 }
 
 /** Rejects a schema nested deeper than MAX_SCHEMA_DEPTH or holding more than MAX_SCHEMA_NODES subschemas. */
@@ -234,32 +205,6 @@ function assertArgumentBounds(value: unknown, path: string, toolName: string): v
     throw new ToolValidationError(`对象字段数超过上限 ${MAX_OBJECT_KEYS}`, path, toolName);
   }
   for (const [key, child] of entries) assertArgumentBounds(child, `${path}.${key}`, toolName);
-}
-
-/** Adds `additionalProperties: false` to every object schema that declares `properties` and leaves extras open. */
-function closeDeclaredObjects(node: unknown): unknown {
-  if (!isRecord(node)) return node;
-  const output: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(node)) {
-    if (SUBSCHEMA_KEYS.has(key))
-      output[key] = Array.isArray(value) ? value.map(closeDeclaredObjects) : closeDeclaredObjects(value);
-    else if (SUBSCHEMA_LIST_KEYS.has(key) && Array.isArray(value)) output[key] = value.map(closeDeclaredObjects);
-    else if (SUBSCHEMA_MAP_KEYS.has(key) && isRecord(value))
-      output[key] = Object.fromEntries(
-        Object.entries(value).map(([name, child]) => [name, closeDeclaredObjects(child)]),
-      );
-    else output[key] = value;
-  }
-  const declaresObject = node.type === 'object' || (Array.isArray(node.type) && node.type.includes('object'));
-  if (
-    declaresObject &&
-    isRecord(node.properties) &&
-    node.additionalProperties === undefined &&
-    node.unevaluatedProperties === undefined
-  ) {
-    output.additionalProperties = false;
-  }
-  return output;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -350,10 +295,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Reports the last Ajv error; a failed `anyOf` / `oneOf` also lists why each branch failed. */
-function validationError(errors: ErrorObject[], data: unknown, toolName: string): ToolValidationError {
+function validationError(
+  errors: ErrorObject[],
+  data: unknown,
+  toolName: string,
+  schema: JsonSchema,
+): ToolValidationError {
   const primary = errors.at(-1);
   if (!primary) return new ToolValidationError('参数不符合 schema', 'args', toolName);
   let message = describeError(primary, data);
+  if (primary.keyword === 'additionalProperties' && primary.instancePath === '' && isRecord(data)) {
+    message += nestedArgumentHint(schema, data);
+  }
   if (primary.keyword === 'anyOf' || primary.keyword === 'oneOf') {
     const branches = [
       ...new Set(errors.slice(0, -1).map((error) => `${argumentPath(error)}: ${describeError(error, data)}`)),
@@ -361,6 +314,21 @@ function validationError(errors: ErrorObject[], data: unknown, toolName: string)
     if (branches.length > 0) message += `（分支：${branches.slice(0, 4).join('；')}）`;
   }
   return new ToolValidationError(message, argumentPath(primary), toolName);
+}
+
+/** Explain misplaced top-level fields together without guessing a branch or moving the caller's data. */
+function nestedArgumentHint(schema: JsonSchema, data: Record<string, unknown>): string {
+  const fields = schema.properties;
+  if (!fields || schema.patternProperties) return '';
+  const paths: string[] = [];
+  for (const key of Object.keys(data)) {
+    if (Object.hasOwn(fields, key)) continue;
+    const parents = Object.entries(fields).filter(
+      ([, field]) => field.type === 'object' && field.properties && Object.hasOwn(field.properties, key),
+    );
+    if (parents.length === 1) paths.push(`args.${parents[0]![0]}.${key}`);
+  }
+  return paths.length ? `。请按嵌套路径填写并补齐必填字段：${paths.join('、')}` : '';
 }
 
 function argumentPath(error: ErrorObject): string {

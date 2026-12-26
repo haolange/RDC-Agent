@@ -1,10 +1,10 @@
 import React from 'react';
 import { Reveal } from '../../ui/Reveal';
 import { useI18n } from '../../i18n';
-import { formatBytes } from '../../lib/formatBytes';
 import { FaviconImage } from '../../patterns/FaviconImage';
 import { ActiveSignalText } from '../../ui/ActiveSignalText';
 import { Icon } from '../../ui/Icon';
+import { WebSourceStrip } from './WebSourceStrip';
 import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { WorkCardHeader } from './WorkCardHeader';
 import { WorkProcessRailIcon } from './WorkProcessRailIcon';
@@ -15,23 +15,35 @@ import type { ToolRowModel } from './workProcessToolTypes';
 
 const pageLabel = (page: WorkProcessWebPage) => page.title?.trim() || page.domain;
 
-/**
- * One line of page pills (favicon + title). It never wraps or counts what is left: pills that do not fit run past the
- * edge and fade out from 70% of the width. Search results that a later read opened stay bright; the rest dim a step.
- */
+export const WebSite: React.FC<{ page: WorkProcessWebPage }> = ({ page }) => {
+  const tooltip = [page.failure ?? page.title, page.url].filter(Boolean).join('\n');
+  return page.url && page.state !== 'pending' ? (
+    <a
+      className="work-process-web-site"
+      data-tooltip={tooltip}
+      href={page.url}
+      target="_blank"
+      rel="noreferrer noopener"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {page.domain}
+    </a>
+  ) : (
+    <span className="work-process-web-site">{page.domain}</span>
+  );
+};
+
 export const WebPillStrip: React.FC<{
   pages: readonly WorkProcessWebPage[];
   marksRead?: boolean;
-  showDomains?: boolean;
-}> = ({ pages, marksRead = false, showDomains = false }) => {
+}> = ({ pages, marksRead = false }) => {
   const { t } = useI18n();
   return (
-    <div className="work-process-web-pills" data-testid="work-process-web-pills">
+    <WebSourceStrip>
       {pages.map((page, index) => {
-        const label = showDomains ? page.domain : pageLabel(page);
         const tooltip =
           page.state === 'failed'
-            ? t('chat.webPageFailed', { page: pageLabel(page) })
+            ? [t('chat.webPageFailed', { page: pageLabel(page) }), page.failure].filter(Boolean).join('\n')
             : [page.title, page.url].filter(Boolean).join('\n') || page.domain;
         const className = `work-process-web-pill is-${page.state}${marksRead && !page.read ? ' is-unread' : ''}`;
         const content = (
@@ -41,11 +53,13 @@ export const WebPillStrip: React.FC<{
             ) : (
               <FaviconImage domain={page.domain} />
             )}
-            <span className="work-process-web-pill-label">{label}</span>
+            {page.domain}
           </>
         );
         return page.url && page.state !== 'pending' ? (
           <a
+            aria-label={tooltip}
+            draggable={false}
             key={`${page.url}:${index}`}
             className={className}
             href={page.url}
@@ -62,20 +76,11 @@ export const WebPillStrip: React.FC<{
           </span>
         );
       })}
-    </div>
+    </WebSourceStrip>
   );
 };
 
-/** The expanded list: every page with its title, address and first lines; reads also show their HTTP facts. */
-export const WebPageList: React.FC<{ pages: readonly WorkProcessWebPage[]; meta?: ToolRowModel['webMeta'] }> = ({
-  pages,
-  meta,
-}) => {
-  const { t, language } = useI18n();
-  const facts = [
-    meta?.status !== undefined ? t('chat.webPageStatus', { status: meta.status }) : '',
-    meta?.bytes !== undefined ? t('chat.webPageSize', { size: formatBytes(meta.bytes, language) }) : '',
-  ].filter(Boolean);
+export const WebPageList: React.FC<{ pages: readonly WorkProcessWebPage[] }> = ({ pages }) => {
   return (
     <ul className="work-process-web-list" data-testid="work-process-tool-preview">
       {pages.map((page, index) => (
@@ -96,10 +101,8 @@ export const WebPageList: React.FC<{ pages: readonly WorkProcessWebPage[]; meta?
               <span className="work-process-web-item-title">{pageLabel(page)}</span>
             )}
             <span className="work-process-web-item-url">{page.url ?? page.domain}</span>
+            {page.failure ? <p className="work-process-web-item-snippet">{page.failure}</p> : null}
             {page.snippet ? <p className="work-process-web-item-snippet">{page.snippet}</p> : null}
-            {facts.length > 0 && pages.length === 1 ? (
-              <span className="work-process-web-item-facts">{facts.join(' · ')}</span>
-            ) : null}
           </div>
         </li>
       ))}
@@ -107,10 +110,7 @@ export const WebPageList: React.FC<{ pages: readonly WorkProcessWebPage[]; meta?
   );
 };
 
-/**
- * Consecutive reads as one card: "读取了 N 个网页", one pill per page, the whole span as its duration. Expanded, each
- * read is its own header-only card whose details and raw receipt open one level further down.
- */
+/** One disclosure opens the list of sources with their receipts. */
 export const ReadGroupRow: React.FC<{
   row: Extract<WorkProcessRow, { type: 'webGroup' | 'artifactGroup' }>;
   renderMember: (member: ToolRowModel) => React.ReactNode;
@@ -126,7 +126,7 @@ export const ReadGroupRow: React.FC<{
       });
   return (
     <li
-      className={`work-process-step is-appear status-${row.status} kind-tool family-${web ? 'web' : 'generic'}`}
+      className={`work-process-step is-appear status-${row.status} ${web ? 'kind-web family-web' : 'kind-tool family-generic'}`}
       data-testid={web ? 'work-process-web-group' : 'work-process-artifact-group'}
     >
       <WorkProcessRailIcon row={row} />
@@ -144,7 +144,7 @@ export const ReadGroupRow: React.FC<{
             }}
             expanded={expanded}
             title={headline}
-            duration={row.duration}
+            duration={web ? undefined : row.duration}
             icon={
               <Icon
                 name={web ? 'web-fetch' : row.members[0].icon}
@@ -164,7 +164,7 @@ export const ReadGroupRow: React.FC<{
           )}
           <Reveal open={expanded}>
             <div className="work-process-tool-card-expand">
-              <ol className="work-process-steps work-process-web-group-members">{row.members.map(renderMember)}</ol>
+              <ol className="work-process-steps work-process-read-members">{row.members.map(renderMember)}</ol>
             </div>
           </Reveal>
         </div>

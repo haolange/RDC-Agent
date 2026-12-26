@@ -24,6 +24,7 @@ import { usePlanReader } from './PlanReaderHost';
 import { isTrackActivity } from './workProcessTrack';
 import { toolHeadline } from './workProcessHeadline';
 import { useRdcProgressSlots } from './RdcProgressLine';
+import type { Translator } from '../../i18n/messages';
 
 const PlanReadAction: React.FC<{ plan: NonNullable<ToolRowModel['planReview']> }> = ({ plan }) => {
   const { t } = useI18n();
@@ -52,8 +53,11 @@ function isQuickStep(row: ToolRowModel): boolean {
   return row.completedAt - row.startedAt < 1000;
 }
 
-function hasToolDetails(row: ToolRowModel): boolean {
+function hasToolDetails(row: ToolRowModel, hasDiagnostics: boolean): boolean {
   return (
+    hasDiagnostics ||
+    Boolean(row.planReview) ||
+    Boolean(row.approval) ||
     row.previewLines.length > 0 ||
     Boolean(row.bodyLines?.length) ||
     inlineNeedsFullText(inlineSummaryOf(row)) ||
@@ -67,30 +71,84 @@ function hasToolDetails(row: ToolRowModel): boolean {
   );
 }
 
-export const ToolRow: React.FC<{
-  row: ToolRowModel;
-  diagnosticsAction?: React.ReactNode;
-  density?: 'normal' | 'compact';
-  /** A member of a read group: the group already shows its pill, so the card is its header and details only. */
-  grouped?: boolean;
-}> = ({ row, diagnosticsAction, density = 'normal', grouped = false }) => {
-  const { t } = useI18n();
-  // A plan row's verb already names its review state; only a real failure adds a status.
-  const statusLabel =
+// Reviews and failed web reads already state their outcome in the heading.
+function toolStatusLabel(row: ToolRowModel, t: Translator) {
+  if (
     row.status === 'complete' ||
+    row.webPages?.[0]?.failure ||
     (row.approval && row.approval.status !== 'approved') ||
     (row.planReview && row.status !== 'error')
-      ? ''
-      : getRowStatusLabel(row.status, t);
+  )
+    return '';
+  return getRowStatusLabel(row.status, t);
+}
+
+function approvalSummary(approval: ToolRowModel['approval'], headline: string) {
+  if (!approval || approval.status === 'approved') return '';
+  return [approval.verb !== headline ? approval.verb : '', approval.message].filter(Boolean).join(' · ');
+}
+interface ToolDetailsProps {
+  row: ToolRowModel;
+  diagnosticsAction?: React.ReactNode;
+}
+
+function ToolDetails({
+  row,
+  diagnosticsAction,
+  diagnostics = row.diagnostics,
+}: ToolDetailsProps & { diagnostics?: ToolRowModel['diagnostics'] }) {
+  const { t } = useI18n();
+  const approval = row.family === 'web' && row.approval?.status === 'approved' ? undefined : row.approval;
+  const inlineSummary = inlineSummaryOf(row);
+  return (
+    <div className="work-process-tool-card-expand">
+      {approval ? <ToolApprovalCallout approval={approval} /> : null}
+      {row.planReview ? <PlanReadAction plan={row.planReview} /> : null}
+      {inlineSummary && inlineNeedsFullText(inlineSummary) ? (
+        <p className="work-process-tool-card-caption">{inlineSummary.text}</p>
+      ) : null}
+      <FamilyDetail row={row} />
+      {row.hookDiagnostics?.length ? (
+        <div className="work-process-tool-hook-details" aria-label={t('chat.workProcessHookDiagnostics')}>
+          <span className="work-process-tool-detail-heading">{t('chat.workProcessHookDiagnostics')}</span>
+          <ul>
+            {row.hookDiagnostics.map((diagnostic) => (
+              <li key={diagnostic.id} className={`severity-${diagnostic.severity}`}>
+                {diagnostic.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {diagnosticsAction ??
+        (diagnostics ? <CopyDiagnosticsButton facts={diagnostics} testId="work-process-tool-diagnostics" /> : null)}
+    </div>
+  );
+}
+
+type ToolRowProps = ToolDetailsProps & {
+  density?: 'normal' | 'compact';
+  /** The group owns the overview. Web reads open directly to their source and receipt. */
+  grouped?: boolean;
+};
+export const ToolRow: React.FC<ToolRowProps> = (props) =>
+  props.grouped && props.row.family === 'web' ? (
+    <li className="work-process-web-read">
+      <RecoveryLine recovery={props.row.recovery} />
+      <ToolDetails row={props.row} diagnosticsAction={props.diagnosticsAction} />
+    </li>
+  ) : (
+    <ToolCard {...props} />
+  );
+
+const ToolCard: React.FC<ToolRowProps> = ({ row, diagnosticsAction, density = 'normal', grouped = false }) => {
+  const { t } = useI18n();
+  const statusLabel = toolStatusLabel(row, t);
   const progress = useRdcProgressSlots(row.id, row.status === 'running');
   const diagnostics = progress.facts ? [...(row.diagnostics ?? []), ...progress.facts] : row.diagnostics;
-  const canExpand =
-    hasToolDetails(row) ||
-    Boolean(diagnostics) ||
-    Boolean(diagnosticsAction) ||
-    Boolean(row.planReview) ||
-    Boolean(row.approval);
-  const hasApproval = Boolean(row.approval);
+  const canExpand = hasToolDetails(row, Boolean(diagnostics || diagnosticsAction));
+  const web = row.family === 'web';
+
   const diagnosticCaption = row.diagnosticCaption?.trim() || '';
   const hasDiagnostic = row.status === 'error' && Boolean(diagnosticCaption);
   const hookAttention =
@@ -100,10 +158,7 @@ export const ToolRow: React.FC<{
   // users expand individual cards for detail and diagnostic actions.
   const [expanded, toggleDisclosure] = useScopedWorkDisclosure(`tool-${row.id}`, false);
   const verbLabel = toolHeadline(row, t);
-  const approvalAttention =
-    row.approval && row.approval.status !== 'approved'
-      ? [row.approval.verb !== verbLabel ? row.approval.verb : '', row.approval.message].filter(Boolean).join(' · ')
-      : '';
+  const approvalAttention = approvalSummary(row.approval, verbLabel);
   const isBackgroundWait = row.toolName === 'background_wait';
   const compact = density === 'compact' || isBackgroundWait;
   const inlineSummary = inlineSummaryOf(row);
@@ -117,7 +172,7 @@ export const ToolRow: React.FC<{
 
   return (
     <li
-      className={`work-process-step is-appear status-${row.status} kind-tool family-${row.family}${compact ? ' is-compact-tool' : ''}`}
+      className={`work-process-step is-appear status-${row.status} ${web ? 'kind-web' : 'kind-tool'} family-${row.family}${compact ? ' is-compact-tool' : ''}`}
       data-testid="work-process-tool-call"
     >
       <WorkProcessRailIcon row={row} />
@@ -132,7 +187,7 @@ export const ToolRow: React.FC<{
             onClick={toggleExpanded}
             expanded={canExpand ? expanded : undefined}
             disabled={!canExpand}
-            duration={row.duration}
+            duration={web ? undefined : row.duration}
             quietDuration={isQuickStep(row)}
             title={verbLabel}
             titleMeta={!isBackgroundWait || expanded ? <CardInlineSummary summary={inlineSummary} /> : null}
@@ -180,30 +235,7 @@ export const ToolRow: React.FC<{
           ) : null}
 
           <Reveal open={expanded}>
-            <div className="work-process-tool-card-expand">
-              {hasApproval ? <ToolApprovalCallout approval={row.approval!} /> : null}
-              {row.planReview ? <PlanReadAction plan={row.planReview} /> : null}
-              {inlineSummary && inlineNeedsFullText(inlineSummary) ? (
-                <p className="work-process-tool-card-caption">{inlineSummary.text}</p>
-              ) : null}
-              <FamilyDetail row={row} />
-              {row.hookDiagnostics?.length ? (
-                <div className="work-process-tool-hook-details" aria-label={t('chat.workProcessHookDiagnostics')}>
-                  <span className="work-process-tool-detail-heading">{t('chat.workProcessHookDiagnostics')}</span>
-                  <ul>
-                    {row.hookDiagnostics.map((diagnostic) => (
-                      <li key={diagnostic.id} className={`severity-${diagnostic.severity}`}>
-                        {diagnostic.message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {diagnosticsAction ??
-                (diagnostics ? (
-                  <CopyDiagnosticsButton facts={diagnostics} testId="work-process-tool-diagnostics" />
-                ) : null)}
-            </div>
+            <ToolDetails row={row} diagnosticsAction={diagnosticsAction} diagnostics={diagnostics} />
           </Reveal>
         </div>
       </div>

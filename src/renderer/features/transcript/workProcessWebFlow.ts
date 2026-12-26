@@ -1,5 +1,5 @@
 import { normalizeWebUrl } from '@shared/utils/webUrl';
-import { webGroup } from './groupReadRows';
+import { isGroupableWebRead, webGroup } from './groupReadRows';
 import type { WorkProcessRow } from './workProcessTypes';
 import type { AppLanguage } from '@shared/types/settings';
 
@@ -9,7 +9,7 @@ type SectionRow = Extract<WorkProcessRow, { type: 'section' }>;
 const readMembers = (row: WorkProcessRow | undefined): ToolRow[] | null => {
   if (!row) return null;
   if (row.type === 'webGroup') return row.members;
-  if (row.type === 'tool' && row.toolName === 'web_fetch' && !row.approval) return [row];
+  if (isGroupableWebRead(row)) return [row];
   return null;
 };
 

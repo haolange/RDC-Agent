@@ -19,20 +19,17 @@ const fileName = (target: string): string => {
 
 const isRunning = (status: ToolRowModel['status']) => status === 'running' || status === 'pending';
 
-/** A read titles itself with the site and page: 读取 platform.claude.com 的《Models overview》. */
 function webFetchHeadline(row: ToolRowModel, t: Translator): string {
   const page = row.webPages?.[0];
   if (!page) return row.verb;
-  if (isRunning(row.status)) return t('chat.webFetchHeadlineRunning', { site: page.domain });
-  if (page.state === 'failed') return t('chat.webFetchHeadlineFailed', { site: page.domain });
-  return page.title
-    ? t('chat.webFetchHeadline', { site: page.domain, title: page.title })
-    : t('chat.webFetchHeadlineSite', { site: page.domain });
+  if (isRunning(row.status)) return t('chat.webFetchHeadlineRunning');
+  return t(page.state === 'failed' ? 'chat.webFetchHeadlineFailed' : 'chat.webFetchHeadline');
 }
 
 function webSearchHeadline(row: ToolRowModel, t: Translator): string {
-  if (!row.webQuery) return row.verb;
-  const query = shorten(row.webQuery);
+  const query = row.webQuery;
+  if (!query) return row.verb;
+  if (row.webPages?.length) return t('chat.webSearchSources', { count: row.webPages.length, query });
   return t(isRunning(row.status) ? 'chat.webSearchHeadlineRunning' : 'chat.webSearchHeadline', { query });
 }
 
@@ -42,6 +39,7 @@ function webSearchHeadline(row: ToolRowModel, t: Translator): string {
  */
 export function toolHeadline(row: ToolRowModel, t: Translator): string {
   const name = normalizeToolName(row.toolName);
+  if (row.approval && row.approval.status !== 'approved' && row.family === 'web') return row.approval.verb;
   if (name === 'web_fetch') return webFetchHeadline(row, t);
   if (name === 'web_search') return webSearchHeadline(row, t);
   if (row.planReview || row.approval?.status === 'pending' || row.imageCalls) return row.verb;

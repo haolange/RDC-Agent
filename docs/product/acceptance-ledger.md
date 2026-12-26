@@ -1,5 +1,20 @@
 # Acceptance Ledger
 
+## 2026-12-26：主子 Agent 收尾参数与来源滚动
+
+- 提交：`7e26edf64`（本轮基线及工作区改动）。
+- 证据：本地：`pnpm run start:agent-browser`，`pnpm exec vitest run ToolCallAdmission ToolSearch WebSourceStrip`。
+- 在 rdc 项目和本机用户数据副本的新会话中，General 与 Researcher 各搜索一次并读取原文。两次搜索各返回 6 条，部分原文受限。主子各一次 turn_complete 均直接通过，均按现状交付 partial，无参数校验失败。
+- 内置浏览器检查主子来源条、展开收起、重载和侧栏宽度变化。起点右端、中段两端、终点左端渐隐，全部可见时无渐隐。Browser QA 不开放站点图标请求，使用域名首字母。
+
+## 2026-12-26：网页来源与无正文响应
+
+- 提交：`7e26edf64`（本轮基线及工作区改动）。
+- 证据：本地：`pnpm run start:agent-browser`，`pnpm exec vitest run pinnedTransport WebTools EmptyMediaResponse searchServiceAdapters workProcessWebFlow`。
+- 在 rdc 项目和本机用户数据副本上，General 与 Researcher 各搜索一次，分别抓取三页、两页。两组均含真实 204，展开后仅对应来源标明空正文。子任务完成，主回复生成，另有两次结束工具入参被拒。
+- 内置浏览器检查来源跳转、窄屏双向拖动、重载与历史重开。原会话父级五条重复审批行消失，子任务保留搜索结果、单页域名和两组读取。
+- 另用桌面图标服务重放未缓存的历史域名，Unity Discussions 图标返回 204，后续候选成功。原异常日志未记请求地址。
+
 ## 2026-12-26：关闭工作区标签
 
 - 提交：`33c092407`（本轮基线及工作区改动）。

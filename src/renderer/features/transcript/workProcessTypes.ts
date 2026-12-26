@@ -17,6 +17,7 @@ export interface WorkProcessWebPage {
   title?: string;
   snippet?: string;
   state: 'pending' | 'done' | 'failed';
+  failure?: string;
   /** A search result whose page a later read in the same turn opened. */
   read?: boolean;
 }
@@ -126,12 +127,10 @@ export type WorkProcessRow =
       /** One sentence on the host's recovery of the replay this call left isolated. */
       recovery?: { text: string; tone: 'success' | 'warning' };
       approval?: WorkProcessToolApproval;
-      /** Search results, or the one page a read targets; each renders as a pill (favicon + title). */
+      /** Search results, or the one page a read targets. */
       webPages?: WorkProcessWebPage[];
       /** The query a search ran. */
       webQuery?: string;
-      /** Technical facts of a read (path, HTTP status, bytes), shown only in the expanded detail. */
-      webMeta?: { path?: string; status?: number; bytes?: number };
       /** Execution window in epoch ms, so grouped reads can show the whole span. */
       startedAt?: number;
       completedAt?: number;
