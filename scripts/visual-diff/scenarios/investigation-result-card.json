@@ -4,6 +4,10 @@
   {
    "waitFor": "[data-testid=\"investigation-result-card\"] [data-record-open-visual]",
    "waitMs": 800
+  },
+  {
+   "testId": "chat-messages",
+   "scrollTop": 0
   }
  ],
  "settleMs": 1200,

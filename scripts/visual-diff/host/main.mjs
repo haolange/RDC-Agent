@@ -382,7 +382,7 @@ function resolveEmit(value, latest, now) {
 
 /**
  * Steps address the UI by test id or selector, the same handles Browser QA uses. A step may wait for an element,
- * click (`optional` when only some variants show the target), hover, type, press a key (with `modifiers`), release a
+ * click (`optional` when only some variants show the target), scroll (`scrollTop`), hover, type, press a key (with `modifiers`), release a
  * held answer, emit a main-process event (`emit`: channel and payload, see resolveEmit), pin focus (`focus` with a
  * `reason`), or reload (setup only, with `project`).
  */
@@ -424,6 +424,15 @@ async function runStep(window, step, context) {
     // An optional click addresses UI only some variants show (the narrow layout's pane tabs).
     if (!clicked && step.optional) return;
     if (!clicked) throw new Error(`nothing to click for ${selectorOf(step)}`);
+  }
+  if (step.scrollTop !== undefined) {
+    const scrollable = await contents.executeJavaScript(`(() => {
+      const el = document.querySelector(${selector});
+      if (!el || el.scrollHeight <= el.clientHeight) return false;
+      el.scrollTop = ${JSON.stringify(step.scrollTop)};
+      return true;
+    })()`);
+    if (!scrollable) throw new Error(`nothing to scroll for ${selectorOf(step)}`);
   }
   if (step.hover) {
     const point = await contents.executeJavaScript(`(() => {
@@ -590,7 +599,14 @@ async function renderVariant(scenario, variant) {
     await quiesce(answerer);
     for (const [index, step] of (scenario.steps ?? []).entries()) {
       // Only steps that act are sampled: a bare wait covers the page's own start-up, whose frame timing is not intent.
-      const acts = step.click || step.hover || step.type !== undefined || step.key || step.release || step.emit;
+      const acts =
+        step.click ||
+        step.hover ||
+        step.type !== undefined ||
+        step.scrollTop !== undefined ||
+        step.key ||
+        step.release ||
+        step.emit;
       if (!acts) {
         await runStep(window, step, context);
         continue;

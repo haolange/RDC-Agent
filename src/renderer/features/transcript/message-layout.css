@@ -9,7 +9,8 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  /* Only .chat-messages scrolls, even when an edge extends past the viewport. */
+  overflow: clip;
   position: relative;
   background: var(--token-bg-app);
   container-type: inline-size;
@@ -32,21 +33,44 @@
 }
 
 .chat-top-transition-fade {
-  position: absolute;
   top: var(--chat-top-hard-stop-height);
+  --edge-direction: 180deg;
+}
+
+/* Mirror the top fade outside the scroller. The existing end padding clears the last message. */
+.agent-chat:not(.is-empty)::after {
+  content: '';
+  /* Cover the fractional pixel at the clip edge on scaled displays. */
+  box-sizing: content-box;
+  bottom: -1px;
+  border-bottom: 1px solid var(--token-bg-app);
+  --edge-direction: 0deg;
+  /* Keep this small overlay on its own layer so Chromium preserves Composer text antialiasing. */
+  transform: translateZ(0);
+}
+
+.chat-top-transition-fade,
+.agent-chat:not(.is-empty)::after {
+  position: absolute;
   left: 0;
   right: 0;
   height: var(--chat-top-transition-height);
   z-index: var(--z-local-2);
   pointer-events: none;
   background: linear-gradient(
-    180deg,
+    var(--edge-direction),
     color-mix(in srgb, var(--token-bg-app) 94%, transparent) 0%,
     color-mix(in srgb, var(--token-bg-app) 72%, transparent) 34%,
     color-mix(in srgb, var(--token-bg-app) 34%, transparent) 68%,
     transparent 100%
   );
-  mask-image: linear-gradient(180deg, rgb(0 0 0) 0%, rgb(0 0 0 / 0.82) 34%, rgb(0 0 0 / 0.26) 72%, transparent 100%);
+  mask-image: linear-gradient(
+    var(--edge-direction),
+    rgb(0 0 0) 0%,
+    rgb(0 0 0 / 0.82) 34%,
+    rgb(0 0 0 / 0.26) 72%,
+    transparent 100%
+  );
 }
 
 .chat-messages {

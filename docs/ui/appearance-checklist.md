@@ -16,6 +16,11 @@
 - Composer/Effort 仍跟 agent accent。
 - Context Usage 弹层底色跟 chrome 编译的 `--color-surface-overlay` / `--token-bg-overlay`（分段色点仍用全局 `--token-context-*`）。
 
+## 对话滚动边缘
+
+- 深浅主题下分别将计划卡、图片对比和长正文滚过输入框上方，确认下沿与顶部渐隐方向相反、范围相同，边缘没有实色横带。渐隐区仍可滚动、点按和拖动对比滑条。
+- 短对话与滚到底时最后一行完整可读。停在历史位置时，流式追加和图片加载不拉回底部。回到底部后继续跟随，调整输入框高度或切换对比模式不引起额外跳动。
+
 ## Provider/Model/Composer 控件验收
 
 > 触发条件：Provider/model/Composer control 改动。

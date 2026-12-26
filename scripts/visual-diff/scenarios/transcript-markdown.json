@@ -4,6 +4,10 @@
   {
    "waitFor": ".markdown-body",
    "waitMs": 800
+  },
+  {
+   "testId": "chat-messages",
+   "scrollTop": 320
   }
  ],
  "settleMs": 1500,
