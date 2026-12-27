@@ -27,7 +27,7 @@ const ANTHROPIC_SSE = [
   'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}',
   'data: {"type":"message_stop"}',
   '',
-].join('\n');
+].join('\n\n');
 
 const requestPlan = createTestRequestPlan({
   providerId: 'openai',

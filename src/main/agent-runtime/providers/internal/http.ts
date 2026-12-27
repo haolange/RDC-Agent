@@ -3,7 +3,7 @@ export type ProviderTimeoutPhase = 'first-byte' | 'idle';
 
 export interface ProviderStreamReadOptions {
   providerApi: string;
-  /** Max incomplete-line buffer bytes before fail-closed. Default 8 MiB. */
+  /** Max bytes per line or accumulated SSE payload before fail-closed. Default 8 MiB. */
   maxBufferBytes?: number;
   /** Called when the Chat Completions `[DONE]` sentinel arrives; the protocol's own terminal signal. */
   onDoneSentinel?: () => void;
@@ -84,16 +84,24 @@ export class ProviderEmptyStreamError extends AppError {
   }
 }
 
+export type ProviderOutputFailure = 'refusal' | 'filtered' | 'tool_generation';
+
 export class ProviderWireFailureError extends AppError {
   readonly providerApi: string;
   readonly wireCode?: string;
+  readonly kind?: ProviderOutputFailure;
   readonly bodyText?: string;
 
-  constructor(providerApi: string, message: string, options?: { code?: string; bodyText?: string }) {
+  constructor(
+    providerApi: string,
+    message: string,
+    options?: { code?: string; bodyText?: string; kind?: ProviderOutputFailure },
+  ) {
     super('PROVIDER_WIRE_FAILURE', `[${providerApi}] ${message}`);
     this.name = 'ProviderWireFailureError';
     this.providerApi = providerApi;
     this.wireCode = options?.code;
+    this.kind = options?.kind;
     this.bodyText = options?.bodyText;
   }
 }
@@ -150,61 +158,33 @@ export async function* parseSSERecords(
   signal: AbortSignal | undefined,
   options: ProviderStreamReadOptions,
 ): AsyncGenerator<SseRecord> {
-  if (!response.body) {
-    throw new Error('parseSSE: response.body is null');
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  const maxBufferBytes = options.maxBufferBytes ?? DEFAULT_PROVIDER_MAX_BUFFER_BYTES;
-  let buffer = '';
-  let eventName: string | null = null;
-
-  try {
-    while (true) {
-      throwIfAborted(signal);
-      const { done, value } = await readAbortable(reader, signal);
-      touchStreamWatchdog(signal);
-      if (done) {
-        break;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      if (Buffer.byteLength(buffer, 'utf8') > maxBufferBytes) {
-        const error = new ProviderStreamBufferError(options.providerApi, maxBufferBytes);
-        void reader.cancel(error).catch(() => undefined);
-        throw error;
-      }
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-
-      for (const rawLine of lines) {
-        const line = rawLine.replace(/\r$/, '');
-        if (line.startsWith('event:')) {
-          eventName = line.slice('event:'.length).trim();
-          continue;
-        }
-        if (line.length === 0) {
-          eventName = null;
-          continue;
-        }
-        if (!line.startsWith('data:')) {
-          continue;
-        }
-        const data = line.slice(5).trimStart();
-        if (data === '[DONE]') {
+  let event: string | null = null;
+  let data: string[] = [];
+  let bytes = 0;
+  const limit = options.maxBufferBytes ?? DEFAULT_PROVIDER_MAX_BUFFER_BYTES;
+  for await (const line of readLines(response, signal, options, 'sse')) {
+    if (!line) {
+      if (data.length) {
+        const payload = data.join('\n');
+        if (payload === '[DONE]') {
           options.onDoneSentinel?.();
           return;
         }
-        if (data.length === 0) {
-          continue;
-        }
-        yield { event: eventName, data };
+        yield { event, data: payload };
       }
+      event = null;
+      data = [];
+      bytes = 0;
+      continue;
     }
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // ignore: stream already closed or cancelled
+    const colon = line.indexOf(':');
+    const field = colon === -1 ? line : line.slice(0, colon);
+    const value = colon === -1 ? '' : line.slice(colon + (line[colon + 1] === ' ' ? 2 : 1));
+    if (field === 'event') event = value || null;
+    if (field === 'data') {
+      bytes += Buffer.byteLength(value) + (data.length ? 1 : 0);
+      if (bytes > limit) throw new ProviderStreamBufferError(options.providerApi, limit);
+      data.push(value);
     }
   }
 }
@@ -214,49 +194,63 @@ export async function* parseJsonLines(
   signal: AbortSignal | undefined,
   options: ProviderStreamReadOptions,
 ): AsyncGenerator<string> {
-  if (!response.body) {
-    throw new Error('parseJsonLines: response.body is null');
+  for await (const line of readLines(response, signal, options, 'json-lines')) {
+    const data = line.trim();
+    if (data) yield data;
   }
+}
+
+// SSE dispatches only at blank lines. NDJSON also admits a final unterminated record.
+async function* readLines(
+  response: Response,
+  signal: AbortSignal | undefined,
+  options: ProviderStreamReadOptions,
+  framing: 'sse' | 'json-lines',
+): AsyncGenerator<string> {
+  if (!response.body) throw new Error('Provider response body is null');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  const maxBufferBytes = options.maxBufferBytes ?? DEFAULT_PROVIDER_MAX_BUFFER_BYTES;
-  let buffer = '';
-
+  const limit = options.maxBufferBytes ?? DEFAULT_PROVIDER_MAX_BUFFER_BYTES;
+  let pending = '';
+  let bytes = 0;
+  let skipLf = false;
+  let exhausted = false;
   try {
     while (true) {
       throwIfAborted(signal);
       const { done, value } = await readAbortable(reader, signal);
       touchStreamWatchdog(signal);
       if (done) {
-        break;
+        exhausted = true;
+        if (framing === 'json-lines' && pending) yield pending + decoder.decode();
+        return;
       }
-      buffer += decoder.decode(value, { stream: true });
-      if (Buffer.byteLength(buffer, 'utf8') > maxBufferBytes) {
-        const error = new ProviderStreamBufferError(options.providerApi, maxBufferBytes);
-        void reader.cancel(error).catch(() => undefined);
-        throw error;
-      }
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) {
-          continue;
+      const chunk = decoder.decode(value, { stream: true });
+      if (!chunk) continue;
+      let start = skipLf && chunk.startsWith('\n') ? 1 : 0;
+      skipLf = false;
+      for (let offset = start; offset <= chunk.length; offset++) {
+        const char = chunk[offset];
+        const atEnd = offset === chunk.length;
+        if (!atEnd && char !== '\n' && !(framing === 'sse' && char === '\r')) continue;
+        const segment = chunk.slice(start, offset);
+        bytes += Buffer.byteLength(segment);
+        if (bytes > limit) throw new ProviderStreamBufferError(options.providerApi, limit);
+        pending += segment;
+        if (atEnd) break;
+        yield pending;
+        pending = '';
+        bytes = 0;
+        if (char === '\r') {
+          if (chunk[offset + 1] === '\n') offset++;
+          else if (offset + 1 === chunk.length) skipLf = true;
         }
-        yield line;
+        start = offset + 1;
       }
-    }
-    const tail = buffer.trim();
-    if (tail) {
-      yield tail;
     }
   } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // ignore: stream already closed or cancelled
-    }
+    if (!exhausted) void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 }
 
@@ -361,8 +355,8 @@ function serializeWireErrorBody(record: Record<string, unknown> | null): string 
   }
 }
 
-/** Responses SSE `error` / `response.failed` — preserve provider message; only synthesize HTTP when status is explicit. */
-export function createResponsesStreamFailure(
+/** Provider wire errors — preserve provider message; only synthesize HTTP when status is explicit. */
+export function createProviderStreamFailure(
   providerApi: string,
   params: {
     error?: Record<string, unknown> | null;
@@ -375,7 +369,7 @@ export function createResponsesStreamFailure(
   const source = errorRecord ?? eventRecord;
   const message = readWireString(source?.message) || params.fallbackMessage;
   const status = readHttpLikeStatus(errorRecord) ?? readHttpLikeStatus(eventRecord);
-  const wireCode = readWireString(source?.code) || undefined;
+  const wireCode = typeof source?.code === 'number' ? String(source.code) : readWireString(source?.code) || undefined;
   const bodyText = serializeWireErrorBody(source);
 
   if (status !== undefined) {

@@ -9,11 +9,11 @@ import {
   type ToolSet,
 } from 'ai';
 import { StreamChannelRefs } from './internal/streamChannelRefs';
-import { normalizeError, ProviderTimeoutError } from './internal/http';
+import { normalizeError, ProviderTimeoutError, ProviderWireFailureError } from './internal/http';
 import { startProviderStream, type ProviderStreamFailure } from './internal/providerStreamDriver';
 import { ToolCallAccumulator } from './internal/toolCallAccumulator';
 import { normalizeUsage, type UsageFieldMap } from './internal/usageNormalizer';
-import type { AssistantStreamBuilder } from './internal/AssistantStreamBuilder';
+import { type AssistantStreamBuilder, ProviderStreamProtocolError } from './internal/AssistantStreamBuilder';
 import type { EventStream } from '../core/EventStream';
 import type {
   AssistantMessage,
@@ -201,14 +201,12 @@ async function consumeFullStream(
       toolCalls.appendArguments(part.id, refFor(part.id), part.delta);
     } else if (part.type === 'tool-call') {
       const ref = refFor(part.toolCallId);
-      toolCalls.open(part.toolCallId, ref, part.toolCallId, part.toolName);
-      if (!toolCalls.hasArguments(part.toolCallId)) {
-        toolCalls.appendArguments(part.toolCallId, ref, JSON.stringify(part.input ?? {}));
-      }
-      toolCalls.close(part.toolCallId, ref);
+      toolCalls.complete(part.toolCallId, ref, part.toolCallId, part.toolName, JSON.stringify(part.input ?? {}));
     } else if (part.type === 'finish') {
       builder.setUsage(normalizeUsage(part.totalUsage, AI_SDK_USAGE_FIELDS));
-      builder.markTerminal(mapFinishReason(part.finishReason));
+      const reason = mapFinishReason(part.finishReason, model.api);
+      if (reason !== 'length') toolCalls.assertClosed();
+      builder.markTerminal(reason);
     } else if (part.type === 'abort') {
       throw new DOMException('The provider stream was aborted.', 'AbortError');
     } else if (part.type === 'error') {
@@ -220,10 +218,16 @@ async function consumeFullStream(
   return sawTextOrThinking || toolCalls.count > 0;
 }
 
-function mapFinishReason(reason: string): StopReason {
+function mapFinishReason(reason: string, api: string): StopReason {
   if (reason === 'length') return 'length';
   if (reason === 'tool-calls') return 'toolUse';
-  if (reason === 'content-filter') return 'refusal';
-  if (reason === 'error') return 'error';
-  return 'stop';
+  if (reason === 'stop') return 'stop';
+  if (reason === 'content-filter')
+    throw new ProviderWireFailureError(api, 'Provider filtered the output.', { kind: 'filtered', code: reason });
+  if (reason === 'error') throw new ProviderWireFailureError(api, 'SDK reported a failed request.', { code: reason });
+  throw new ProviderStreamProtocolError(
+    'PROVIDER_STREAM_TRUNCATED',
+    { protocol: api, providerBlockKey: 'finish', contentIndex: 0 },
+    'SDK stream ended without a recognized finish reason.',
+  );
 }

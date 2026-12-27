@@ -6,7 +6,8 @@ import { AlternatingTextThinkingChannels, StreamChannelRefs } from './streamChan
 import { readProviderFrames, type ProviderStreamRun } from './providerStreamDriver';
 import { ToolCallAccumulator } from './toolCallAccumulator';
 import { normalizeUsage, type UsageFieldMap } from './usageNormalizer';
-import type { AssistantStreamBuilder } from './AssistantStreamBuilder';
+import { createProviderStreamFailure, ProviderWireFailureError } from './http';
+import { ProviderStreamProtocolError, type AssistantStreamBuilder } from './AssistantStreamBuilder';
 import type { RequestPlan } from '@shared/types/providerCapability';
 import type {
   Message,
@@ -27,6 +28,7 @@ const ChatCompletionsChoiceSchema = z
     delta: z
       .object({
         role: z.string().nullish(),
+        refusal: z.string().nullish(),
         // Text deltas are strings; some servers stream structured content chunks, which the adapters do not read.
         content: z.union([z.string(), z.array(z.unknown())]).nullish(),
         reasoning: z.string().nullish(),
@@ -70,6 +72,7 @@ const ChatCompletionsUsageSchema = z
 
 const ChatCompletionsChunkSchema = z
   .object({
+    error: z.union([z.record(z.string(), z.unknown()), z.string()]).nullish(),
     id: z.string().nullish(),
     model: z.string().nullish(),
     service_tier: z.string().nullish(),
@@ -153,10 +156,17 @@ class ChatCompletionsStreamState {
   }
 
   markDone(): void {
-    this.builder.markTerminal(mapChatCompletionsFinishReason(this.finishReason));
+    this.builder.markTerminal(mapChatCompletionsFinishReason(this.finishReason, this.terminalRef));
   }
 
   handle(chunk: ChatCompletionsChunk): void {
+    if (chunk.error != null || chunk.choices?.some((choice) => choice.finish_reason === 'error')) {
+      throw createProviderStreamFailure(this.terminalRef.protocol, {
+        error: typeof chunk.error === 'string' ? { message: chunk.error } : chunk.error,
+        event: chunk,
+        fallbackMessage: 'Provider reported a streaming error.',
+      });
+    }
     if (this.dialect.recordsExecution) {
       this.builder.setExecution({
         ...(typeof chunk.model === 'string' ? { modelId: chunk.model } : {}),
@@ -168,6 +178,8 @@ class ChatCompletionsStreamState {
     if (!choice) return;
 
     const delta = choice.delta ?? {};
+    if (delta.refusal)
+      throw new ProviderWireFailureError(this.dialect.providerApi, 'Model refused the request.', { kind: 'refusal' });
     this.appendReasoning(delta.reasoning_content ?? delta.reasoning);
     if (typeof delta.content === 'string' && delta.content.length > 0) {
       this.sawOutput = true;
@@ -182,7 +194,7 @@ class ChatCompletionsStreamState {
     }
     if (choice.finish_reason) {
       this.finishReason = choice.finish_reason;
-      this.builder.markTerminal(mapChatCompletionsFinishReason(this.finishReason));
+      this.builder.markTerminal(mapChatCompletionsFinishReason(this.finishReason, this.terminalRef));
     }
   }
 
@@ -203,8 +215,9 @@ class ChatCompletionsStreamState {
   }
 }
 
-function mapChatCompletionsFinishReason(reason: string | null | undefined): StopReason {
+function mapChatCompletionsFinishReason(reason: string | null, ref: ProviderOutputRef): StopReason {
   switch (reason) {
+    case null:
     case 'stop':
       return 'stop';
     case 'length':
@@ -213,9 +226,16 @@ function mapChatCompletionsFinishReason(reason: string | null | undefined): Stop
     case 'function_call':
       return 'toolUse';
     case 'content_filter':
-      return 'refusal';
+      throw new ProviderWireFailureError(ref.protocol, 'Provider filtered the output.', {
+        kind: 'filtered',
+        code: reason,
+      });
     default:
-      return 'stop';
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        ref,
+        'Unrecognized Chat Completions finish reason.',
+      );
   }
 }
 

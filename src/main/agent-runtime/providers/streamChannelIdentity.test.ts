@@ -1,15 +1,19 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFailClosedProviderContracts } from '@shared/provider-catalog/providerContracts';
+import { agentLoop, type AgentContext } from '../agent/AgentLoop';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import { AzureOpenAIResponsesProvider } from './AzureOpenAIResponsesProvider';
 import * as azureTesting from './AzureOpenAIResponsesProvider';
 import { BedrockConverseProvider } from './BedrockConverseProvider';
-import { GeminiProvider } from './GeminiProvider';
+import { GeminiProvider, toGeminiContents } from './GeminiProvider';
 import { MistralProvider } from './MistralProvider';
 import { OllamaProvider } from './OllamaProvider';
 import { OpenAICompatibleProvider } from './OpenAICompatibleProvider';
 import { OpenAIResponsesProvider } from './OpenAIResponsesProvider';
 import * as openaiTesting from './OpenAIResponsesProvider';
+import type { Message } from '../core/types';
 import type { AssistantMessage, Context, Model } from '../core/types';
 import type { RequestPlan } from '@shared/types/providerCapability';
 import type { ProviderAdapterId } from '@shared/provider-catalog/implementationRegistry';
@@ -124,6 +128,52 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('round-trips Gemini call ids for same-name tools while keeping synthetic ids local', async () => {
+  const requestPlan = plan(
+    'google-ai-studio',
+    'google-gemini',
+    'GoogleGemini',
+    'https://generativelanguage.googleapis.com',
+  );
+  const parts = ['first', 'second', undefined].map((id) => ({ functionCall: { id, name: 'read', args: {} } }));
+  vi.stubGlobal('fetch', async () => sse({ candidates: [{ content: { parts }, finishReason: 'STOP' }] }));
+  const message = await new GeminiProvider({ apiKey: 'fixture' })
+    .stream(model('google-gemini'), context, { requestPlan })
+    .result();
+  const calls = message.content.filter((block) => block.type === 'toolCall');
+  expect(calls.map((call) => call.id)).toEqual(['first', 'second', expect.any(String)]);
+  const results: Message[] = calls.reverse().map((call) => ({
+    role: 'toolResult',
+    toolName: call.name,
+    toolCallId: call.id,
+    content: [],
+    isError: false,
+    timestamp: 2,
+  }));
+  const replay = toGeminiContents({ messages: [message, ...results] }, requestPlan);
+  expect(replay.contents[0]?.parts).toEqual(parts);
+  expect(replay.contents.slice(1).map((entry) => entry.parts[0]?.functionResponse)).toEqual(
+    [undefined, 'second', 'first'].map((id) => ({ id, name: 'read', response: { content: '' } })),
+  );
+});
+
+it('preserves a mid-stream error even after partial Chat output', async () => {
+  vi.stubGlobal('fetch', async () =>
+    sse(
+      { choices: [{ delta: { content: 'partial' } }] },
+      { error: { code: 502, message: 'upstream disconnected' }, choices: [{ finish_reason: 'error' }] },
+    ),
+  );
+  const stream = new OpenAICompatibleProvider({ apiKey: 'fixture', baseUrl: 'https://example.test/v1' }).stream(
+    model('openai-completions'),
+    context,
+    { requestPlan: plan('openai', 'openai-compatible', 'OpenAICompatibleChatCompletions', 'https://example.test/v1') },
+  );
+  await expect(stream.result()).rejects.toMatchObject({
+    wireCode: '502',
+    message: expect.stringContaining('upstream disconnected'),
+  });
+});
 describe('OpenAI Responses item-scoped stream channels', () => {
   const requestPlan = plan(
     'openai',
@@ -132,6 +182,129 @@ describe('OpenAI Responses item-scoped stream channels', () => {
     'https://api.openai.com/v1',
     responsesContracts(),
   );
+
+  it.each(['same', 'arguments', 'item', 'response'])('checks %s snapshot before dispatch over HTTP', async (stage) => {
+    const item = { type: 'function_call', id: 'fc', call_id: 'call_real', name: 'inspect' };
+    const args = '{"path":"A","index":1}';
+    const snapshot = (at: string) => (stage === at ? '{"path":"B","index":1}' : '{ "index": 1, "path": "A" }');
+    const other = { ...item, id: 'fc_other', call_id: 'call_other', arguments: args };
+    const batch = stage === 'response' ? [other] : [];
+    const frames = [
+      { type: 'response.output_item.added', output_index: 0, item },
+      { type: 'response.function_call_arguments.delta', item_id: item.id, delta: args },
+      { type: 'response.function_call_arguments.done', item_id: item.id, arguments: snapshot('arguments') },
+      { type: 'response.output_item.done', output_index: 0, item: { ...item, arguments: snapshot('item') } },
+      ...batch.map((item) => ({ type: 'response.output_item.done', output_index: 1, item })),
+      {
+        type: 'response.completed',
+        response: { status: 'completed', output: [{ ...item, arguments: snapshot('response') }, ...batch] },
+      },
+    ];
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      for (const event of frames) response.write('data: ' + JSON.stringify(event) + '\n\n');
+      response.end();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Expected a TCP address');
+      const provider = new OpenAIResponsesProvider({
+        baseUrl: 'http://127.0.0.1:' + address.port,
+        allowAnonymous: true,
+      });
+      const state: AgentContext = { messages: [] };
+      const calls: unknown[] = [];
+      const { stream, producerCompletion } = agentLoop(
+        [{ role: 'user', content: 'inspect', timestamp: 1 }],
+        state,
+        {
+          model: model('openai-responses'),
+          convertToLlm: (messages) => messages as Message[],
+          maxTurns: 2,
+          streamOptions: { requestPlan },
+        },
+        provider,
+        {
+          shouldEndTurnAfterToolResult: () => true,
+          async execute(call) {
+            calls.push(call.arguments);
+            return {
+              role: 'toolResult',
+              toolCallId: call.id,
+              toolName: call.name,
+              content: [{ type: 'text', text: 'ok' }],
+              isError: false,
+              timestamp: Date.now(),
+            };
+          },
+        },
+      );
+      const delivered: unknown[] = [];
+      const drain = async () => {
+        for await (const event of stream)
+          if (event.type === 'message_end' && event.message.role === 'assistant') delivered.push(event.message);
+      };
+      if (stage === 'same') await drain();
+      else await expect(drain()).rejects.toMatchObject({ code: 'PROVIDER_STREAM_MALFORMED_FRAME' });
+      await producerCompletion;
+      expect(calls).toEqual(stage === 'same' ? [{ path: 'A', index: 1 }] : []);
+      if (stage !== 'same') {
+        expect(delivered).toEqual([]);
+        expect(state.messages.some((message) => message.role === 'assistant')).toBe(false);
+      }
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('reconciles Responses content by item and part through the terminal snapshot', async () => {
+    const first = { type: 'message', id: 'm', content: [{ type: 'output_text', text: 'AB' }] };
+    vi.stubGlobal('fetch', async () =>
+      sse(
+        { type: 'response.reasoning_text.delta', output_index: 0, item_id: 'r', delta: 'first' },
+        { type: 'response.reasoning_text.done', output_index: 1, item_id: 's', text: 'second' },
+        { type: 'response.output_text.delta', output_index: 2, item_id: 'm', delta: 'A' },
+        { type: 'response.output_text.done', output_index: 2, item_id: 'm', text: 'AB' },
+        { type: 'response.output_item.done', output_index: 2, item: first },
+        {
+          type: 'response.completed',
+          response: {
+            output: [
+              { type: 'reasoning', id: 'r' },
+              { type: 'reasoning', id: 's' },
+              first,
+              { type: 'message', id: 'n', content: [{ type: 'output_text', text: 'C' }] },
+            ],
+          },
+        },
+      ),
+    );
+    const message = await new OpenAIResponsesProvider({ apiKey: 'fixture' })
+      .stream(model('openai-responses'), context, { requestPlan })
+      .result();
+    expect(textBlocks(message).map((block) => block.text)).toEqual(['AB', 'C']);
+    expect(thinkingBlocks(message).map((block) => block.text)).toEqual(['first', 'second']);
+  });
+
+  it('rejects a terminal text snapshot that contradicts streamed text', async () => {
+    vi.stubGlobal('fetch', async () =>
+      sse(
+        { type: 'response.output_text.delta', output_index: 0, item_id: 'm', delta: 'A' },
+        {
+          type: 'response.completed',
+          response: { output: [{ type: 'message', id: 'm', content: [{ type: 'output_text', text: 'X' }] }] },
+        },
+      ),
+    );
+    await expect(
+      new OpenAIResponsesProvider({ apiKey: 'fixture' })
+        .stream(model('openai-responses'), context, { requestPlan })
+        .result(),
+    ).rejects.toMatchObject({ code: 'PROVIDER_STREAM_MALFORMED_FRAME' });
+  });
 
   it('settles provisional answer text as commentary before a tool call and replays only the settled phase', async () => {
     const messageItem = { type: 'message', id: 'm1', phase: 'commentary' };

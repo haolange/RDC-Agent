@@ -424,6 +424,8 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 - `check:module-graph`：`src/` 下每个生产模块都要能从发布入口或构建、脚本、设计系统预览经 import 到达，只被测试引用的放进 `testing/` 或 `fixtures/`；转发层（多数方法原样转给成员的类、每个导出函数都原样转给 import 的模块）被拒绝。
 - main / shared / preload / renderer 的生产代码（口径同 `check:module-graph`）在带 `noUncheckedIndexedAccess` 的类型程序（`src/tsconfig.lint.json`，只供 ESLint 读取）上执行 ESLint `@typescript-eslint/no-unnecessary-condition`：类型已排除的判空、可选链、兜底与分支不保留；`while (true)` 这类字面量常量循环条件允许。main 的 `no-floating-promises` 用同一个类型程序，同一文件不被两个 TS 程序解析。未清理的文件逐项注明原因，列在 `eslint.config.mjs` 的 `UNNECESSARY_CONDITION_PENDING`；清单只减不增，`check:lint-ratchets` 在列出的文件已干净、不存在或不在规则范围内时失败。
 
+**Provider 流交付**：协议适配器负责方言、帧与终止语义，`AssistantStreamBuilder` 负责输出块与整条消息的交付。工具块结束只表示进度，所有完成声明一致且整条消息以 `toolUse` 交付后才能调度。流中失败、截断或冲突不得转成成功消息。
+
 **Provider 失败诊断保真**（契约见 [`docs/contracts/failure-model.md`](docs/contracts/failure-model.md)「provider 失败诊断保真」）：
 
 - `ProviderEmptyStreamError`（`PROVIDER_STREAM_EMPTY`）不合成 HTTP 502。
@@ -431,7 +433,7 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 - Provider 流只有一个看门狗（`providers/internal/streamWatchdog.ts`，由 `startProviderStream` 持有）：首字节从请求发出起算（推理模型 180s，否则 20s），空闲 60s 随每个 chunk 重置，无总时长上限；详见 `docs/contracts/failure-model.md`。
 - 输出后才发生的 `ProviderTimeoutError`（`afterContent`）不被 `ErrorRecovery` 重试；分类规则在 `agent/ErrorClassification.ts`。
 - `AgentRecoveryAbortError` 必带 cause 与结构化字段。
-- `createTurnFailedDiagnostic` 保留 `CONVERSATION_LLM_REQUEST_FAILED`，并按 auth / quota-rate / 5xx / empty_stream / network 分类文案。
+- `createTurnFailedDiagnostic` 保留 `CONVERSATION_LLM_REQUEST_FAILED`，区分拒答、过滤、工具生成失败、鉴权、配额、服务器、空流与网络故障。流协议违规单独使用 `CONVERSATION_PROVIDER_STREAM_PROTOCOL_VIOLATION`。
 - Work Process Active Signal 与诊断行对齐，见 `check:work-process` + [`docs/ui/work-process-checklist.md`](docs/ui/work-process-checklist.md)。
 
 ### Settings 持久化

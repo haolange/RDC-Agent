@@ -3,6 +3,7 @@ import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 
 import { AiSdkStreamingProvider } from './AiSdkStreamingProvider';
 import { ProviderTimeoutError } from './internal/http';
+import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import type { LanguageModel } from 'ai';
 
 const streamTextMock = vi.hoisted(() => vi.fn());
@@ -182,6 +183,70 @@ describe('AiSdkStreamingProvider', () => {
     expect(createModel).not.toHaveBeenCalled();
     expect(streamTextMock).not.toHaveBeenCalled();
   });
+
+  it.each(['stop', 'missing', 'collision'])(
+    'reads the installed SDK fullStream with %s termination',
+    async (scenario) => {
+      const sdk = await vi.importActual<typeof import('ai')>('ai');
+      streamTextMock.mockImplementationOnce(sdk.streamText);
+      const chunks: LanguageModelV3StreamPart[] = [
+        { type: 'text-start', id: '0' },
+        { type: 'text-delta', id: '0', delta: 'answer' },
+        { type: 'text-end', id: '0' },
+      ];
+      if (scenario === 'collision')
+        chunks.push(
+          { type: 'reasoning-start', id: '0' },
+          { type: 'reasoning-delta', id: '0', delta: 'thought' },
+          { type: 'reasoning-end', id: '0' },
+        );
+      if (scenario !== 'missing')
+        chunks.push({
+          type: 'finish',
+          finishReason: { unified: 'stop', raw: 'stop' },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+        });
+      const provider = new AiSdkStreamingProvider({
+        api: 'gitlab-duo',
+        createModel: async () => ({
+          specificationVersion: 'v3' as const,
+          modelId: requestPlan.effectiveModelId,
+          provider: 'fixture',
+          supportedUrls: {},
+          doGenerate: async () => {
+            throw new Error('Expected a streaming request.');
+          },
+          doStream: async () => ({
+            stream: sdk.simulateReadableStream({ chunks, initialDelayInMs: null, chunkDelayInMs: null }),
+          }),
+        }),
+      });
+      const result = provider
+        .stream(
+          {
+            id: requestPlan.effectiveModelId,
+            name: 'fixture',
+            provider: 'gitlab',
+            api: 'gitlab-duo',
+            contextWindow: 128000,
+            maxTokens: 1024,
+            reasoning: true,
+            vision: false,
+          },
+          { messages: [{ role: 'user', content: 'hi', timestamp: 1 }] },
+          { requestPlan },
+        )
+        .result();
+      if (scenario === 'stop') await expect(result).resolves.toMatchObject({ stopReason: 'stop' });
+      else
+        await expect(result).rejects.toMatchObject({
+          code: scenario === 'missing' ? 'PROVIDER_STREAM_TRUNCATED' : 'PROVIDER_STREAM_CHANNEL_COLLISION',
+        });
+    },
+  );
 
   describe('watchdog', () => {
     afterEach(() => vi.useRealTimers());

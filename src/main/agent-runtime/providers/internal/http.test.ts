@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   composeAbortSignals,
   ensureOk,
+  parseJsonLines,
   parseSSE,
   parseSSERecords,
   ProviderEmptyStreamError,
@@ -93,6 +94,42 @@ describe('provider http stream helpers', () => {
     expect(composed.signal.reason).toBe(timeout);
     expect(timeout.afterContent).toBe(true);
     composed.dispose();
+  });
+
+  it('dispatches multiline SSE at blank lines independently of UTF-8 and CRLF boundaries', async () => {
+    const bytes = new TextEncoder().encode(
+      ': comment\revent: part\r\ndata: {"key":\ndata:  "好"}\r\rdata: unfinished\n',
+    );
+    for (const size of [1, bytes.length]) {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (let offset = 0; offset < bytes.length; offset += size)
+            controller.enqueue(bytes.slice(offset, offset + size));
+          controller.close();
+        },
+      });
+      const records = [];
+      for await (const event of parseSSERecords(new Response(body), undefined, { providerApi: 'test' }))
+        records.push(event);
+      expect(records).toEqual([{ event: 'part', data: '{"key":\n "好"}' }]);
+    }
+  });
+
+  it('bounds individual records rather than transport chunks', async () => {
+    const options = { providerApi: 'test', maxBufferBytes: 10 };
+    const collect = async (stream: AsyncIterable<string>) => {
+      const result = [];
+      for await (const record of stream) result.push(record);
+      return result;
+    };
+    expect(await collect(parseSSE(new Response('data: ab\n\ndata: cd\n\n'), undefined, options))).toEqual(['ab', 'cd']);
+    await expect(
+      collect(parseSSE(new Response('data: abcd\ndata: abcd\ndata: abcd\n\n'), undefined, options)),
+    ).rejects.toMatchObject({ code: 'PROVIDER_STREAM_BUFFER_EXCEEDED' });
+    expect(await collect(parseJsonLines(new Response('12345678\n12345678'), undefined, options))).toEqual([
+      '12345678',
+      '12345678',
+    ]);
   });
 
   it('keeps the SSE event name with its data record', async () => {

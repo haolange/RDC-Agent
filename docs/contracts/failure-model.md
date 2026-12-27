@@ -133,11 +133,12 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 
 | 类型 | code / 形态 | 语义 |
 | --- | --- | --- |
-| `ProviderEmptyStreamError` | `PROVIDER_STREAM_EMPTY` | 流结束但无 assistant 正文或 structured tool call；**禁止**合成 HTTP 502 |
-| `ProviderWireFailureError` | `PROVIDER_WIRE_FAILURE` | OpenAI/Azure Responses SSE `error` / `response.failed` 无 400–599 status 时；有 status 则 `ProviderHttpError` |
-| `ProviderHttpError` | `PROVIDER_HTTP_ERROR` + HTTP status | 真实 4xx/5xx；`createResponsesStreamFailure` 仅在 wire 带明确 status 时使用；携带服务端 `retry-after-ms` / `Retry-After` 解析出的 `retryAfterMs` |
-| `ProviderStreamProtocolError` | `PROVIDER_STREAM_TRUNCATED` | 已有输出、连接关闭，但没收到该协议的终止信号（`message_stop`、`finish_reason`、`[DONE]`、`done:true`、`response.completed` 等）；半截答案与半截工具调用不入库为完成 |
-| `ProviderStreamProtocolError` | `PROVIDER_STREAM_MALFORMED_FRAME` | 帧无法解析为 JSON，或 Responses 同一消息的两个完成记录声明了冲突的 phase。立即终止，按流完整性错误提示，不推断账号或网络故障 |
+| `ProviderEmptyStreamError` | `PROVIDER_STREAM_EMPTY` | 适配器未报告有效输出，且无明确上游失败、拒答、过滤等原因。禁止合成 HTTP 502 |
+| `ProviderWireFailureError` | `PROVIDER_WIRE_FAILURE` | HTTP 成功后仍可能收到流中错误。Chat 在选择 choice 和读取统计前检查顶层 error 与错误结束原因，后续 `[DONE]` 无法抵消错误。厂商 code 仅作上游信息 |
+| `ProviderHttpError` | `PROVIDER_HTTP_ERROR` + HTTP status | 实际 HTTP 4xx/5xx，或 `createProviderStreamFailure` 读到明确的 400–599 status 或 status_code。HTTP 响应可携带 Retry-After 等解析出的 retryAfterMs |
+| `ProviderStreamProtocolError` | `PROVIDER_STREAM_TRUNCATED` | 已有输出却缺少协议终止，或工具调用未完成。部分输出不得作为成功答复或工具执行依据 |
+| `ProviderStreamProtocolError` | `PROVIDER_STREAM_MALFORMED_FRAME` | 坏帧、未知结束原因、互相冲突的完成内容、参数或已确认阶段 |
+| `ProviderStreamProtocolError` | 其他 `PROVIDER_STREAM_*` | 通道身份冲突、块生命周期错误或终止后出现新内容。整条响应失败 |
 
 ### Provider 请求时限（`providers/internal/streamWatchdog.ts`）
 
@@ -162,6 +163,7 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 | `max_tokens` | 输出上限决策：先 reactive compact（未尝试时），再 `continue_prompt` 最多 **2** 次（`DEFAULT_MAX_RECOVERY_RETRIES`），耗尽后 abort |
 | `unknown` | 立即 abort |
 | `auth_error` | **401/403**；立即 abort |
+| `refusal` / `filtered` / `tool_generation` | 在判空与消息文本分类前识别。拒答、过滤或工具生成失败直接结束，无账号重试、Agent 重试和长度续写。Responses 仅明确的 `max_output_tokens` 中断进入长度恢复 |
 | `stream_protocol` | `PROVIDER_STREAM_*` 协议违规（含截断与坏帧）；不重试 |
 
 `AgentRecoveryAbortError` 必须经 `createAbortError` 构造，始终携带 `cause` + `recoveryCategory`（上表的恢复分类；`category` 是 `AppError` 的失败类别）/ `attempts` / `maxAttempts` / `lastStatus?` / `bodySnippet`（脱敏 ≤300）；禁止裸 `new Error('[Recovery abort]')`。
@@ -170,13 +172,13 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 
 - 宿主自己的停止原因各有对外 code：回放在模型开始前触发硬性作用域／完整性违规时按 `CONVERSATION_RDC_RECOVERY_BLOCKED` 停止，收尾复核没能完成为 `CONVERSATION_CLOSING_REVIEW_FAILED`；具体错误码只在 `technicalMessage`。
 - Provider 请求失败对外 code 仍为 `CONVERSATION_LLM_REQUEST_FAILED`。
-- `userMessage` 按 cause 分类：**auth** / **quota-rate** / **overloaded** / **real 5xx** / **empty_stream** / **network**。
+- `userMessage` 按 cause 分类：**auth** / **quota-rate** / **overloaded** / **real 5xx** / **empty_stream** / **network**，拒答、过滤、工具生成失败分别提示。
 - `technicalMessage` 固定：`provider HTTP <status\|n/a> · attempts <n>/<max> · <snippet>`（经 `redactTechnicalMessage` / `redactRecoverySnippet`）。
 
 ### Agent loop 与 Work Process 投影
 
 - `AgentLoop` 不得把 provider `error` 事件 remap 为 `message_end`。
-- `AgentTurnRunner` 的订阅阶段（`AgentTurnSubscription`）在 `stopReason === 'error'` 时跳过 `empty_response_without_tool_call`。
+- `AgentTurnRunner` 的订阅阶段（`AgentTurnSubscription`）在 Provider 未成功交付时跳过 `empty_response_without_tool_call`。
 - `error_recovery_*` 不进 Work Process；最终失败为 **一条** diagnostic（含 `technicalMessage`）。
 
 ## 过度 fail-closed 的纠正原则

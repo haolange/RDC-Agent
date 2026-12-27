@@ -37,10 +37,6 @@
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 215
     },
-    "src/main/agent-runtime/providers/internal/responsesShared.ts": {
-      "lines": 238,
-      "complexity": 81
-    },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
       "complexity": 80
     },

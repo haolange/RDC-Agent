@@ -24,3 +24,5 @@ data: {"event_type":"interaction.requires_action","interaction":{"id":"int_fixtu
 
 event: done
 data: [DONE]
+
+: end

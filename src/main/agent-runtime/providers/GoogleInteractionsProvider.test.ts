@@ -161,7 +161,7 @@ describe('GoogleInteractionsProvider', () => {
           'event: done',
           'data: [DONE]',
           '',
-        ].join('\n'),
+        ].join('\n') + '\n',
         {
           status: 200,
           headers: { 'Content-Type': 'text/event-stream' },
@@ -250,7 +250,7 @@ describe('GoogleInteractionsProvider', () => {
             ...callFrames.flatMap((frame) => [`data: ${frame}`, '']),
             'data: {"event_type":"interaction.completed","interaction":{"status":"requires_action"}}',
             '',
-          ].join('\n'),
+          ].join('\n') + '\n',
           { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         ),
     );
@@ -279,6 +279,12 @@ describe('GoogleInteractionsProvider', () => {
     expect(args).toEqual({ city: 'Paris' });
   });
 
+  it('reports an out-of-order step as a local protocol failure', async () => {
+    await expect(
+      toolCallArguments(['{"event_type":"step.delta","index":0,"delta":{"type":"arguments_delta","arguments":"{}"}}']),
+    ).rejects.toMatchObject({ code: 'PROVIDER_STREAM_MALFORMED_FRAME' });
+  });
+
   it('fails closed when a thought step stops before its required signature', async () => {
     vi.stubGlobal(
       'fetch',
@@ -291,7 +297,7 @@ describe('GoogleInteractionsProvider', () => {
             '',
             'data: {"event_type":"step.stop","index":0}',
             '',
-          ].join('\n'),
+          ].join('\n') + '\n',
           { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         ),
     );

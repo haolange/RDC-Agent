@@ -26,7 +26,7 @@ describe('ToolCallAccumulator', () => {
   it('starts a call on first sight, fills a missing id later and assembles streamed argument fragments', async () => {
     const { refFor, toolCalls, finishedToolCalls } = setup();
     toolCalls.open('a', refFor('a'), '', 'read_file');
-    toolCalls.open('a', refFor('a'), 'call-a', 'ignored');
+    toolCalls.open('a', refFor('a'), 'call-a', 'read_file');
     toolCalls.appendArguments('a', refFor('a'), '{"path":');
     toolCalls.appendArguments('a', refFor('a'), '');
     toolCalls.appendArguments('a', refFor('a'), '"a.rdc"}');
@@ -39,16 +39,15 @@ describe('ToolCallAccumulator', () => {
     ]);
   });
 
-  it('tells which calls still lack arguments, so a closing frame repeats whole arguments only where none streamed', () => {
-    const { refFor, toolCalls } = setup();
-    toolCalls.start('streamed', refFor('streamed'), 'call-1', 'read_file');
-    toolCalls.appendArguments('streamed', refFor('streamed'), '{"path":"a.rdc"}');
-    toolCalls.start('whole', refFor('whole'), 'call-2', 'read_file');
-    toolCalls.appendArguments('whole', refFor('whole'), '');
-
-    expect(toolCalls.hasArguments('streamed')).toBe(true);
-    expect(toolCalls.hasArguments('whole')).toBe(false);
-    expect(toolCalls.isOpen('whole')).toBe(true);
+  it('fills a missing suffix once and refuses a conflicting identity', async () => {
+    const { refFor, toolCalls, finishedToolCalls } = setup();
+    const ref = refFor('a');
+    toolCalls.start('a', ref, 'call_a', 'inspect');
+    expect(() => toolCalls.open('a', ref, 'call_b', 'inspect')).toThrow(/identity/);
+    expect(() => toolCalls.open('a', ref, 'call_a', 'write')).toThrow(/identity/);
+    toolCalls.appendArguments('a', ref, '{"a":');
+    toolCalls.complete('a', ref, 'call_a', 'inspect', '{"a":1}');
+    expect(await finishedToolCalls()).toMatchObject([{ arguments: { a: 1 } }]);
   });
 
   it('delivers a call that arrives whole in one frame as started, filled and closed', async () => {

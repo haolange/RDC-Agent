@@ -1,22 +1,9 @@
-import type { AssistantStreamBuilder } from './AssistantStreamBuilder';
+import { type AssistantStreamBuilder, ProviderStreamProtocolError } from './AssistantStreamBuilder';
 import type { ProviderOutputRef } from '../../core/types';
 
-interface ToolCallState {
-  open: boolean;
-  hasArguments: boolean;
-}
-
-/**
- * Assembles tool calls whose parts arrive across frames, keyed by the wire's call index or item id. The builder keeps
- * the argument text and parses it when the call closes; this tracks which calls started, which are still open and
- * whether any argument text arrived, so a closing frame that repeats the whole arguments fills them only when nothing
- * streamed.
- *
- * Each operation takes the output ref the frame addresses, so a frame that names a call the stream never started, or
- * already closed, reaches the builder and fails there as a protocol violation.
- */
+/* The builder owns argument text, including closed calls that a final snapshot must still verify. */
 export class ToolCallAccumulator<Key> {
-  private readonly calls = new Map<Key, ToolCallState>();
+  private readonly calls = new Map<Key, { ref: ProviderOutputRef; open: boolean }>();
 
   constructor(private readonly builder: AssistantStreamBuilder) {}
 
@@ -25,23 +12,38 @@ export class ToolCallAccumulator<Key> {
     return this.calls.size;
   }
 
+  assertClosed(): void {
+    for (const { ref, open } of this.calls.values()) {
+      if (open)
+        throw new ProviderStreamProtocolError(
+          'PROVIDER_STREAM_TRUNCATED',
+          ref,
+          'Provider left a tool call unfinished.',
+        );
+    }
+  }
+
   isOpen(key: Key): boolean {
     return this.calls.get(key)?.open === true;
   }
 
-  /** Whether any argument text arrived for the call, streamed or whole. */
-  hasArguments(key: Key): boolean {
-    return this.calls.get(key)?.hasArguments === true;
+  complete(key: Key, ref: ProviderOutputRef, id: string, name: string, args?: string): void {
+    const closed = this.calls.get(key)?.open === false;
+    if (closed) this.checkChannel(key, ref);
+    else this.open(key, ref, id, name);
+    this.builder.confirmToolCall(ref, args, id, name);
+    if (!closed) this.close(key, ref);
   }
 
   /** Starts a call the wire announces exactly once; a second announcement is a violation the builder reports. */
   start(key: Key, ref: ProviderOutputRef, id: string, name: string): void {
     this.builder.startToolCall(ref, id, name);
-    this.calls.set(key, { open: true, hasArguments: false });
+    this.calls.set(key, { ref, open: true });
   }
 
   /** Starts the call on first sight; a later sighting only fills an id or name the start lacked. */
   open(key: Key, ref: ProviderOutputRef, id: string, name: string): void {
+    this.checkChannel(key, ref);
     if (this.calls.has(key)) this.builder.updateToolCall(ref, id, name);
     else this.start(key, ref, id, name);
   }
@@ -49,15 +51,24 @@ export class ToolCallAccumulator<Key> {
   /** Appends argument text: one streamed fragment of the JSON arguments, or all of them at once. */
   appendArguments(key: Key, ref: ProviderOutputRef, text: string): void {
     if (!text) return;
-    const call = this.calls.get(key);
-    if (call) call.hasArguments = true;
+    this.checkChannel(key, ref);
     this.builder.appendToolCallArgs(ref, text);
   }
 
-  close(key: Key, ref: ProviderOutputRef): void {
-    this.builder.endToolCall(ref);
+  private checkChannel(key: Key, ref: ProviderOutputRef): void {
     const call = this.calls.get(key);
-    if (call) call.open = false;
+    if (call && call.ref.contentIndex !== ref.contentIndex)
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_CHANNEL_COLLISION',
+        ref,
+        'Tool call changed output channel.',
+      );
+  }
+
+  close(key: Key, ref: ProviderOutputRef): void {
+    this.checkChannel(key, ref);
+    this.builder.endToolCall(ref);
+    this.calls.set(key, { ref, open: false });
   }
 
   /** A call the wire delivers whole in one frame: started, given its arguments and closed at once. */

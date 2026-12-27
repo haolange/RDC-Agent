@@ -1,7 +1,7 @@
 import { createProviderStateRef } from '../reasoning/ProviderStateRefs';
 import { AssistantStreamBuilder, ProviderStreamProtocolError } from './internal/AssistantStreamBuilder';
 import { StreamChannelRefs } from './internal/streamChannelRefs';
-import { ProviderHttpError } from './internal/http';
+import { createProviderStreamFailure } from './internal/http';
 import { normalizeUsage, type UsageFieldMap } from './internal/usageNormalizer';
 import { GoogleInteractionsStepState } from './GoogleInteractionsStepState';
 import type { StopReason } from '../core/types';
@@ -66,12 +66,11 @@ export class GoogleInteractionsStreamState {
     } else if (eventType === 'interaction.incomplete') {
       this.finishInteraction(recordValue(event.interaction), 'length');
     } else if (eventType === 'interaction.failed' || eventType === 'error') {
-      const error = recordValue(event.error);
-      throw new ProviderHttpError(
-        PROVIDER_API,
-        502,
-        stringValue(error?.message) || 'Google Interactions request failed.',
-      );
+      throw createProviderStreamFailure(PROVIDER_API, {
+        error: recordValue(event.error) ?? recordValue(recordValue(event.interaction)?.error),
+        event,
+        fallbackMessage: 'Google Interactions request failed.',
+      });
     } else if (eventType === 'interaction.cancelled') {
       throw Object.assign(new Error('Google Interactions request was cancelled.'), { name: 'AbortError' });
     }
@@ -87,12 +86,20 @@ export class GoogleInteractionsStreamState {
 
   private finishInteraction(interaction: Record<string, unknown> | null, forcedReason?: StopReason): void {
     if (this.steps.hasOpenSteps()) {
-      throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions ended with open steps.');
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        this.terminalRef,
+        'Google Interactions ended with open steps.',
+      );
     }
     this.captureInteractionId(interaction);
     const status = stringValue(interaction?.status);
     if (status === 'failed') {
-      throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions request failed.');
+      throw createProviderStreamFailure(PROVIDER_API, {
+        error: recordValue(interaction?.error),
+        event: interaction,
+        fallbackMessage: 'Google Interactions request failed.',
+      });
     }
     this.applyUsage(recordValue(interaction?.usage));
     const state = createProviderStateRef(this.requestPlan, this.interactionId);
@@ -106,7 +113,11 @@ export class GoogleInteractionsStreamState {
     const id = stringValue(interaction?.id);
     if (!id) return;
     if (this.interactionId && this.interactionId !== id) {
-      throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions changed interaction id mid-stream.');
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        this.terminalRef,
+        'Google Interactions changed interaction id mid-stream.',
+      );
     }
     this.interactionId = id;
   }

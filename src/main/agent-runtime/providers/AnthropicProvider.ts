@@ -6,7 +6,7 @@ import { applyRequestPlanBody, requestPlanHeaders } from './requestPlanWire';
 import { partitionSystemPrompt } from './promptCacheWire';
 import { unhandledProviderEvent } from './internal/AssistantStreamBuilder';
 import { StreamChannelRefs } from './internal/streamChannelRefs';
-import { ProviderHttpError } from './internal/http';
+import { ProviderHttpError, ProviderWireFailureError } from './internal/http';
 import {
   readProviderFrames,
   sendProviderRequest,
@@ -320,7 +320,10 @@ class AnthropicStreamState {
         this.builder.markTerminal(mapStopReason(this.stopReason));
         break;
       case 'error':
-        throw new Error(`anthropic ${event.error.type}: ${event.error.message}`);
+        throw new ProviderWireFailureError(PROVIDER_API, event.error.message, {
+          code: event.error.type,
+          bodyText: JSON.stringify(event.error),
+        });
       default:
         break;
     }
@@ -673,9 +676,11 @@ function mapStopReason(reason: string | null | undefined): StopReason {
     case 'refusal':
       return 'refusal';
     case 'stop_sequence':
+    case null:
+    case undefined:
       return 'stop';
     default:
-      return 'stop';
+      throw new ProviderWireFailureError(PROVIDER_API, 'Anthropic did not finish successfully.', { code: reason });
   }
 }
 

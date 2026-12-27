@@ -1,3 +1,5 @@
+import { isProviderWireFailureError } from './http';
+import { ProviderStreamProtocolError } from './AssistantStreamBuilder';
 import type { ProviderErrorInfo } from '../../core/providerErrors';
 import type { AssistantMessage } from '@main/agent-runtime/core/types';
 
@@ -8,6 +10,8 @@ import type { AssistantMessage } from '@main/agent-runtime/core/types';
  */
 export function classifyProviderError(error: unknown, httpStatus?: number): ProviderErrorInfo {
   const message = extractMessage(error);
+  if (error instanceof ProviderStreamProtocolError) return { code: 'stream_protocol', retryable: false, message };
+  if (isProviderWireFailureError(error) && error.kind) return { code: 'request_rejected', retryable: false, message };
   const name = extractName(error);
   const lowerMessage = message.toLowerCase();
 

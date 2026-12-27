@@ -7,7 +7,7 @@ vi.mock('../settings/settings-core/SettingsService', () => ({
   },
 }));
 import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContract';
-import { AgentRecoveryAbortError } from '../agent-runtime/agent/ErrorRecovery';
+import { AgentRecoveryAbortError, classifyRecoveryCategory } from '../agent-runtime/agent/ErrorRecovery';
 import { AgentLoopTerminationError } from '../agent-runtime/agent/LoopProgressGuard';
 import {
   ProviderEmptyStreamError,
@@ -26,6 +26,21 @@ const ROUTE = {
 };
 
 describe('conversation turn failure classification', () => {
+  it.each([
+    ['refusal', '拒绝'],
+    ['filtered', '过滤'],
+    ['tool_generation', '工具调用'],
+  ] as const)('preserves %s through recovery without guessing from the provider text', (kind, word) => {
+    const cause = new ProviderWireFailureError('test', 'HTTP 401: quota timeout', { kind });
+    const category = classifyRecoveryCategory(cause);
+    expect(category).toBe(kind);
+    const diagnostic = createTurnFailedDiagnostic(
+      ROUTE,
+      new AgentRecoveryAbortError('recovery ended', { cause, category, attempts: 1, maxAttempts: 1 }),
+    );
+    expect(diagnostic.userMessage).toContain(word);
+    expect(diagnostic.userMessage).not.toContain('401');
+  });
   it('classifies no-progress termination independently from provider failures', () => {
     const diagnostic = createTurnFailedDiagnostic(
       ROUTE,

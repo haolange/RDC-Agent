@@ -1,5 +1,13 @@
 # Acceptance Ledger
 
+## 2026-12-27：Provider 流交付与失败恢复
+
+- 提交：`da434cef0`（本轮基线，复验含工作区修改）。
+- 证据：本地：`pnpm run start:agent-browser`、`pnpm test streamChannelIdentity.test.ts providerStreamTerminal.test.ts`。
+- Windows 一次性项目经 LM Studio 路由接入本地受控 Chat Completions。General 正常交付；正文后收到 error 与结束哨兵、同一调用 ID 携带两组不同参数、无正文过滤均各请求一次并失败。保留上游原因，工具结果为零。
+- 重开会话后诊断仍在，后续请求未携带失败正文与冲突调用 ID，再次正常交付。恢复观测第 5、20、45 秒 Electron 主进程均有响应，工作集分别为 236.1、239.6、238.3 MiB。
+- 独立的本地 HTTP Responses 经 AgentLoop 回放，等价参数调度一次，参数、item 或响应快照冲突均零次调度。未调用在线模型、未操作抓帧，无人工介入。
+
 ## 2026-12-27：DeepSeek Responses 消息阶段更正
 
 - 提交：`e8f5dfd5d`（本轮基线，复验含工作区修改）。

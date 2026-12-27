@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { applyRequestPlanBody, requestPlanHeaders } from './requestPlanWire';
 import { partitionSystemPrompt } from './promptCacheWire';
 import { StreamChannelRefs } from './internal/streamChannelRefs';
-import { ProviderHttpError } from './internal/http';
+import { ProviderHttpError, ProviderWireFailureError } from './internal/http';
 import {
   readProviderFrames,
   sendProviderRequest,
@@ -479,9 +479,13 @@ function mapBedrockStopReason(reason: string | undefined): StopReason {
     case 'tool_use':
       return 'toolUse';
     case 'content_filtered':
-      return 'refusal';
+    case 'guardrail_intervened':
+      throw new ProviderWireFailureError(PROVIDER_API, 'Provider filtered the output.', {
+        kind: 'filtered',
+        code: reason,
+      });
     default:
-      return 'stop';
+      throw new ProviderWireFailureError(PROVIDER_API, 'Missing or unknown Bedrock stop reason.', { code: reason });
   }
 }
 

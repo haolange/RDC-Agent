@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z, type ZodType } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import {
@@ -7,7 +8,7 @@ import {
   mergeThinkingContent,
   type ThinkingContentInput,
 } from '../../reasoning/ReasoningArtifacts';
-import { ProviderEmptyStreamError } from './http';
+import { ProviderEmptyStreamError, ProviderWireFailureError } from './http';
 import type { EventStream } from '../../core/EventStream';
 import type {
   AssistantMessage,
@@ -32,6 +33,7 @@ type Block =
       id: string;
       name: string;
       argsBuffer: string;
+      argumentsComplete: boolean;
       closed: boolean;
     };
 
@@ -230,9 +232,10 @@ export class AssistantStreamBuilder {
     this.claim(ref, 'tool_call', {
       kind: 'tool_call',
       ref,
-      id: id || `call_${ref.contentIndex}`,
+      id,
       name: name || '',
       argsBuffer: '',
+      argumentsComplete: false,
       closed: false,
     });
     this.stream.push({
@@ -245,13 +248,59 @@ export class AssistantStreamBuilder {
 
   updateToolCall(ref: ProviderOutputRef, id: string, name: string): void {
     const block = this.requireOpenBlock(ref, 'tool_call', 'update');
-    if (id && block.id.startsWith('call_')) block.id = id;
-    if (name && !block.name) block.name = name;
+    this.checkToolIdentity(block, id, name);
+    if (id) block.id = id;
+    if (name) block.name = name;
+  }
+
+  private checkToolIdentity(block: Extract<Block, { kind: 'tool_call' }>, id: string, name: string): void {
+    if (
+      (id && (block.closed || block.id) && block.id !== id) ||
+      (name && (block.closed || block.name) && block.name !== name)
+    ) {
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        block.ref,
+        'Provider changed a tool call identity.',
+      );
+    }
+  }
+
+  confirmToolCall(ref: ProviderOutputRef, args: string | undefined, id: string, name: string): void {
+    const block = this.requireOpenBlock(ref, 'tool_call', 'verify');
+    this.checkToolIdentity(block, id, name);
+    const current = block.argsBuffer;
+    if (!current.trim() && !args?.trim())
+      throw new ProviderStreamProtocolError('PROVIDER_STREAM_TRUNCATED', ref, 'Missing function arguments.');
+    if (args === undefined) return;
+    if (args !== current) {
+      const parsed = toolCallArguments(current);
+      if (
+        !block.closed &&
+        !block.argumentsComplete &&
+        (!current || (parsed.invalidArguments && args.startsWith(current) && !toolCallArguments(args).invalidArguments))
+      ) {
+        this.appendToolCallArgs(ref, args.slice(current.length));
+      } else if (parsed.invalidArguments || !isDeepStrictEqual(parsed, toolCallArguments(args))) {
+        throw new ProviderStreamProtocolError(
+          'PROVIDER_STREAM_MALFORMED_FRAME',
+          ref,
+          'Provider returned conflicting arguments for one tool call.',
+        );
+      }
+    }
+    block.argumentsComplete = true;
   }
 
   appendToolCallArgs(ref: ProviderOutputRef, delta: string): void {
     if (!delta) return;
     const block = this.requireOpenBlock(ref, 'tool_call', 'delta');
+    if (block.argumentsComplete)
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_BLOCK_CLOSED',
+        ref,
+        'Provider appended arguments after completion.',
+      );
     block.argsBuffer += delta;
     this.stream.push({
       type: 'toolcall_delta',
@@ -280,15 +329,12 @@ export class AssistantStreamBuilder {
   }
 
   setExecution(execution: NonNullable<AssistantMessage['execution']>): void {
+    this.assertActive(TERMINAL_REF);
     this.execution = { ...this.execution, ...execution };
   }
 
   setUsage(partial: Partial<Usage>): void {
-    this.assertSemanticEvent({
-      protocol: 'provider-usage',
-      providerBlockKey: 'usage',
-      contentIndex: 0,
-    });
+    this.assertActive(TERMINAL_REF);
     this.usage = {
       inputTokens: partial.inputTokens ?? this.usage.inputTokens,
       outputTokens: partial.outputTokens ?? this.usage.outputTokens,
@@ -308,6 +354,13 @@ export class AssistantStreamBuilder {
 
   /** Records the provider's own end-of-message signal and the stop reason it carried. */
   markTerminal(reason: StopReason): void {
+    this.assertActive(TERMINAL_REF);
+    if (this.terminalReason !== null && this.terminalReason !== reason)
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        TERMINAL_REF,
+        'Provider reported conflicting terminal reasons.',
+      );
     this.terminalReason = reason;
   }
 
@@ -317,6 +370,10 @@ export class AssistantStreamBuilder {
    */
   finish(context: { signal: AbortSignal; sawOutput: boolean; providerApi: string }): void {
     if (context.signal.aborted) throw new DOMException('The provider stream was aborted.', 'AbortError');
+    if (this.terminalReason === 'refusal')
+      throw new ProviderWireFailureError(context.providerApi, 'Model refused the request.', { kind: 'refusal' });
+    if (this.terminalReason === 'error')
+      throw new ProviderWireFailureError(context.providerApi, 'Provider reported an unsuccessful completion.');
     if (!context.sawOutput) throw new ProviderEmptyStreamError(context.providerApi);
     if (this.terminalReason === null) {
       throw new ProviderStreamProtocolError(
@@ -329,13 +386,32 @@ export class AssistantStreamBuilder {
   }
 
   private complete(reason: StopReason): void {
-    this.assertSemanticEvent(TERMINAL_REF);
+    this.assertActive(TERMINAL_REF);
     for (const key of this.orderedBlockKeys) {
       const block = this.blocks.get(key);
       if (block && !block.closed) this.closeBlock(block);
     }
-    this.finished = true;
     const message = this.snapshot(reason);
+    if (reason === 'toolUse') {
+      const ids = new Set<string>();
+      for (const block of message.content) {
+        if (block.type !== 'toolCall') continue;
+        if (!block.name || ids.has(block.id))
+          throw new ProviderStreamProtocolError(
+            'PROVIDER_STREAM_CHANNEL_COLLISION',
+            TERMINAL_REF,
+            'Provider emitted an ambiguous tool call.',
+          );
+        ids.add(block.id);
+      }
+      if (!ids.size)
+        throw new ProviderStreamProtocolError(
+          'PROVIDER_STREAM_TRUNCATED',
+          TERMINAL_REF,
+          'Missing tool call at terminal.',
+        );
+    }
+    this.finished = true;
     this.stream.push({ type: 'done', reason, message });
   }
 
@@ -357,6 +433,16 @@ export class AssistantStreamBuilder {
   }
 
   private assertSemanticEvent(ref: ProviderOutputRef): void {
+    this.assertActive(ref);
+    if (this.terminalReason !== null)
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_EVENT_AFTER_TERMINAL',
+        ref,
+        'Provider emitted content after terminal.',
+      );
+  }
+
+  private assertActive(ref: ProviderOutputRef): void {
     if (this.finished) {
       throw new ProviderStreamProtocolError(
         'PROVIDER_STREAM_EVENT_AFTER_TERMINAL',
@@ -404,9 +490,10 @@ export class AssistantStreamBuilder {
   private requireOpenBlock<K extends BlockKind>(
     ref: ProviderOutputRef,
     kind: K,
-    operation: 'delta' | 'update' | 'end',
+    operation: 'delta' | 'update' | 'end' | 'verify',
   ): Extract<Block, { kind: K }> {
-    this.assertSemanticEvent(ref);
+    if (operation === 'end') this.assertActive(ref);
+    else this.assertSemanticEvent(ref);
     const block = this.blocks.get(outputRefKey(ref));
     if (!block) {
       throw new ProviderStreamProtocolError(
@@ -422,7 +509,7 @@ export class AssistantStreamBuilder {
         `Provider output source ${ref.providerBlockKey} was declared as ${block.kind}, not ${kind}.`,
       );
     }
-    if (block.closed) {
+    if (block.closed && operation !== 'verify') {
       throw new ProviderStreamProtocolError(
         'PROVIDER_STREAM_BLOCK_CLOSED',
         ref,
@@ -458,7 +545,7 @@ export class AssistantStreamBuilder {
     }
     const toolCall: ToolCallContent = {
       type: 'toolCall',
-      id: block.id,
+      id: block.id || `call_${block.ref.contentIndex}`,
       name: block.name,
       ...toolCallArguments(block.argsBuffer),
       providerOutputRef: { ...block.ref },
@@ -493,7 +580,7 @@ export class AssistantStreamBuilder {
       } else {
         content.push({
           type: 'toolCall',
-          id: block.id,
+          id: block.id || `call_${block.ref.contentIndex}`,
           name: block.name,
           ...toolCallArguments(block.argsBuffer),
           providerOutputRef: { ...block.ref },

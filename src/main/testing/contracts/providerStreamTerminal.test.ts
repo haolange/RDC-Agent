@@ -226,6 +226,78 @@ async function run(family: WireFamily, frames: string[]): Promise<{ result?: unk
 describe('provider stream terminal contract', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it.each([
+    ['openai-responses', [sse({ type: 'response.refusal.delta', delta: 'No' })], 'refusal'],
+    [
+      'openai-responses',
+      [
+        ...responsesText,
+        sse({ type: 'response.incomplete', response: { incomplete_details: { reason: 'content_filter' } } }),
+      ],
+      'filtered',
+    ],
+    ['openai-compatible', [chat({ refusal: 'No' }), chat({}, 'stop')], 'refusal'],
+    ['google-gemini', [sse({ promptFeedback: { blockReason: 'SAFETY' } })], 'filtered'],
+    ['google-gemini', [gemini('partial', 'MALFORMED_FUNCTION_CALL')], 'tool_generation'],
+    [
+      'anthropic-messages',
+      [
+        anthropicStart,
+        sse({ type: 'message_delta', delta: { stop_reason: 'refusal' } }),
+        sse({ type: 'message_stop' }),
+      ],
+      'refusal',
+    ],
+  ] as const)('identifies %s output failure %#', async (adapter, frames, kind) => {
+    const family = FAMILIES.find((entry) => entry.adapterId === adapter)!;
+    const outcome = await run(family, [...frames]);
+    expect(outcome.error).toMatchObject({ code: 'PROVIDER_WIRE_FAILURE', kind });
+  });
+
+  it('requires an explicit token limit for Responses length recovery', async () => {
+    const family = FAMILIES.find((entry) => entry.adapterId === 'openai-responses')!;
+    const incomplete = (reason?: string) =>
+      sse({ type: 'response.incomplete', response: { incomplete_details: { reason } } });
+    expect((await run(family, [...responsesText, incomplete('max_output_tokens')])).result).toMatchObject({
+      stopReason: 'length',
+    });
+    expect((await run(family, [...responsesText, incomplete()])).error).toMatchObject({
+      code: 'PROVIDER_STREAM_MALFORMED_FRAME',
+    });
+  });
+
+  it('rejects a message reinterpreted as a tool in the final response', async () => {
+    const family = FAMILIES.find((entry) => entry.adapterId === 'openai-responses')!;
+    const output = [{ type: 'function_call', id: 'msg_1', call_id: 'call', name: 'inspect', arguments: '{}' }];
+    const failure = await run(family, [...responsesText, sse({ type: 'response.completed', response: { output } })]);
+    expect(failure.error).toMatchObject({ code: 'PROVIDER_STREAM_CHANNEL_COLLISION' });
+  });
+
+  it('rejects a final tool snapshot missing its arguments', async () => {
+    const family = FAMILIES.find((entry) => entry.adapterId === 'openai-responses')!;
+    const output = [{ type: 'function_call', id: 'fc', call_id: 'call', name: 'inspect' }];
+    const failure = await run(family, [sse({ type: 'response.completed', response: { output } })]);
+    expect(failure.error).toMatchObject({ code: 'PROVIDER_STREAM_TRUNCATED' });
+  });
+
+  it('keeps an Ollama error after partial output', async () => {
+    const family = FAMILIES.find((entry) => entry.api === 'ollama')!;
+    const outcome = await run(family, [...family.truncated, jsonLine({ error: 'model lost' })]);
+    expect(outcome.error).toMatchObject({
+      code: 'PROVIDER_WIRE_FAILURE',
+      message: expect.stringContaining('model lost'),
+    });
+  });
+
+  it.each(['google-gemini', 'anthropic-messages'])('rejects content after %s terminal', async (api) => {
+    const family = FAMILIES.find((entry) => entry.api === api)!;
+    const late =
+      api === 'google-gemini'
+        ? gemini('late')
+        : sse({ type: 'content_block_start', index: 1, content_block: { type: 'text', text: 'late' } });
+    expect((await run(family, [...family.complete, late])).error?.code).toBe('PROVIDER_STREAM_EVENT_AFTER_TERMINAL');
+  });
+
   for (const family of FAMILIES) {
     describe(family.name, () => {
       it('completes when the provider sends its terminal signal', async () => {

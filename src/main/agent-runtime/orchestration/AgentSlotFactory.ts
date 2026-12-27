@@ -39,7 +39,7 @@ import type { AgentProfileTurnOptions, RuntimeToolResolver } from './orchestrato
 
 /** A provider response that actually completed (not a transport/stream error). */
 export function isSuccessfulProviderResponse(message: AssistantMessage): boolean {
-  return message.stopReason !== 'error';
+  return message.stopReason === 'stop' || message.stopReason === 'toolUse' || message.stopReason === 'length';
 }
 
 /** Optional provider usage counters, copied only when the provider reported them. */

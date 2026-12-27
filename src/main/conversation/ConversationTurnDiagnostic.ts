@@ -3,6 +3,7 @@ import { SessionArtifactError } from '../sessions/artifacts/sessionArtifactContr
 import {
   AgentRecoveryAbortError,
   findProviderHttpError,
+  findProviderWireFailureError,
   isProviderStreamProtocolError,
   redactRecoverySnippet,
 } from '../agent-runtime/agent/ErrorRecovery';
@@ -203,7 +204,18 @@ function isStreamProtocolTurnFailure(error: unknown): boolean {
 }
 
 type LlmFailureClass =
-  'auth' | 'quota' | 'overloaded' | 'server' | 'empty_stream' | 'network' | 'request' | 'model' | 'generic';
+  | 'refusal'
+  | 'filtered'
+  | 'tool_generation'
+  | 'auth'
+  | 'quota'
+  | 'overloaded'
+  | 'server'
+  | 'empty_stream'
+  | 'network'
+  | 'request'
+  | 'model'
+  | 'generic';
 
 interface LlmRequestFailure {
   kind: LlmFailureClass;
@@ -216,13 +228,14 @@ interface LlmRequestFailure {
 function classifyLlmRequestFailure(error: unknown): LlmRequestFailure {
   const abort = error instanceof AgentRecoveryAbortError ? error : undefined;
   const http = findProviderHttpError(error);
-  const status = abort?.lastStatus ?? http?.status ?? extractStatusFromMessage(error);
+  const wire = findProviderWireFailureError(error);
+  const status = abort?.lastStatus ?? http?.status ?? (wire ? undefined : extractStatusFromMessage(error));
   const attempts = abort?.attempts ?? 1;
   const maxAttempts = abort?.maxAttempts ?? 1;
   const snippetSource = abort?.bodySnippet ?? http?.bodyText ?? causeSnippet(error);
   const snippet = redactTechnicalMessage(snippetSource);
   const category = abort?.recoveryCategory ?? inferLlmFailureCategory(error, status);
-  const kind = llmFailureKind(category, status, error);
+  const kind = wire?.kind ?? llmFailureKind(category, status, error);
   return { kind, status, attempts, maxAttempts, snippet };
 }
 
@@ -380,6 +393,12 @@ function llmRequestFailureUserMessage(
 ): string {
   const params = { agent: label, model: modelId, provider: providerId };
   switch (failure.kind) {
+    case 'refusal':
+      return diagnosticText('modelRefused', params);
+    case 'filtered':
+      return diagnosticText('modelFiltered', params);
+    case 'tool_generation':
+      return diagnosticText('toolGenerationFailed', params);
     case 'auth':
       return diagnosticText('requestAuth', params);
     case 'quota':

@@ -114,7 +114,7 @@ describe('provider prompt cache wire', () => {
           '',
           'data: [DONE]',
           '',
-        ].join('\n'),
+        ].join('\n') + '\n',
         { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
       );
     });
@@ -161,7 +161,7 @@ describe('provider prompt cache wire', () => {
           '',
           'data: [DONE]',
           '',
-        ].join('\n'),
+        ].join('\n') + '\n',
         { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
       );
     });
@@ -219,7 +219,7 @@ describe('provider prompt cache wire', () => {
           'event: message_stop',
           'data: {"type":"message_stop"}',
           '',
-        ].join('\n'),
+        ].join('\n') + '\n',
         { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
       );
     });
@@ -276,7 +276,7 @@ describe('provider prompt cache wire', () => {
           'event: message_stop',
           'data: {"type":"message_stop"}',
           '',
-        ].join('\n'),
+        ].join('\n') + '\n',
         { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
       );
     });

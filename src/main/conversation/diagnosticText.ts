@@ -23,6 +23,9 @@ const ZH = {
     '{agent} 连续三轮用相同的参数调用相同的工具并得到相同结果，已停止以免继续空转。请调整任务，或换一个具备所需工具的智能体。',
   loopTurnLimit:
     '{agent} 用完了 {turns} 轮的上限仍需要继续调用工具，已停止。请缩小任务范围，或在智能体设置里放宽轮次。',
+  modelRefused: '模型拒绝了这次请求。请调整问题后重试。',
+  modelFiltered: '模型服务过滤了请求或回复。请检查输入内容后重试。',
+  toolGenerationFailed: '模型未能生成有效的工具调用，这条回复中的工具均未执行。请重试或切换模型。',
   streamIntegrity: '{agent} 使用 {model} 时，流式回复未通过完整性校验。请重试，若反复出现，请将技术详情提供给开发者。',
   artifactQuota: '本地会话文件的配额已满，当前操作没有完成。原始会话和已写入的证据都保留着；清理多余的产物后继续。',
   artifactFailed: '本地上下文文件处理失败。原始会话和证据都保留着；解决本地文件的保存或读取问题后可以继续调查。',
@@ -78,6 +81,10 @@ const EN: Record<DiagnosticTextKey, string> = {
     '{agent} called the same tool with the same arguments and got the same result three times in a row, so it stopped. Adjust the task or switch to an agent with the tools it needs.',
   loopTurnLimit:
     '{agent} still needed tools after its {turns}-turn limit and stopped. Narrow the task or allow more turns in the agent settings.',
+  modelRefused: 'The model declined to answer. Try rephrasing your request.',
+  modelFiltered: 'The provider blocked the request or response. Review your input before trying again.',
+  toolGenerationFailed:
+    'The model could not generate a valid tool call. No tools ran for this response. Try again or switch models.',
   streamIntegrity:
     '{agent} could not verify the integrity of the streamed reply from {model}. Retry and share the technical details with the developers if this persists.',
   artifactQuota:

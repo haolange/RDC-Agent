@@ -7,8 +7,8 @@ import { partitionSystemPrompt } from '../promptCacheWire';
 import { buildOpenAiResponsesReasoning, reasoningVisibilityRequest } from '../reasoningWire';
 import { reasoningProjectionSource } from '../reasoningProjection';
 import { AssistantStreamBuilder, createProviderOutputRef, ProviderStreamProtocolError } from './AssistantStreamBuilder';
-import { ResponsesItemChannels } from './responsesItemChannels';
-import { createResponsesStreamFailure } from './http';
+import { ResponsesItemChannels, type ResponsesItemIdentity } from './responsesItemChannels';
+import { createProviderStreamFailure, ProviderWireFailureError } from './http';
 import { readProviderFrames, type ProviderStreamRun } from './providerStreamDriver';
 import { ToolCallAccumulator } from './toolCallAccumulator';
 import { normalizeUsage, type UsageFieldMap } from './usageNormalizer';
@@ -18,7 +18,6 @@ import type {
   Message,
   Model,
   ProviderContinuationArtifact,
-  StopReason,
   StreamOptions,
   ToolDefinition,
 } from '../../core/types';
@@ -71,6 +70,106 @@ export interface ResponsesStreamSurface {
   failureMessages: { failed: string; error: string };
 }
 
+interface ResponsesStream {
+  items: ResponsesItemChannels;
+  calls: ToolCallAccumulator<number>;
+  plan: RequestPlan;
+  terminalRef: ReturnType<typeof createProviderOutputRef>;
+}
+
+const rawItemDialect = {
+  reasoning: 'raw',
+  previousState: () => undefined,
+  responseState: () => undefined,
+  cache: () => undefined,
+  fields: () => ({}),
+} as const;
+
+const encryptedItemDialect = {
+  reasoning: 'opaque',
+  previousState: findLatestProviderState,
+  responseState: createProviderStateRef,
+  cache: (options: StreamOptions) => options.promptCache,
+  fields: (plan: RequestPlan, include?: readonly string[]) => ({
+    store: plan.statePlan.store,
+    parallel_tool_calls: true,
+    ...(include?.includes(RESPONSES_REASONING_INCLUDE) ? { include: [RESPONSES_REASONING_INCLUDE] } : {}),
+  }),
+} as const;
+
+function responsesDialect(plan: RequestPlan) {
+  return plan.executionIdentity.protocolDialect === 'DeepSeekResponses' ? rawItemDialect : encryptedItemDialect;
+}
+
+function receiveItem(
+  stream: ResponsesStream,
+  item: Record<string, unknown>,
+  index: number | undefined,
+  complete: boolean,
+): void {
+  const { items, calls, plan, terminalRef } = stream;
+  const id = items.identify(index, readString(item.id), readString(item.type), complete ? 'itemDone' : 'open');
+  if (item.type === 'function_call') {
+    const ref = items.toolRef(id);
+    const callId = readString(item.call_id);
+    const name = readString(item.name);
+    if (item.arguments != null && typeof item.arguments !== 'string')
+      throw new ProviderStreamProtocolError('PROVIDER_STREAM_MALFORMED_FRAME', ref, 'Invalid function arguments.');
+    if (complete) calls.complete(id.outputIndex, ref, callId, name, item.arguments ?? undefined);
+    else {
+      calls.start(id.outputIndex, ref, callId, name);
+      if (item.arguments) calls.appendArguments(id.outputIndex, ref, item.arguments);
+    }
+  } else if (item.type === 'message') {
+    items.setPhase(id, item.phase, complete);
+    if (complete && Array.isArray(item.content))
+      item.content.forEach((entry, index) => {
+        const part = readRecord(entry);
+        if (part?.type === 'refusal')
+          throw new ProviderWireFailureError(terminalRef.protocol, 'Model refused the request.', { kind: 'refusal' });
+        if (part?.type === 'output_text' && typeof part.text === 'string') items.textPart(id, index, part.text, true);
+      });
+  } else if (item.type === 'reasoning') {
+    const mode = responsesDialect(plan).reasoning;
+    const artifact = createResponsesReasoningArtifact(plan, item);
+    items.reasoningItem(id, mode, artifact);
+    if (!complete) return;
+    if (Array.isArray(item.summary))
+      item.summary.forEach((entry, index) => {
+        const text = readRecord(entry)?.text;
+        if (typeof text === 'string') items.reasoningPart(id, 'summary', index, text, true);
+      });
+    if (mode === 'raw') {
+      if (typeof item.content === 'string') items.reasoningPart(id, 'raw', 0, item.content, true);
+      if (Array.isArray(item.content))
+        item.content.forEach((entry, index) => {
+          const part = readRecord(entry);
+          const text = part?.text ?? part?.content;
+          if (typeof text === 'string') items.reasoningPart(id, 'raw', index, text, true);
+        });
+    }
+  }
+}
+
+function receivePart(
+  items: ResponsesItemChannels,
+  identity: ResponsesItemIdentity,
+  event: Record<string, unknown>,
+  type: string,
+  protocol: string,
+): void {
+  const complete = type.endsWith('.done');
+  if (readRecord(event.part)?.type === 'refusal')
+    throw new ProviderWireFailureError(protocol, 'Model refused the request.', { kind: 'refusal' });
+  const text = event.delta ?? event.text ?? event.reasoning_text ?? readRecord(event.part)?.text;
+  if (typeof text !== 'string') return;
+  const part = readNumber(event.content_index) ?? 0;
+  if (type.startsWith('response.reasoning_summary'))
+    items.reasoningPart(identity, 'summary', readNumber(event.summary_index) ?? 0, text, complete);
+  else if (type.startsWith('response.reasoning_text')) items.reasoningPart(identity, 'raw', part, text, complete);
+  else items.textPart(identity, part, text, complete);
+}
+
 export async function consumeResponsesEventStream(
   response: Response,
   { builder, signal }: ProviderStreamRun,
@@ -78,245 +177,129 @@ export async function consumeResponsesEventStream(
   surface: ResponsesStreamSurface,
 ): Promise<{ sawOutput: boolean }> {
   const { protocol } = surface;
-  const summarySource = reasoningProjectionSource(options.requestPlan, 'summary');
-  const rawSource = reasoningProjectionSource(options.requestPlan, 'raw');
-  const opaqueSource = reasoningProjectionSource(options.requestPlan, 'opaque');
-  const deepSeekResponses = isDeepSeekResponsesPlan(options.requestPlan);
-  const items = new ResponsesItemChannels({
-    protocol,
-    builder,
-    sources: { summary: summarySource, raw: rawSource, opaque: opaqueSource },
-    deepSeekResponses,
+  const plan = options.requestPlan;
+  const items = new ResponsesItemChannels(protocol, builder, {
+    summary: reasoningProjectionSource(plan, 'summary'),
+    raw: reasoningProjectionSource(plan, 'raw'),
+    opaque: reasoningProjectionSource(plan, 'opaque'),
   });
-  const toolCalls = new ToolCallAccumulator<string>(builder);
-  let rawReasoningText = '';
-  let sawToolCall = false;
-  let sawOutput = false;
-  let finishReason: StopReason = 'stop';
-  let providerTerminalSeen = false;
+  const calls = new ToolCallAccumulator<number>(builder);
   const terminalRef = createProviderOutputRef({
     protocol,
     providerBlockKey: 'response:terminal',
     contentIndex: 1_000_000,
   });
-  const toolKey = (outputIndex: number, itemId?: string) => itemId || `index:${outputIndex}`;
-
   const reasoningEventCounts: Record<string, number> = {};
+  let terminal = false;
+
+  const stream = { items, calls, plan, terminalRef };
+
+  function malformed(message: string) {
+    return new ProviderStreamProtocolError('PROVIDER_STREAM_MALFORMED_FRAME', terminalRef, message);
+  }
+
+  function finish(payload: Record<string, unknown> | null, incomplete: boolean): void {
+    if (!payload) throw malformed('Missing Responses completion payload.');
+    if (payload.status === 'failed' || payload.error) {
+      throw createProviderStreamFailure(protocol, {
+        error: readRecord(payload.error),
+        event: payload,
+        fallbackMessage: surface.failureMessages.failed,
+      });
+    }
+    if (payload.status != null && payload.status !== 'completed' && payload.status !== 'incomplete')
+      throw malformed('Unexpected Responses completion status.');
+    const reason = readRecord(payload.incomplete_details)?.reason;
+    if (reason === 'content_filter')
+      throw new ProviderWireFailureError(protocol, 'Provider filtered the output.', { kind: 'filtered', code: reason });
+    const limited = incomplete || payload.status === 'incomplete';
+    if (limited ? reason !== 'max_output_tokens' : reason != null)
+      throw malformed('Missing or conflicting Responses incomplete reason.');
+    if (payload.output != null && !Array.isArray(payload.output)) throw malformed('Invalid Responses output.');
+    if (Array.isArray(payload.output))
+      payload.output.forEach((entry, index) => {
+        const item = readRecord(entry);
+        if (!item) throw malformed('Invalid Responses output item.');
+        receiveItem(stream, item, index, true);
+      });
+    applyCompletedUsage(builder, payload);
+    if (!limited) {
+      calls.assertClosed();
+      const state = responsesDialect(plan).responseState(plan, readString(payload.id));
+      if (state) builder.setProviderState(state);
+    }
+    items.closeRemaining();
+    builder.markTerminal(limited ? 'length' : calls.count ? 'toolUse' : 'stop');
+  }
+
   const frames = { providerApi: protocol, framing: 'sse', frameSchema: ResponsesFrameSchema } as const;
   for await (const event of readProviderFrames(response, signal, options, frames)) {
-    const eventType = readString(event.type);
-    if (eventType.startsWith('response.reasoning'))
-      reasoningEventCounts[eventType] = (reasoningEventCounts[eventType] ?? 0) + 1;
-    if (providerTerminalSeen) {
+    const type = readString(event.type);
+    if (terminal)
       throw new ProviderStreamProtocolError(
         'PROVIDER_STREAM_EVENT_AFTER_TERMINAL',
         terminalRef,
-        'Provider emitted ' + (eventType || 'an unknown event') + ' after the Responses terminal event.',
+        'Event after Responses terminal.',
       );
-    }
-    switch (eventType) {
-      case 'response.output_text.delta': {
-        const delta = readString(event.delta) || readString(event.text);
-        if (delta) {
-          sawOutput = true;
-          items.appendText(items.identityFromEvent(event), delta);
-        }
-        break;
-      }
-      case 'response.output_text.done':
-        break;
-      case 'response.reasoning_summary_text.delta': {
-        const delta = readString(event.delta) || readString(event.text);
-        if (delta) {
-          sawOutput = true;
-          items.appendReasoning(
-            items.identityFromEvent(event),
-            delta,
-            'summary',
-            undefined,
-            readNumber(event.summary_index) ?? undefined,
-          );
-        }
-        break;
-      }
-      case 'response.reasoning_summary_text.done':
-      case 'response.reasoning_summary_part.done': {
-        const identity = items.identityFromEvent(event);
-        const text =
-          eventType === 'response.reasoning_summary_text.done'
-            ? readString(event.text)
-            : readString(readRecord(event.part)?.text);
-        if (text) {
-          sawOutput = true;
-          items.completeSummaryPart(identity, readNumber(event.summary_index) ?? 0, text);
-        } else {
-          items.startReasoning(identity, 'summary');
-        }
-        break;
-      }
-      case 'response.reasoning_summary_part.added':
-        items.startReasoning(items.identityFromEvent(event), 'summary');
-        break;
-      case 'response.reasoning_text.delta': {
-        const delta = readString(event.delta) || readString(event.text);
-        if (delta) {
-          sawOutput = true;
-          rawReasoningText += delta;
-          items.appendReasoning(items.identityFromEvent(event), delta, 'raw');
-        }
-        break;
-      }
-      case 'response.reasoning_text.done': {
-        const identity = items.identityFromEvent(event);
-        const fullText = readString(event.text) || readString(event.reasoning_text);
-        if (fullText && !rawReasoningText) {
-          sawOutput = true;
-          rawReasoningText = fullText;
-          items.appendReasoning(identity, fullText, 'raw');
-        } else {
-          items.startReasoning(identity, 'raw');
-        }
-        break;
-      }
-      case 'response.output_item.added': {
+    if (type.startsWith('response.reasoning')) reasoningEventCounts[type] = (reasoningEventCounts[type] ?? 0) + 1;
+    const index = readNumber(event.output_index) ?? undefined;
+    const identity = (kind: string) =>
+      items.identify(index, readString(event.item_id), kind, type.endsWith('.done') ? 'partDone' : 'open');
+    switch (type) {
+      case 'response.output_item.added':
+      case 'response.output_item.done': {
         const item = readRecord(event.item);
-        const identity = items.identityFromEvent(event, item);
-        if (readString(item?.type) === 'message') items.announceText(identity, item?.phase);
-        const reasoningArtifact = createResponsesReasoningArtifact(options.requestPlan, item);
-        if (reasoningArtifact) {
-          if (!deepSeekResponses) {
-            sawOutput = true;
-            items.startReasoning(identity, 'opaque', reasoningArtifact);
-          } else {
-            items.startReasoning(identity, 'raw', reasoningArtifact);
-          }
-        } else if (readString(item?.type) === 'function_call') {
-          sawToolCall = true;
-          sawOutput = true;
-          toolCalls.start(
-            toolKey(identity.outputIndex, identity.itemId),
-            items.toolRef(identity),
-            readString(item?.call_id) || readString(item?.id) || '',
-            readString(item?.name) || '',
-          );
-        }
+        if (!item) throw malformed('Missing Responses output item.');
+        receiveItem(stream, item, index, type === 'response.output_item.done');
         break;
       }
       case 'response.function_call_arguments.delta': {
-        const identity = items.identityFromEvent(event);
-        const delta = readString(event.delta);
-        if (delta)
-          toolCalls.appendArguments(toolKey(identity.outputIndex, identity.itemId), items.toolRef(identity), delta);
+        const id = identity('function_call');
+        calls.appendArguments(id.outputIndex, items.toolRef(id), readString(event.delta));
         break;
       }
-      case 'response.function_call_arguments.done': {
-        const identity = items.identityFromEvent(event);
-        const args = readString(event.arguments);
-        const key = toolKey(identity.outputIndex, identity.itemId);
-        if (args && !toolCalls.hasArguments(key)) toolCalls.appendArguments(key, items.toolRef(identity), args);
+      case 'response.function_call_arguments.done':
+        if (typeof event.arguments !== 'string') throw malformed('Missing completed function arguments.');
+        builder.confirmToolCall(items.toolRef(identity('function_call')), event.arguments, '', readString(event.name));
         break;
-      }
-      case 'response.output_item.done': {
-        const item = readRecord(event.item);
-        const identity = items.identityFromEvent(event, item);
-        const reasoningArtifact = createResponsesReasoningArtifact(options.requestPlan, item);
-        if (reasoningArtifact) {
-          if (deepSeekResponses) {
-            const itemReasoningText = readDeepSeekReasoningText(item);
-            if (itemReasoningText && !rawReasoningText) {
-              sawOutput = true;
-              rawReasoningText = itemReasoningText;
-              items.appendReasoning(identity, itemReasoningText, 'raw', reasoningArtifact);
-            }
-            items.closeReasoning(identity, reasoningArtifact);
-          } else {
-            sawOutput = true;
-            // The finished item's summary is the last chance to receive parts the stream never delivered.
-            readResponsesSummaryParts(item).forEach((text, index) => items.completeSummaryPart(identity, index, text));
-            items.startReasoning(identity, 'opaque', reasoningArtifact);
-            items.closeReasoning(identity, reasoningArtifact);
-          }
-        } else if (readString(item?.type) === 'function_call') {
-          sawToolCall = true;
-          sawOutput = true;
-          const toolRef = items.toolRef(identity);
-          const key = toolKey(identity.outputIndex, identity.itemId);
-          toolCalls.open(
-            key,
-            toolRef,
-            readString(item?.call_id) || readString(item?.id) || '',
-            readString(item?.name) || '',
-          );
-          const args = readString(item?.arguments);
-          if (args && !toolCalls.hasArguments(key)) toolCalls.appendArguments(key, toolRef, args);
-          toolCalls.close(key, toolRef);
-        } else if (readString(item?.type) === 'message') {
-          items.completeText(identity, item?.phase);
-        }
-        break;
-      }
-      case 'response.completed': {
-        const completed = readRecord(event.response) as ResponsesCompletedPayload | null;
-        if (completed) {
-          applyCompletedUsage(builder, completed);
-          const providerState = createProviderStateRef(options.requestPlan, completed.id);
-          if (providerState) builder.setProviderState(providerState);
-          items.applyCompletedOutput(completed.output, (item) =>
-            createResponsesReasoningArtifact(options.requestPlan, item),
-          );
-          items.closeRemaining();
-          finishReason = completed.status === 'incomplete' ? 'length' : sawToolCall ? 'toolUse' : 'stop';
-        }
-        builder.markTerminal(finishReason);
-        providerTerminalSeen = true;
-        break;
-      }
-      case 'response.incomplete': {
-        const incomplete = readRecord(event.response) as ResponsesCompletedPayload | null;
-        if (incomplete) {
-          applyCompletedUsage(builder, incomplete);
-          items.applyCompletedOutput(incomplete.output, (item) =>
-            createResponsesReasoningArtifact(options.requestPlan, item),
-          );
-        }
-        items.closeRemaining();
-        builder.markTerminal('length');
-        providerTerminalSeen = true;
-        break;
-      }
-      case 'response.failed': {
-        const failed = readRecord(event.response);
-        const error = readRecord(failed?.error) ?? readRecord(event.error);
-        throw createResponsesStreamFailure(protocol, {
-          error,
+      case 'response.refusal.delta':
+      case 'response.refusal.done':
+        throw new ProviderWireFailureError(protocol, 'Model refused the request.', { kind: 'refusal' });
+      case 'response.output_text.delta':
+      case 'response.output_text.done':
+      case 'response.content_part.done':
+      case 'response.reasoning_summary_text.delta':
+      case 'response.reasoning_summary_text.done':
+      case 'response.reasoning_summary_part.done':
+      case 'response.reasoning_text.delta':
+      case 'response.reasoning_text.done': {
+        receivePart(
+          items,
+          identity(type.startsWith('response.reasoning') ? 'reasoning' : 'message'),
           event,
-          fallbackMessage: surface.failureMessages.failed,
-        });
-      }
-      case 'error': {
-        throw createResponsesStreamFailure(protocol, {
-          error: readRecord(event.error) ?? event,
-          event,
-          fallbackMessage: surface.failureMessages.error,
-        });
-      }
-      default:
+          type,
+          protocol,
+        );
         break;
+      }
+      case 'response.completed':
+      case 'response.incomplete':
+        finish(readRecord(event.response), type === 'response.incomplete');
+        terminal = true;
+        break;
+      case 'response.failed':
+      case 'error':
+        throw createProviderStreamFailure(protocol, {
+          error: readRecord(readRecord(event.response)?.error) ?? readRecord(event.error),
+          event,
+          fallbackMessage: type === 'error' ? surface.failureMessages.error : surface.failureMessages.failed,
+        });
     }
   }
-
-  if (sawOutput) items.closeRemaining();
   const summaryParts = items.summaryPartReports();
-  if (Object.keys(reasoningEventCounts).length || summaryParts.length) {
+  if (Object.keys(reasoningEventCounts).length || summaryParts.length)
     builder.setExecution({ reasoningEvents: { events: reasoningEventCounts, summaryParts } });
-  }
-  return { sawOutput };
-}
-
-/** `summary[]` of a finished Responses reasoning item, by summary index; empty entries keep their index. */
-function readResponsesSummaryParts(item: Record<string, unknown> | null): string[] {
-  const summary = item?.summary;
-  return Array.isArray(summary) ? summary.map((entry) => readString(readRecord(entry)?.text)) : [];
+  return { sawOutput: builder.hasOutput };
 }
 
 export function buildResponsesRequestBody(
@@ -324,17 +307,17 @@ export function buildResponsesRequestBody(
   context: Context,
   options: StreamOptions,
 ): Record<string, unknown> {
-  const deepSeekResponses = isDeepSeekResponsesPlan(options.requestPlan);
-  const providerState = deepSeekResponses ? undefined : findLatestProviderState(context, options.requestPlan);
+  const dialect = responsesDialect(options.requestPlan);
+  const cache = dialect.cache(options);
+  const providerState = dialect.previousState(context, options.requestPlan);
   const inputContext = providerState
     ? { ...context, messages: context.messages.slice(providerState.assistantMessageIndex + 1) }
     : context;
   const prompt = partitionSystemPrompt(context);
   const explicitBreakpoint =
-    !deepSeekResponses &&
-    options.promptCache?.enabled === true &&
-    options.promptCache.breakpointCarrier === 'openai-prompt-cache' &&
-    (options.promptCache.breakpoint === 'explicit' || options.promptCache.breakpoint === 'automatic-and-explicit');
+    cache?.enabled === true &&
+    cache.breakpointCarrier === 'openai-prompt-cache' &&
+    (cache.breakpoint === 'explicit' || cache.breakpoint === 'automatic-and-explicit');
   const input = toResponsesInput(inputContext, options.requestPlan);
   if (explicitBreakpoint) {
     if (!prompt.stableText) {
@@ -355,30 +338,24 @@ export function buildResponsesRequestBody(
     }
     input.unshift({ type: 'message', role: 'developer', content });
   }
+  const reasoningPayload = buildOpenAiResponsesReasoning(options.reasoning, reasoningVisibilityRequest(options));
   const body: Record<string, unknown> = {
     model: model.id,
     input,
     stream: true,
-    ...(!deepSeekResponses
-      ? {
-          store: options.requestPlan.statePlan.store,
-          parallel_tool_calls: true,
-        }
-      : {}),
+    ...dialect.fields(options.requestPlan, reasoningPayload.include),
   };
   if (
-    !deepSeekResponses &&
-    options.promptCache?.enabled &&
-    (options.promptCache.keyCarrier === 'prompt-cache-key' ||
-      options.promptCache.keyCarrier === 'session-id-and-prompt-cache-key') &&
-    options.promptCache.requestKey
+    cache?.enabled &&
+    (cache.keyCarrier === 'prompt-cache-key' || cache.keyCarrier === 'session-id-and-prompt-cache-key') &&
+    cache.requestKey
   ) {
-    body.prompt_cache_key = options.promptCache.requestKey;
+    body.prompt_cache_key = cache.requestKey;
   }
   if (explicitBreakpoint) {
     body.prompt_cache_options = {
-      mode: options.promptCache?.breakpoint === 'explicit' ? 'explicit' : 'implicit',
-      ...(options.promptCache?.ttl === 'thirty-minutes' ? { ttl: '30m' } : {}),
+      mode: cache.breakpoint === 'explicit' ? 'explicit' : 'implicit',
+      ...(cache.ttl === 'thirty-minutes' ? { ttl: '30m' } : {}),
     };
   }
   if (providerState) body.previous_response_id = providerState.state.value;
@@ -386,12 +363,8 @@ export function buildResponsesRequestBody(
     body.instructions = prompt.combinedText;
   }
   if (typeof options.temperature === 'number') body.temperature = options.temperature;
-  const reasoningPayload = buildOpenAiResponsesReasoning(options.reasoning, reasoningVisibilityRequest(options));
   if (reasoningPayload.reasoning) {
     body.reasoning = reasoningPayload.reasoning;
-  }
-  if (!deepSeekResponses && reasoningPayload.include?.includes(RESPONSES_REASONING_INCLUDE)) {
-    body.include = [RESPONSES_REASONING_INCLUDE];
   }
   const maxTokens = options.maxTokens ?? model.maxTokens;
   if (typeof maxTokens === 'number' && maxTokens > 0) {
@@ -410,23 +383,6 @@ export function toResponsesInput(context: Context, requestPlan: RequestPlan): un
     items.push(...convertMessage(message, requestPlan));
   }
   return items;
-}
-
-export function isDeepSeekResponsesPlan(requestPlan: RequestPlan): boolean {
-  return requestPlan.executionIdentity.protocolDialect === 'DeepSeekResponses';
-}
-
-export function readDeepSeekReasoningText(item: Record<string, unknown> | null | undefined): string {
-  if (!item) return '';
-  if (typeof item.content === 'string') return item.content;
-  if (!Array.isArray(item.content)) return '';
-  return item.content
-    .flatMap((part): string[] => {
-      const value = readRecord(part);
-      const text = readString(value?.text) || readString(value?.content);
-      return text ? [text] : [];
-    })
-    .join('');
 }
 
 function convertMessage(message: Message, requestPlan: RequestPlan): unknown[] {

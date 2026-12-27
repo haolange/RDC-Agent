@@ -6,6 +6,9 @@
 
 /** 错误分类。 */
 export type ErrorCategory =
+  | 'refusal'
+  | 'filtered'
+  | 'tool_generation'
   | 'rate_limit'
   | 'overloaded'
   | 'prompt_too_long'

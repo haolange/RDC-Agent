@@ -1,5 +1,5 @@
 import { EventStream } from '../core/EventStream';
-import { ProviderHttpError } from './internal/http';
+import { ProviderHttpError, isProviderWireFailureError } from './internal/http';
 import type { AssistantMessage, AssistantMessageEvent } from '../core/types';
 
 export interface AccountStreamRetryInput {
@@ -9,6 +9,7 @@ export interface AccountStreamRetryInput {
 
 function isUnauthorized(error: unknown): boolean {
   if (error instanceof ProviderHttpError) return error.status === 401;
+  if (isProviderWireFailureError(error)) return false;
   const status = error && typeof error === 'object' ? (error as { status?: unknown }).status : undefined;
   if (status === 401) return true;
   const message = error instanceof Error ? error.message : String(error);

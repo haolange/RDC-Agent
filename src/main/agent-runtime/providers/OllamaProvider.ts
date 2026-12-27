@@ -13,6 +13,7 @@
 import { z } from 'zod';
 import { createContinuationArtifact } from '../reasoning/ContinuationArtifacts';
 import { decideContinuationReplay } from '../reasoning/ContinuationReplayPolicy';
+import { ProviderWireFailureError } from './internal/http';
 import { applyRequestPlanBody, requestPlanHeaders } from './requestPlanWire';
 import { AlternatingTextThinkingChannels, StreamChannelRefs } from './internal/streamChannelRefs';
 import { toChatCompletionsTool } from './internal/chatCompletionsWire';
@@ -46,6 +47,7 @@ const PROVIDER_API = 'ollama';
 /** One Ollama /api/chat stream line; fields this adapter does not read pass through. */
 const OllamaChunkSchema = z
   .object({
+    error: z.string().optional(),
     model: z.string().nullish(),
     message: z
       .object({
@@ -172,6 +174,7 @@ async function consumeOllamaStream(
   let sawOutput = false;
 
   for await (const chunk of readProviderFrames(response, signal, options, OLLAMA_FRAMES)) {
+    if (chunk.error !== undefined) throw new ProviderWireFailureError(PROVIDER_API, chunk.error);
     const message = chunk.message;
     if (message) {
       if (typeof message.thinking === 'string' && message.thinking.length > 0) {
@@ -305,7 +308,7 @@ function mapDoneReason(reason: string | null | undefined, hadToolCall: boolean):
     case undefined:
       return 'stop';
     default:
-      return 'stop';
+      throw new ProviderWireFailureError(PROVIDER_API, 'Ollama did not finish successfully.', { code: reason });
   }
 }
 

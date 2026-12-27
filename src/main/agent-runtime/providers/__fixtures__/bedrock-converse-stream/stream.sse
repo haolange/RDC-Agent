@@ -12,3 +12,5 @@ data: {"metadata":{"usage":{"inputTokens":12,"outputTokens":8,"totalTokens":20,"
 
 event: messageStop
 data: {"messageStop":{"stopReason":"tool_use"}}
+
+: end

@@ -1,7 +1,6 @@
 import { createContinuationArtifact } from '../reasoning/ContinuationArtifacts';
-import { AssistantStreamBuilder } from './internal/AssistantStreamBuilder';
+import { AssistantStreamBuilder, ProviderStreamProtocolError } from './internal/AssistantStreamBuilder';
 import { StreamChannelRefs } from './internal/streamChannelRefs';
-import { ProviderHttpError } from './internal/http';
 import { reasoningProjectionSource } from './reasoningProjection';
 import type { RequestPlan } from '@shared/types/providerCapability';
 
@@ -34,13 +33,17 @@ export class GoogleInteractionsStepState {
 
   start(index: number | null, step: Record<string, unknown> | null): void {
     if (index === null || !step || this.active.has(index)) {
-      throw new ProviderHttpError(PROVIDER_API, 502, 'Invalid or duplicate Google Interactions step.start.');
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        { protocol: PROVIDER_API, providerBlockKey: 'step', contentIndex: index ?? 0 },
+        'Invalid or duplicate Google Interactions step.start.',
+      );
     }
     const type = stringValue(step.type);
     if (type !== 'model_output' && type !== 'thought' && type !== 'function_call') {
-      throw new ProviderHttpError(
-        PROVIDER_API,
-        502,
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        { protocol: PROVIDER_API, providerBlockKey: 'step', contentIndex: index },
         `Unsupported Google Interactions step type: ${type || 'unknown'}.`,
       );
     }
@@ -96,7 +99,11 @@ export class GoogleInteractionsStepState {
   delta(index: number | null, delta: Record<string, unknown> | null): void {
     const active = index === null ? undefined : this.active.get(index);
     if (!active || !delta) {
-      throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions emitted step.delta before step.start.');
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        { protocol: PROVIDER_API, providerBlockKey: 'step', contentIndex: index ?? 0 },
+        'Google Interactions emitted step.delta before step.start.',
+      );
     }
     const type = stringValue(delta.type);
     if (type === 'text' && active.type === 'model_output') {
@@ -107,7 +114,11 @@ export class GoogleInteractionsStepState {
     } else if (type === 'thought_summary' && active.type === 'thought') {
       const content = recordValue(delta.content);
       if (!content) {
-        throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions emitted an invalid thought summary.');
+        throw new ProviderStreamProtocolError(
+          'PROVIDER_STREAM_MALFORMED_FRAME',
+          active.ref,
+          'Google Interactions emitted an invalid thought summary.',
+        );
       }
       active.summary.push(cloneRecord(content));
       active.raw.summary = active.summary.map(cloneRecord);
@@ -131,7 +142,11 @@ export class GoogleInteractionsStepState {
   stop(index: number | null): void {
     const active = index === null ? undefined : this.active.get(index);
     if (!active) {
-      throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions emitted step.stop before step.start.');
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        { protocol: PROVIDER_API, providerBlockKey: 'step', contentIndex: index ?? 0 },
+        'Google Interactions emitted step.stop before step.start.',
+      );
     }
     if (active.type === 'model_output') this.builder.endText(active.ref);
     else if (active.type === 'function_call') {
@@ -139,9 +154,9 @@ export class GoogleInteractionsStepState {
       this.builder.endToolCall(active.ref);
     } else {
       if (!active.signature) {
-        throw new ProviderHttpError(
-          PROVIDER_API,
-          502,
+        throw new ProviderStreamProtocolError(
+          'PROVIDER_STREAM_MALFORMED_FRAME',
+          active.ref,
           'Google Interactions thought step ended without its required signature.',
         );
       }
@@ -164,7 +179,11 @@ export class GoogleInteractionsStepState {
 
   private appendOutputContent(active: ActiveStep, content: Record<string, unknown>): void {
     if (stringValue(content.type) !== 'text') {
-      throw new ProviderHttpError(PROVIDER_API, 502, 'Google Interactions returned unsupported model output content.');
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        active.ref,
+        'Google Interactions returned unsupported model output content.',
+      );
     }
     this.builder.appendText(active.ref, stringValue(content.text));
   }

@@ -195,7 +195,7 @@ describe('OpenAIResponsesProvider DeepSeek dialect', () => {
             },
           })}`,
           '',
-        ].join('\n'),
+        ].join('\n') + '\n',
         { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
       );
     });
@@ -297,7 +297,7 @@ describe('OpenAIResponsesProvider empty stream', () => {
           [
             'data: {"type":"response.completed","response":{"id":"resp_empty","status":"completed","output":[]}}',
             '',
-          ].join('\n'),
+          ].join('\n') + '\n',
           { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         ),
     );
@@ -332,7 +332,7 @@ describe('OpenAIResponsesProvider SSE stream failures', () => {
     vi.stubGlobal(
       'fetch',
       async () =>
-        new Response(['data: {"type":"error","message":"Account suspended by provider"}', ''].join('\n'), {
+        new Response(['data: {"type":"error","message":"Account suspended by provider"}', ''].join('\n') + '\n', {
           status: 200,
           headers: { 'Content-Type': 'text/event-stream' },
         }),
@@ -365,7 +365,7 @@ describe('OpenAIResponsesProvider SSE stream failures', () => {
       async () =>
         new Response(
           ['data: {"type":"response.failed","response":{"error":{"message":"invalid api key","status":401}}}', ''].join(
-            '\n',
+            '\n\n',
           ),
           { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
         ),

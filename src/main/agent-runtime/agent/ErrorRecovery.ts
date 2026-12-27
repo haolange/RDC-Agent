@@ -148,10 +148,11 @@ export function classifyRecoveryCategory(error: Error): ErrorCategory {
   if (isProviderStreamProtocolError(error)) {
     return 'stream_protocol';
   }
+  const wire = findProviderWireFailureError(error);
+  if (wire?.kind) return wire.kind;
   if (findProviderTimeoutError(error) || isTransportFailure(error)) {
     return 'network_error';
   }
-  const wire = findProviderWireFailureError(error);
   const raw = `${error.message} ${error.name} ${wire?.bodyText ?? ''}`.toLowerCase();
   return classifyProviderText(raw, extractErrorStatus(error));
 }

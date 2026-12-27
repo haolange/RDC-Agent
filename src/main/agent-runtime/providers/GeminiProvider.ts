@@ -16,7 +16,7 @@ import { createContinuationArtifact } from '../reasoning/ContinuationArtifacts';
 import { decideContinuationReplay } from '../reasoning/ContinuationReplayPolicy';
 import { applyRequestPlanBody, requestPlanHeaders } from './requestPlanWire';
 import { AlternatingTextThinkingChannels, StreamChannelRefs } from './internal/streamChannelRefs';
-import { ProviderHttpError } from './internal/http';
+import { ProviderHttpError, ProviderWireFailureError, createProviderStreamFailure } from './internal/http';
 import {
   readProviderFrames,
   sendProviderRequest,
@@ -50,6 +50,8 @@ const PROVIDER_API = 'google-gemini';
 /** One streamGenerateContent chunk; part kinds this adapter does not read (inline data, ...) pass through. */
 const GeminiStreamChunkSchema = z
   .object({
+    error: z.record(z.string(), z.unknown()).optional(),
+    promptFeedback: z.object({ blockReason: z.string().optional() }).optional(),
     candidates: z
       .array(
         z
@@ -64,7 +66,11 @@ const GeminiStreamChunkSchema = z
                         thought: z.boolean().optional(),
                         thoughtSignature: z.string().optional(),
                         functionCall: z
-                          .object({ name: z.string(), args: z.record(z.string(), z.unknown()).optional() })
+                          .object({
+                            id: z.string().min(1).optional(),
+                            name: z.string(),
+                            args: z.record(z.string(), z.unknown()).optional(),
+                          })
                           .passthrough()
                           .optional(),
                       })
@@ -229,6 +235,17 @@ class GeminiStreamState {
   }
 
   handle(chunk: GeminiStreamChunk): void {
+    if (chunk.error)
+      throw createProviderStreamFailure(PROVIDER_API, {
+        error: chunk.error,
+        fallbackMessage: 'Gemini request failed.',
+      });
+    const block = chunk.promptFeedback?.blockReason;
+    if (block && block !== 'BLOCK_REASON_UNSPECIFIED')
+      throw new ProviderWireFailureError(PROVIDER_API, 'Provider blocked the prompt.', {
+        kind: 'filtered',
+        code: block,
+      });
     if (chunk.usageMetadata) this.builder.setUsage(normalizeUsage(chunk.usageMetadata, GEMINI_USAGE_FIELDS));
     const candidate = chunk.candidates?.[0];
     if (!candidate) return;
@@ -266,7 +283,7 @@ class GeminiStreamState {
     }
     if (part.functionCall) {
       const callIndex = this.toolCalls.count;
-      const callId = 'gemini-call-' + Date.now() + '-' + (callIndex + 1);
+      const callId = part.functionCall.id ?? 'gemini-call-' + Date.now() + '-' + (callIndex + 1);
       this.sawOutput = true;
       if (thoughtSignature) {
         const signatureRef = this.channels.ref({
@@ -285,7 +302,11 @@ class GeminiStreamState {
         });
         this.builder.endThinking(signatureRef);
       }
-      const toolRef = this.channels.ref({ providerBlockKey: `function:${callIndex}`, sourceIndex: callIndex });
+      const toolRef = this.channels.ref({
+        providerBlockKey: `function:${callIndex}`,
+        sourceIndex: callIndex,
+        itemId: part.functionCall.id,
+      });
       this.toolCalls.addComplete(
         callIndex,
         toolRef,
@@ -315,8 +336,9 @@ function toGeminiContents(
   contents: GeminiContent[];
 } {
   const contents: GeminiContent[] = [];
+  const upstreamIds = new Set<string>();
   for (const message of context.messages) {
-    contents.push(...convertMessage(message, requestPlan));
+    contents.push(...convertMessage(message, requestPlan, upstreamIds));
   }
   return {
     systemInstruction: context.systemPrompt && context.systemPrompt.trim() ? context.systemPrompt : undefined,
@@ -324,7 +346,7 @@ function toGeminiContents(
   };
 }
 
-function convertMessage(message: Message, requestPlan: RequestPlan): GeminiContent[] {
+function convertMessage(message: Message, requestPlan: RequestPlan, upstreamIds: Set<string>): GeminiContent[] {
   if (message.role === 'user') {
     if (typeof message.content === 'string') {
       return [{ role: 'user', parts: [{ text: message.content }] }];
@@ -367,8 +389,11 @@ function convertMessage(message: Message, requestPlan: RequestPlan): GeminiConte
           parts.push({ text: block.text, thought: true, thoughtSignature: block.continuation.thoughtSignature });
         }
       } else {
+        const ref = block.providerOutputRef;
+        const upstream = ref?.protocol === PROVIDER_API && ref.itemId === block.id;
+        if (upstream) upstreamIds.add(block.id);
         parts.push({
-          functionCall: { name: block.name, args: block.arguments },
+          functionCall: { ...(upstream ? { id: block.id } : {}), name: block.name, args: block.arguments },
           ...(pendingSignatures.has(block.id) ? { thoughtSignature: pendingSignatures.get(block.id) } : {}),
         });
       }
@@ -387,6 +412,7 @@ function convertMessage(message: Message, requestPlan: RequestPlan): GeminiConte
       parts: [
         {
           functionResponse: {
+            ...(upstreamIds.delete(message.toolCallId) ? { id: message.toolCallId } : {}),
             name: message.toolName,
             response: { content: textBlocks.join('\n'), isError: message.isError || undefined },
           },
@@ -416,9 +442,24 @@ function mapFinishReason(reason: string | null | undefined, hadToolCall: boolean
     case 'BLOCKLIST':
     case 'PROHIBITED_CONTENT':
     case 'SPII':
-      return 'refusal';
+    case 'IMAGE_SAFETY':
+    case 'IMAGE_PROHIBITED_CONTENT':
+    case 'IMAGE_RECITATION':
+      throw new ProviderWireFailureError(PROVIDER_API, 'Provider filtered the output.', {
+        kind: 'filtered',
+        code: reason,
+      });
+    case 'MALFORMED_FUNCTION_CALL':
+    case 'UNEXPECTED_TOOL_CALL':
+    case 'TOO_MANY_TOOL_CALLS':
+      throw new ProviderWireFailureError(PROVIDER_API, 'Model failed to generate a tool call.', {
+        kind: 'tool_generation',
+        code: reason,
+      });
     default:
-      return 'stop';
+      throw new ProviderWireFailureError(PROVIDER_API, 'Gemini did not finish successfully.', {
+        code: reason ?? undefined,
+      });
   }
 }
 

@@ -5,12 +5,9 @@ import { sendProviderRequest, startProviderStream } from './internal/providerStr
 import {
   buildResponsesRequestBody,
   consumeResponsesEventStream,
-  isDeepSeekResponsesPlan,
-  readDeepSeekReasoningText,
   toResponsesInput,
   type ResponsesStreamSurface,
 } from './internal/responsesShared';
-import { isReasoningEnabled } from './reasoningWire';
 import type { EventStream } from '../core/EventStream';
 import type { AssistantMessage, AssistantMessageEvent, Context, Model, StreamOptions } from '../core/types';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
@@ -101,10 +98,4 @@ export function buildOpenAIResponsesUrl(baseUrl: string): string {
   return trimmed.endsWith('/responses') ? trimmed : `${trimmed}/responses`;
 }
 
-export {
-  buildResponsesRequestBody as buildRequestBody,
-  isDeepSeekResponsesPlan,
-  isReasoningEnabled,
-  readDeepSeekReasoningText,
-  toResponsesInput,
-};
+export { buildResponsesRequestBody as buildRequestBody, toResponsesInput };

@@ -7,3 +7,5 @@ data: {"id":"chatcmpl_fixture","object":"chat.completion.chunk","choices":[{"ind
 data: {"id":"chatcmpl_fixture","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":12,"completion_tokens":8,"total_tokens":20,"prompt_tokens_details":{"cached_tokens":4}}}
 
 data: [DONE]
+
+: end

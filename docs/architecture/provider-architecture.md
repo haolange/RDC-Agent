@@ -206,7 +206,9 @@ Manifest 只能引用注册过的 `adapterId`、`authSchemaId`、`discoveryPolic
 每个 adapter 只声明自己的 wire 差异：请求（URL、认证、body）、帧 schema 与逐帧语义、stop reason 映射和 usage 字段表。各 adapter 共用的流机械在 `providers/internal/`：
 
 - `providerStreamDriver.ts`：`startProviderStream` 持有 EventStream、`AssistantStreamBuilder`、合成的 abort signal 与终止契约，adapter 读完流后由它调用 `finish`，异常时 `fail`。HTTP adapter 的 abort 报告 signal 的原因（超时仍是超时）；AI SDK adapter 传入自己的失败映射，因为传输与 abort 由 SDK 报告。`sendProviderRequest` 以 JSON 文本发送 body（SigV4 路线对该文本签名）、记录 429 配额并 `ensureOk`；`readProviderFrames` 按 SSE 或 JSON lines 读帧，逐帧经 `parseProviderFrame` 校验。
-- `toolCallAccumulator.ts`：按调用 index 或 item id 组装跨帧的工具调用。首见即 start，之后只补缺失的 id／name；记录是否已收到参数，收尾帧重复的整段参数只在未流式时补上；整段到达的调用（Gemini、Ollama）一次 start、填参、close。
+- `http.ts` 按 [SSE 分帧规则](https://html.spec.whatwg.org/multipage/server-sent-events.html) 处理 CR、LF、CRLF 与跨块 UTF-8。空行派发事件，合并多行 data 并保留 event 名，忽略注释与未闭合的尾事件。NDJSON 可在 EOF 交付最后一行。缓冲上限约束正在组装的事件与单行，网络分块不决定上限。
+- `AssistantStreamBuilder` 区分接收、收到终止信号、已交付。协议允许的统计尾帧、内部关闭和一致的终止原因可在交付前收尾。新增内容、冲突终止和重复开启已关闭块立即失败。缺终止的非空流按截断处理。
+- `toolCallAccumulator.ts` 按调用索引或身份组装工具调用，参数文本归 Builder 持有。已知 id 和 name 必须稳定，完成值能补全可证明的前缀，完整对象忽略键序和无意义空白。Responses 的参数、item 和整条响应完成快照逐次核对，包括已关闭的调用。冲突使整条消息失败，`toolcall_end` 仅表示进度。单份非法 JSON 保留给工具准入报告 `TOOL_ARGUMENTS_INVALID`。
 - `usageNormalizer.ts`：`normalizeUsage` 按 wire 的 `UsageFieldMap` 读取 input、output、total、cache read／write、reasoning、原生 hit／miss 与 speed，再经 `finalizeProviderUsage` 得出 hit／miss。字段表由各 adapter 声明；wire 未报告的字段没有 reader，结果里缺省。
 - `chatCompletionsWire.ts`：OpenAI-compatible 与 Mistral 共用的 Chat Completions 帧 schema、流读取、消息转换与 finish_reason 映射。每个 surface 用 `ChatCompletionsDialect` 声明选 choice 的规则、usage 字段表以及是否记录 execution。
 
@@ -214,8 +216,9 @@ Google Interactions 的事件由 `GoogleInteractionsStreamState` 逐字段校验
 
 `OpenAIResponsesProvider` 与 Azure 共用 `consumeResponsesEventStream`。
 
-- 该循环必须处理 `response.reasoning_text.delta/done`、raw reasoning item、function-call continuation、terminal usage/error。
-- 推理摘要按 `item_id + summary_index` 分段：`reasoning_summary_text.delta` 累计流式文本；`reasoning_summary_text.done`、`reasoning_summary_part.done` 与完成 item 的 `summary[]` 携带整段时，只补流式缺失的部分（未流式则补全文，流式是前缀则补后缀，二者不一致时保留已显示文本）。
+- `responsesDialect` 只按 RequestPlan 的方言选择请求字段、缓存、推理载体与 Provider state。原始推理路径保留同源工具轮所需的 raw item，加密路径按计划处理 encrypted content 与状态续接。历史重放统一受 continuation 策略约束。
+- `ResponsesItemChannels` 绑定 output_index、item_id 与类型。正文、原始推理按 content_index 分段，摘要按 summary_index 分段。delta、分段完成、item 完成和最终快照共享一次核对。允许只在快照给出全文，完整声明与已输出前缀一致时只追加缺少的后缀，重复声明不再输出，矛盾即失败。
+- 消息新增时的 phase 为暂定值，完成声明可以更正；同一消息的完成声明必须一致。最终消息和历史重放使用确认值，缺少确认时沿用暂定值。
 - 每次响应的推理事件计数与各摘要段的流式/完成长度（不含正文）写入该请求快照的 `reasoningEvents`，用于对照真实上游与持久记录。
 - DeepSeek 工具 loop 回放 Provider 要求的 raw reasoning/function-call item，且不使用 `previous_response_id`；Chat/Anthropic route 则按各自 continuation contract 回放 `reasoning_content`。
 - Anthropic、AI SDK 与 Google Interactions 的内容通道经 `StreamChannelRefs` 分配。
@@ -267,9 +270,12 @@ Connection Test、Connect 的贡献经 `refreshEffectiveCatalogDiscovery` 写入
 
 以下 adapter 的实现说明：
 
-- **Mistral Conversations**（`MistralProvider.ts`）：adapter 源码仍在，但当前没有 compiled selectable surface；产品面保持不可选，该 adapter 不是已上线的续接能力。
+- **Mistral Conversations**（`MistralProvider.ts`）保留注册入口，实际请求 `/chat/completions`，使用 Chat Completions 解析器。不能据适配器名称认定已经验证 Conversations API。
 - **Azure OpenAI Responses**（`AzureOpenAIResponsesProvider.ts`）：只保留 Azure URL（`api-version`）和 `api-key` 鉴权。Responses 请求体与 SSE 事件循环在 `providers/internal/responsesShared.ts`，与 OpenAI Responses 共用。
-- **Bedrock Converse Stream**（`BedrockConverseProvider.ts`）：适配 AWS Bedrock Converse Stream API，使用 SigV4 签名、`cachePoint` 缓存标记，流式帧走共享 `readProviderFrames` / `StreamChannelRefs`。
+- **Bedrock Converse Stream**（`BedrockConverseProvider.ts`）使用 SigV4 签名和 `cachePoint`。当前解析路径及 fixture 覆盖 SSE，没有验证原生二进制 [Amazon EventStream](https://smithy.io/2.0/aws/amazon-eventstream.html)。
+- **Gemini 与 Vertex** 在 functionCall 与 functionResponse 间保留上游调用 ID，同名调用按 ID 关联。上游未提供 ID 时，本地生成的 ID 仅用于内部调度。
+- **AI SDK** 使用 fullStream 的明确完成信号。缺失终止、未知结束原因及不同类型占用同一输出身份均不能成功交付。
+- 受控 SSE 和本地 HTTP 测试用于复现事件顺序与调度结果。DeepSeek 的 phase 更正序列按[验收账本](../product/acceptance-ledger.md)中观察到的阶段变化构造，原始流只在内存中解析。构造样本与厂商原始帧分别标注来源。
 
 ## 成本（Cost）
 
@@ -292,11 +298,11 @@ Connection Test、Connect 的贡献经 `refreshEffectiveCatalogDiscovery` 写入
 | `network` | 网络连接错误（5xx） | ✓ |
 | `timeout` | 请求超时 | ✓ |
 | `context_overflow` | 上下文超长 | ✗ |
-| `stream_protocol` | 流协议违规 | 视情况 |
+| `stream_protocol` | 结构化流协议违规 | ✗ |
 | `aborted` | 用户取消 | ✗ |
 | `unknown` | 未分类 | ✗ |
 
-分类优先级：Abort → HTTP status → 消息模式匹配 → 流协议 → fallback `unknown`。`isRetryableAssistantError()` 检查 `AssistantMessage.diagnostics` 判定是否可自动重试。
+结构化协议错误、拒答、过滤与工具生成失败优先判定，禁止自动重试。其余错误依次检查取消、HTTP 状态与消息模式。`isRetryableAssistantError()` 检查 `AssistantMessage.diagnostics` 判定是否可自动重试。
 
 ## models.json 用户覆盖（3 层真值合并）
 

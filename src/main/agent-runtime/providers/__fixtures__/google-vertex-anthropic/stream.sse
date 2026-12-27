@@ -15,3 +15,5 @@ data: {"type":"content_block_stop","index":1}
 data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":8}}
 
 data: {"type":"message_stop"}
+
+: end

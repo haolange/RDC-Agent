@@ -78,6 +78,8 @@ describe('AgentTurnRunner', () => {
 
     expect(isSuccessfulProviderResponse(errorMessage)).toBe(false);
     expect(isSuccessfulProviderResponse(completedMessage)).toBe(true);
+    expect(isSuccessfulProviderResponse({ ...errorMessage, stopReason: 'refusal' })).toBe(false);
+    expect(isSuccessfulProviderResponse({ ...errorMessage, stopReason: 'aborted' })).toBe(false);
   });
 
   it('does not emit empty_response_without_tool_call when stopReason is error', () => {

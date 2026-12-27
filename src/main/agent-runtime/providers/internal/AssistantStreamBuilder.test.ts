@@ -115,6 +115,9 @@ describe('AssistantStreamBuilder channel invariant', () => {
     builder.startText(textRef);
     builder.appendText(textRef, 'done');
     builder.markTerminal('stop');
+    expect(() => builder.appendText(textRef, 'too late')).toThrow(/after terminal/);
+    expect(() => builder.markTerminal('toolUse')).toThrow(/conflicting/);
+    builder.setUsage({ outputTokens: 7 });
     builder.finish({ signal: new AbortController().signal, sawOutput: true, providerApi: 'fixture' });
     expect(() => builder.appendText(textRef, 'late')).toThrowError(
       expect.objectContaining({

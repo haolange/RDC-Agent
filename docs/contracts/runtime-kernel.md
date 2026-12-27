@@ -170,9 +170,9 @@ interface ProviderErrorInfo {
 }
 ```
 
-**Retryable 分类**：`rate_limit`、`network`、`timeout` 始终可重试；`stream_protocol` 视具体模式（“stream ended without message_stop”“you can retry your request” 可重试，其余不可）；其余均不可重试。
+**Retryable 分类**：结构化 `ProviderStreamProtocolError`、拒答、过滤和工具生成失败均不可重试。仅无结构化原因时使用消息模式识别临时故障。账号切换与 Agent 重试分别受各自预算和已输出内容约束，见[失败模型](failure-model.md)。
 
-分类器（`errorClassifier.ts`）为纯函数，无副作用；优先级：Abort → HTTP status → 消息模式 → 流协议 → fallback `unknown`。
+`errorClassifier.ts` 优先识别结构化协议错误与输出失败，再检查取消、HTTP 状态和消息模式，无法归类时返回 `unknown`。
 
 ## 诊断契约（Diagnostics）
 
