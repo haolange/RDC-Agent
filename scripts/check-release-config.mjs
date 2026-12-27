@@ -5,11 +5,7 @@
  * Asserts electron-builder.json has appId/files/platforms, the required Electron fuses, no always-on secrets,
  * and that SBOM/checksum script paths exist.
  *
- * Signing (env-gated, never commit secrets):
- *   Windows release channel: WIN_CSC_LINK + WIN_CSC_KEY_PASSWORD
- *     (CSC_LINK / CSC_KEY_PASSWORD also accepted).
- *   Local `pnpm run pack` stays unsigned.
- *   Required for release or tag builds, except explicit version-matched prereleases.
+ * Stable tags must exactly match package.json; Windows releases are explicitly unsigned.
  * Product is Windows-only; mac/linux electron-builder targets are forbidden.
  */
 
@@ -110,30 +106,12 @@ if (builder.mac?.notarize === true) {
 }
 
 const packageJson = JSON.parse(read('package.json'));
-const channel = process.env.RDC_AGENT_RELEASE_CHANNEL;
 const tagRef = process.env.GITHUB_REF?.startsWith('refs/tags/') ? process.env.GITHUB_REF : undefined;
-const prereleaseVersion = /^\d+\.\d+\.\d+-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*$/.test(packageJson.version);
-const unsignedPrerelease =
-  channel === 'prerelease' && prereleaseVersion && (!tagRef || tagRef === `refs/tags/v${packageJson.version}`);
-if (channel === 'prerelease' && !unsignedPrerelease) {
-  fail('Unsigned prerelease requires a prerelease package version and an exactly matching tag (when set).');
+if (!/^\d+\.\d+\.\d+$/.test(packageJson.version)) {
+  fail('package.json version must be a stable version (major.minor.patch).');
 }
-const requireWinSign = channel === 'release' || Boolean(tagRef && !unsignedPrerelease);
-if (requireWinSign) {
-  const link = process.env.WIN_CSC_LINK || process.env.CSC_LINK;
-  const password = process.env.WIN_CSC_KEY_PASSWORD || process.env.CSC_KEY_PASSWORD;
-  if (!link) {
-    fail('Release channel requires WIN_CSC_LINK (or CSC_LINK).');
-  }
-  if (!password) {
-    fail('Release channel requires WIN_CSC_KEY_PASSWORD (or CSC_KEY_PASSWORD).');
-  }
-} else {
-  console.log(
-    unsignedPrerelease
-      ? '[release-config] Explicit prerelease may stay unsigned; publish as a disclosed GitHub prerelease only.'
-      : '[release-config] local/CI pack may stay unsigned (RDC_AGENT_RELEASE_CHANNEL is not release).',
-  );
+if (tagRef && tagRef !== `refs/tags/v${packageJson.version}`) {
+  fail(`Release tag must match package.json: expected refs/tags/v${packageJson.version}.`);
 }
 
 const requiredScripts = [

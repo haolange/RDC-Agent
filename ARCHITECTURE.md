@@ -12,12 +12,10 @@ RDC-Agent 是通用 agent workbench，并一等公民支持 RenderDoc `.rdc`。�
 
 ### 发布面与运行面
 
-- **发布面是 Windows-only。** `electron-builder.json` 只保留 `win`；发行候选同时提供 Windows zip 与 NSIS 安装包。
+- **发布面是 Windows-only。** `electron-builder.json` 只保留 `win`；发行包同时提供 Windows zip 与 NSIS 安装包。
 - **运行面是 Windows 与 Linux（x64）。** 宿主相关行为只在 `src/main/platform`（[`docs/architecture/host-platform.md`](docs/architecture/host-platform.md)），由 ESLint 宿主平台门禁约束；POSIX launcher wrapper（`.sh`）用于 Linux 源码运行与 Ubuntu CI 准备。
-- **签名**：Windows release 通道（`RDC_AGENT_RELEASE_CHANNEL=release` 或 git tag）必须提供 `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD`（或 `CSC_*` 别名）。
-  - 唯一例外：显式 `RDC_AGENT_RELEASE_CHANNEL=prerelease`、package 版本带预发布后缀，且 tag（如有）与该版本完全一致。这种构建只能发布为明确披露未签名的 GitHub prerelease。
-  - 本地 `pnpm run pack` 不签名。
-- **预发布**：`v*-rc*` tag 在 `build`、`windows-unit` 与 `desktop-smoke` 通过后，由 CI `prerelease` job 构建、生成 `SHA256SUMS.txt` 与 SBOM，并发布为披露未签名的 GitHub prerelease；只有该 job 持有 `contents: write`。
+- **Windows 发行包**：当前以未签名方式分发，README 和 Release 明确披露 Windows 可能显示未知发布者提示。保留 SHA-256 与 SBOM；校验和不代表发布者签名。
+- **正式发布**：与 `package.json` 稳定版本完全一致的 `v<major.minor.patch>` tag 在 `build`、`windows-unit` 与 `desktop-smoke` 通过后，由 CI `release` job 构建并验证安装包、zip 与未签名状态，再生成 SHA-256 和 SBOM 并发布 GitHub Release；只有该 job 持有 `contents: write`。
 - **SBOM**：由完整 `pnpm-lock.yaml` 传递依赖图生成 CycloneDX，并记录 git SHA 与 lockfile digest。
 - **Electron fuses**：打包版启用 `electron-builder.json` 的 `electronFuses`（由 `check:release-config` 校验）。
   - 关闭 `NODE_OPTIONS` 与命令行 inspect 参数；开启内嵌 asar 完整性校验、只从 asar 加载与 Cookie 加密。
@@ -418,7 +416,7 @@ import 顺序（`import/order`）与无效的 `eslint-disable` 均为 error。
 | `desktop-smoke` | Windows pack、打包版健康检查与 `check:release-package`（asar 内无开发载荷，资源与源码逐字节一致） |
 | `launcher-fresh-checkout` | Windows 与 Ubuntu 上的 launcher 准备与 `check:release-config` |
 | `visual-diff` | 差分渲染：同一组录制场景在 base 与 head 构建上各按深/浅 × 1440/720 渲染，比对 DOM 指纹（L1）、位图（L2）与脚本化交互中逐帧采样的可见状态（L3：焦点、浮层栈、展开状态、rect、滚动，含迟到与失败响应注入），未经 `Visual-Diff-Allow` trailer 声明的差异即失败；push 事件不运行，`src/renderer` / `src/shared` / `src/preload` / `scripts/visual-diff` 无变化时跳过 |
-| `release` / `prerelease` | tag 触发，见「发布面与运行面」 |
+| `release` | tag 触发，见「发布面与运行面」 |
 
 - 代码与样式的排版由 Prettier 决定（`.prettierrc.json`，范围见 `.prettierignore`）；`lint` 在 ESLint 之后执行 `check:format`，`check:gates` 也串联它。只改格式的提交列在 `.git-blame-ignore-revs`。
 - `check:gates` 串联 hygiene、架构与 façade、行为门禁、各领域 `check:*`、文档引用、设计 token 与 UI 契约等静态门禁，精确清单以 `package.json` 为准。`check:contracts` 等聚焦的 vitest 门禁在 `test:coverage` 内运行。

@@ -1,7 +1,4 @@
 name: CI
-env:
-  RDC_AGENT_RELEASE_CHANNEL: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc') && 'prerelease' || '' }}
-
 on:
   push:
     branches: [main]
@@ -323,40 +320,15 @@ jobs:
           pnpm run release:sbom
           pnpm run release:checksums
 
-  # A release tag (no -rc) must be signed; without the signing secrets this job fails on purpose.
+  # Stable tags publish the same unsigned artifacts validated below, with checksums and SBOM.
   release:
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc')
-    needs: [build, windows-unit, desktop-smoke]
-    runs-on: windows-latest
-    timeout-minutes: 15
-    env:
-      RDC_AGENT_RELEASE_CHANNEL: release
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          lfs: true
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-        with:
-          version: 11.7.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '22.13.0'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Require Windows signing secrets on a release tag
-        run: pnpm run check:release-config
-
-  # A `v*-rc*` tag publishes an unsigned GitHub prerelease: installer and zip with checksums and an SBOM. Only this
-  # job may write repository contents, and only after the build, Windows unit and packaged smoke jobs pass.
-  prerelease:
-    if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, windows-unit, desktop-smoke]
     runs-on: windows-latest
     timeout-minutes: 40
     permissions:
       contents: write
     env:
-      RDC_AGENT_RELEASE_CHANNEL: prerelease
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -372,17 +344,59 @@ jobs:
       - name: Prepare through Windows wrapper
         shell: cmd
         run: scripts\start-rdc-agent.cmd --prepare-only
-      # Requires a prerelease package version that the tag names exactly.
       - run: pnpm run check:release-config
       - run: pnpm exec electron-builder --win --publish never
       - run: pnpm run check:release-package
+      - name: Verify unsigned Windows executables
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $installer = "release/RDC-Agent-$version-x64-setup.exe"
+          $archive = "release/RDC-Agent-$version-x64.zip"
+          foreach ($file in @($installer, $archive, 'release/win-unpacked/RdcAgent.exe')) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing release artifact: $file" }
+          }
+          foreach ($file in @($installer, 'release/win-unpacked/RdcAgent.exe')) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'NotSigned') { throw "Expected unsigned executable: $file ($($signature.Status))" }
+          }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $archive))
+          try {
+            $entries = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)RdcAgent\.exe$' })
+            if ($entries.Count -ne 1) { throw 'ZIP must contain exactly one RdcAgent.exe' }
+            $stream = $entries[0].Open()
+            try { $zipHash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+            $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath 'release/win-unpacked/RdcAgent.exe').Hash
+            if ($zipHash -ne $exeHash) { throw 'ZIP executable differs from the verified executable' }
+          }
+          finally { $zip.Dispose() }
+      - name: Remove unused updater metadata
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          foreach ($file in @("release/RDC-Agent-$version-x64-setup.exe.blockmap", 'release/latest.yml')) {
+            if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -ErrorAction Stop }
+          }
       - run: pnpm run release:sbom
       - run: pnpm run release:checksums
-      - name: Publish the unsigned prerelease
+      - name: Publish the unsigned release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $assets = @(Get-ChildItem release -File | Where-Object { $_.Name -match '\.(exe|zip)$' } | ForEach-Object { $_.FullName })
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $assets = @("release/RDC-Agent-$version-x64-setup.exe", "release/RDC-Agent-$version-x64.zip")
+          $checksums = @(Get-Content -LiteralPath 'release/SHA256SUMS.txt')
+          if ($checksums.Count -ne $assets.Count) { throw 'Unexpected release checksum entries' }
+          foreach ($file in $assets) {
+            $name = Split-Path $file -Leaf
+            $line = @($checksums | Where-Object { $_.EndsWith("  $name") })
+            if ($line.Count -ne 1 -or ($line[0] -split '  ', 2)[0] -ne (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash) {
+              throw "Checksum mismatch: $file"
+            }
+          }
           $assets += 'release/SHA256SUMS.txt', 'release/sbom.cdx.json', 'release/sbom.cdx.json.sha256'
-          gh release create "${{ github.ref_name }}" @assets --prerelease --title "RDC-Agent ${{ github.ref_name }}" --notes-file docs/product/release-notes.md
+          gh release create "${{ github.ref_name }}" @assets --verify-tag --title "RDC-Agent ${{ github.ref_name }}" --notes-file docs/product/release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

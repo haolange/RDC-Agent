@@ -6,7 +6,7 @@
 
 Explore project code, analyze RenderDoc captures, and compare rendered frames in one workspace.
 
-[**Download for Windows (prerelease)**](https://github.com/haolange/RDC-Agent/releases) · [Quick start](#quick-start) · [简体中文](./README.md) · [Report an issue](https://github.com/haolange/RDC-Agent/issues)
+[**Download for Windows**](https://github.com/haolange/RDC-Agent/releases) · [Quick start](#quick-start) · [简体中文](./README.md) · [Report an issue](https://github.com/haolange/RDC-Agent/issues)
 
 </div>
 
@@ -43,7 +43,7 @@ Drag the divider to inspect the same region in two images, or switch to a side-b
 4. **Import a capture.** Use the Capture panel or put the `.rdc` file in `<project-root>/.rdc-agent/inputs/`. Choose a compatible replay environment. For Android, check that the target device can replay this capture.
 
 > [!IMPORTANT]
-> The source tree is at **0.6.0-rc.13 (unsigned prerelease)**. Check Releases for available builds and verify the SHA-256 checksum. Windows may flag an unknown publisher or your organization may block the app. Keep security protections enabled.
+> The source tree is at **0.6.0 (unsigned)**. Check Releases for available builds and verify the SHA-256 checksum. Windows may flag an unknown publisher or your organization may block the app. Keep security protections enabled.
 
 ## Development and documentation
 
