@@ -153,21 +153,38 @@ function receiveItem(
 
 function receivePart(
   items: ResponsesItemChannels,
-  identity: ResponsesItemIdentity,
+  identify: (kind: string) => ResponsesItemIdentity,
   event: Record<string, unknown>,
   type: string,
-  protocol: string,
+  terminalRef: ResponsesStream['terminalRef'],
 ): void {
+  const part = readRecord(event.part);
+  const generic = type.startsWith('response.content_part.');
+  if (part?.type === 'refusal')
+    throw new ProviderWireFailureError(terminalRef.protocol, 'Model refused the request.', { kind: 'refusal' });
+  if (generic && part?.type !== 'output_text' && part?.type !== 'reasoning_text')
+    throw new ProviderStreamProtocolError(
+      'PROVIDER_STREAM_MALFORMED_FRAME',
+      terminalRef,
+      'Unknown Responses content part type.',
+    );
+  const summary = type.startsWith('response.reasoning_summary');
+  const raw = generic ? part?.type === 'reasoning_text' : type.startsWith('response.reasoning_text');
+  const identity = identify(summary || raw ? 'reasoning' : 'message');
+  if (type === 'response.content_part.added') return;
+  const text = event.delta ?? event.text ?? event.reasoning_text ?? part?.text;
   const complete = type.endsWith('.done');
-  if (readRecord(event.part)?.type === 'refusal')
-    throw new ProviderWireFailureError(protocol, 'Model refused the request.', { kind: 'refusal' });
-  const text = event.delta ?? event.text ?? event.reasoning_text ?? readRecord(event.part)?.text;
-  if (typeof text !== 'string') return;
-  const part = readNumber(event.content_index) ?? 0;
-  if (type.startsWith('response.reasoning_summary'))
-    items.reasoningPart(identity, 'summary', readNumber(event.summary_index) ?? 0, text, complete);
-  else if (type.startsWith('response.reasoning_text')) items.reasoningPart(identity, 'raw', part, text, complete);
-  else items.textPart(identity, part, text, complete);
+  if (text === undefined && complete) return;
+  if (typeof text !== 'string')
+    throw new ProviderStreamProtocolError(
+      'PROVIDER_STREAM_MALFORMED_FRAME',
+      terminalRef,
+      'Missing Responses part text.',
+    );
+  const index = readNumber(event.content_index) ?? 0;
+  if (summary) items.reasoningPart(identity, 'summary', readNumber(event.summary_index) ?? 0, text, complete);
+  else if (raw) items.reasoningPart(identity, 'raw', index, text, complete);
+  else items.textPart(identity, index, text, complete);
 }
 
 export async function consumeResponsesEventStream(
@@ -267,19 +284,14 @@ export async function consumeResponsesEventStream(
         throw new ProviderWireFailureError(protocol, 'Model refused the request.', { kind: 'refusal' });
       case 'response.output_text.delta':
       case 'response.output_text.done':
+      case 'response.content_part.added':
       case 'response.content_part.done':
       case 'response.reasoning_summary_text.delta':
       case 'response.reasoning_summary_text.done':
       case 'response.reasoning_summary_part.done':
       case 'response.reasoning_text.delta':
       case 'response.reasoning_text.done': {
-        receivePart(
-          items,
-          identity(type.startsWith('response.reasoning') ? 'reasoning' : 'message'),
-          event,
-          type,
-          protocol,
-        );
+        receivePart(items, identity, event, type, terminalRef);
         break;
       }
       case 'response.completed':

@@ -155,7 +155,7 @@ export function useComposerEffortControl(options: {
     selectedLevel,
     t,
   });
-  const tooltipLabel = t(reasoningLockedDisabled ? 'composer.effort.levelOff' : EFFORT_LABEL_KEYS[displayLevel]);
+  const tooltipLabel = isDragging || validSnapLevel ? t(EFFORT_LABEL_KEYS[displayLevel]) : effortLabel;
   const capabilityStateLabel = statusPresentation.labelKey ? t(statusPresentation.labelKey) : undefined;
   const canRetryCapability = capabilityState.status === 'error';
   const { maxContextStatusLabel, fastModelStatusLabel } = buildEffortCapabilityStatusLabels({

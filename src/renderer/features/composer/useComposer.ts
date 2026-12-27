@@ -102,7 +102,7 @@ export function useComposer(options: {
       };
   const currentModeLabel = selectedAgent?.name ?? currentModeConfig.label;
 
-  const { capabilityState, getTurnControls } = useComposerTurnControls();
+  const { capabilityState, chooseModel, getTurnControls } = useComposerTurnControls();
 
   const send = useComposerSend({
     t,
@@ -122,6 +122,7 @@ export function useComposer(options: {
     pendingSkillIds: pendingSkills.pendingSkillIds,
     setPendingSkillIds: pendingSkills.setPendingSkillIds,
     armPendingSkill: pendingSkills.armPendingSkill,
+    chooseModel,
     getTurnControls,
   });
 

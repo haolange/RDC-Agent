@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildInitialTurnControls } from '../../lib/turnControlsUtils';
-import { buildSessionTurnControlsKey, resolveTurnControlsForCapabilityChange } from '../../lib/turnControlHelpers';
+import {
+  controlsForModelChoice,
+  buildSessionTurnControlsKey,
+  resolveTurnControlsForCapabilityChange,
+} from '../../lib/turnControlHelpers';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { EffectiveModel } from '@shared/types/providerCapability';
 
@@ -63,6 +67,38 @@ const maxControls: ConversationTurnControls = {
 };
 
 describe('useTurnControls sync guards', () => {
+  it('honors only supported choices, in route, explicit preference and target default order', () => {
+    expect(
+      controlsForModelChoice(noMaxCapability, { ...maxControls, reasoningLevel: 'low' }, 'high').reasoningLevel,
+    ).toBe('low');
+    expect(controlsForModelChoice(noMaxCapability, maxControls, 'high').reasoningLevel).toBe('high');
+    expect(controlsForModelChoice(noMaxCapability, undefined, 'max').reasoningLevel).toBe('medium');
+    expect(controlsForModelChoice(limitedLevelsCapability, undefined, 'off').reasoningLevel).toBe('off');
+  });
+  it.each([
+    ['toggle', 'off'],
+    ['none', 'off'],
+    ['unknown', 'off'],
+    ['always-on', 'on'],
+  ] as const)(
+    'respects a %s control without translating a named effort to a different level',
+    (kind, defaultSelection) => {
+      const target = {
+        ...noMaxCapability,
+        controls: {
+          ...noMaxCapability.controls,
+          reasoning: {
+            ...noMaxCapability.controls.reasoning,
+            kind,
+            levels: [],
+            defaultSelection,
+          },
+        },
+      };
+      expect(controlsForModelChoice(target, undefined, 'high').reasoningLevel).toBe(defaultSelection);
+    },
+  );
+
   it('restores session controls when the first committed capability resolves', () => {
     const persistedControls = {
       reasoningLevel: 'off',
@@ -229,7 +265,7 @@ describe('useTurnControls sync guards', () => {
     expect(result.maxContextMode).toBe(false);
   });
 
-  it('clamps remembered max down when the target model has no max', () => {
+  it('uses the target default when neither the remembered nor the current effort is supported', () => {
     expect(
       resolveTurnControlsForCapabilityChange({
         previousCapabilityKey: 'ask:deepseek:deepseek-v4-flash',
@@ -242,7 +278,7 @@ describe('useTurnControls sync guards', () => {
         rememberedControls: maxControls,
       }),
     ).toEqual({
-      reasoningLevel: 'xhigh',
+      reasoningLevel: 'medium',
       maxContextMode: false,
       fastModel: false,
     });

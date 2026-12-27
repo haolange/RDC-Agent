@@ -1,0 +1,43 @@
+data: {"type":"response.created","response":{"status":"in_progress","output":[]}}
+
+data: {"type":"response.in_progress","response":{"status":"in_progress","output":[]}}
+
+data: {"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"item_0","status":"in_progress","content":[]}}
+
+data: {"type":"response.content_part.added","output_index":0,"item_id":"item_0","content_index":0,"part":{"type":"reasoning_text","text":""}}
+
+data: {"type":"response.reasoning_text.delta","output_index":0,"item_id":"item_0","content_index":0,"delta":"A"}
+
+data: {"type":"response.reasoning_text.delta","output_index":0,"item_id":"item_0","content_index":0,"delta":"B"}
+
+data: {"type":"response.reasoning_text.done","output_index":0,"item_id":"item_0","content_index":0,"text":"AB"}
+
+data: {"type":"response.content_part.done","output_index":0,"item_id":"item_0","content_index":0,"part":{"type":"reasoning_text","text":"AB"}}
+
+data: {"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"item_0","status":"completed","content":[{"type":"reasoning_text","text":"AB"}]}}
+
+data: {"type":"response.output_item.added","output_index":1,"item":{"type":"message","id":"item_1","status":"in_progress","content":[],"phase":"final_answer"}}
+
+data: {"type":"response.content_part.added","output_index":1,"item_id":"item_1","content_index":0,"part":{"type":"output_text","text":""}}
+
+data: {"type":"response.output_text.delta","output_index":1,"item_id":"item_1","content_index":0,"delta":"C"}
+
+data: {"type":"response.output_text.delta","output_index":1,"item_id":"item_1","content_index":0,"delta":"D"}
+
+data: {"type":"response.output_text.done","output_index":1,"item_id":"item_1","content_index":0,"text":"CD"}
+
+data: {"type":"response.content_part.done","output_index":1,"item_id":"item_1","content_index":0,"part":{"type":"output_text","text":"CD"}}
+
+data: {"type":"response.output_item.done","output_index":1,"item":{"type":"message","id":"item_1","status":"completed","content":[{"type":"output_text","text":"CD"}],"phase":"commentary"}}
+
+data: {"type":"response.output_item.added","output_index":2,"item":{"type":"function_call","id":"item_2","name":"lookup","call_id":"call_a","arguments":"","status":"in_progress"}}
+
+data: {"type":"response.function_call_arguments.delta","output_index":2,"item_id":"item_2","delta":"{}"}
+
+data: {"type":"response.function_call_arguments.done","output_index":2,"item_id":"item_2","arguments":"{}"}
+
+data: {"type":"response.output_item.done","output_index":2,"item":{"type":"function_call","id":"item_2","name":"lookup","call_id":"call_a","arguments":"{}","status":"completed"}}
+
+data: {"type":"response.completed","response":{"status":"completed","output":[{"type":"reasoning","id":"item_0","status":"completed","content":[{"type":"reasoning_text","text":"AB"}]},{"type":"message","id":"item_1","status":"completed","content":[{"type":"output_text","text":"CD"}],"phase":"commentary"},{"type":"function_call","id":"item_2","name":"lookup","call_id":"call_a","arguments":"{}","status":"completed"}]}}
+
+: end

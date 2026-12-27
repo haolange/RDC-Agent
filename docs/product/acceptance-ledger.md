@@ -1,5 +1,20 @@
 # Acceptance Ledger
 
+## 2026-12-28：Responses 原始推理分段实流
+
+- 提交：`7633b30f8`（本轮基线，复验含工作区修改）。
+- 证据：本地：`pnpm test OpenAIResponsesProvider.test.ts`，脱敏序列见 `src/main/agent-runtime/providers/__fixtures__/openai-responses/deepseek-reasoning-part.sse`。
+- Windows 下使用本机凭据副本和失败请求快照，经 ConfiguredRuntimeProvider 调用 DeepSeek Flash。HTTP 200，513 帧中第 451 帧为 reasoning_text 的 content_part.done，原解析器错误绑定为消息，触发通道冲突。
+- 更正归类后第二次请求共 306 帧，正确完成推理并交付 4 个工具调用。探针未执行工具。归约样本替换了文本、标识与工具参数，反例把推理项声明成正文仍触发冲突。
+
+## 2026-12-28：模型覆盖、历史恢复与真实会话
+
+- 提交：`7633b30f8`（本轮基线，复验含工作区修改）。
+- 证据：本地：`pnpm run start:prepare`、`pnpm run build`、`pnpm test ComposerTurnControlsContext.test.ts`。隐藏 Electron 使用隔离的配置和用户数据副本，内置浏览器打开 rdc 测试工程。
+- General 跟随 Medium，首次选 Flash 直接显示 High。原问题的 4 次主调用均为 High，自动审查单独调用一次。手动拒绝模型枚举目录后继续交付完整回答。实际拖至 Low 后续问成功，请求快照为 Low。
+- 重开 Low，切到 ChatGPT Account 调为 Medium 再切回仍为 Low。菜单和 `/model default` 恢复跟随，显式 `/model` 与菜单结果一致。新建会话首发 High 正常交付，切回原会话仍为 Low。
+- 第 5、20、45 秒 Electron 主进程均有响应，工作集分别为 299.5、299.6、279.2 MiB。未操作抓帧。
+
 ## 2026-12-27：Provider 流交付与失败恢复
 
 - 提交：`da434cef0`（本轮基线，复验含工作区修改）。

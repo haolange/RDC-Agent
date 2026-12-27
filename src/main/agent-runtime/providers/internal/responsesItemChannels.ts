@@ -80,7 +80,7 @@ export class ResponsesItemChannels {
   private readonly texts = new Map<number, TextItemState>();
   private readonly toolRefs = new Map<number, ProviderOutputRef>();
   constructor(
-    protocol: string,
+    private readonly protocol: string,
     private readonly builder: AssistantStreamBuilder,
     private readonly sources: Sources,
   ) {
@@ -96,23 +96,24 @@ export class ResponsesItemChannels {
     const known = id ? this.itemIndexById.get(id) : undefined;
     const outputIndex = index ?? known ?? 0;
     const prior = this.identities.get(outputIndex);
-    if (
-      (prior && prior.kind !== kind) ||
-      (known !== undefined && known !== outputIndex) ||
-      (id && prior?.itemId && prior.itemId !== id)
-    ) {
-      throw new ProviderStreamProtocolError(
+    const collision = (message: string) =>
+      new ProviderStreamProtocolError(
         'PROVIDER_STREAM_CHANNEL_COLLISION',
-        { protocol: 'responses', providerBlockKey: 'output', contentIndex: outputIndex },
-        'Responses item identity changed.',
+        { protocol: this.protocol, providerBlockKey: 'output', contentIndex: outputIndex },
+        message,
       );
-    }
+    if (prior && prior.kind !== kind)
+      throw collision('Responses item changed type at output index ' + outputIndex + '.');
+    if (known !== undefined && known !== outputIndex)
+      throw collision('Responses item moved from output index ' + known + ' to ' + outputIndex + '.');
+    if (id && prior?.itemId && prior.itemId !== id)
+      throw collision('Responses item ID changed at output index ' + outputIndex + '.');
     if (id) this.itemIndexById.set(id, outputIndex);
     if (prior) {
       if (prior.complete && stage === 'open')
         throw new ProviderStreamProtocolError(
           'PROVIDER_STREAM_BLOCK_CLOSED',
-          { protocol: 'responses', providerBlockKey: 'output', contentIndex: outputIndex },
+          { protocol: this.protocol, providerBlockKey: 'output', contentIndex: outputIndex },
           'Responses item received new content after completion.',
         );
       if (id) prior.itemId = id;

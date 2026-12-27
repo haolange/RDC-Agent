@@ -33,6 +33,7 @@ interface ComposerSendOptions {
   setPendingSkillIds: Dispatch<SetStateAction<string[]>>;
   armPendingSkill: (skillId: string, skillName?: string) => void;
   getTurnControls: () => ConversationTurnControls;
+  chooseModel: Parameters<typeof executeSlashCommand>[1]['chooseModel'];
 }
 
 export function useComposerSend(options: ComposerSendOptions) {
@@ -83,6 +84,7 @@ export function useComposerSend(options: ComposerSendOptions) {
         if (!concurrentModelSwitch) setIsPromptSending(true);
         await executeSlashCommand(trimmed, {
           currentSession: shown,
+          chooseModel: composer.chooseModel,
           currentProject,
           selectedAgentId,
           setSelectedAgentId: composer.setSelectedAgentId,

@@ -42,6 +42,8 @@ export class SessionModelLanes {
   wrote(sessionId: string, clientRevision: number, fields: SessionModelFields): void {
     const written = { ...this.written.get(sessionId) };
     for (const field of FIELDS) if (field in fields) written[field] = clientRevision;
+    // Clearing an override also clears its controls in the session store.
+    if (fields.modelOverride === null) written.turnControls = Math.max(clientRevision, written.turnControls ?? 0);
     this.written.set(sessionId, written);
   }
 

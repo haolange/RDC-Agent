@@ -217,7 +217,7 @@ Google Interactions 的事件由 `GoogleInteractionsStreamState` 逐字段校验
 `OpenAIResponsesProvider` 与 Azure 共用 `consumeResponsesEventStream`。
 
 - `responsesDialect` 只按 RequestPlan 的方言选择请求字段、缓存、推理载体与 Provider state。原始推理路径保留同源工具轮所需的 raw item，加密路径按计划处理 encrypted content 与状态续接。历史重放统一受 continuation 策略约束。
-- `ResponsesItemChannels` 绑定 output_index、item_id 与类型。正文、原始推理按 content_index 分段，摘要按 summary_index 分段。delta、分段完成、item 完成和最终快照共享一次核对。允许只在快照给出全文，完整声明与已输出前缀一致时只追加缺少的后缀，重复声明不再输出，矛盾即失败。
+- `ResponsesItemChannels` 绑定 output_index、item_id 与类型。通用 `response.content_part.added` 与 `response.content_part.done` 按 `part.type` 绑定所属项，`reasoning_text` 属于推理，`output_text` 属于消息。新增只登记身份，完成文本与专用事件共用同一段的核对。未知分段类型或身份冲突即失败。正文、原始推理按 content_index 分段，摘要按 summary_index 分段。delta、分段完成、item 完成和最终快照共享一次核对。允许只在快照给出全文，完整声明与已输出前缀一致时只追加缺少的后缀，重复声明不再输出，矛盾即失败。
 - 消息新增时的 phase 为暂定值，完成声明可以更正；同一消息的完成声明必须一致。最终消息和历史重放使用确认值，缺少确认时沿用暂定值。
 - 每次响应的推理事件计数与各摘要段的流式/完成长度（不含正文）写入该请求快照的 `reasoningEvents`，用于对照真实上游与持久记录。
 - DeepSeek 工具 loop 回放 Provider 要求的 raw reasoning/function-call item，且不使用 `previous_response_id`；Chat/Anthropic route 则按各自 continuation contract 回放 `reasoning_content`。

@@ -9,9 +9,10 @@ import { readCompiledComposerRoute } from '../../lib/composerEffectiveModel';
 import { readComposerEffectiveModel } from '../../hooks/useComposerEffectiveModel';
 import { notify } from '../../stores/notificationStore';
 import { resolveComposerModelOverride } from './resolveComposerModelOverride';
-import { clearComposerModelChoice, commitComposerModelChoice } from './sessionModelOverride';
+import { clearComposerModelChoice } from './sessionModelOverride';
 import { isComposerAgentDefaultToken, resolveComposerAgentDefaultState } from './composerAgentDefaultModel';
 import { loadComposerModelPickerOptions } from './useComposerModelPickerOptions';
+import type { useTurnControls } from './useTurnControls';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { CommandUiAction } from '@shared/types/command';
 import type { AgentPermissionMode, AppTheme } from '@shared/types/settings';
@@ -21,6 +22,7 @@ const currentText = (key: TranslationKey, params?: Record<string, string | numbe
   translate(useAppSettingsStore.getState().settings.appearance.language, key, params);
 
 interface SlashCommandContext {
+  chooseModel: ReturnType<typeof useTurnControls>['chooseModel'];
   currentSession: SessionRecord | null;
   currentProject: ProjectRecord | null;
   selectedAgentId: string;
@@ -120,11 +122,7 @@ async function switchModel(modelId: string, context: SlashCommandContext): Promi
     notify.warning(translate(language, 'composer.model.invalidArg'));
     return;
   }
-  const result = await commitComposerModelChoice(
-    override,
-    context.currentSession?.sessionId,
-    context.currentProject?.projectId,
-  );
+  const result = await context.chooseModel(override);
   if (!result.ok) notify.error(translate(language, 'composer.model.saveFailed'));
 }
 

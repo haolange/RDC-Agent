@@ -1,17 +1,31 @@
+import { getReasoningSelectionOrder, type ReasoningSelection } from '@shared/types/modelCapability';
 import { buildInitialTurnControls, sanitizeTurnControls } from './turnControlsUtils';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { EffectiveModel } from '@shared/types/providerCapability';
 import type { LlmProviderEntry } from '@shared/types/settings';
 
-type SessionTurnControlsInput = Parameters<typeof buildInitialTurnControls>[1];
+type SessionTurnControlsInput = ConversationTurnControls | null | undefined;
 
 export function buildSessionTurnControlsKey(sessionControls: SessionTurnControlsInput): string {
   if (!sessionControls) return 'none';
   return JSON.stringify({
-    reasoningLevel: sessionControls.reasoningLevel ?? null,
+    reasoningLevel: sessionControls.reasoningLevel,
     maxContextMode: sessionControls.maxContextMode === true,
     fastModel: sessionControls.fastModel === true,
   });
+}
+
+export function controlsForModelChoice(
+  target: EffectiveModel,
+  remembered: ConversationTurnControls | undefined,
+  preferred: ReasoningSelection | undefined,
+): ConversationTurnControls {
+  const control = target.controls.reasoning;
+  const levels = getReasoningSelectionOrder(control);
+  const reasoningLevel =
+    [remembered?.reasoningLevel, preferred].find((level) => level !== undefined && levels.includes(level)) ??
+    control.defaultSelection;
+  return sanitizeTurnControls({ ...remembered, reasoningLevel }, target);
 }
 
 export function resolveTurnControlsForCapabilityChange(input: {
@@ -36,21 +50,17 @@ export function resolveTurnControlsForCapabilityChange(input: {
   } = input;
 
   if (sessionChanged || sessionControlsChanged) {
-    return buildInitialTurnControls(capability, sessionControls);
+    return sessionControls
+      ? controlsForModelChoice(capability, sessionControls, undefined)
+      : buildInitialTurnControls(capability);
   }
-  if (previousCapabilityKey === null && input.sameModelRoute)
-    return sanitizeTurnControls(input.currentControls, capability);
-  if (previousCapabilityKey === null)
-    return rememberedControls
-      ? sanitizeTurnControls(rememberedControls, capability)
-      : buildInitialTurnControls(capability, sessionControls);
-  if (previousCapabilityKey !== nextCapabilityKey) {
-    if (input.sameModelRoute) return sanitizeTurnControls(input.currentControls, capability);
-    return rememberedControls
-      ? sanitizeTurnControls(rememberedControls, capability)
-      : buildInitialTurnControls(capability, null);
-  }
-  return sanitizeTurnControls(input.currentControls, capability);
+  if (input.sameModelRoute || previousCapabilityKey === nextCapabilityKey)
+    return controlsForModelChoice(capability, input.currentControls, undefined);
+  return controlsForModelChoice(
+    capability,
+    rememberedControls ?? (previousCapabilityKey === null ? (sessionControls ?? undefined) : undefined),
+    undefined,
+  );
 }
 
 /**
@@ -74,6 +84,10 @@ export function routeFingerprint(
   ].join('\u001f');
 }
 
+export function modelRouteIdentity(capability: EffectiveModel): string {
+  return JSON.stringify([capability.providerId, capability.modelId, capability.route.protocol]);
+}
+
 /**
  * The keys a capability is remembered under: the Agent's resolved route with its catalog and route revisions, and the
  * model route alone (provider, model, protocol), which survives a revision change.
@@ -83,7 +97,7 @@ export function capabilityKeys(
   capability: EffectiveModel | null,
 ): { capabilityKey: string | null; routeIdentity: string | null } {
   if (!capability) return { capabilityKey: null, routeIdentity: null };
-  const routeIdentity = `${capability.providerId}:${capability.modelId}:${capability.route.protocol}`;
+  const routeIdentity = modelRouteIdentity(capability);
   return {
     capabilityKey: `${agentId}:${routeIdentity}:${capability.catalogRevision}:${capability.routeRevision}`,
     routeIdentity,

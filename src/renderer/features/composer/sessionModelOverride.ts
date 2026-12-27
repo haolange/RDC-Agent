@@ -41,7 +41,13 @@ async function saveSessionModelField(
   const clientRevision = lanes.begin(lane);
   const records = useSessionRecordStore.getState();
   // The chosen model shows while its save is in flight; a failed save drops it again.
-  const intentId = field === 'modelOverride' ? records.beginIntent(sessionId, write) : null;
+  const intentId =
+    field === 'modelOverride'
+      ? records.beginIntent(
+          sessionId,
+          write.modelOverride === null ? { modelOverride: null, turnControls: undefined } : write,
+        )
+      : null;
   const saved = api.session.setModelOverride(sessionId, { ...write, clientRevision }).then((result) => {
     records.accept(result.session);
   });
@@ -57,11 +63,12 @@ async function saveSessionModelField(
   }
 }
 
-export function persistSessionModelOverride(
+function persistSessionModelOverride(
   sessionId: string | null | undefined,
-  modelOverride: SessionModelOverride | null,
+  modelOverride: SessionModelOverride,
+  turnControls: ConversationTurnControls,
 ): Promise<SessionModelSaveResult> {
-  return saveSessionModelField(sessionId, 'modelOverride', { modelOverride });
+  return saveSessionModelField(sessionId, 'modelOverride', { modelOverride, turnControls });
 }
 
 export function persistSessionTurnControls(
@@ -83,13 +90,14 @@ export function flushSessionModelSaves(sessionId: string): Promise<void> {
 
 export async function commitComposerModelChoice(
   model: SessionModelOverride,
+  turnControls: ConversationTurnControls,
   sessionId: string | null | undefined,
   projectId: string | null | undefined,
 ): Promise<{ ok: boolean; error?: unknown }> {
   if (sessionId) {
-    return persistSessionModelOverride(sessionId, model);
+    return persistSessionModelOverride(sessionId, model, turnControls);
   }
-  writeComposerDraftModel(projectId, model);
+  writeComposerDraftModel(projectId, model, turnControls);
   return { ok: true };
 }
 
@@ -98,7 +106,7 @@ export async function clearComposerModelChoice(
   projectId: string | null | undefined,
 ): Promise<{ ok: boolean; error?: unknown }> {
   if (sessionId) {
-    return persistSessionModelOverride(sessionId, null);
+    return saveSessionModelField(sessionId, 'modelOverride', { modelOverride: null });
   }
   clearComposerDraftModel(projectId);
   return { ok: true };
@@ -107,13 +115,14 @@ export async function clearComposerModelChoice(
 export async function persistComposerDraftToSession(
   sessionId: string | null | undefined,
   projectId: string | null | undefined,
+  turnControls: ConversationTurnControls,
 ): Promise<void> {
   if (!sessionId) return;
   // The first turn carried the draft Agent and main wrote it to the new session.
   writeComposerDraftAgent(projectId, null);
   const draft = readComposerDraftModel(projectId);
   if (!draft) return;
-  const result = await persistSessionModelOverride(sessionId, draft);
+  const result = await persistSessionModelOverride(sessionId, draft, turnControls);
   if (result.ok) {
     clearComposerDraftModel(projectId);
   }

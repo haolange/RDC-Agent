@@ -92,7 +92,7 @@ export async function sendComposerConversationTurn(options: {
 }): Promise<ComposerSendOutcome> {
   const {
     electronAPI,
-    trimmed,
+    trimmed: sentPrompt,
     pendingAttachments,
     pendingSkillIds,
     currentProject,
@@ -110,12 +110,10 @@ export async function sendComposerConversationTurn(options: {
     setSessions,
     setCurrentRun,
     t,
+    preserveDraft = false,
   } = options;
-
-  const { preserveDraft = false } = options;
   let dispatchStarted = false;
   let accepted = false;
-  const sentPrompt = trimmed;
   const sentAttachments = [...pendingAttachments];
   const sentSkillIds = [...pendingSkillIds];
   const requestId = createConversationRequestId();
@@ -298,6 +296,7 @@ export async function sendComposerConversationTurn(options: {
       await persistComposerDraftToSession(
         turn.session?.record.sessionId ?? committedSessionId,
         currentProject?.projectId,
+        turnControls,
       );
 
     useComposerSessionContextStore.getState().clearActiveTurnIfOwned(turnOwnership);

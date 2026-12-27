@@ -82,7 +82,7 @@ it('sends controls at once beside a model save and holds approval until both hav
         }),
     )
     .mockResolvedValueOnce(saved());
-  const first = commitComposerModelChoice({ providerId: 'p', modelId: 'm' }, 'session-a', 'project-a');
+  const first = commitComposerModelChoice({ providerId: 'p', modelId: 'm' }, initialControls, 'session-a', 'project-a');
   const controls = { reasoningLevel: 'high' as const, fastModel: true, maxContextMode: true };
   const second = persistSessionTurnControls('session-a', controls);
   let flushed = false;
@@ -92,7 +92,11 @@ it('sends controls at once beside a model save and holds approval until both hav
   // Main orders each field by revision, so nothing waits in a renderer queue.
   expect(persistInvoke).toHaveBeenCalledTimes(2);
   const [[, modelWrite], [, controlsWrite]] = persistInvoke.mock.calls as Array<[string, { clientRevision: number }]>;
-  expect(modelWrite).toEqual({ modelOverride: { providerId: 'p', modelId: 'm' }, clientRevision: expect.any(Number) });
+  expect(modelWrite).toEqual({
+    modelOverride: { providerId: 'p', modelId: 'm' },
+    turnControls: initialControls,
+    clientRevision: expect.any(Number),
+  });
   expect(controlsWrite).toEqual({ turnControls: controls, clientRevision: expect.any(Number) });
   expect(controlsWrite.clientRevision).toBeGreaterThan(modelWrite.clientRevision);
   await second;
@@ -119,7 +123,7 @@ it('includes a save begun while approval already waits, and fails approval when 
           failSecond = reject;
         }),
     );
-  const first = commitComposerModelChoice({ providerId: 'p', modelId: 'm' }, 'session-a', 'project-a');
+  const first = commitComposerModelChoice({ providerId: 'p', modelId: 'm' }, initialControls, 'session-a', 'project-a');
   let flushed = false;
   const barrier = flushSessionModelSaves('session-a').then(
     () => {
@@ -179,7 +183,12 @@ it('shows a chosen model while it saves and returns to the saved model when main
         fail = reject;
       }),
   );
-  const pending = commitComposerModelChoice({ providerId: 'p', modelId: 'new' }, 'session-a', 'project-a');
+  const pending = commitComposerModelChoice(
+    { providerId: 'p', modelId: 'new' },
+    initialControls,
+    'session-a',
+    'project-a',
+  );
   expect(getSessionView('session-a')?.modelOverride).toEqual({ providerId: 'p', modelId: 'new' });
   fail(new AppError('MODEL_UNAVAILABLE'));
   expect(await pending).toEqual({
@@ -197,7 +206,12 @@ describe('commitComposerModelChoice', () => {
   });
 
   it('writes a no-session draft and does not create or persist a session', async () => {
-    const result = await commitComposerModelChoice({ providerId: 'openai', modelId: 'gpt-5.6-sol' }, null, 'project-a');
+    const result = await commitComposerModelChoice(
+      { providerId: 'openai', modelId: 'gpt-5.6-sol' },
+      initialControls,
+      null,
+      'project-a',
+    );
     expect(result).toEqual({ ok: true });
     expect(persistInvoke).not.toHaveBeenCalled();
     expect(readComposerDraftModel('project-a')).toEqual({
@@ -217,7 +231,12 @@ it.each(['project', 'no-session', 'switch-back'])(
           finish = resolve;
         }),
     );
-    const pending = commitComposerModelChoice({ providerId: 'openai', modelId: 'model' }, 'session-a', 'project-a');
+    const pending = commitComposerModelChoice(
+      { providerId: 'openai', modelId: 'model' },
+      initialControls,
+      'session-a',
+      'project-a',
+    );
     if (kind === 'project') projection.projectId = 'project-b';
     else projection.sessionId = null;
     projection.listeners.forEach((listener) => listener());
@@ -249,10 +268,12 @@ describe('clearComposerModelChoice', () => {
   });
 
   it('clears the no-session draft and does not invoke IPC', async () => {
-    writeComposerDraftModel('project-a', { providerId: 'openai', modelId: 'gpt-5.6-sol' });
+    writeComposerDraftModel('project-a', { providerId: 'openai', modelId: 'gpt-5.6-sol' }, initialControls);
     const result = await clearComposerModelChoice(null, 'project-a');
     expect(result).toEqual({ ok: true });
     expect(persistInvoke).not.toHaveBeenCalled();
     expect(readComposerDraftModel('project-a')).toBeNull();
   });
 });
+
+const initialControls = { reasoningLevel: 'low' as const, fastModel: false, maxContextMode: false };

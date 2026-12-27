@@ -6,9 +6,14 @@ import { ComposerModelEffortControl, type ComposerModelSaveState } from './Compo
 import { ComposerMenuRegistryProvider } from './useComposerMenuRegistry';
 import type { PreparedTurnContextSummary } from '@shared/types/session';
 const mock = vi.hoisted(() => ({
-  controls: { saveState: { saving: false }, retrySave: () => {}, capabilityState: { status: 'ready' } },
+  controls: {
+    chooseModel: vi.fn(),
+    saveState: { saving: false },
+    retrySave: () => {},
+    capabilityState: { status: 'ready' },
+  },
   choice: false,
-  commit: vi.fn(),
+
   clear: vi.fn(),
   save: vi.fn(),
 }));
@@ -60,7 +65,6 @@ vi.mock('./useComposerModelPickerOptions', () => {
 });
 vi.mock('./ComposerTurnControlsContext', () => ({ useComposerTurnControls: () => mock.controls }));
 vi.mock('./sessionModelOverride', () => ({
-  commitComposerModelChoice: mock.commit,
   clearComposerModelChoice: mock.clear,
 }));
 vi.mock('./useComposerEffortControl', () => ({
@@ -104,7 +108,7 @@ beforeEach(() => {
   mock.choice = false;
   mock.controls.capabilityState.status = 'ready';
   vi.clearAllMocks();
-  mock.commit.mockImplementation(async () => {
+  mock.controls.chooseModel.mockImplementation(async () => {
     mock.choice = true;
     return { ok: true };
   });
@@ -136,7 +140,7 @@ it('distinguishes following the Agent from explicitly picking the same model', a
   );
   expect(host.querySelectorAll('[role="menuitemradio"][aria-checked="true"]')).toHaveLength(1);
   await click('[role="menuitemradio"]:not([data-testid="composer-model-agent-default"])');
-  expect(mock.commit).toHaveBeenCalledOnce();
+  expect(mock.controls.chooseModel).toHaveBeenCalledOnce();
   expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.textContent).toBe('ModelLow');
   expect(host.querySelector('[data-testid="composer-model-effort-pill"]')?.getAttribute('aria-label')).toContain(
     '模型思考：Low',
@@ -206,7 +210,7 @@ it('retains the selected model identity when its provider is temporarily unavail
 });
 it('keeps the save barrier after closing the popup and reports a failed save without changing the model', async () => {
   let finish!: (result: { ok: boolean }) => void;
-  mock.commit.mockImplementation(
+  mock.controls.chooseModel.mockImplementation(
     () =>
       new Promise((resolve) => {
         finish = resolve;
@@ -229,7 +233,7 @@ it('keeps the save barrier after closing the popup and reports a failed save wit
 
 it('does not deliver an old save failure into the next session or plan revision', async () => {
   let finish!: (result: { ok: boolean }) => void;
-  mock.commit.mockImplementation(
+  mock.controls.chooseModel.mockImplementation(
     () =>
       new Promise((resolve) => {
         finish = resolve;

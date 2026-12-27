@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFailClosedProviderContracts } from '@shared/provider-catalog/providerContracts';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
@@ -114,6 +115,45 @@ afterEach(() => {
 });
 
 describe('OpenAIResponsesProvider DeepSeek dialect', () => {
+  // DeepSeek Flash, 2026-12-28: reduced live sequence with synthetic text, IDs and one representative tool.
+  it('keeps reasoning and output content_part completions on their respective items', async () => {
+    const wire = readFileSync(
+      new URL('./__fixtures__/openai-responses/deepseek-reasoning-part.sse', import.meta.url),
+      'utf8',
+    );
+    vi.stubGlobal('fetch', async () => new Response(wire));
+    const requestPlan = deepSeekPlan();
+    const result = await new OpenAIResponsesProvider({ apiKey: 'test' })
+      .stream(model, { messages: [] }, { requestPlan })
+      .result();
+    expect(result.stopReason).toBe('toolUse');
+    expect(result.content).toMatchObject([
+      { type: 'thinking', text: 'AB', kind: 'raw' },
+      { type: 'text', text: 'CD', phase: 'commentary' },
+      { type: 'toolCall', id: 'call_a', name: 'lookup', arguments: {} },
+    ]);
+  });
+
+  it('rejects a generic part that changes an existing reasoning item into a message', async () => {
+    const wire = [
+      { type: 'response.output_item.added', output_index: 0, item: { type: 'reasoning', id: 'r' } },
+      {
+        type: 'response.content_part.done',
+        output_index: 0,
+        item_id: 'r',
+        content_index: 0,
+        part: { type: 'output_text', text: 'A' },
+      },
+    ]
+      .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+      .join('');
+    vi.stubGlobal('fetch', async () => new Response(wire));
+    const result = new OpenAIResponsesProvider({ apiKey: 'test' })
+      .stream(model, { messages: [] }, { requestPlan: deepSeekPlan() })
+      .result();
+    await expect(result).rejects.toMatchObject({ code: 'PROVIDER_STREAM_CHANNEL_COLLISION' });
+  });
+
   it.each(['OpenAIResponses', 'DeepSeekResponses'])(
     'keeps optional tool arguments optional on the %s wire',
     (dialect) => {

@@ -10,7 +10,8 @@ import { InlineError } from '../../ui/InlineError';
 import { SearchField } from '../../ui/SearchField';
 import { filterComposerPickerOptions } from './composerModelPicker';
 import { resolveComposerAgentDefaultState, type ComposerAgentDefaultState } from './composerAgentDefaultModel';
-import { clearComposerModelChoice, commitComposerModelChoice } from './sessionModelOverride';
+import { useComposerTurnControls } from './ComposerTurnControlsContext';
+import { clearComposerModelChoice } from './sessionModelOverride';
 import { useComposerModelPickerOptions } from './useComposerModelPickerOptions';
 import { ComposerModelList } from './ComposerModelPickerList';
 import type { SessionRecord } from '@shared/types/session';
@@ -57,6 +58,7 @@ export const ComposerModelPickerPanel: React.FC<{
   const agentName = useAppSettingsStore(
     (state) => state.settings.agents.definitions.find((entry) => entry.id === agentId)?.name || agentId,
   );
+  const { chooseModel } = useComposerTurnControls();
   const { options, providerStates, loading, retry } = useComposerModelPickerOptions(providers);
   const { effective, hasChoice, projectId } = useComposerEffectiveModel(agentId, currentSession);
   const agentDefault = resolveComposerAgentDefaultState(agentRoute, options, !loading);
@@ -102,8 +104,7 @@ export const ComposerModelPickerPanel: React.FC<{
     }
     onChosen();
   };
-  const selectModel = (next: { providerId: string; modelId: string }) =>
-    save(() => commitComposerModelChoice(next, currentSession?.sessionId, projectId));
+  const selectModel = (next: { providerId: string; modelId: string }) => save(() => chooseModel(next));
   const selectAgentDefault = async () => {
     if (!agentDefault.selectable) return;
     await save(() => clearComposerModelChoice(currentSession?.sessionId, projectId));

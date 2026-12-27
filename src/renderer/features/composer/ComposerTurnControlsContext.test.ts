@@ -2,7 +2,9 @@
 import { act, createElement, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { catalogScopeKey, useEffectiveCatalogStore } from '../../stores/effectiveCatalogStore';
 import { clearComposerDraftModel } from '../../stores/composerModelDraftStore';
+import * as sessionWrites from './sessionModelOverride';
 import { ComposerTurnControlsProvider, useComposerTurnControls } from './ComposerTurnControlsContext';
 import type { CapabilityResolutionState } from '../../lib/capabilityResolution';
 import type { EffectiveModel } from '@shared/types/providerCapability';
@@ -29,7 +31,7 @@ vi.mock('../../stores/appSettingsStore', () => ({
 }));
 vi.mock('../../hooks/useComposerEffectiveModel', () => ({
   useComposerEffectiveModel: (_agentId: string, current: SessionRecord | null) => ({
-    effective: { providerId: 'p', modelId: 'm' },
+    effective: current?.modelOverride ?? { providerId: 'p', modelId: 'm' },
     hasChoice: Boolean(current?.modelOverride),
   }),
 }));
@@ -299,6 +301,88 @@ it('keeps explicit model controls across Agents and resets an inherited effort w
     agentDefaults.reasoningLevel = undefined;
     await act(async () => root.unmount());
     host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('uses the chosen route default for an unsupported inherited level and restores the Agent on clear', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  agentDefaults.reasoningLevel = 'xhigh';
+  const target = { ...model, providerId: 'another', modelId: 'other' };
+  const root = createRoot(document.createElement('div'));
+  const render = (currentSession: SessionRecord, active: EffectiveModel) =>
+    act(async () => {
+      setTestCapabilityState({ status: 'ready', model: active });
+      root.render(
+        createElement(ComposerTurnControlsProvider, {
+          agentId: 'general',
+          currentSession,
+          children: createElement(Consumer),
+        }),
+      );
+    });
+  const following = { ...session, turnControls: undefined };
+  try {
+    await render(following, model);
+    expect(latest.controls?.getTurnControls().reasoningLevel).toBe('xhigh');
+    await render({ ...following, modelOverride: { providerId: 'another', modelId: 'other' } }, target);
+    expect(latest.controls?.getTurnControls().reasoningLevel).toBe('low');
+    await render(following, model);
+    expect(latest.controls?.getTurnControls().reasoningLevel).toBe('xhigh');
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+    agentDefaults.reasoningLevel = undefined;
+  }
+});
+
+it('remembers the restored route when a different model is edited after reopening', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const root = createRoot(document.createElement('div'));
+  const original = { providerId: 'p', modelId: 'm' };
+  const other = { ...model, modelId: 'other' };
+  const key = catalogScopeKey({ id: 'p', protocol: 'OpenAICompatibleChatCompletions' });
+  const commit = vi.spyOn(sessionWrites, 'commitComposerModelChoice').mockResolvedValue({ ok: true });
+  useEffectiveCatalogStore.setState({
+    entries: {
+      [key]: {
+        loading: false,
+        snapshot: {
+          providerId: 'p',
+          accountId: 'anonymous:p',
+          protocol: 'OpenAICompatibleChatCompletions',
+          catalogRevision: 'catalog',
+          scopeGeneration: 'fixture',
+          projectionVersion: 1,
+          generatedAt: '2026-12-28T00:00:00Z',
+          refreshing: false,
+          stale: false,
+          models: [model, other],
+        },
+      },
+    },
+  });
+  const render = (active: EffectiveModel) =>
+    act(async () => {
+      setTestCapabilityState({ status: 'ready', model: active });
+      root.render(
+        createElement(ComposerTurnControlsProvider, {
+          agentId: 'general',
+          currentSession: { ...session, modelOverride: { ...original, modelId: active.modelId } },
+          children: createElement(Consumer),
+        }),
+      );
+    });
+  try {
+    await render(model);
+    await render(other);
+    await act(async () => latest.controls!.updateTurnControls({ reasoningLevel: 'high' }));
+    await latest.controls!.chooseModel(original);
+    expect(commit).toHaveBeenCalledWith(original, session.turnControls, session.sessionId, undefined);
+  } finally {
+    await act(async () => root.unmount());
+    commit.mockRestore();
+    useEffectiveCatalogStore.setState({ entries: {} });
     vi.unstubAllGlobals();
   }
 });
