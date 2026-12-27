@@ -236,7 +236,7 @@ describe('conversation turn failure classification', () => {
     expect(diagnostic.userMessage).toContain('完整性');
     expect(diagnostic.technicalMessage).toContain('PROVIDER_STREAM_BLOCK_CLOSED');
     expect(diagnostic.userMessage).toContain('claude-opus-5');
-    expect(diagnostic.userMessage).toContain('与账号、额度或网络无关');
+    expect(diagnostic.userMessage).not.toMatch(/账号|额度|网络|应用自身/);
     expect(diagnostic.userMessage).not.toContain('请检查该账号');
   });
 

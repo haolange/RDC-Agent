@@ -1,5 +1,11 @@
 # Acceptance Ledger
 
+## 2026-12-27：DeepSeek Responses 消息阶段更正
+
+- 提交：`e8f5dfd5d`（本轮基线，复验含工作区修改）。
+- 证据：本地：`node_modules/electron/dist/electron.exe .local/phase-e8f5/start.cjs`（一次性无窗口验证，原始 SSE 仅在内存解析）。
+- 只读复用 rdc 历史请求，两次真实请求均为 HTTP 200。同一消息由 final_answer 更正为 commentary，终态快照确认。修复前捕获 141 帧，客户端在更正时中断。修复后 171 帧正常结束，保留过程文字与两次工具调用，返回 toolUse。未执行工具，未写回会话，无人工介入。
+
 ## 2026-12-27：指定网址的三路委派与收尾
 
 - 提交：`7cc23da1b`（本轮基线及工作区改动）。

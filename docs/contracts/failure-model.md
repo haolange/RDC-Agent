@@ -137,7 +137,7 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 | `ProviderWireFailureError` | `PROVIDER_WIRE_FAILURE` | OpenAI/Azure Responses SSE `error` / `response.failed` 无 400–599 status 时；有 status 则 `ProviderHttpError` |
 | `ProviderHttpError` | `PROVIDER_HTTP_ERROR` + HTTP status | 真实 4xx/5xx；`createResponsesStreamFailure` 仅在 wire 带明确 status 时使用；携带服务端 `retry-after-ms` / `Retry-After` 解析出的 `retryAfterMs` |
 | `ProviderStreamProtocolError` | `PROVIDER_STREAM_TRUNCATED` | 已有输出、连接关闭，但没收到该协议的终止信号（`message_stop`、`finish_reason`、`[DONE]`、`done:true`、`response.completed` 等）；半截答案与半截工具调用不入库为完成 |
-| `ProviderStreamProtocolError` | `PROVIDER_STREAM_MALFORMED_FRAME` | 流中一帧不是 JSON；不跳过、不拼接后续帧 |
+| `ProviderStreamProtocolError` | `PROVIDER_STREAM_MALFORMED_FRAME` | 帧无法解析为 JSON，或 Responses 同一消息的两个完成记录声明了冲突的 phase。立即终止，按流完整性错误提示，不推断账号或网络故障 |
 
 ### Provider 请求时限（`providers/internal/streamWatchdog.ts`）
 

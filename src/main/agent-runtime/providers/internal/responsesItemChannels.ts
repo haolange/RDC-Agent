@@ -1,7 +1,6 @@
-import { AssistantStreamBuilder } from './AssistantStreamBuilder';
+import { ProviderStreamProtocolError, type AssistantStreamBuilder } from './AssistantStreamBuilder';
 import { StreamChannelRefs } from './streamChannelRefs';
-import type { ProviderContinuationArtifact } from '../../core/types';
-import type { ThinkingArtifactSource } from '../../core/types';
+import type { ProviderContinuationArtifact, TextContent, ThinkingArtifactSource } from '../../core/types';
 import type { ThinkingContentInput } from '../../reasoning/ReasoningArtifacts';
 import type { ReasoningEventSummary } from '@shared/types/reasoning';
 
@@ -29,10 +28,9 @@ export type SummaryPartReport = ReasoningEventSummary['summaryParts'][number];
 
 interface TextItemState {
   identity: ResponsesItemIdentity;
-  key: string;
-  started: boolean;
-  closed: boolean;
-  phase?: 'commentary' | 'final_answer';
+  status: 'pending' | 'streaming' | 'awaiting_phase' | 'closed';
+  initialPhase?: TextContent['phase'];
+  confirmedPhase?: TextContent['phase'];
 }
 
 export class ResponsesItemChannels {
@@ -202,30 +200,48 @@ export class ResponsesItemChannels {
 
   appendText(identity: ResponsesItemIdentity, delta: string): void {
     const state = this.textState(identity);
-    if (state.closed) return;
-    if (!state.started) {
-      this.builder.startText(this.textRef(state), state.phase);
-      state.started = true;
+    if (state.status === 'closed' || state.status === 'awaiting_phase') return;
+    if (state.status === 'pending') {
+      this.builder.startText(this.textRef(state));
+      state.status = 'streaming';
     }
     if (delta) this.builder.appendText(this.textRef(state), delta);
   }
 
-  setTextPhase(identity: ResponsesItemIdentity, phase: 'commentary' | 'final_answer' | undefined): void {
-    if (!phase) return;
-    const state = this.textState(identity);
-    if (state.phase && state.phase !== phase) throw new Error('Provider changed an output item phase.');
-    state.phase = phase;
-    if (state.started && !state.closed) this.builder.updateTextPhase(this.textRef(state), phase);
+  // A message can start as a proposed answer and finish as commentary before a tool call.
+  announceText(identity: ResponsesItemIdentity, phase: unknown): void {
+    this.textState(identity).initialPhase = readOutputPhase(phase);
   }
 
-  closeText(identity: ResponsesItemIdentity): void {
+  completeText(identity: ResponsesItemIdentity, value: unknown): void {
+    const phase = readOutputPhase(value);
     const state = this.texts.get(itemKey('text', identity));
-    if (!state || state.closed) return;
-    if (state.started) this.builder.endText(this.textRef(state));
-    state.closed = true;
+    if (!state) return;
+    if (!phase) {
+      // The terminal snapshot may still supply a phase, but the text itself is complete.
+      if (state.status === 'streaming') state.status = 'awaiting_phase';
+      else if (state.status === 'pending') state.status = 'closed';
+      return;
+    }
+    if (state.confirmedPhase && state.confirmedPhase !== phase) {
+      throw new ProviderStreamProtocolError(
+        'PROVIDER_STREAM_MALFORMED_FRAME',
+        this.textRef(state),
+        'Responses output item has conflicting completion phases.',
+      );
+    }
+    state.confirmedPhase = phase;
+    this.closeText(state);
   }
 
-  applyCompletedReasoning(
+  private closeText(state: TextItemState): void {
+    if (state.status === 'closed') return;
+    if (state.status !== 'pending')
+      this.builder.endText(this.textRef(state), state.confirmedPhase ?? state.initialPhase);
+    state.status = 'closed';
+  }
+
+  applyCompletedOutput(
     output: unknown[] | undefined,
     createArtifact: (item: Record<string, unknown>) => ProviderContinuationArtifact | undefined,
   ): void {
@@ -233,12 +249,16 @@ export class ResponsesItemChannels {
     for (const [index, raw] of output.entries()) {
       const item = readRecord(raw);
       if (!item) continue;
-      const artifact = createArtifact(item);
-      if (!artifact) continue;
       const identity = this.remember({
         outputIndex: this.itemIndexById.get(readString(item.id)) ?? index,
         itemId: readString(item.id) || undefined,
       });
+      if (item.type === 'message') {
+        this.completeText(identity, item.phase);
+        continue;
+      }
+      const artifact = createArtifact(item);
+      if (!artifact) continue;
       const state = this.reasoningState(identity, 'opaque', artifact);
       if (state.started && !state.closed) {
         this.builder.updateThinking(this.reasoningRef(state), this.meta(state.mode, artifact));
@@ -253,12 +273,7 @@ export class ResponsesItemChannels {
         state.closed = true;
       }
     }
-    for (const state of this.texts.values()) {
-      if (state.started && !state.closed) {
-        this.builder.endText(this.textRef(state));
-        state.closed = true;
-      }
-    }
+    for (const state of this.texts.values()) this.closeText(state);
   }
 
   private reasoningState(
@@ -291,9 +306,7 @@ export class ResponsesItemChannels {
     if (existing) return existing;
     const created: TextItemState = {
       identity: this.remember(identity),
-      key,
-      started: false,
-      closed: false,
+      status: 'pending',
     };
     this.texts.set(key, created);
     return created;
@@ -339,4 +352,8 @@ function readString(value: unknown): string {
 
 function readNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function readOutputPhase(value: unknown): TextContent['phase'] {
+  return value === 'commentary' || value === 'final_answer' ? value : undefined;
 }

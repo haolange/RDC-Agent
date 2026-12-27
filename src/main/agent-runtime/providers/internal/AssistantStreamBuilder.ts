@@ -141,12 +141,11 @@ export class AssistantStreamBuilder {
     this.stream.push({ type: 'start', partial: this.snapshot('stop') });
   }
 
-  startText(ref: ProviderOutputRef, phase?: TextContent['phase']): void {
+  startText(ref: ProviderOutputRef): void {
     this.claim(ref, 'text', {
       kind: 'text',
       ref,
       text: '',
-      phase,
       closed: false,
     });
     this.stream.push({
@@ -171,16 +170,10 @@ export class AssistantStreamBuilder {
     });
   }
 
-  endText(ref: ProviderOutputRef): void {
+  endText(ref: ProviderOutputRef, phase?: TextContent['phase']): void {
     const block = this.requireOpenBlock(ref, 'text', 'end');
-    this.closeBlock(block);
-  }
-
-  updateTextPhase(ref: ProviderOutputRef, phase: NonNullable<TextContent['phase']>): void {
-    const block = this.requireOpenBlock(ref, 'text', 'update');
-    if (block.phase && block.phase !== phase)
-      throw new Error(`Provider changed text phase for ${ref.providerBlockKey}.`);
     block.phase = phase;
+    this.closeBlock(block);
   }
 
   startThinking(ref: ProviderOutputRef, input: ThinkingContentInput = {}): void {

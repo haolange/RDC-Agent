@@ -181,7 +181,7 @@ export async function consumeResponsesEventStream(
       case 'response.output_item.added': {
         const item = readRecord(event.item);
         const identity = items.identityFromEvent(event, item);
-        if (readString(item?.type) === 'message') items.setTextPhase(identity, readOutputPhase(item?.phase));
+        if (readString(item?.type) === 'message') items.announceText(identity, item?.phase);
         const reasoningArtifact = createResponsesReasoningArtifact(options.requestPlan, item);
         if (reasoningArtifact) {
           if (!deepSeekResponses) {
@@ -251,8 +251,7 @@ export async function consumeResponsesEventStream(
           if (args && !toolCalls.hasArguments(key)) toolCalls.appendArguments(key, toolRef, args);
           toolCalls.close(key, toolRef);
         } else if (readString(item?.type) === 'message') {
-          items.setTextPhase(identity, readOutputPhase(item?.phase));
-          items.closeText(identity);
+          items.completeText(identity, item?.phase);
         }
         break;
       }
@@ -262,7 +261,7 @@ export async function consumeResponsesEventStream(
           applyCompletedUsage(builder, completed);
           const providerState = createProviderStateRef(options.requestPlan, completed.id);
           if (providerState) builder.setProviderState(providerState);
-          items.applyCompletedReasoning(completed.output, (item) =>
+          items.applyCompletedOutput(completed.output, (item) =>
             createResponsesReasoningArtifact(options.requestPlan, item),
           );
           items.closeRemaining();
@@ -276,7 +275,7 @@ export async function consumeResponsesEventStream(
         const incomplete = readRecord(event.response) as ResponsesCompletedPayload | null;
         if (incomplete) {
           applyCompletedUsage(builder, incomplete);
-          items.applyCompletedReasoning(incomplete.output, (item) =>
+          items.applyCompletedOutput(incomplete.output, (item) =>
             createResponsesReasoningArtifact(options.requestPlan, item),
           );
         }
@@ -476,10 +475,6 @@ function convertMessage(message: Message, requestPlan: RequestPlan): unknown[] {
       output,
     },
   ];
-}
-
-function readOutputPhase(value: unknown): 'commentary' | 'final_answer' | undefined {
-  return value === 'commentary' || value === 'final_answer' ? value : undefined;
 }
 
 function toInputMessage(role: 'user' | 'assistant', content: InputMessageContent): unknown {

@@ -23,8 +23,7 @@ const ZH = {
     '{agent} 连续三轮用相同的参数调用相同的工具并得到相同结果，已停止以免继续空转。请调整任务，或换一个具备所需工具的智能体。',
   loopTurnLimit:
     '{agent} 用完了 {turns} 轮的上限仍需要继续调用工具，已停止。请缩小任务范围，或在智能体设置里放宽轮次。',
-  streamIntegrity:
-    '{agent} 使用 {model} 时，应用在校验流式回复的完整性时出错。这是应用自身的问题，与账号、额度或网络无关；请把技术详情提供给开发者。',
+  streamIntegrity: '{agent} 使用 {model} 时，流式回复未通过完整性校验。请重试，若反复出现，请将技术详情提供给开发者。',
   artifactQuota: '本地会话文件的配额已满，当前操作没有完成。原始会话和已写入的证据都保留着；清理多余的产物后继续。',
   artifactFailed: '本地上下文文件处理失败。原始会话和证据都保留着；解决本地文件的保存或读取问题后可以继续调查。',
   checkpointRecordFailed: '调查记录无法建立上下文检查点。原始会话和调查证据都保留着；解决记录读取问题后可以继续。',
@@ -80,7 +79,7 @@ const EN: Record<DiagnosticTextKey, string> = {
   loopTurnLimit:
     '{agent} still needed tools after its {turns}-turn limit and stopped. Narrow the task or allow more turns in the agent settings.',
   streamIntegrity:
-    '{agent} hit an integrity error in the app while checking the streamed reply from {model}. This is a problem in the app, not your account, quota or network; please share the technical details with the developers.',
+    '{agent} could not verify the integrity of the streamed reply from {model}. Retry and share the technical details with the developers if this persists.',
   artifactQuota:
     'The local session file quota is full, so this action did not finish. The original session and saved evidence are kept; remove redundant files and continue.',
   artifactFailed:

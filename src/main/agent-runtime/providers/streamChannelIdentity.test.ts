@@ -133,6 +133,59 @@ describe('OpenAI Responses item-scoped stream channels', () => {
     responsesContracts(),
   );
 
+  it('settles provisional answer text as commentary before a tool call and replays only the settled phase', async () => {
+    const messageItem = { type: 'message', id: 'm1', phase: 'commentary' };
+    const tool = { type: 'function_call', id: 't1', call_id: 'call1', name: 'search', arguments: '{}' };
+    vi.stubGlobal('fetch', async () =>
+      sse(
+        { type: 'response.output_item.added', output_index: 0, item: { ...messageItem, phase: 'final_answer' } },
+        { type: 'response.output_text.delta', output_index: 0, item_id: 'm1', delta: 'Checking.' },
+        { type: 'response.output_item.done', output_index: 0, item: messageItem },
+        { type: 'response.output_item.done', output_index: 1, item: tool },
+        { type: 'response.completed', response: { status: 'completed', output: [messageItem, tool] } },
+      ),
+    );
+    const stream = new OpenAIResponsesProvider({ apiKey: 'secret' }).stream(model('openai-responses'), context, {
+      requestPlan,
+    });
+    const phases = [];
+    for await (const event of stream) {
+      if (event.type === 'text_delta' || event.type === 'text_end') phases.push([event.type, event.phase]);
+    }
+    expect(phases).toEqual([
+      ['text_delta', undefined],
+      ['text_end', 'commentary'],
+    ]);
+    const message = await stream.result();
+    expect(message.stopReason).toBe('toolUse');
+    expect(openaiTesting.toResponsesInput({ messages: [message] }, requestPlan)[0]).toMatchObject({
+      type: 'message',
+      content: 'Checking.',
+      phase: 'commentary',
+    });
+  });
+
+  it('reports contradictory completion records as a protocol failure', async () => {
+    vi.stubGlobal('fetch', async () =>
+      sse(
+        { type: 'response.output_text.delta', output_index: 0, item_id: 'm1', delta: 'Checking.' },
+        {
+          type: 'response.output_item.done',
+          output_index: 0,
+          item: { type: 'message', id: 'm1', phase: 'commentary' },
+        },
+        { type: 'response.completed', response: { output: [{ type: 'message', id: 'm1', phase: 'final_answer' }] } },
+      ),
+    );
+    const stream = new OpenAIResponsesProvider({ apiKey: 'secret' }).stream(model('openai-responses'), context, {
+      requestPlan,
+    });
+    await expect(stream.result()).rejects.toMatchObject({
+      name: 'ProviderStreamProtocolError',
+      code: 'PROVIDER_STREAM_MALFORMED_FRAME',
+    });
+  });
+
   it('retains a phase announced only at item completion and replays separate text items', async () => {
     vi.stubGlobal('fetch', async () =>
       sse(
@@ -483,6 +536,22 @@ describe('Azure OpenAI Responses item-scoped stream channels', () => {
     'https://azure.test',
     responsesContracts(),
   );
+
+  it.each(['commentary', undefined])('uses the terminal phase %s or retains the only declared phase', async (phase) => {
+    const item = { type: 'message', id: 'm1' };
+    vi.stubGlobal('fetch', async () =>
+      sse(
+        { type: 'response.output_item.added', output_index: 0, item: { ...item, phase: 'final_answer' } },
+        { type: 'response.output_text.delta', output_index: 0, item_id: 'm1', delta: 'Text.' },
+        { type: 'response.output_item.done', output_index: 0, item },
+        { type: 'response.completed', response: { output: [{ ...item, phase }] } },
+      ),
+    );
+    const message = await new AzureOpenAIResponsesProvider({ baseUrl: 'https://azure.test', apiKey: 'secret' })
+      .stream(model('azure-openai-responses'), context, { requestPlan })
+      .result();
+    expect(textBlocks(message)).toMatchObject([{ text: 'Text.', phase: phase ?? 'final_answer' }]);
+  });
 
   it('accepts a second summary part on the same reasoning item', async () => {
     vi.stubGlobal('fetch', async () =>

@@ -38,7 +38,7 @@
       "lines": 215
     },
     "src/main/agent-runtime/providers/internal/responsesShared.ts": {
-      "lines": 239,
+      "lines": 238,
       "complexity": 81
     },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
