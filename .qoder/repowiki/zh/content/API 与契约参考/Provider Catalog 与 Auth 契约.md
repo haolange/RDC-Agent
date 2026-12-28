@@ -16,7 +16,9 @@
 - [modelCapability.ts](file://src/shared/types/modelCapability.ts)
 - [check-provider-system.mjs](file://scripts/check-provider-system.mjs)
 - [ProviderConnectionService.ts](file://src/main/settings/provider-auth/ProviderConnectionService.ts)
-- [catalogManifestSchema.ts (schema校验引用)](file://src/main/provider-catalog/ProviderCatalogRegistry.ts)
+- [responsesItemChannels.ts](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts)
+- [toolCallAccumulator.ts](file://src/main/agent-runtime/providers/internal/toolCallAccumulator.ts)
+- [deepseek-reasoning-part.sse](file://src/main/agent-runtime/providers/__fixtures__/openai-responses/deepseek-reasoning-part.sse)
 </cite>
 
 ## 目录
@@ -27,14 +29,16 @@
 5. [详细组件分析](#详细组件分析)
 6. [依赖关系分析](#依赖关系分析)
 7. [性能与一致性约束](#性能与一致性约束)
-8. [故障排查指南](#故障排查指南)
-9. [结论](#结论)
+8. [Assistant Stream 与 Responses Wire 不变量](#assistant-stream-与-responses-wire-不变量)
+9. [回归测试与 Fixture 基线](#回归测试-with-fixture-基线)
+10. [故障排查指南](#故障排查指南)
+11. [结论](#结论)
 
 ## 引言
-本文定义 RDC Agent 的 **Provider Catalog 契约** 与 **Auth Adapter 安全边界**。它面向三类读者：
+本文定义 RDC Agent 的 **Provider Catalog 契约**、**Auth Adapter 安全边界**，以及 Assistant Stream 与 Responses Wire 中输出项（output item）和 tool call 的身份/顺序不变量。它面向三类读者：
 - 需要新增 provider 或扩展 capability 的开发者；
 - 需要理解 effective catalog、plan 确认和 model route 如何保持一致性的产品工程师；
-- 维护 discovery、auth flow、secrets backend 或测试 fixture 的维护者。
+- 维护 discovery、auth flow、secrets backend、stream fixture 或响应解析器的维护者。
 
 该契约的核心观点是：
 - Manifest 是 baseline truth，提供 identity、surface、model、route、capabilities 与协议契约。
@@ -42,6 +46,7 @@
 - User Override 是可审计的最小能力层，只能叠加 contextWindow、cost、status、input 等字段。
 - Effective Catalog 是多层合成产物，包含 `catalogRevision`、`provenance`、capability flags 及其来源链。
 - Auth adapter 只暴露 display catalog 与认证流程相关字段；真正的 credential 通过 secrets backend 存储，不得以 JSON manifest 形式持久化。
+- Responses wire 上的 output index / itemId / kind / complete 与 content_index 是不可变骨架，只有增量内容可以追加；同一 slot 上出现不同 id/name/args 的碰撞即视为非法帧。
 
 ## 项目结构定位
 Provider Catalog 契约主要分布在 shared 类型与 schema、main 编译与运行时合成层之间：
@@ -424,7 +429,7 @@ graph TB
 - 当 preferred route option 被清掉时，系统会追加一条 provenance，说明无效 route option 已被移除。
 
 ### ToolCalling 选择建议
-- 若需求是“选择支持 toolCalling 的 model”，不要只看 manifest；应从 effective catalog 的结果中选择 `toolCalling.state === 'supported'` 的模型；若仅 `unknown`，应视为“尚未证明支持”，不能假定所有后端都返回 same field。
+- 若需求是“选择支持 toolCalling 的 model”，不要只看 manifest；应从 effective catalog 的结果中选择 `toolCalling.state === 'supported'` 的模型；若仅 `unknown`，应视为“尚未证明支持”，不能假定所有后端都返回相同 field。
 - `effectiveCatalogMerge` 会将 catalog → discovery → overlay → ... → user 的多层事实融合到同一个 effective model 中，因此单一字段可能来自多个来源。
 
 **章节来源**
@@ -432,6 +437,135 @@ graph TB
 - [EffectiveCatalogService.ts:112-220](file://src/main/settings/provider-catalog/EffectiveCatalogService.ts#L112-L220)
 - [effectiveCatalogMerge.ts:555-590](file://src/main/settings/provider-catalog/effectiveCatalogMerge.ts#L555-L590)
 - [EffectiveModelResolver.ts:715-741](file://src/main/settings/provider-catalog/EffectiveModelResolver.ts#L715-L741)
+
+## Assistant Stream 与 Responses Wire 不变量
+
+本节针对 assistant-stream frame 与 Responses wire 增加新的不变量，供所有消费 Responses 输出流的 provider 解析器遵守。
+
+### Responses item identity 字段
+
+`ResponsesItemIdentity` 描述单个 output item 在流内的身份槽：
+- `outputIndex`：输出槽位号。
+- `itemId`：上游给出的稳定 item id。
+- `kind`：item 种类（如 `reasoning`、`message`、`function_call`）。
+- `complete`：该 item 已经关闭。
+
+`identify(index | undefined, id, kind, stage)` 承担身份分配与碰撞检测，规则如下：
+
+| 不变量 | 违反时的错误码 | 触发条件 |
+|---|---|---|
+| `kind` 在同一 `outputIndex` 上不可变 | `PROVIDER_STREAM_CHANNEL_COLLISION` | 同 slot 二次 identify 使用了不同 `kind` |
+| 已注册的 `itemId` 不可迁移到其他 `outputIndex` | `PROVIDER_STREAM_CHANNEL_COLLISION` | `itemId` 在不同 slot 间移动 |
+| 同 slot 上 `itemId` 不能变化 | `PROVIDER_STREAM_CHANNEL_COLLISION` | 非初始 open 传入新 `id` |
+| `complete` 后再收到 `open` | `PROVIDER_STREAM_BLOCK_CLOSED` | item 已完成又出现 `stage === 'open'` |
+| `complete` 后追加内容即报错 | `PROVIDER_STREAM_MALFORMED_FRAME` | delta 发生在已完成的 content part 之上 |
+| delta 必须是历史前缀 | `PROVIDER_STREAM_MALFORMED_FRAME` | 新文本不以当前累积文本为前缀 |
+| 后续 index 不得超前插入前部 | `PROVIDER_STREAM_MALFORMED_FRAME` | `previous > index` 的非单调插入 |
+
+对于 open/open 的幂等处理：第二次见相同 key 时不会重复启动通道，而是调用 `updateToolCall(ref, id, name)` 填充此前缺失的 id/name；只有第一次才调 `start`。`close` 之后再 `close` 属于 channel collision，因为此时 ref 已经归属另一个 block。
+
+**章节来源**
+- [responsesItemChannels.ts:19-25](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L19-L25)
+- [responsesItemChannels.ts:90-126](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L90-L126)
+- [responsesItemChannels.ts:48-74](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L48-L74)
+- [toolCallAccumulator.ts:36-66](file://src/main/agent-runtime/providers/internal/toolCallAccumulator.ts#L36-L66)
+
+### tool_call id / name / args 稳定性
+
+`ToolCallAccumulator` 用内部 `key → {ref, open}` 表追踪每个 slot 上的工具调用生命周期。它对外提供：
+- `start(key, ref, id, name)`：仅首次 sighting 真正启动 builder 上的 tool call 通道；
+- `open(key, ref, id, name)`：已有条目时调用 `updateToolCall` 回填缺失的 id/name，否则转为 `start`；
+- `appendArguments(key, ref, text)`：拼接 argument 文；
+- `complete(key, ref, id, name, args?)`：对已关闭的 same key 会走 `checkChannel` 再次校验 channel，然后调用 `confirmToolCall(ref, args, id, name)`；
+- `addComplete(key, ref, id, name, argumentsText)`：整条消息内一次性完成。
+
+不变量：
+- 同一 slot 不得出现两个不同 `call_id` 的同 slot 碰撞；
+- `open`/`complete`/`appendArguments` 都经过 `checkChannel`，一旦 ref 的 `contentIndex` 变化即报 `PROVIDER_STREAM_CHANNEL_COLLISION`；
+- stream 结束时仍有 `open` 的条目会报 `PROVIDER_STREAM_TRUNCATED`；
+- `count` 暴露的是已打开或已关闭的 total number。
+
+这些约束保证下游的 tool call 槽位不会被 upstream 用乱序 frame 改写。
+
+**章节来源**
+- [toolCallAccumulator.ts:5-80](file://src/main/agent-runtime/providers/internal/toolCallAccumulator.ts#L5-L80)
+
+### content_index 单调递增与 delta 前缀
+
+Responses content 的 `index`/`content_index` 必须单调递增。`acceptPart(parts, index, text, complete, ref)` 维护每个 index 上已累积的文本：
+- 相同完整文本视为幂等，标记为 `complete` 并返回空 delta；
+- 若已有 `complete`，或新文本不是历史前缀，或存在更大下标的已存在项，则抛出 `PROVIDER_STREAM_MALFORMED_FRAME`；
+- 否则追加差量，完整帧返回剩余尾部，否则返回差量 delta。
+
+`setPhase(identity, value, complete)` 同样保持 phase 的单向收敛：partial 阶段记录 `initialPhase`，而 `confirmedPhase` 一旦确定就不能被改为不同的值；否则抛出 `PROVIDER_STREAM_MALFORMED_FRAME('Responses output item has conflicting completion phases.')`。`closeRemaining()` 只在快照层面收尾 missing parts/phase，不会再打开已关闭的 block。
+
+**章节来源**
+- [responsesItemChannels.ts:48-74](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L48-L74)
+- [responsesItemChannels.ts:218-238](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L218-L238)
+- [responsesItemChannels.ts:240-248](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L240-L248)
+
+### 端到端框架位置
+
+```mermaid
+flowchart TD
+    SSE["上游 SSE/frame"] --> Parser["provider 解析器"]
+    Parser --> Items["ResponsesItemChannels.identify()"]
+    Items --> Channel{"outputIndex/kind/itemId 合法?"}
+    Channel -->|否| ErrorC["PROVIDER_STREAM_CHANNEL_COLLISION"]
+    Channel -->|是| TC["ToolCallAccumulator.start()"]
+    TC --> Args["appendArguments()/addComplete()"]
+    Args --> Delta{"delta 是历史前缀"}
+    Delta -->|否| ErrorD["PROVIDER_STREAM_MALFORMED_FRAME"]
+    Delta -->|是| Content["content_index 单调 + setPhase"]
+    Content --> Close{"complete 后又收到内容?"}
+    Close -->|是| ErrorB["PROVIDER_STREAM_BLOCK_CLOSED"]
+    Close -->|否| Builder["AssistantStreamBuilder.confirm/start/end"]
+    Builder --> Finish{"stream 结束仍有 open?"}
+    Finish -->|是| ErrorA["PROVIDER_STREAM_TRUNCATED"]
+    Finish -->|否| Output["有效 assistant 输出"]
+```
+
+图表来源
+- [responsesItemChannels.ts:90-126](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L90-L126)
+- [toolCallAccumulator.ts:10-66](file://src/main/agent-runtime/providers/internal/toolCallAccumulator.ts#L10-L66)
+
+## 回归测试与 Fixture 基线
+
+Responses wire 的上述不变量由一系列 fixture 作为回归基线；新增 provider 时必须同步增加对应流文件与解析用例。
+
+### 新增 fixture 清单
+
+| Fixture | 路径 | 验证目标 |
+|---|---|---|
+| deepseek-reasoning-part.sse | `src/main/agent-runtime/providers/__fixtures__/openai-responses/deepseek-reasoning-part.sse` | `response.created/in_progress/output_item.added/content_part.added/delta/done/output_item.done` 链；reasoning → message → function_call 三项的顺序；itemId/itemIndex 稳定性；`phase` 最终落为 `commentary` |
+| stream.sse | 各 provider 目录 | 基础 message 文本流、tool_calls、completed snapshot 三者配对 |
+| stream-reasoning.sse | 各 provider 目录 | reasoning 部分的 raw/summary/opaque 分支与 `phase` |
+| stream-truncated.sse | 各 provider 目录 | 提前终止时报告 `PROVIDER_STREAM_TRUNCATED` |
+| stream-malformed.sse | 各 provider 目录 | 内容冲突、空响应、invalid payload 报 `PROVIDER_STREAM_MALFORMED_FRAME` |
+| stream-continuation.sse | 各 provider 目录 | 跨 chunk 的幂等内容与 tool_call continuation |
+
+deepseek-reasoning-part.sse 还包含完整的 `response.completed` snapshot，用于校验最终 output 数组中每项的 type/id/status/content/phase/call_id/arguments 均能还原。
+
+### 如何在测试 fixture 中构造 mock catalog
+
+- Provider manifest 放在 `resources/agent-runtime/agents/*` 或对应的 manifest 源目录下，由 `catalogCompiler.ts` 编译；
+- 运行时快照与 discover 贡献通过 `EffectiveCatalogService` + `effectiveCatalogMerge.ts` 合成；
+- 测试中应避免直接拼装 hard-coded JSON，而应使用 schema 定义的 shape，再通过 `*.strict()` 捕获多余字段。
+
+### 新增 provider 的同步修改清单
+
+新增 provider 时应至少修改下列位置：
+1. **manifest**：新增 surfaces/routes/models，并确保 adapterId、authModes、route 契约完整。
+2. **auth adapter**：提供匹配的 `ConnectionSchema` 与 `AccountAuth`，并把 credential value 交由 secrets backend，不在 manifest 中落盘。
+3. **settings UI**：暴露必要的 connection fields 与 baseUrl 入口。
+4. **catalog tests**：增加 manifest 编译用例、effective catalog synthesis 用例与 `check-provider-system.mjs` 兼容性检查。
+5. **stream fixture**：至少提供 `stream.sse` 与 `stream-malformed.sse`；若 provider 发出 Responses 风格 frame，还必须提供 `stream-reasoning.sse`，并让 `identify()` 与 `accumulate()` 的不变量全部通过。
+
+### 向后兼容性原则
+
+- 新增 capability 必须做最小必要探测，不应假定所有后端都返回相同 field；对 `unknown` 应视为尚未证明支持，而非默认开启。
+- capability flag 的演化只能通过 effective catalog 合成层记录 provenance，不能让 downstream 直接假定某字段一定存在。
+- wire 格式变更必须保留对既有前缀内容的兼容判定；若上游出现前缀不匹配或重复 block start，应先上报协议错误，再回退到安全行为，绝不静默降级。
 
 ## 故障排查指南
 
@@ -463,12 +597,24 @@ graph TB
 - [catalogManifestSchema.ts:40-120](file://src/shared/provider-catalog/catalogManifestSchema.ts#L40-L120)
 - [check-provider-system.mjs:95-145](file://scripts/check-provider-system.mjs#L95-L145)
 
+### Responses 流报 channel collision 或 truncated
+常见原因与修复思路：
+- `PROVIDER_STREAM_CHANNEL_COLLISION`：同 slot 改动了 kind、itemId 或被移动到其它 outputIndex，或 tool_call 跨 contentIndex 传输。核对 `identify()` 的三次校验与 `checkChannel` 的 ref.contentIndex。
+- `PROVIDER_STREAM_BLOCK_CLOSED`：completed 后又发 `open` 或 delta。检查 output_item.done 后是否仍转发了后续内容。
+- `PROVIDER_STREAM_MALFORMED_FRAME`：content delta 不是前缀，或缺少 output_text.done 等结尾事件。
+- `PROVIDER_STREAM_TRUNCATED`：stream 结束时 `ToolCallAccumulator` 仍有 open 条目，需补足 `end`/`done` 帧。
+
+**章节来源**
+- [responsesItemChannels.ts:48-126](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L48-L126)
+- [toolCallAccumulator.ts:17-26](file://src/main/agent-runtime/providers/internal/toolCallAccumulator.ts#L17-L26)
+
 ## 结论
 
-本契约把 Provider Catalog 从“静态 provider preset”推进为“多源可审计的合成目录”：
+本契约把 Provider Catalog 从“静态 provider preset”推进为“多源可审计的合成目录”，并把 Responses wire 的身份/顺序/完整性约束纳入同一套 fail-closed 的防护体系：
 - Manifest 提供稳定 baseline，定义 protocol、route、capability 与 contract 基础。
 - Discovery 只做候选验证与能力观测，不接受破坏性覆盖。
 - User override 是受限的可审核层，使用 `.strict()` 保证 fail-closed。
 - Effective catalog 统一呈现 `catalogRevision`、`provenance` 与 `toolCalling/visionInput/structuredOutput`，避免 UI 或 runtime 对 unknown capability 过度自信。
 - Auth adapter 严格区分 display catalog 与 credential store，所有凭据值交由 secrets backend 与认证流程处理。
-- 新增 provider 时应同步修改 manifest、auth adapter、settings UI、catalog tests，并通过构建检查和 contract tests，确保 catalog、effort 与 plan 的一致性不被绕开。
+- Responses wire 的 output index / itemId / kind / complete 与 content_index 是不可变骨架；tool_call id/name/args 必须稳定且不能在 slot 间碰撞；delta 必须是历史前缀；complete 后不能再 open 或追加内容。
+- 新增 provider 时应同步修改 manifest、auth adapter、settings UI、catalog tests 与 stream fixture，并通过构建检查和 contract tests，确保 catalog、effort、plan 与 stream 一致性不被绕开。

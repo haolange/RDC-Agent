@@ -1,7 +1,7 @@
 # 工具与运行时工具装配
 
 <cite>
-**本文引用的文件**   
+**本文引用的文件**
 - [RuntimeToolAssembly.ts](file://src/main/agent-runtime/orchestration/RuntimeToolAssembly.ts)
 - [AgentTurnRunner.ts](file://src/main/agent-runtime/orchestration/AgentTurnRunner.ts)
 - [ToolCallAdmission.ts](file://src/main/agent-runtime/orchestration/ToolCallAdmission.ts)
@@ -14,6 +14,8 @@
 - [RdcRecoveryClassification.ts](file://src/main/rdc/RdcRecoveryClassification.ts)
 - [WorkbenchTools.ts](file://src/main/agent-runtime/orchestration/WorkbenchTools.ts)
 - [skillReferenceList](file://src/main/agent-runtime/orchestration/WorkbenchTools.ts#L457-L471)
+- [AiSdkStreamingProvider.ts](file://src/main/agent-runtime/providers/AiSdkStreamingProvider.ts)
+- [AccountStreamRetry.ts](file://src/main/agent-runtime/providers/AccountStreamRetry.ts)
 - [check-agent-tool-capability.mjs](file://scripts/check-agent-tool-capability.mjs)
 - [generate-rdc-tool-guides.mjs](file://scripts/generate-rdc-tool-guides.mjs)
 - [workProcessCatalogContent.ts](file://src/renderer/features/transcript/workProcessCatalogContent.ts)
@@ -26,13 +28,14 @@
 4. [体系结构概览](#体系结构概览)
 5. [工具令牌允许执行的五道门](#工具令牌允许执行的五道门)
 6. [Approved tools 生命周期](#approved-tools-生命周期)
-7. [详细组件分析](#详细组件分析)
-8. [Skills 目录结构与 RDC-Tool 工具引用约定](#skills-目录结构与-rdc-tool-工具引用约定)
-9. [依赖关系分析](#依赖关系分析)
-10. [性能与可观测性](#性能与可观测性)
-11. [常见问题排查](#常见问题排查)
-12. [扩展指南：如何注册新工具](#扩展指南如何注册新工具)
-13. [结论](#结论)
+7. [Provider Streaming：流重试与失败归因](#provider-streaming流重试与失败归因)
+8. [详细组件分析](#详细组件分析)
+9. [Skills 目录结构与 RDC-Tool 工具引用约定](#skills-目录结构与-rdc-tool-工具引用约定)
+10. [依赖关系分析](#依赖关系分析)
+11. [性能与可观测性](#性能与可观测性)
+12. [常见问题排查](#常见问题排查)
+13. [扩展指南：如何注册新工具](#扩展指南如何注册新工具)
+14. [结论](#结论)
 
 ## 引言
 
@@ -88,6 +91,8 @@ flowchart TD
 | `ApprovedCaptureController` | `ApprovedCaptureController.ts` | 负责已批准 capture 的生命周期：基线、选择、quarantine、恢复、设备状态。 |
 | `EffectiveRuntimePlan` | `EffectiveRuntimePlan.ts` | 构建一次性生效的计划：fingerprint、allowlist、visible tools、skillIntersection、policy fingerprint、prompt plan fingerprint 等。 |
 | `RdcCliInvokerService` | `RdcCliInvokerService.ts` | RDC-Tool CLI 的统一入口：版本/目录校验、catalog identity、失败返回、流式 call。 |
+| `AiSdkStreamingProvider` | `AiSdkStreamingProvider.ts` | 基于 AI SDK 的 streamText 流式协议，统一归因超时与取消异常。 |
+| `streamWithUnauthorizedRefresh` | `AccountStreamRetry.ts` | 按账号维度的一次额外刷新重试，仅当尚未产出内容前遇到 401 才重试。 |
 | `toolAccess.ts` | `toolAccess.ts` | 内置工具的访问分级和 ceiling 过滤。 |
 
 **本节引用来源**
@@ -99,6 +104,8 @@ flowchart TD
 - [ApprovedCaptureController.ts:33-184](file://src/main/agent-runtime/orchestration/ApprovedCaptureController.ts#L33-L184)
 - [EffectiveRuntimePlan.ts:118-255](file://src/main/agent-runtime/EffectiveRuntimePlan.ts#L118-L255)
 - [RdcCliInvokerService.ts:53-360](file://src/main/rdc/RdcCliInvokerService.ts#L53-L360)
+- [AiSdkStreamingProvider.ts:48-92](file://src/main/agent-runtime/providers/AiSdkStreamingProvider.ts#L48-L92)
+- [AccountStreamRetry.ts:27-71](file://src/main/agent-runtime/providers/AccountStreamRetry.ts#L27-L71)
 - [toolAccess.ts:12-104](file://src/shared/constants/toolAccess.ts#L12-L104)
 
 ## 体系结构概览
@@ -124,7 +131,7 @@ sequenceDiagram
         Admission-->>Executor: 准入通过或拒绝
         alt plan_review
             Executor->>Plan: executePlanArtifact(submission)
-            Plan-->>Runner: toolResult(等待用户批准)
+            Plan-->>Runner: toolResult(等待用户审批)
             Runner-->>Provider: plan_artifact 结果
         else user_input
             Executor-->>Provider: 用户输入交互
@@ -242,6 +249,70 @@ stateDiagram-v2
 **本节引用来源**
 - [ToolExecutorFactory.ts:147-321](file://src/main/agent-runtime/orchestration/ToolExecutorFactory.ts#L147-L321)
 - [PlanArtifactSubmission.ts:21-217](file://src/main/agent-runtime/orchestration/PlanArtifactSubmission.ts#L21-L217)
+
+## Provider Streaming：流重试与失败归因
+
+AI SDK 提供的流式调用拥有自己的 HTTP 传输层，其取消语义与普通网络错误不同。因此 `AiSdkStreamingProvider` 没有直接把原始异常交给上层重试逻辑，而是通过内部函数 `sdkStreamFailure` 先把异常归因为三种原因之一：
+
+| `signal` 状态 | 判定条件 | 归因结果 | 含义 |
+|---|---|---|---|
+| 携带 `ProviderTimeoutError` | `signal.reason instanceof ProviderTimeoutError` | `{ error: signal.reason, reason: 'error' }` | watchdog 主动触发超时，不应视为中断 |
+| 已取消 | `signal.aborted === true` | `{ reason: 'aborted' }` | 请求被上层主动取消 |
+| SDK 自身报 Abort | 非超时信号且 `error.name === 'AbortError'` | `{ reason: 'aborted' }` | SDK 以 AbortError 上报中断 |
+| 其它 | 以上都不满足 | `{ reason: 'error' }` | 普通网络或协议异常 |
+
+这种区分至关重要：流监控器根据 `reason` 决定后续动作——`aborted` 代表“这条记录已经完成（被取消），无需重试”，而 `error` 才进入普通失败分支，交由更高层的按账号粒度重试策略决定是否重新拉取。同时 `streamText({ maxRetries: 0 })` 显式关闭 AI SDK 自带的本地重试，让整体重试决策权集中在框架层。
+
+`AccountStreamRetry.streamWithUnauthorizedRefresh` 是基于上述失败信息的按账号重试策略的典型消费者：它接收一个 `createAttempt` 工厂和 `refresh` 凭证刷新函数，最多构造两条下游流。其行为要点如下：
+
+- 第一条流的 `start` 事件只会转发一次，防止重复出现上游 start。
+- 若尚未产出任何非 start/done/error 的内容，且遇到 401 类错误，则跳过该事件而不是立刻短路。
+- 一旦已经向前推送过内容（`hasStreamContent`），就不再认为这次失败可以用 refresh 解决，直接向下报错。
+- `attempt === 0` 期间捕获到的 401 才会调用 `refresh()` 并 continue 第二次循环；刷新失败会把错误推入下游。
+- 第二次失败不会继续重试，直接结束。
+
+```mermaid
+flowchart TD
+    Create["createAttempt()"] --> StartEvent["收到 start 事件"]
+    StartEvent --> Loop["逐条读取 upstream event"]
+    Loop --> CheckErr{"event.type === error<br/>且 attempt === 0<br/>且 hasStreamContent === false<br/>且 isUnauthorized(error)？"}
+    CheckErr -- "是" --> Next["continue，等待下次 or 抛错"]
+    CheckErr -- "否" --> Push["downstream.push(event)"]
+    Push --> More{"更多数据？"}
+    More -- "是" --> Loop
+    More -- "否" --> Done{"downstream 已完成？"}
+    Done -- "否" --> Complete["complete(await upstream.result())"]
+    Complete --> AttemptCheck{"attempt === 0 && !hasStreamContent<br/>&& catch 到 isUnauthorized(error)？"}
+    AttemptCheck -- "是" --> Refresh["await input.refresh()<br/>→ continue"]
+    AttemptCheck -- "否" --> DownError["downstream.error(error)"]
+    Refresh --> Done
+    DownError --> End["结束"]
+```
+
+**图表来源**
+- [AccountStreamRetry.ts:36-71](file://src/main/agent-runtime/providers/AccountStreamRetry.ts#L36-L71)
+
+这两个模块的配合关系如下图所示：`AiSdkStreamingProvider` 负责把“谁取消了请求、什么是超时、什么是真实异常”讲清楚；`streamWithUnauthorizedRefresh` 在此基础上只对 401 在未产出内容前做一次凭据刷新重试。
+
+```mermaid
+graph LR
+    Stream["AiSdkStreamingProvider.stream"] --> Driver["startProviderStream(request,<br/>failure = sdkStreamFailure)"]
+    Driver --> Retry["streamWithUnauthorizedRefresh"]
+    Retry --> Account{"isUnauthorized ?"}
+    Account -- "是且无内容" --> Refresh["input.refresh()"]
+    Refresh --> Recreate["createAttempt()"]
+    Account -- "否或已有内容" --> Error["downstream.error(error)"]
+    Recreate --> Retry
+    Driver --> Consume["consumeFullStream"]
+```
+
+**图表来源**
+- [AiSdkStreamingProvider.ts:48-92](file://src/main/agent-runtime/providers/AiSdkStreamingProvider.ts#L48-L92)
+- [AccountStreamRetry.ts:27-71](file://src/main/agent-runtime/providers/AccountStreamRetry.ts#L27-L71)
+
+**本节引用来源**
+- [AiSdkStreamingProvider.ts:1-92](file://src/main/agent-runtime/providers/AiSdkStreamingProvider.ts#L1-L92)
+- [AccountStreamRetry.ts:1-71](file://src/main/agent-runtime/providers/AccountStreamRetry.ts#L1-L71)
 
 ## 详细组件分析
 
@@ -425,7 +496,7 @@ flowchart LR
 ```
 
 **图表来源**
-- [WorkbenchTools.ts:355-393](file://src/main/agent-runtime/orchestration/WorkbenchTools.ts#L355-L393)
+- [WorkbenchTools.ts:355-393](file://src/main/agent-runtime/orchestration/WorkbenchTools.ts#L355-393)
 - [WorkbenchTools.ts:457-471](file://src/main/agent-runtime/orchestration/WorkbenchTools.ts#L457-L471)
 
 **本节引用来源**
@@ -437,7 +508,7 @@ flowchart LR
 
 ## 依赖关系分析
 
-下图展示核心模块之间的依赖方向。注意依赖主要是自上而下：orchestration → permission/capability/catalogs → rdc → shared constants。
+下图展示核心模块之间的依赖方向。注意依赖主要是自上而下：orchestration → permission/capability/catalogs → rdc → shared constants，同时 provider streaming 位于 orchestration 之外，只提供流式协议适配与重试包装。
 
 ```mermaid
 graph TB
@@ -451,6 +522,9 @@ graph TB
     Runner --> EffectivePlan["EffectiveRuntimePlan"]
     Runner --> Rdc["RdcCliInvokerService"]
     Executor --> Rdc
+    Provider["AiSdkStreamingProvider"] --> InternalDriver["startProviderStream"]
+    InternalDriver --> Retry["streamWithUnauthorizedRefresh"]
+    Retry --> Refresh["凭据 refresh()"]
     Policy --> ToolAccess["toolAccess.ts"]
 ```
 
@@ -458,6 +532,8 @@ graph TB
 - [AgentTurnRunner.ts:64-144](file://src/main/agent-runtime/orchestration/AgentTurnRunner.ts#L64-L144)
 - [ToolExecutorFactory.ts:41-147](file://src/main/agent-runtime/orchestration/ToolExecutorFactory.ts#L41-L147)
 - [RuntimeToolAssembly.ts:30-130](file://src/main/agent-runtime/orchestration/RuntimeToolAssembly.ts#L30-L130)
+- [AiSdkStreamingProvider.ts:74-92](file://src/main/agent-runtime/providers/AiSdkStreamingProvider.ts#L74-L92)
+- [AccountStreamRetry.ts:36-71](file://src/main/agent-runtime/providers/AccountStreamRetry.ts#L36-L71)
 
 **本节引用来源**
 - [AgentTurnRunner.ts:64-144](file://src/main/agent-runtime/orchestration/AgentTurnRunner.ts#L64-L144)
@@ -513,6 +589,9 @@ flowchart TD
 | “recovery attempts exhausted” | 超过每 turn 最多两次 recover attempt 限制 | `RdcRecoveryClassification.RDC_RECOVERY_ATTEMPT_LIMIT` | 人工介入或重启应用，避免无限重试同一个损坏的 replay。 |
 | “读取 skill 内 references 报错” | 路径使用了绝对路径、`..` 越界、或不在目标 Skill 的 `references/` 下 | `WorkbenchTools.skillReadTool` / `skillReferenceList` | 改为 `references/tools.md` 这类 skill-relative 精确路径。 |
 | “旧的 `knowledge-scout` 不再命中” | skill 已由 `knowledge-scout` 更名为 `knowledge-retrieval` | `resources/agent-runtime/skills/knowledge-retrieval/SKILL.md` | 把 prompt、profile 或 skill 索引中的旧名称替换为新名称。 |
+| “流结束但看不到任何 assistant 内容” | 流在收到第一个 `text-start` / `reasoning-start` 之前就报 401，已被 `streamWithUnauthorizedRefresh` 消费并重试一次 | `AccountStreamRetry.isUnauthorized` / `isStreamContent` | 检查凭据刷新是否成功；刷新失败会以 error 形式推送到下游。 |
+| “timeout 被当作 aborted 上报” | 信号携带的是 `ProviderTimeoutError` | `AiSdkStreamingProvider.sdkStreamFailure` | 这是预期行为：watchdog 超时会被标记为 `'error'`，交由上层决定重试。 |
+| “stream retry 只发生了一次” | `accountStreamRetry` 最多两次 `createAttempt()`，`attempt === 1` 之后不再刷新 | `AccountStreamRetry.streamWithUnauthorizedRefresh` | 如需更多轮次应扩容重试策略，不要在此处静默吞掉失败。 |
 
 ```mermaid
 flowchart TD
@@ -540,6 +619,8 @@ flowchart TD
 - [RdcRecoveryClassification.ts:13-175](file://src/main/rdc/RdcRecoveryClassification.ts#L13-L175)
 - [PlanArtifactSubmission.ts:79-217](file://src/main/agent-runtime/orchestration/PlanArtifactSubmission.ts#L79-L217)
 - [WorkbenchTools.ts:355-471](file://src/main/agent-runtime/orchestration/WorkbenchTools.ts#L355-L471)
+- [AccountStreamRetry.ts:36-71](file://src/main/agent-runtime/providers/AccountStreamRetry.ts#L36-L71)
+- [AiSdkStreamingProvider.ts:48-92](file://src/main/agent-runtime/providers/AiSdkStreamingProvider.ts#L48-L92)
 
 ## 扩展指南：如何注册新工具
 
@@ -614,5 +695,6 @@ flowchart TD
 - `RdcCliInvokerService` 保证 RDC-Tool 的子进程入口始终经过版本、catalog identity 和 availability 检查。
 - `skill_read` 与 `skillReferenceList` 使 Skill 能安全引用 `references/tools.md`，但知识本身不授予权限。
 - 渲染器只展示 presentation 层摘要，不暴露内部身份信息。
+- `AiSdkStreamingProvider.sdkStreamFailure` 把 AI SDK 的取消、超时与异常归因统一为 `aborted`/`error`，再由 `AccountStreamRetry` 在尚未产出内容时只做一次按账号维度的 401 刷新重试。
 
-最安全的做法是：新增能力时更新 catalog、manifest、skill 或 RDC-Tool catalog；在 Skill 中通过 `$skill-name` 和方法引用引入说明，并通过 `references/tools.md` 声明参数详情；永远不要在 agent prompt 中编写隐式的“我可以直接调用某外部程序”的自然语言指令。这样，每一次 tool_call 都能被审计、拦截、恢复和解释。
+最安全的做法是：新增能力时更新 catalog、manifest、skill 或 RDC-Tool catalog；在 Skill 中通过 `$skill-name` 和方法引用引入说明，并通过 `references/tools.md` 声明参数详情；流式失败只在确实可修复（如 401）时才刷新，其余一律如实上报；永远不要在 agent prompt 中编写隐式的“我可以直接调用某外部程序”的自然语言指令。这样，每一次 tool_call 都能被审计、拦截、恢复和解释。

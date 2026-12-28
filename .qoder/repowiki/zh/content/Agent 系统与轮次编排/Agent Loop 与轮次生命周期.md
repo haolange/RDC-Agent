@@ -20,11 +20,13 @@
 - [responsesShared.ts](file://src/main/agent-runtime/providers/internal/responsesShared.ts)
 - [usageNormalizer.ts](file://src/main/agent-runtime/providers/internal/usageNormalizer.ts)
 - [ExecutionLimitFacts.ts](file://src/main/agent-runtime/prompt/ExecutionLimitFacts.ts)
+- [AssistantStreamBuilder.ts](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts)
+- [responsesItemChannels.ts](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts)
+- [errorClassifier.ts](file://src/main/agent-runtime/providers/internal/errorClassifier.ts)
 - [loopItems.ts](file://src/shared/conversation/loopItems.ts)
 - [conversationBranchResolver.ts](file://src/shared/conversation/conversationBranchResolver.ts)
 - [conversationBranch.ts](file://src/shared/types/conversationBranch.ts)
 - [agentRuntime.ts](file://src/shared/types/agentRuntime.ts)
-- [turnConcurrency.test.ts](file://src/main/agent-runtime/agent/toolConcurrency.test.ts)
 </cite>
 
 ## 目录
@@ -34,13 +36,14 @@
 4. [核心组件职责](#核心组件职责)
 5. [详细阶段分析](#详细阶段分析)
 6. [TurnCoordinator 状态管理](#turncoordinator-状态管理)
-7. [请求快照与响应契约](#请求快照与响应契约)
-8. [错误分类、工具失败归类与 error settlement](#错误分类工具失败归类与-error-settlement)
-9. [提示词 token 锚点与窗口预算估算](#提示词-token-锚点与窗口预算估算)
-10. [依赖关系图](#依赖关系图)
-11. [性能与安全注意事项](#性能与安全注意事项)
-12. [故障排查表](#故障排查表)
-13. [结论](#结论)
+7. [Responses 流完整性验证](#responses-流完整性验证)
+8. [请求快照与响应契约](#请求快照与响应契约)
+9. [错误分类、工具失败归类与 error settlement](#错误分类工具失败归类与-error-settlement)
+10. [提示词 token 锚点与窗口预算估算](#提示词-token-锚点与窗口预算估算)
+11. [依赖关系图](#依赖关系图)
+12. [性能与安全注意事项](#性能与安全注意事项)
+13. [故障排查表](#故障排查表)
+14. [结论](#结论)
 
 ## 引言
 本文解释 Agent 从渲染器发送消息到结束的最终结果之间，一次 turn 的完整时间线。重点不是“调用 Provider 得到一段文本”，而是：如何把用户意图、会话历史、分支、计划冻结、工具执行、继续推理、终止和错误统一成一个可恢复、可审计、受 budget 约束的流程。
@@ -53,6 +56,7 @@
 - error settlement 如何将 LLM 错误、tool execution error 或 protocol error 投影回 session projection。
 - 最小调用序列、常见问题、token budget、stream 终止、计划冻结、CoT hidden vs reasoning delivery。
 - RequestTail、ToolSetChange、ToolCallDispatch、TurnCompletionValidator 的新契约；`TurnCompletionDeclaration` 的新字段；tightest-ledger 调度预算；PromptTokenAnchor 的窗口锚点与 compaction 继承。
+- AssistantStreamBuilder 的流完整性诊断码、ResponsesItemChannels 以 outputIndex + itemId 建立的 identity 模型、TextItemState 的 initialPhase/confirmedPhase 暂态语义，以及 ProviderStreamProtocolError 被归入 stream_protocol。
 
 ## 项目结构定位
 Agent loop 不是孤立函数，而是一条多层流水线：
@@ -62,6 +66,7 @@ Agent loop 不是孤立函数，而是一条多层流水线：
 - Prompt 层：`PromptPlanBuilder` 冻结 plan，`RequestEnvelopeBuilder` 脱敏构建请求信封；`PromptCacheCompiler` / `RequestSnapshotStore` 完成快照写入。
 - 持续边界：`RuntimeContinuationGuard` 负责 repeated terminal response 保护。
 - 预算层：`ExecutionLimitFacts`、`PromptTokenAnchor`、`PolicyBudgetState.reserveDispatchBudget/refuseToolCalls` 共同决定 request tail、输出上限与 dispatch 是否启动。
+- 流验证层：`AssistantStreamBuilder` 对重复 block start、terminal 之后事件、关闭后帧、解析失败做诊断码诊断；`responsesItemChannels` 在 item/itemDone 粒度上建立 identity 并校验前缀一致性。
 
 ```mermaid
 graph TB
@@ -74,6 +79,8 @@ graph TB
   AO --> AL["AgentLoop"]
   AL --> RT["RequestTail<br/>budget / permission / tail"]
   AL --> PROTO["Provider 适配层<br/>streaming"]
+  PROTO --> ASB["AssistantStreamBuilder<br/>block 完整性"]
+  PROTO --> RIC["ResponsesItemChannels<br/>identity / prefix 一致性"]
   AL --> TCD["ToolCallDispatch"]
   TCD --> SCHED["ConcurrentToolScheduler<br/>reserve / group / notStarted"]
   AL --> RCG["RuntimeContinuationGuard"]
@@ -85,8 +92,8 @@ graph TB
 - [ConversationService.ts:528-568](file://src/main/conversation/ConversationService.ts#L528-L568)
 - [ConversationTurnStarter.ts:132-194](file://src/main/conversation/ConversationTurnStarter.ts#L132-L194)
 - [AgentLoop.ts:390-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L390-L460)
-- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
-- [TurnCoordinator.ts:399-420](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L399-L420)
+- [AssistantStreamBuilder.ts:15-62](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L15-L62)
+- [responsesItemChannels.ts:20-66](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L20-L66)
 
 ## 完整生命周期总览
 
@@ -103,6 +110,7 @@ sequenceDiagram
     participant Loop as "AgentLoop"
     participant Tail as "RequestTail"
     participant Provider as "Provider 适配器"
+    participant Stream as "AssistantStreamBuilder / ResponsesItemChannels"
     participant Dispatch as "ToolCallDispatch"
     participant Validator as "TurnCompletionValidator"
 
@@ -115,7 +123,8 @@ sequenceDiagram
     Coordinator->>Loop: "agentLoop(...)"
     Loop->>Tail: "appendRequestTail(tail/budget/permission)"
     Loop->>Provider: "stream assistant response"
-    Provider-->>Loop: "assistantMessage"
+    Provider-->>Stream: "raw wire frames"
+    Stream-->>Loop: "text_delta / toolcall_start/delta/end / done"
     alt stopReason === "toolUse"
         Loop->>Dispatch: "executeToolCalls(...)"
         Dispatch-->>Loop: "results"
@@ -133,7 +142,7 @@ sequenceDiagram
 - [ConversationTurnStarter.ts:132-194](file://src/main/conversation/ConversationTurnStarter.ts#L132-L194)
 - [AgentLoop.ts:430-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L430-L460)
 - [RequestTail.ts:1-53](file://src/main/agent-runtime/agent/RequestTail.ts#L1-L53)
-- [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
+- [AssistantStreamBuilder.ts:160-200](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L160-L200)
 
 **章节来源**
 - [ConversationService.ts:528-568](file://src/main/conversation/ConversationService.ts#L528-L568)
@@ -151,12 +160,16 @@ sequenceDiagram
 | `AgentLoop` | 低层 agent 主循环。 | `init` → `appendRequestTail` → provider 流 → tool round → progress/continuation guard → `next_turn`。 |
 | `RequestTail` | 以最后一条 user message 形式附加本轮运行事实。 | 汇总 one-shot instruction、runtime permission 变更、host status 与 remaining turns 提示。 |
 | `ToolCallDispatch` | 把 assistant message 的工具调用分组、预约、执行、补全未启动项。 | 所有失败都带有注册码；拒绝的组记录 `TOOL_GROUP_NOT_STARTED`，预算不足返回 `POLICY_LIMIT_EXCEEDED`。 |
-| `ErrorClassification` | 纯规则映射 provider failure 文本与 HTTP status 到 recovery category。 | 不再独自承担 loop-level tool 失败归类；具体 code 由 tool executor/dispatch 与 ErrorRecovery 协作确定。 |
+| `AssistantStreamBuilder` | 把 provider wire frame 转换成 assistantMessage event，并以 block 为单位校验顺序与 identity。 | 重复 block start、terminal 后事件、关闭帧、解析失败均抛出带 diagnostic code 的诊断错误。 |
+| `ResponsesItemChannels` | 用 `outputIndex + itemId` 建立 item identity，维护 text/reasoning/tool 三类通道。 | 拒绝 item 重映射、同一 content index 冲突，并对同一 content_index 的 delta 做前缀一致性校验。 |
+| `ErrorClassification` | 纯规则映射 provider failure 文本与 HTTP status 到 recovery category。 | `stream_protocol` 既捕获 `AssistantStreamProtocolError`，也匹配下游 JSON/SSE 协议违例。 |
 | `PromptTokenAnchor` | 基于 provider reported `inputTokens` 建立锚点预测剩余提示长度。 | compaction 后用 adoptWindow 继承尾部 token 计数，继续估算 tail 部分。 |
 
 **章节来源**
 - [PromptPlanBuilder.ts:260-274](file://src/main/agent-runtime/prompt/PromptPlanBuilder.ts#L260-L274)
 - [RequestEnvelopeBuilder.ts:16-48](file://src/main/agent-runtime/prompt/RequestEnvelopeBuilder.ts#L16-L48)
+- [AssistantStreamBuilder.ts:15-62](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L15-L62)
+- [responsesItemChannels.ts:20-118](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L20-L118)
 - [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
 - [ErrorClassification.ts:1-102](file://src/main/agent-runtime/agent/ErrorClassification.ts#L1-L102)
 - [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
@@ -423,6 +436,129 @@ flowchart LR
 **章节来源**
 - [TurnCompletionChecklist.ts:1-329](file://src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts#L1-L329)
 
+## Responses 流完整性验证
+
+Provider wire frame 在进入 `assistantMessage` 之前要经过两层验证：`AssistantStreamBuilder` 负责 block 级事件顺序，`ResponsesItemChannels` 负责 item 级 identity 和前缀一致性。任何一层都不容忍“静默吞掉畸形帧”；不符合协议的帧都会抛出 `ProviderStreamProtocolError`，并被 `errorClassifier` 统一归入 `stream_protocol`。
+
+### AssistantStreamBuilder 的诊断码
+
+`AssistantStreamBuilder` 内部维护一张以 `protocol + providerBlockKey + itemId/sourceIndex/contentIndex` 为键的 block Map，以及对 `contentIndex → ownerKey` 的反向索引。它对外暴露的公开 API 包括 `start`、`startText`、`appendText`、`endText`、`startThinking`、`appendThinking`、`updateThinking`、`endThinking`、`startToolCall`、`updateToolCall`、`confirmToolCall`、`appendToolCallArgs`、`endToolCall`、`setProviderState`、`setExecution`、`setUsage`、`markTerminal`、`finish`、`fail`。
+
+以下四张表描述本次新增/强化的诊断约束及其触发条件：
+
+| 诊断码 | 触发时机 | 影响 |
+|---|---|---|
+| `PROVIDER_STREAM_DUPLICATE_BLOCK_START` | 同一 `ProviderOutputRef` 第二次调用对应 `start*`（`claim` 发现 block 已存在），且不改变 channel 类型。 | 表示 provider 对同一段输出重复建块，立即终止流。 |
+| `PROVIDER_STREAM_EVENT_AFTER_TERMINAL` | 在 `finished` 为真或 `terminalReason` 非空时又发出文本/思考/工具/usage/state 事件。 | 包括 `startText`、`appendText`、`endText`、`startThinking`、`appendThinking`、`updateThinking`、`endThinking`、`startToolCall`、`setProviderState`、`setUsage`、`markTerminal` 的 `assertActive` 守卫。 |
+| `PROVIDER_STREAM_BLOCK_CLOSED` | 对已经 `closeBlock` 过的 block 再次调用 delta、update、end、verify（`requireOpenBlock` 检查 `block.closed`）。 | 例如 `appendToolCallArgs` 在 `argumentsComplete` 后再写参数、或对已结束的 text/thinking/tool_call 追加内容。 |
+| `PROVIDER_STREAM_MALFORMED_FRAME` | `parseProviderFrame` 中 JSON 非合法 JSON，或 zod schema 校验失败；`confirmToolCall` 中两个 finish 的参数不相等且不是合法增量；`markTerminal` 中两次 stopReason 不一致；`complete` 中重复 toolCall id 或缺少必需 toolCall。 | 表示 provider 发出的协议帧结构不符契约，而非普通的网络或服务器错误。 |
+
+除上述四个之外，还有两个相关诊断：
+
+| 诊断码 | 触发时机 | 影响 |
+|---|---|---|
+| `PROVIDER_STREAM_CHANNEL_COLLISION` | 同一 `contentIndex` 被多个 source 抢占；同一 `ProviderOutputRef` 从一个 `kind` 切换到另一个；item 从 `outputIndex A` 移到 `outputIndex B`；或在 `ResponsesItemChannels.identify` 中同一个 item 的 `itemId` 变化。 | 保证输出槽位与通道类型的单源语义。 |
+| `PROVIDER_STREAM_DELTA_BEFORE_START` | delta/update/end 操作找不到对应 block。 | 防止在未 start 的情况下直接收数据。 |
+| `PROVIDER_STREAM_TRUNCATED` | `finish` 时 sawOutput 为 false；terminalReason 为空；`confirmToolCall` 中 args 与 buffer 都为空白；`complete` 中 toolCall 数量为 0。 | 区分“空流”“未收尾”“缺参数”三类不完整传输。 |
+
+`parseProviderFrame` 对所有非 JSON 和非 schema 匹配的帧都抛出 `PROVIDER_STREAM_MALFORMED_FRAME`；而 `unhandledProviderEvent` 对应的框架类型则作为 unhandled 事件跳过——这两类行为的区别很重要：**处理的帧不合 schema 是错误，不处理的帧类型可以被忽略**。
+
+### AssistantStreamBuilder 内部状态流转
+
+```mermaid
+stateDiagram-v2
+    [*] --> Started : "start()"
+    Started --> Building : "startText/startThinking/startToolCall"
+    Building --> Building : "appendDelta / update / confirm"
+    Building --> Closed : "endText/endThinking/endToolCall"
+    Closed --> Building : "同一 ref 禁止再次 start"
+    Building --> Finalizing : "markTerminal(reason)"
+    Closed --> Finalizing : "markTerminal(reason)"
+    Finalizing --> Finished : "finish(sawOutput + terminal)"
+    Building --> Failed : "fail(error)"
+    Closed --> Failed
+    Finalizing --> Failed
+    Failed --> [*]
+    Finished --> [*]
+```
+
+**图示来源**
+- [AssistantStreamBuilder.ts:125-160](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L125-L160)
+- [AssistantStreamBuilder.ts:330-410](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L330-L410)
+- [AssistantStreamBuilder.ts:440-540](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L440-L540)
+
+### ResponsesItemChannels 的 identity 与前缀一致性校验
+
+`ResponsesItemChannels` 建立在 `StreamChannelRefs` 之上，持有五张 map：`itemIndexById`、`identities`、`reasoning`、`summaryReports`、`texts`、`toolRefs`。它的核心设计点是**identity 由 outputIndex 与 itemId 共同确定，而不是由 provider 提供的任意顺序字段推导**。
+
+**`identify(outputIndex, id, kind, stage)` 的语义**：
+1. 若 `id` 已注册过，`outputIndex` 优先使用 `known`；否则退化为传入 `index ?? 0`。
+2. 若该 `outputIndex` 已有 prior identity，则拒绝：
+   - kind 不一致（`channel_collision`）；
+   - 该 id 曾位于另一个 index（`item moved`）；
+   - `itemId` 发生变化（`item ID changed`）；
+   - stage 为 `'open'` 但 prior 已完成（`block_closed`，等价于“内容已在 itemDone 之后到达”）；
+   - itemDone 只翻转 `complete` 并同步 `itemId`，不做其它改写。
+3. 若全新，则以 `{ outputIndex, itemId, kind, complete: stage==='itemDone' }` 创建 identity 并存入 `identities`。
+
+这个设计的目的是让 OpenAI responses 中同一 item 可以从 `partDone` 逐步推进到 `itemDone`，同时不允许后端在 itemDone 之后再对该 item 发 open 事件。
+
+**`textItem` 的暂态 phase 语义**：
+`TextItemState` 的结构为 `{ identity, parts: Map<number, TextPart>, started, initialPhase?: phase, confirmedPhase?: phase }`。
+- `initialPhase` 缓存首个 provider 发出的 phase（通常由第一次 `startText` 或首次正文内容决定），用于把这条 text 挂到正确的 thinking/text 组合下面。
+- `confirmedPhase` 只在 item 通过 `item/itemDone` 确认后才写入；在此之前保持 `undefined`。
+- 未确认前保持 `neutral`，允许 DeepSeek 这类 provider 把 provisional answer 修订为 commentary，再回放已 settle 的 phase。
+- 同一个 `content_index` 的多段正文通过 `acceptPart(parts, index, text, complete, ref)` 追加：如果 `complete` 为假且新文本不以已有 `part.text` 开头，或出现了比 index 更靠前的 segment，则抛出 `PROVIDER_STREAM_MALFORMED_FRAME`，信息为 “Responses content conflicts with a previously emitted part.”。
+
+**工具输出的 `toolRef(identity)` 语义**：同一个 identity 的 `outputIndex` 只会生成一个 `ProviderOutputRef`，并写入 `toolRefs`；第二次读取直接返回已有引用，避免同一条 output 产生两个互不相干的 output channel。
+
+```mermaid
+flowchart TD
+    Open["identify(index,id,kind,'open')"] --> Known{"id or outputIndex known?"}
+    Known -->|是| Collision{"kind / itemId / completed ok?"}
+    Known -->|否| Create["新建 identity"]
+    Collision -->|冲突| Err["抛出 PROVIDER_STREAM_CHANNEL_COLLISION"]
+    Collision -->|通过| Update["更新 itemId / complete"]
+    Update --> ReturnPrior["返回 prior identity"]
+    Create --> ReturnNew["返回新 identity"]
+    TextDelta["text delta"] --> Accept["acceptPart(prefix 校验)"]
+    Accept --> Conflict{"前缀一致?"}
+    Conflict -->|否| Malformed["抛出 PROVIDER_STREAM_MALFORMED_FRAME"]
+    Conflict -->|是| Append["累积 part.text，complete 时补齐"]
+```
+
+**图示来源**
+- [responsesItemChannels.ts:20-66](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L20-L66)
+- [responsesItemChannels.ts:66-118](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L66-L118)
+- [responsesItemChannels.ts:150-210](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L150-L210)
+
+### 错误分类：stream_protocol 的统一落点
+
+`AssistantStreamProtocolError` 通过构造函数接收 `(code, ref, message)`，其中 `ref` 总是来自某个 output 的具体坐标（例如 `{protocol, providerBlockKey: 'done', contentIndex: 0}`），这使诊断能追溯到是哪个 block 或哪个 item 出了问题。
+
+`errorClassifier.ts` 对这类错误的处理非常明确——`classifyProviderError` 的第一行就是：
+
+> 若 `error instanceof ProviderStreamProtocolError`，返回 `{ code: 'stream_protocol', retryable: false, message }`。
+
+此外，当 error 不是明确的 `AssistantStreamProtocolError`，而只是普通 JSON/SSE 解析失败或消息文本中出现 “stream protocol / invalid sse / malformed chunk / unexpected stream format” 时，`isStreamProtocolError(lowerMessage)` 也会把它归入 `stream_protocol`。不过要注意：`stream_protocol` 类别中既有 `retryable: false`（来自 `AssistantStreamProtocolError`，因为重复/冲突/截断通常是不可恢复的协议违反）也有 `retryable: true`（来自 `classifyByMessagePattern` 中 “stream ended without message_stop”“you can retry your request” 这类 transient 流中断），具体重试策略应由上游 `ErrorRecovery` 决定，而不是假设所有 protocol 错误都不可重试。
+
+| 错误来源 | 分类结果 | 可重试性 |
+|---|---|---|
+| `AssistantStreamProtocolError`（任一类诊断码） | `stream_protocol` | false |
+| `errorClassifier.isStreamProtocolError` 匹配 | `stream_protocol` | 由 pattern 决定（“ended without message_stop”为 true） |
+| `isProviderWireFailureError` 且带 `kind` | `request_rejected` | false |
+| abort / signal | `aborted` | false |
+| HTTP 429 | `rate_limit` | true |
+| HTTP 500/502/503/504 | `network` | true |
+| HTTP 401/403 | `auth_scope_denied` / `auth_unconfigured` / `auth_expired` | false |
+
+**章节来源**
+- [AssistantStreamBuilder.ts:15-62](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L15-L62)
+- [AssistantStreamBuilder.ts:440-540](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L440-L540)
+- [responsesItemChannels.ts:20-118](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L20-L118)
+- [errorClassifier.ts:1-60](file://src/main/agent-runtime/providers/internal/errorClassifier.ts#L1-L60)
+- [errorClassifier.ts:200-277](file://src/main/agent-runtime/providers/internal/errorClassifier.ts#L200-L277)
+
 ## 请求快照与响应契约
 
 本轮变更把“请求快照”拆分成由三部分组成的实现：
@@ -465,7 +601,7 @@ flowchart TD
 
 ### Provider 错误分类
 `ErrorClassification` 现在是纯 rule set：
-- 类别：`rate_limit`、`overloaded`、`prompt_too_long`、`max_tokens`、`auth_error`、`network_error`、`server_error`、`empty_stream`、`stream_protocol`、`unknown`。
+- 类别：`refusal`、`filtered`、`tool_generation`、`rate_limit`、`overloaded`、`prompt_too_long`、`max_tokens`、`auth_error`、`network_error`、`server_error`、`empty_stream`、`stream_protocol`、`unknown`。
 - `TRANSIENT_CATEGORIES` 包含 rate limit、overload、network error、server error、empty stream。
 - `classifyProviderText(raw, status)` 按 prompt length、rate limit、overload、auth、network、server 的顺序匹配第一条规则。
 - `extractErrorStatus` 兼容 `status`、`statusCode`、`response.status` 以及在 message 中出现的 4xx/5xx。
@@ -496,7 +632,7 @@ Agent loop 的错误处理至少存在于两个层面：
 
 **章节来源**
 - [AgentLoop.ts:240-280](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L280)
-- [ErrorClassification.ts:1-102](file://src/main/agent-runtime/agent/ErrorClassification.ts#L1-L102)
+- [ErrorClassification.ts:1-105](file://src/main/agent-runtime/agent/ErrorClassification.ts#L1-L105)
 - [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
 
 ## 提示词 token 锚点与窗口预算估算
@@ -552,6 +688,10 @@ graph TB
   AL --> RCG["RuntimeContinuation.ts"]
   AL --> PTA["PromptTokenAnchor.ts"]
   TCD --> SCHED["ConcurrentToolScheduler.ts"]
+  PROTO["Provider 适配器"] --> ASB["AssistantStreamBuilder"]
+  PROTO --> RIC["ResponsesItemChannels"]
+  ASB --> ECL["errorClassifier"]
+  RIC --> ECL
 ```
 
 **图示来源**
@@ -580,10 +720,14 @@ graph TB
 - TurnHandle.abortAndJoin 分为 grace window 和 force window；超时后标记 orphaned 并后台 join。
 - `emitEvent` 有 generation 守卫，避免 late event 污染已结束 turn。
 - `whenSettled` 在 join promise 完成后若仍然未 settle，会继续 `waitUntilProducersEmpty`，保证 orphans 也能稳定收敛。
+- `AssistantStreamBuilder.finish` 在 transport 关闭时先断言 `signal.aborted`、`refusal`、`error`、`!sawOutput` 与 `!terminalReason`，再 `complete`；`fail` 则一次性写出 `error` 事件并 `stream.error`。
+- `createProviderOutputRef` 对 protocol、providerBlockKey 空值和非负整数 contentIndex 做前置校验。
 
 **章节来源**
 - [AgentLoop.ts:220-280](file://src/main/agent-runtime/agent/AgentLoop.ts#L220-L280)
 - [TurnCoordinator.ts:494-646](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L494-L646)
+- [AssistantStreamBuilder.ts:100-130](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L100-L130)
+- [AssistantStreamBuilder.ts:370-420](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L370-L420)
 
 ### 冻结计划与策略一致性
 - Profile `maxTurns` 被编译进 prompt plan。
@@ -632,16 +776,24 @@ graph TB
 | turn_complete 被拒绝 | required output、direct task、capture restoration 未就绪。 | `TurnCompletionChecklist.ts:1-329` | 修复 checklist 中列出的第一个 gap，注意 `pendingOn` 顺序后再重试。 |
 | userOverride 不生效 | userMessageId 未在会话持久消息中找到，或 verification 失败。 | `TurnCoordinator.ts:420-475` | 通过 `verifyUserOverrideMessage` 校验 messageId，或改用 `reviewUserMessages` 提供的候选列表。 |
 | 提示长度频繁抖动 | compaction 后失去 provider anchor。 | `PromptTokenAnchor.ts:100-178` | 确认 `recordTransformResult` / `recordCommittedRequest` / `observeResponseUsage` 在同一 request lifetime 内配对调用。 |
+| provider 报 stream protocol 错误 | `PROVIDER_STREAM_*` 诊断码触发；已被 `errorClassifier` 归类为 `stream_protocol`。 | `AssistantStreamBuilder.ts:15-62`、`errorClassifier.ts:1-60` | 根据诊断码区分：重复 block start 与 duplicate content index 属于 `channel_collision`，已 close 的 block 追加数据属于 `block_closed`，JSON/Schema 非法属于 `malformed_frame`。 |
+| Responses item 移动或被覆盖 | outputIndex + itemId 冲突。 | `responsesItemChannels.ts:66-118` | 确认每个 response item 的 outputIndex 与 itemId 在整个 request 中保持不变，不要在 itemDone 后再打开同一 item。 |
+| text delta 与之前片段前缀不一致 | `acceptPart` 前缀校验失败。 | `responsesItemChannels.ts:30-66` | 检查 provider 是否以乱序或覆盖方式回送同一个 content_index 的多段正文；DeepSeek 修订 provisional answer 时须保证 prefix 不变。 |
+| 流结束后仍有事件上报 | `assertActive` / `assertSemanticEvent` 抛出 `event_after_terminal`。 | `AssistantStreamBuilder.ts:440-500` | 确认 provider 在收到 terminal 标志后不再发送 `text_delta`、`thinking_delta`、`toolcall_*`、`usage` 或 `state`。 |
+| 流中途缺少工具参数 | `confirmToolCall` 报 `truncated`。 | `AssistantStreamBuilder.ts:280-320` | 要求 provider 把完整 arguments 放入 `finish`，或在 `toolcall_delta` 中补齐到合法的 JSON object。 |
+| 同条 output 出现多个工具调用 | `complete` 中检测到重复 `toolCall.id`。 | `AssistantStreamBuilder.ts:401-420` | 由 `toolRef` 或 `identifier` 保证同 outputIndex 只产生一个 tool channel；不要混发两个工具的 block。 |
 
 **章节来源**
 - [AgentLoop.ts:240-460](file://src/main/agent-runtime/agent/AgentLoop.ts#L240-L460)
 - [ToolCallDispatch.ts:44-131](file://src/main/agent-runtime/agent/ToolCallDispatch.ts#L44-L131)
-- [TurnCoordinator.ts:100-200](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L100-L200)
+- [TurnCoordinator.ts:100-200](file://src/main/agent-runtime/orchestration/TurnCoordinator.ts#L100-200)
 - [TurnCompletionChecklist.ts:1-329](file://src/main/agent-runtime/orchestration/TurnCompletionChecklist.ts#L1-L329)
 - [PromptTokenAnchor.ts:1-178](file://src/main/agent-runtime/context/PromptTokenAnchor.ts#L1-L178)
+- [AssistantStreamBuilder.ts:15-62](file://src/main/agent-runtime/providers/internal/AssistantStreamBuilder.ts#L15-L62)
+- [responsesItemChannels.ts:20-118](file://src/main/agent-runtime/providers/internal/responsesItemChannels.ts#L20-L118)
 
 ## 结论
-Agent 的 turn 生命周期不是一个“发消息等回复”的函数调用，而是由 `ConversationService`、`PromptPlanBuilder`、`RequestEnvelopeBuilder`、`TurnCoordinator`、`AgentLoop`、provider adapter、tool executor 共同实现的受控协议：
+Agent 的 turn 生命周期不是一个“发消息等回复”的函数调用，而是由 `ConversationService`、`PromptPlanBuilder`、`RequestEnvelopeBuilder`、`TurnCoordinator`、`AgentLoop`、provider adapter、tool executor 与流验证层共同实现的受控协议：
 
 - **preparation** 阶段冻结 plan、校验路由、建立去重键，并由 `RequestSnapshotStore` 以 manifests + `.blobs` parts 形式持久化请求。
 - **execution** 阶段由 `AgentLoop` 的状态机驱动：`beginTurn` → `appendRequestTail` → stream → tool or terminal。
@@ -649,5 +801,6 @@ Agent 的 turn 生命周期不是一个“发消息等回复”的函数调用�
 - **concurrency** 通过 TurnCoordinator 的 activeOrphaned/Settled 状态区分，tool 组通过 reserve + tightest-ledger 调度，而非进程级同步。
 - **budget** 体现在 profile maxTurns、request envelope redact、`onLoopBudget` 回调、near-limit request tail、prompt token anchor 与 policy wall-time tool ledger。
 - **recoverability** 体现为 edit_resend、branch_switch、replay recovery、compaction circuit breaker 与 turn orphan background settle；tool failure 也通过注册码保持完整 trace。
+- **stream integrity** 由 `AssistantStreamBuilder`（重复 block、terminal 后事件、关闭帧、解析失败）与 `ResponsesItemChannels`（outputIndex + itemId identity、item/itemDone 确认、delta 前缀一致性、content index 独占）共同保障；所有 `ProviderStreamProtocolError` 都被 `errorClassifier` 归入 `stream_protocol`。
 
-要理解这段系统，最有效的方式是从一次 `renderer.sendMessage` 开始，沿着 prepare → frozen plan → request tail → stream → tool round → progress guard → continue/end 的路径跟踪，并确保任何中断都能在 `TurnCoordinator.whenSettled` 处安全收敛。
+要理解这段系统，最有效的方式是从一次 `renderer.sendMessage` 开始，沿着 prepare → frozen plan → request tail → stream（经过 block/identity 验证）→ tool round → progress guard → continue/end 的路径跟踪，并确保任何中断都能在 `TurnCoordinator.whenSettled` 处安全收敛。
