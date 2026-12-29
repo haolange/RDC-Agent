@@ -6,13 +6,13 @@
 
 Composer 暴露：`Default`、`Auto-review`、`Full access`、`Custom`。主进程 `AgentPermissionPolicy` 为权威，结合 profile 天花板、permission mode、workspace root、tool metadata、`CompiledPolicy`。可读根、可写根、允许/拒绝命令前缀只在 Custom 生效，在 Settings 的 Custom 规则中编辑；保存等待主进程确认，不乐观生效。
 
-- `Default`：例行 workspace 只读、允许目录内新建取证文件及所属回放上通过现场检查的读取和可逆干预可直接执行。外部文件、由模型指定目标的网络请求和受限变更按策略询问用户；网络请求的审批卡按网站批准，批准后本会话访问同一网站不再询问（仅内存，重启后重新询问）。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
-- `Auto-review`：同一原生工具按冻结目录、有效策略和现场条件准入。普通 shell 命令、Python 与由模型指定目标的网络请求（`web_fetch`）需要自动审核时，独立的权限模型看完整动作评估实际影响；网络请求只看网址带出了什么、去往哪里（凭据、源码、文件内容、长串编码或内网地址即拒绝），某个名称是否公开、页面是否相关不是权限问题，判决只有放行或拒绝。其它需要人工确认的动作询问用户。shell 与 Python 的审核无法判断时弹一次绑定本次调用的人工批准卡。子执行发起的人工审批卡显示脱敏后的实际参数。
+- `Default`：例行 workspace 只读和观察级 `rdc` 可直接执行。持有回放控制或原生执行能力的 `rdc` 实例每次调用均需人工批准。外部文件、由模型指定目标的网络请求和受限变更按策略询问用户；网络请求的审批卡按网站批准，批准后本会话访问同一网站不再询问（仅内存，重启后重新询问）。没有打开项目时不存在 workspace，普通 shell 和外部文件读取需审批。
+- `Auto-review`：宿主按本轮 `rdc` 实例的最高权限等级与有效策略裁决，操作名和参数不送权限模型评判。普通 shell 命令、Python 与由模型指定目标的网络请求（`web_fetch`）需要自动审核时，独立的权限模型看完整动作评估实际影响；网络请求只看网址带出了什么、去往哪里（凭据、源码、文件内容、长串编码或内网地址即拒绝），某个名称是否公开、页面是否相关不是权限问题，判决只有放行或拒绝。其它需要人工确认的动作询问用户。shell 与 Python 的审核无法判断时弹一次绑定本次调用的人工批准卡。子执行发起的人工审批卡显示脱敏后的实际参数。
 - `Full access`：显式信任本地文件与命令；仍受 primitive 硬约束（二进制/`.rdc`、realpath、灾难 shell、SSRF）。capture、Git 元数据、规范 Knowledge 与应用自有文件在任何挡位都不是写入目标；写入受保护的配置或凭据路径在 Full access 下仍需用户确认。
 - `Custom`：在 Default 的审批规则之外，使用已确认的可读根、可写根和命令前缀；由模型指定目标的网络请求仍按网站审批。
 - 目标固定的公共检索（`web_search`）在任何挡位直接执行：它只把一句查询发给工具内置的搜索服务，发出的内容是模型服务每次请求都已收到的上下文的一部分。
 
-工具按 observe / record / mutate / execute 分类（`src/shared/constants/toolAccess.ts`）；`read-only` = observe + record，`workspace-write` 再加 mutate，`full` 再加 execute；未知工具与 MCP 按 execute；Full access 权限模式不能抬高 profile 天花板；原生 `shell.rdc` 要求 `full`。
+工具按 observe / record / mutate / execute 分类（`src/shared/constants/toolAccess.ts`）；`read-only` = observe + record，`workspace-write` 再加 mutate，`full` 再加 execute；未知工具与 MCP 按 execute；Full access 权限模式不能抬高 profile 天花板；原生执行和回放控制均要求 `full`，观察可在更低天花板下运行。
 
 天花板只会收紧，不会被继承或覆盖放宽：
 
@@ -71,11 +71,18 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 | `shellCommand` | 该参数的命令文本先过灾难硬拒绝与文件工具绕行检查（任何模式都先于权限求值），再按自定义拒绝/允许前缀、风险分析、工作区外路径与例行命令集分级；内置只有 `shell` 声明 |
 | `hostCode` | 任意宿主代码。`code_interpreter` 声明 Python 代码参数，进入模型审核时只发送实际代码及相关宿主上下文 |
 | `effects.network` | 请求离开本机。`url` 指出决定目标的参数：有它时 Auto-review 每次独立审核实际网址，重复请求和同站不同路径均不复用网站批准，Default 与 Custom 下按网站询问用户，批准记入本会话（`src/main/agent-runtime/permissions/NetworkHostGrants.ts`）；没有它的工具只访问自身固定的公共服务，直接执行 |
-| `capture.nativeOperation` | 原生 RDC 操作（`shell.rdc`）交给注册的 RDC 操作策略判定，再取 policy 审批下限 |
-| `capture.replayLifecycle` | 改变 owning 回放要求 `full` 天花板。准入与工具 schema 用同一谓词 `ownsReplayLifecycle`（General 且 `full`）：不拥有回放的回合，`rdc_probe` 的 schema、说明与输入校验里没有这三个动作。按模式和回放控制器的 `readiness()` 准入。`capture_select` 另查已冻结的输入和设备；`capture_restore` 使用宿主签名入口，`capture_recover` 核对同一已验证输入的故障和进程身份。 |
+| `access` | `agentToolAccess` 读取本轮实例声明的最高等级，静态工具沿用工具表。`rdc` 的所有调用共用一个审批基线。 |
+| `capture` | `live` 与 `recovers` 标记需要控制器复核的现场访问和恢复，`discovery` 限定目录视图。生命周期控制另由宿主检查 owning General、`full` 天花板、授权范围和控制器状态。 |
 | `knowledgeRoots: 'read-access'` | 冻结的 Knowledge 读根并入本次调用的免审批读根 |
 
-原生回放的准入由宿主按实际操作合同计算。原生审批、审计和策略下限使用冻结目录内的 `rd.*` 操作名。目录搜索、查看和列举使用与执行结果一致的 `rdc_tool.tools.search`、`rdc_tool.tools.describe`、`rdc_tool.tools.list`。这些调用同时适用 `shell` 的通用策略约束。工具访问分类（`src/shared/constants/toolAccess.ts`）仍按配置声明的工具名。
+`rdc` 的审批基线由本轮实例决定。下表假设没有更严格的策略或宿主约束。
+
+| 实例等级 | Default / Custom | Auto-review | Full access |
+|---|---|---|---|
+| `observe` | 放行 | 放行 | 放行 |
+| `mutate`、`execute` | 逐次人工批准 | 宿主规则裁决 | 放行 |
+
+同一实例查询目录、执行离线诊断或操作现场时都遵循这一基线。执行前，`src/main/rdc/rdcToolPreflight.ts` 校验请求形状、目录、适用的租约和输出路径。宿主可以拒绝违规请求，或针对受保护路径、已有文件覆盖要求额外授权。签名回执、可逆性、资源串行、取消、隔离和恢复条件始终生效。宿主对已授权变更进行必要清理时自行恢复，不等待模型再次申请批准。
 
 ## Electron Sandbox
 
@@ -139,7 +146,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - **主进程确认**：知识写入/提升/导入、记忆写入/删除、计划写入/导出、hook / MCP / 项目 Agent 的 trust，都由主进程原生对话框确认（`src/main/window/mainConfirmation.ts`，默认按钮为取消）；renderer 请求本身不构成批准，没有聚焦窗口时一律不确认。唯一例外是未打包 Browser QA 显式 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 且无窗口，自动确认并写运行日志；判定只在 `src/main/runtime/browserQaRun.ts` 的 `isBrowserQaFullAccessRun`，打包构建（`app.isPackaged`）不论环境变量如何都不自动确认。项目输入删除确认（`src/main/ipc/projectInputLifecycleHandlers.ts`）使用同一判定。取消 trust 返回未变化的状态。
 - **审计日志**：`<userData>/state/audit.jsonl` 只追加、不改写、不裁剪，每行带 `at` 与 `origin`（`desktop` / `browser-qa` / `runtime`）。参数只记指纹不记内容。记录内容：
   - 每次 high-impact IPC 调用：执行前一条 `outcome: requested`，执行后一条 `ok` 或 `error`（带错误码）。
-  - 每个工具决定：策略放行与拒绝、用户批准与拒绝、自动审查结论，含工具名、调用 id、参数 sha256、风险。
+  - 每个工具决定记录工具名、调用 id、参数 sha256、风险和批准来源。`rdc` 另在 `operation` 记录原生操作、目录查询或 action，保留具体调用的审计归属。
   - 用户拒绝某次调用后，Agent 收到审批卡上同一条理由，可据此判明被拒的具体动作。
   - 权限设置的前后值。
 - **先记录后生效（fail-closed）**：决定记录写入失败时抛 `AUDIT_WRITE_FAILED`，它描述的动作不发生——IPC handler 不执行，工具不执行，用户的批准不生效（审批保持待答），自动审查按拒绝结算，权限设置不写盘。IPC 的结果记录写在动作之后，此时动作已经发生，写失败只报 stderr，不把成功的调用改报为失败。
@@ -150,14 +157,14 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - **禁止** RDC global mirror、`legacyGlobalMirror`、`getRdcRuntimeContext` 全局 API。
 - 工具读上下文前必须校验 lease 所有权；空 `sessionId` fail-closed（不写任何全局镜像）。
 - UI 无 session 摘要可经 `getMostRecentRdcContextLease`；工具路径仍须显式 `sessionId` + ownership assert。
-- **Delegated lease**：parent 经 `grantDelegatedLease` 授予 child 一条 scoped、生命周期绑定的 delegated lease（`delegatedFrom`），使 `domainExtensions.rdc.requiresLease=true` 的 child 取得 parent RDC context 并串行；同一 parent 同时只允许一条 live delegated lease；无 parent lease 则 fail-closed，不得静默创建。
+- **Delegated lease**。`domainExtensions.rdc.requiresLease=true` 表示申请借用。父回合须有可用 lease，子 Agent 须显式声明 `rdc` 且通过工具、Skill 和策略交集。宿主按父子有效天花板收窄能力，经 `grantDelegatedLease` 授予生命周期绑定的 lease。同一 parent 同时只允许一条 live delegated lease。
   - child 结束后须携带实际停止证明调用 `revokeDelegatedLease`；缺证明或存在 quarantine 时隔离 parent lease。
   - child lease 不可再转授。
-  - child 以委派 lease 冻结的 binding 是 `shell.rdc` 的合法 owner；签名回执归根会话的回放实例（根会话 + parent lease 版本），admission 与撤销资格父子共用同一组回执。capture 生命周期操作仍要求 owning General。
-  - 未请求 RDC 领域扩展的 child **在 allowlist 层**不能拿到 `rdc_probe`（`runtime_context` 保留但不返回 rdc 载荷；`shell` 可保留，但 `shell.rdc` 在执行入口拒绝，且不继承 parent lease）。
+  - child 经本轮 `rdc` 实例使用冻结的委派绑定。签名回执归根会话的回放实例（根会话 + parent lease 版本），父子准入与撤销共用同一组回执。capture 生命周期仍归 owning General。
+  - 离线 child 不装配 `rdc`，`runtime_context` 不返回 RDC 载荷。普通 `shell` 权限不授予租约。
   - 禁止并发 RDC 双 owner。
-  - Mission 只编排：不持有 `rdc_probe` 与 generic shell，现场观察以委派 lease 交给收窄为只读的 executor。只读 executor 经 `rdc_probe` 的 `probe` 调用目录中准入的只读操作：它是 observe 类、免审批，但用户按操作名配置的禁用与审批下限照样作用（`capture.observedOperation`），命中受保护路径的输入直接拒绝，输出路径由主进程选定（模型给的输出路径被忽略并在结果里说明）。
-  - 获批执行回合的 General 只编排：回放查询与原生操作在调用时被 `orchestratorReplayDenial` 拒绝，只保留 capture 生命周期动作；现场工作经 executor。
+  - Mission 只规划，现场观察委派给 Executor。只读实例禁止干预、实验绑定和持久化输出，拒绝受保护路径，临时输出位置由宿主选定。观察后恢复并核验入口事件。
+  - 获批执行回合的 General 保留目录、离线诊断及获准的生命周期控制。现场查询、预览和操作由 Executor 执行。普通 General 按本轮绑定和实际授权装配。
 
 ## Hook Trust
 
@@ -191,9 +198,9 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - RDC / 通用 shell 经 `ShellInvocationService`；exitCode：`code ?? (signal ? 128+n : 1)`。
 - `ShellCommandRiskAnalyzer`：结构分析 + denied 词边界与路径前缀；最高分档为 `high`，只做审批路由，没有 `critical` 档位。
 - **风险分类器不是安全边界**；真正边界是 PermissionPolicy + `shellHardDeny` + 原生身份/路径等执行检查与操作系统权限。Electron renderer sandbox 不隔离主进程派生的普通 shell；不得宣称存在命令级 OS sandbox。
-- shell.rdc 与 shell.command 互斥。
-  - 严格合法的 search/describe/list 仅读冻结目录，按 low risk 审核；原生操作先复用执行边界验证 owning root 的 full 天花板 profile、冻结 binding/catalog、lease、scope/effects、参数与路径。
-  - 冻结目录查询和所属回放中已经校验的读取、定位、临时 shader 调试与受控新文件输出属于例行操作。Auto-review 记录规则决定。
+- `shell` 只接受命令。通用命令分词器调用由 RDC 模块注册的 `src/main/rdc/rdcCommandGuard.ts` 拦截绕行。
+- `rdc` 单独校验冻结的 binding、catalog、lease、scope、effects、参数和路径。
+  - `search` 和 `list` 使用本轮可见目录。观察视图可用 `describe` 了解其他冻结定义，执行资格保持不变。
   - 建立 shader replacement 须通过宿主的可逆干预检查。撤销须匹配当前租约、回放与实验中签名回执记载的未撤回替换。
   - 未知效果、身份覆盖、非法参数或越权直接拒绝。受保护路径、已有文件覆盖及显式 user floor 需要人工批准，即使是 Auto-review 或 Full access。
   - 原生输出默认只发布新文件。工具支持覆盖时，已有的显式普通文件目标逐文件批准，目录授权不包含子文件覆盖。只支持新建的目标在审批前发现重名就返回换名提示，执行时再核对。`rd.session.observe` 使用新的 PNG 路径，`rd.shader.edit_and_replace` 的可选 `output_dir` 由宿主独占创建。发布时遇到后来出现的同名文件或多格式输出冲突，保留原件。
@@ -220,7 +227,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 1. 本回合同一动作（工具名与参数 sha256）此前被拒且事实未变，或曾被人工拒绝：按规则拒绝，不再送审。
 2. 任何宿主硬检查失败都按规则拒绝，指出失败项。显式 user floor 和宿主敏感路径仍需要单次人工批准。
-3. 在允许该工具的权限模式下，例行原生动作与通过现场检查的可逆干预直接执行。普通会话和 Mission 交接后的会话共用这条规则。工具身份、真实效果和显式策略下限决定是否弹卡，每次执行都要复核当前绑定与权限版本。
+3. `rdc` 的 Auto-review 仅由宿主规则决定。每次执行复核当前绑定和权限版本，必要的宿主条件在取得资源锁后再次核对。
 4. 指定目标的网页读取、任意宿主命令或代码在需要自动审核时送模型；其余没有规则许可的动作需要人工批准。
 
 检查项由 `src/shared/constants/admissionChecks.ts` 定义。`agent` 表示 Agent 可补齐事实，`host-or-user` 表示需要宿主或用户提供条件。工具结果保留拒绝来源、失败项和补救方式。宿主准入或执行前复核拒绝使用 `TOOL_PERMISSION_DENIED`，要先满足现场条件；自动审查拒绝使用 `AUTO_REVIEW_DENIED`，按实际决定给出可行出口。
@@ -241,7 +248,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - 回放生命周期：
   - `capture_select` 要求目标在计划的 `captureScope` 内。回到本回合的签名入口只依赖所属现场和工具策略。
   - owning General 的 `full` 天花板及控制器的 `readiness()` 同时生效。lease 被隔离时只可 `capture_recover`，由实际进程身份与 `classifyRecovery` 决定能否重建。
-  - `capture_restore` 风险为 low，宿主实测位置与签名入口一致才确认恢复。其他执行者及未获得回放控制器的操作按规则拒绝。
+  - `capture_restore` 沿用实例审批基线。宿主实测位置与签名入口一致才确认恢复。其他执行者及未持有回放控制器的操作按规则拒绝。
 - 可逆干预（如 shader 替换）：
   - 执行回合独占当前 lease。本实验在同一回放上有已签名的基线测量，操作声明的源 hash 绑定到实际源，冻结目录中的撤销能力覆盖干预效果。
   - 宿主核对同一回放上所有仍生效的干预。换实验名或换次序都须先撤销上一项。撤销操作仅匹配本会话在当前回放持有的实际替换。撤销后，下一次干预适用相同规则。
@@ -269,6 +276,8 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 ## Policy 编译
 
+**升级时请分别配置 `shell` 和 `rdc`。** 原来只限制 `shell` 的规则现在只约束命令。如果还要限制回放工具，请在 `deniedTools` 或 `approvalFloorByTool` 中单独声明 `rdc`。旧工具标识、`rd.*` 操作、目录查询和回放生命周期动作都不能作为策略键。读盘时错误点名来源文件，设置页拒绝保存无效引用。历史记录保留原名，不迁移或重放旧权限。
+
 `.policy.yml` 损坏或非法 → `POLICY_INVALID` fail-closed。Project policy 只能收紧，不能放宽。Policy 优先级为 `built-in hard deny > user/project policy floor > Full access > tool metadata`；数值预算必须是非负整数，`0` 明确表示禁止任何对应执行（例如 `maxTurns: 0`、`maxWallTimeMs: 0` 返回 typed error），且该 floor 即使在 Full access 下仍生效。
 
 Decision lattice 为 `allow < auto_review < ask_user < deny`。`approvalFloorByTool` 是该格上的下界：`user` 永远至少 `ask_user`，**不得**被 Permission Mode（含 Auto-review）降回 `auto_review`；`auto_review` 永远至少 `auto_review`。Mode 只影响 baseline，floor 与 baseline 取更严者。
@@ -294,10 +303,10 @@ Decision lattice 为 `allow < auto_review < ask_user < deny`。`approvalFloorByT
 
 ## 原生 RDC 执行证据
 
-shell 的 command 与 rdc 互斥；ToolValidator oneOf/not 与执行入口双重检查。
+模型直接向 `rdc` 提交互斥的 `{ operation, args }`、`{ discovery }` 或 `{ action, ... }`。实验标识仅在具备执行能力的原生操作中开放。模型定义、搜索和执行使用同一份能力声明。
 
-- 结构化模式仍进入 shell 的同一审批入口；low 分类须来自已验证的具体语义，不能仅凭工具名称或模型声称只读。
-- 原生 RDC 执行要求 owning root turn 的 `full` 天花板 profile（内置为 General），Full access 权限模式不能抬高天花板，天花板不足即拒绝；仅 `capture_select` / `capture_restore` / `capture_recover` 另要求 agentId 为 general；本机冻结配置、owning project/session lease、非 default context、非 delegated/offline child 同时成立才执行。
+- 目录与参数知识不扩大工具权限。审批针对本轮工具实例，操作名与参数摘要保留在相关错误、审计与回执中。
+- 原生执行要求 `full` 天花板、冻结配置、匹配当前项目和会话的有效 lease。普通 General 或持有执行委派的 Executor 按本轮操作范围调用。`capture_select`、`capture_restore` 和 `capture_recover` 只由有权控制回放的 General 调用。
 - 模型不可传 capture/replay/context identity。
 - 操作权限按冻结 catalog 的 scope、effects、前置条件、参数和路径声明校验，不按命名空间授权。
 - 未知操作或影响 fail-closed；生命周期、remote、全局配置、窗口及销毁仍由应用专门入口管理。
@@ -322,7 +331,7 @@ plan:* 以当前查看 session + planId/revision/URI/hash 定位持久历史 too
 
 ## 专用工具路由与读取前置
 
-文件路由表独立于灾难 shellHardDeny 表，均在权限模式和自定义允许前缀之前求值；Full access 不能绕过。有效工具集合有对应工具时，shell.command 文件读写/搜索返回 SHELL_FILE_TOOL_BYPASS，命令行 RDC 返回 RDC_VIA_COMMAND_DENIED。覆盖已有文件的 write_file 必须先在同一 session 成功 read_file 同一 realpath，否则 READ_BEFORE_EDIT_REQUIRED；edit_file 不要求先读，`old_text` 必须精确且唯一地匹配，已证明调用方知道它替换的内容。已读状态跨 turn、仅内存持有，重启须重读；子 session 不继承。新建文件免先读。
+文件路由表独立于灾难 shellHardDeny 表，均在权限模式和自定义允许前缀之前求值；Full access 不能绕过。普通命令绕过可用的文件读写或搜索工具时返回 SHELL_FILE_TOOL_BYPASS。命令行绕行 RDC 一律返回 RDC_VIA_COMMAND_DENIED。覆盖已有文件的 write_file 必须先在同一 session 成功 read_file 同一 realpath，否则 READ_BEFORE_EDIT_REQUIRED；edit_file 不要求先读，`old_text` 必须精确且唯一地匹配，已证明调用方知道它替换的内容。已读状态跨 turn、仅内存持有，重启须重读；子 session 不继承。新建文件免先读。
 
 Agent 只绑定同安装捆绑 Python（按宿主布局，见 docs/architecture/host-platform.md）的绝对路径与 cli/run_cli.py；旧 bat 和 PowerShell 转发返回 RDC_BAT_REJECTED，不迁移、不 fallback。旧配置仍可打开修正，但不能执行。
 

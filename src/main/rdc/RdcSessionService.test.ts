@@ -9,7 +9,7 @@ import {
 import { ProjectInputLifecycle, type ProjectInputLifecycleHost } from './captures/ProjectInputLifecycle';
 import { harvestOwnedRdcDaemons } from './OwnedRdcDaemonRegistry';
 import { RdcSessionService } from './RdcSessionService';
-import { selectedProbeDeviceId } from './RdcProbeLifecycle';
+import { selectedCaptureDeviceId } from './RdcCaptureLifecycle';
 import { parseRdcNativeResult, RdcNativeFailure } from './RdcNativeProtocol';
 import { rdcDigest } from './RdcOperationCatalog';
 import { setRdcInteractionLock, runRdcOperation } from './RdcOperationCoordinator';
@@ -269,7 +269,7 @@ describe('per-session capture lifecycle', () => {
     await service.openProjectInput(request());
     const state = service.snapshotReplayForSession(scope);
     expect(state.preparation).toEqual({ targetDeviceId: 'local', phase: 'ready', issue: null });
-    expect(selectedProbeDeviceId(state)).toBe('local');
+    expect(selectedCaptureDeviceId(state)).toBe('local');
     expect(
       published.mock.calls
         .filter(([value]) => value.replayDeviceId === 'local')

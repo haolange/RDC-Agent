@@ -29,8 +29,16 @@ function source(file: string, version: 'before' | 'after'): string {
 }
 function plan(version: 'before' | 'after', id: string, extra: (version: 'before' | 'after') => string[] = () => []) {
   const profileFile = 'resources/agent-runtime/agents/' + id + '.agent.md';
+  // Both samples use the same runtime tools below. Parse historical prose and preload choices
+  // with today's tool declaration so a retired tool token cannot invalidate the comparison.
+  const markdown = source(profileFile, version);
   const profile = parseAgentMarkdownStrict(
-    source(profileFile, version),
+    version === 'before'
+      ? markdown.replace(
+          /^tools:.*(?:\r?\n[ \t]+- .*)*/m,
+          source(profileFile, 'after').match(/^tools:.*(?:\r?\n[ \t]+- .*)*/m)![0],
+        )
+      : markdown,
     path.resolve(profileFile),
     id,
     '2026-09-09',

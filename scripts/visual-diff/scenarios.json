@@ -1364,9 +1364,9 @@
            "toolCalls": [
             {
              "id": "visual-diff-rdc-call",
-             "toolName": "shell",
+             "toolName": "rdc",
              "status": "running",
-             "argsPreview": "{\"rdc\": {\"operation\": \"rd.texture.get_pixel_history\", \"args\": {\"event_id\": 412, \"x\": 640, \"y\": 360}}}",
+             "argsPreview": "{\"operation\": \"rd.texture.get_pixel_history\", \"args\": {\"event_id\": 412, \"x\": 640, \"y\": 360}}",
              "executionStartedAt": {
               "$now": -95000
              },
@@ -1454,7 +1454,7 @@
         },
         "payload": {
          "toolCallId": "visual-diff-rdc-call",
-         "toolName": "shell",
+         "toolName": "rdc",
          "progress": {
           "operation": "rd.texture.get_pixel_history",
           "state": "running",

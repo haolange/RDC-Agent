@@ -33,7 +33,52 @@ function walkSourceFiles(dir, out = []) {
   return out;
 }
 
-function main() {
+async function checkToolSearchScope() {
+  const { RuntimeToolAssembly } = require('../src/main/agent-runtime/orchestration/RuntimeToolAssembly.ts');
+  const { resolveRdcToolCapabilities } = require('../src/main/rdc/RdcToolCapabilities.ts');
+  const assembly = new RuntimeToolAssembly({
+    mcp: { getAgentTools: () => [] },
+    subagentTools: { createSubagentTools: () => [] },
+  });
+  const rdcCapabilities = resolveRdcToolCapabilities({
+    agentId: 'executor',
+    accessCeiling: 'read-only',
+    delegated: true,
+    lease: 'delegated',
+    orchestratorOnly: false,
+    captureScope: false,
+  });
+  const { definitions, toolMap } = assembly.resolveRuntimeTools(
+    'executor',
+    ['tool_search', 'rdc', 'shell', 'read_file'],
+    null,
+    null,
+    null,
+    null,
+    null,
+    { accessCeiling: 'read-only', rdcCapabilities },
+  );
+  const expected = ['rdc', 'read_file', 'tool_search'];
+  assert(
+    definitions.length === expected.length &&
+      toolMap.size === expected.length &&
+      expected.every((name) => toolMap.has(name) && definitions.some((tool) => tool.name === name)),
+    'RuntimeToolAssembly must apply the allowlist and access ceiling to the model and executor together',
+  );
+  const search = toolMap.get('tool_search');
+  const results = await search.execute('scope', {});
+  assert(
+    results.details.total === toolMap.size &&
+      results.details.matches.every((match) => toolMap.has(match.name)) &&
+      results.details.matches.some((match) => match.name === 'rdc' && match.access === 'observe'),
+    'tool_search must discover only admitted instances with their effective access',
+  );
+  toolMap.delete('read_file');
+  const excluded = await search.execute('excluded', { query: 'read_file' });
+  assert(excluded.details.total === 0, 'tool_search must honor later exclusions from the execution map');
+}
+
+async function main() {
   const {
     BUILTIN_AGENT_TOOL_IDS,
     CANONICAL_TOOL_TOKEN_EXPANSIONS,
@@ -196,17 +241,7 @@ function main() {
     !fs.existsSync(path.join(repoRoot, 'src/main/agent-runtime/orchestration/mcpDeferredTools.ts')),
     'legacy mcpDeferredTools.ts must not exist (converged into deferredTools.ts)',
   );
-  const runtimeToolAssembly = fs.readFileSync(
-    path.join(repoRoot, 'src/main/agent-runtime/orchestration/RuntimeToolAssembly.ts'),
-    'utf8',
-  );
-  // tool_search must only discover the allowlist/runtime-policy filtered tool set.
-  assert(
-    /createToolSearchTool\(\(\)\s*=>\s*\n?\s*Array\.from\(availableTools\.values\(\)\)\.filter/.test(
-      runtimeToolAssembly,
-    ),
-    'RuntimeToolAssembly tool_search closure must filter available tools by allowlist and runtime policy',
-  );
+  await checkToolSearchScope();
 
   const readFileTool = fs.readFileSync(
     path.join(repoRoot, 'src/main/agent-runtime/tools/primitives/ReadFileTool.ts'),
@@ -243,7 +278,7 @@ function main() {
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   console.error('[tool-system] FAILED');
   console.error(error);

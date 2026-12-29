@@ -235,9 +235,9 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 小文本的 `read_file(pinEvidence: true)` 显式复用既有制品化路径，保留内联结果并返回该读取窗口的会话 URI/hash；默认不额外落盘。整文件 hash/totalLines 不代表窗口已包含全文，截断与分页语义保持。图片制品化在模型结果中直接列出实际图片叶子的 URI/hash；包装 JSON 与图片是独立制品，委派者须逐个显式授予必需叶子，不递归推断授权、不放宽 hash/路径/容量边界。`read_image` 成功时无论结果大小都走这条路径：模型结果保留原始 image block，并列出图片叶子的 URI 与 hash。
 
-成功的 `rdc_probe(action: probe)` 只读结果也复用该制品化路径，即使小于自动卸货阈值仍提供会话 URI/hash；保存的是实际返回内容和身份，也不是签名生命周期回执。
+成功的 `rdc` 目录查询与原生操作结果即使低于卸货阈值，也通过制品化路径提供会话 URI 和 hash。返回内容与身份记录供追溯，生命周期签名回执单独核验。
 
-- `probe` 以与 `shell.rdc` 相同的 `{operation, args}` 经 CLI `call` 在 owning replay session 上调用冻结目录中准入的只读操作；`rdc_probe` 不截断原生结果，超阈值整体制品化，分页依据原生 `pagination.truncated`。导出的图片作为 image block 返回，并按图片制品化路径列出叶子 URI/hash。
+- 观察实例只接受目录中可观察的操作。`{operation, args}` 经 CLI `call` 在已绑定的回放执行，主进程恢复并核验入口事件。原生结果超阈值时整体制品化，分页以 `pagination.truncated` 为准。原生图像路由以 image block 返回图片，制品中列出对应 URI 和 hash。
 - 子执行仍须显式获得精确引用授权；写入配额失败按既有工具结果交付失败合同处理，不重复执行原生查询。
 
 `artifact_read.search` 对完整选定文本作区分大小写、非重叠的单行字面量检索（1–256 UTF-16 字符，不执行正则或代码）。
@@ -285,7 +285,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 同一原生结果可用互斥的 `artifact_read.includeRecordedOperationIndex=true` 生成同 operation 的请求索引。
 
 - 操作名仅来自已校验的锚点，不接受任意 journal 查询；仍只限 owning root 的 full 天花板 profile（内置为 General）。
-- 索引覆盖该次读取的全部已提交 SessionContextJournal 内结构化 `shell.rdc.operation/args`，去重 toolCallId 并保留来源、experimentId、记录返回错误及可用原结果引用；同 ID 参数冲突或敏感参数拒绝整个索引，不挑选较新记录。
+- 索引覆盖该次读取的全部已提交 SessionContextJournal 内`rdc` 调用的 `operation` 和 `args`，去重 toolCallId 并保留来源、experimentId、记录返回错误及可用原结果引用；同 ID 参数冲突或敏感参数拒绝整个索引，不挑选较新记录。
 - coverage 明示请求结构、条目数、锚点请求是否存在、当前 active turn 排除和其他 conversation turn 的 journal 缺口。
 - 可见 conversation history 仅提供覆盖元数据，不充当参数备用来源。
 - 索引独立 URI/hash 受原配额限制，不能等同全原生调用目录；非结构化 shell、其他工具、UI 生命周期调用及未提交中断段不在其覆盖内，返回状态与引用须另外验证。
@@ -294,7 +294,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 索引保留同操作的非法参数请求和错误返回，`request` 为原记录的结构化 RDC 请求，`argumentsShape` 仅说明 object/array/null/missing 等形状，不宣称参数或权限有效；无 args 不补 null/零值。请求指纹覆盖原记录请求（含 experimentId 与额外字段），相同 callId 的请求变化不会被去重掩盖。非法请求数量不等于执行数量。
 
-Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` / `read_image` / `code_interpreter` / `artifact_read` / `runtime_context` / `rdc_probe`、五个 `knowledge_*`、四个 `investigation_*` 与 `present_ui`）。主、子 Agent 分别组合自己的终答。工具仍受 Profile、有效权限与路由工具能力限制。`agentRuntime.intelligentUi` 关闭时移除 `present_ui`，自动时由模型选择，必选时预激活工具并在终答门检查本轮成功生成、单独成段的链接。已存历史界面的读取不受开关影响。
+Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 58 ids，含 `shell` / `read_image` / `code_interpreter` / `artifact_read` / `runtime_context` / `rdc`、五个 `knowledge_*`、四个 `investigation_*` 与 `present_ui`）。主、子 Agent 分别组合自己的终答。工具仍受 Profile、有效权限与路由工具能力限制。`agentRuntime.intelligentUi` 关闭时移除 `present_ui`，自动时由模型选择，必选时预激活工具并在终答门检查本轮成功生成、单独成段的链接。已存历史界面的读取不受开关影响。
 
 - Manifest token 经 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 展开（`read` 含 `read_file`+`read_image`+`artifact_read`，`runtimeContext` 展开为 `runtime_context`，`knowledge` 含五个 Knowledge 工具，`investigation` 含四个 Investigation 工具，`interpreter`/`image`/`shell` 为专用 token）；每组工具只有一个 token，表外的名字既不是具体工具 id、`mcp__*` 也不是通配时诊断为未知 token，不静默 fallback。
 
@@ -334,7 +334,7 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 - `toolValidator.validate` 用 Ajv（JSON Schema 2020-12，`ajv-formats` 校验 `format`）按 schema 校验参数，校验器按 schema 规范 JSON 的 hash 缓存；校验前按显式规则温和转换类型不符的标量（路径、命令、URL 类参数除外），缺省字段按 `default` 补齐；schema 深度超过 12 或节点超过 256 时不编译，参数中对象超过 64 个键或数组超过 256 项时拒绝。参数校验与工具自身的语义参数校验（`validateArgs`）失败都返回 `TOOL_SCHEMA_VIOLATION`，消息带失败字段的 `args.` 路径。
 - 内置工具的 schema 在 `RuntimeToolAssembly.resolveRuntimeTools` 装配工具集时以 Ajv strict 模式编译一次（`toolValidator.assertCompilable`），编译失败使装配失败，而不是让该工具的每次调用失败；MCP 工具服务器声明的 schema 在连接时经 `compileMcpInputSchema`（`toolValidator.compileExternal`）编译一次，参数按它校验（`AgentTool.argumentSchema`），编译不过的工具不提供给模型，并以 `MCP_TOOL_SCHEMA_UNSUPPORTED` 写入服务器状态的 `unavailableTools`，其他工具照常可用。
 
-`shell` 的 provider 参数根保持普通 object，但只能提供非空 `command` 或 `rdc` 其中之一；同一规则在执行入口再次校验。`CompiledPolicy.deniedTools` 进入 Permission + Executor。非法 policy → fail-closed。
+`shell` 只接收非空 `command` 和可选 `timeout`。`rdc` 的参数按本回合冻结的能力生成。`CompiledPolicy.deniedTools` 和 `approvalFloorByTool` 分别约束两种工具，单独限制 `shell` 的策略不能限制 `rdc`。旧工具名、原生操作名、目录请求和生命周期动作均不能充当策略的工具键，非法策略保留原件并报告错误。
 
 工具行为只读工具自己声明的 `AgentTool.spec`（`src/main/agent-runtime/agent/AgentTool.ts`），执行器与权限层（`AgentPermissionPolicy`、权限审核证据）都不按工具名分支；每个内置工具都声明 spec，MCP 工具共用声明的默认 `MCP_TOOL_SPEC`（`exclusive`）。spec 特征：
 
@@ -343,18 +343,19 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 | `concurrency`（必填） | 并发类：`shared` 可与同组并行调用并发、取共享资源锁；`exclusive` 独占执行与资源锁；`orchestration-parallel` / `orchestration-serial` 只派发或等待，前者可并行、后者独占调度，二者都不取资源锁（委派出的效果自行取锁） |
 | `interaction` | 宿主代为发起的人工提问：`user-input`（`ask_user`）或 `plan-review`（`plan_artifact`，用户批准的结果结束规划回合） |
 | `presentation` | 结果呈现：`pinEvidence` 小于卸货阈值也保留证据 URI/hash；`keepErrorResults` 错误结果同样制品化；`deliversNativeFailure` 原生 RDC 失败的交付结果以证据制品返回 |
-| `capture` | 已校验参数决定各项能力。`live` 触及实时回放，`recovers` 在授权后取锁前 join 受影响子执行，`nativeOperation` 由注册的 RDC 操作策略授权，`replayLifecycle` 标记改变 owning 回放的步骤（`capture_select` / `capture_restore` / `capture_recover`）。 |
+| `access` | 动态工具声明当前实例的最高 `ToolAccess`，静态工具沿用 `TOOL_ACCESS`。能力预筛后，装配与权限层都按该实例复核 Profile 上限。 |
+| `capture` | `discovery` 声明目录可见范围。`live` 判断是否需要检查现场控制器。`recovers` 标记恢复请求，宿主在授权后、取锁前 join 受影响的子执行。 |
 | `shellCommand` | 持有宿主 shell 命令文本的参数名：灾难硬拒绝、文件工具绕行检查、命令前缀规则、风险分析与例行命令集都作用于它 |
 | `knowledgeRoots` | `read-access` 把冻结 Knowledge 根并入本次临时可读根；`reference` 只在执行上下文传入供引用格式化 |
 | `dispatchesSubagent` / `activatesDeferredTools` | 每次调用预留一个 subagent 预算 / 成功结果激活其列出的 deferred 工具 |
 
-`category` 与 `requiresApproval` 是 `tool_search` 列出的发现信息，未声明时按无分类、不需审批列出。
+`tool_search` 从执行映射读取 `category`、实际 `access` 与参数 schema。`requiresApproval` 由工具声明、效果及 Access 推导，反映默认审批要求。当前权限模式和策略仍由宿主在调用时检查。
 
 同轮工具并发：只有 `concurrency` 为 `shared` 或 `orchestration-parallel` 的调用才安全，未解析到工具的调用不安全。
 
 - `AgentLoop` 经 `ToolCallDispatch` 把同一条助手消息的调用交给 `ConcurrentToolScheduler`，只并发**连续**安全组（`toolConcurrency.ts`）；`subagent` 是 `orchestration-parallel`，调度器不按是否需要 RDC lease 区分，需 RDC lease 的 child 由 delegated lease 保证独占：同一 parent 已有 live delegated lease 时，再次授予以 `RDC_LEASE_DUAL_OWNER` 拒绝。
-- offline `subagent` 不请求 `domainExtensions.rdc`，allowlist 编译期只剥离 `rdc_probe`，`shell.rdc` 在执行入口被拒绝；`runtime_context` 保留，但不返回 `rdc` 载荷。
-- `domainExtensions.rdc.requiresLease=true` 的 child 必须经显式、受限、生命周期绑定的 delegated lease 取得 parent 上下文并串行。
+- 离线 `subagent` 没有 `rdc` 工具，其 `runtime_context` 不返回回放载荷。通用命令工具不接收 RDC binding。
+- `domainExtensions.rdc.requiresLease=true` 只申请借用。目标 Profile 必须显式包含 `rdc`，父级策略允许，且能取得受父回合与版本约束的 delegated lease。子回合在准备阶段再核对 Profile、Skill、策略及实际租约。
 - 禁止并发 RDC 双 owner。
 - `callIndex` 稳定回填。
 - `reserveDispatchBudget` 在 dispatch 前原子扣减 `maxToolCalls` / `maxSubagents` / wall clock；失败整组不开，拒绝结果写明还剩几次、这一组要几次，模型可以缩小后重发。
@@ -398,7 +399,7 @@ Slash 命令是 runtime 输入，不绕过 profile 权限。
 - `/mcp connect <server>` 与 `/mcp disconnect <server>` 经回合使用的同一个 `McpConnectionCoordinator`（`connectServer` / `disconnectServer`）：connect 连入项目当前连接池（没有时为它单开一个），清除该 server 的失败退避后立即重试，连接时照常执行信任检查；未信任的项目 server 先走与设置页相同的信任对话框（`confirmMcpTrust`），拒绝即不连接。disconnect 不动正被运行中回合持有的连接池，进程未确认退出时如实说明；之后需要它的回合会重新连接。失败原样报告，不报成功。
 - 命令输出（结果消息、`/help` 与命令列表的说明）按当时的应用语言生成，文案在 `src/main/commands/commandMessages.ts`，`check:i18n` 校验中英一致。
 
-权限模式：`Default` / `Auto-review` / `Full access` / `Custom`；主进程权威。可读根、可写根和命令前缀只在 Custom 生效，并在 Settings 的 Custom 规则里保存，保存以主进程确认为准。即使 Full access：二进制/`.rdc` 拒绝进对话、realpath 约束、灾难性 shell 硬拒绝（按平台分集）、公网出网（`web_*`、远程图片、favicon）只经 `fetchPublic`，SSRF fail-closed。 RDC-Tool 的内容寻址产物库（`<userRdcRoot>/rdc-tool-intermediate/artifacts`，文件名即内容 SHA-256）里单个具名文件在任何模式下免审批只读：`read_file`、`read_image` 与原生 RDC 的读输入都可用，读前核对内容哈希等于文件名，不能列目录、搜索或写入（`src/main/runtime/rdcArtifactStore.ts`）。`web_search` 按设置里的搜索服务列表依次尝试（服务事实在 `src/shared/web-search/searchServices.json`），限速、失败或结果不提查询词时换下一家并暂时跳过失败的那家，结果写明由谁返回；都没搜到时如实说明。带 key 或请求体的请求只发往该 https 地址本身，遇到重定向即失败。agent `shell` 每次新进程，不提供 `run_in_background`。
+权限模式：`Default` / `Auto-review` / `Full access` / `Custom`；主进程权威。可读根、可写根和命令前缀只在 Custom 生效，并在 Settings 的 Custom 规则里保存，保存以主进程确认为准。即使 Full access：二进制/`.rdc` 拒绝进对话、realpath 约束、灾难性 shell 硬拒绝（按平台分集）、公网出网（`web_*`、远程图片、favicon）只经 `fetchPublic`，SSRF fail-closed。 RDC-Tool 的内容寻址产物库（`<userRdcRoot>/rdc-tool-intermediate/artifacts`，文件名即内容 SHA-256）里单个具名文件在任何模式下都免除额外的路径读取审批。`read_file`、`read_image` 与原生 RDC 的读输入都可用，`rdc` 实例仍按自身 Access 审批。读前核对内容哈希等于文件名，不能列目录、搜索或写入（`src/main/runtime/rdcArtifactStore.ts`）。`web_search` 按设置里的搜索服务列表依次尝试（服务事实在 `src/shared/web-search/searchServices.json`），限速、失败或结果不提查询词时换下一家并暂时跳过失败的那家，结果写明由谁返回；都没搜到时如实说明。带 key 或请求体的请求只发往该 https 地址本身，遇到重定向即失败。agent `shell` 每次新进程，不提供 `run_in_background`。
 
 `web_fetch` 的来源覆盖和输出窗口分别计量：每次通过同一逐跳 DNS pin 路径读取最多 2 MiB 的完整 UTF-8 来源，接收阶段即执行大小限制；每页正文最多 160 KiB。
 
@@ -482,14 +483,17 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 
 无内置 RDC toolchain。
 
-- Settings `tooling.rdcCli` 配对同安装捆绑 Python 与 `cli/run_cli.py`，`shell.rdc` 按冻结 catalog、权限和 owning lease 执行；`shell.command` 不得调用 RDC。
+- Settings `tooling.rdcCli` 指向同一安装中的 Python 与 `cli/run_cli.py`。`rdc` 按冻结的目录、权限和所属 lease 执行。产品层拦截试图通过 `shell.command` 操作 RDC 的请求。
 - 访问当前会话的回放取决于冻结的工具身份、Profile、租约与运行时策略。切换 capture 或使用计划的恢复控制器时核对计划冻结的输入与设备。
-- `read-only` profile 仅可经 `rdc_probe` 的 `probe` 调用目录里的只读操作（准入按 `effects`，见 `docs/architecture/rdc-runtime.md`）；原生 RDC 执行（`shell.rdc`）要求 owning turn 的 `accessCeiling === 'full'`：root General，或以委派 lease 运行的 child（内置 Executor；ceiling 取自身与 parent 的较窄者）。`capture_restore`、`capture_recover` 和按冻结输入选择的 `capture_select` 要求 owning General，并须通过当前 permission mode 与 mutation policy floor。
+- `TurnPreparationService` 先确定 `orchestratorOnly` 和委派范围，冻结 `RdcToolCapabilities`。`EffectiveRuntimePlan` 的指纹包含能力声明、策略和绑定。Prompt、Provider schema、`tool_search` 和执行器使用同一套工具。实际执行时只为已提交的 session 和 run 重新绑定闭包，权限模式变化不扩大能力。
+- Mission 直接使用 `runtime_context` 查看会话身份，委派 Executor 观察回放。Executor 的上限取父子较窄者。`read-only` 和 `workspace-write` 取得观察实例，`full` 才能取得执行实例。两者都不持有 Capture 生命周期。观察调用只使用临时输出，并恢复、核验入口事件。执行实例可以带 `experimentId`，继续遵守干预回执与撤销合同。
+- 获批执行期 General 只持有目录、离线诊断与获授权的控制，现场查询、预览和操作交给 Executor。普通 General 有回放时按上限观察或执行，离线保留诊断，隔离时保留受控恢复。`capture_restore` 和 `capture_recover` 仅限 full General，`capture_select` 还要求获批的输入范围。
+- 模型通过 `{operation, args}` 直接调用已知操作，通过 `{discovery}` 查找未知操作或补充参数契约，通过 `{action, ...}` 请求已装配的诊断或控制。同一实例的不同请求统一按最高 Access 决定审批基线，路径授权、覆盖、互斥、恢复与签名另由宿主检查。
 - 选择只接收批准的 inputId；路径、设备、context 和 lease 由主进程核验，不由模型填写。
 - 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。PromptPlan 不携带运行时身份，重新准备只换 RDC binding 与计划指纹，回合内 instructions 逐字节不变；新 binding 指纹与上一 epoch 相同时以 `RDC_REPREPARE_IDENTITY_UNCHANGED` 拒绝。
 - 仓库不硬编码本机安装路径；Local + Android-origin capture 不得静默 fallback remote。
 
-RDC runtime context 仅绑定 per-session lease（`RdcRuntimeContextRegistry`），工具路径经 `assertRdcContextLeaseOwnership`，不得回退 parent。delegated lease 的授予、撤销证明与隔离，以及禁止恢复 `legacyGlobalMirror` / `getRdcRuntimeContext` 全局 API，见 [permissions.md](permissions.md)「RDC Context Lease」。未请求 `domainExtensions.rdc` 的 child 在 allowlist 编译期不得看到 `rdc_probe`（`runtime_context` 保留但不返回 rdc 载荷）。
+RDC runtime context 仅绑定 per-session lease（`RdcRuntimeContextRegistry`），工具路径经 `assertRdcContextLeaseOwnership`，不得回退 parent。delegated lease 的授予、撤销证明与隔离，以及禁止恢复 `legacyGlobalMirror` / `getRdcRuntimeContext` 全局 API，见 [permissions.md](permissions.md)「RDC Context Lease」。未请求 `domainExtensions.rdc` 的 child 在 allowlist 编译期不得看到 `rdc`（`runtime_context` 保留但不返回 rdc 载荷）。
 
 ## Model Capability（摘要）
 
@@ -567,7 +571,7 @@ Mission profile（`completion-contract: investigation-report`）不是 `subagent
 
 - 准备记录实际 Profile 来源/hash、Skill、模型/推理与被审成果版本；独立审查须读取获授的当前成果。
 - 省略要求不代表历史记录已证明独立性。
-- 调查计划保留用户目标、调查方法、用户明确限制及现场引用。执行 Agent 对照原话和回执遵守限制。每个原生工具的许可取自实际调用时的 Tool Policy，见[权限合同](permissions.md)。
+- 调查计划保留用户目标、调查方法、用户明确限制及现场引用。执行 Agent 对照原话和回执遵守限制。`rdc` 的许可取自实例级 Access、当前权限模式和 Tool Policy，见[权限合同](permissions.md)。
 - 独立来源 Task 在 `task_create` / `task_update` 建立绑定时和启动时都核对存在且不是审查任务自身，拒绝点名该 Task ID；执行时仍核对实际成果版本。
 - 计划义务不能通过修改 Task、换同义 Task 或旧结果削弱：收尾时每项 `requiredOutputs` 须出现在某个仍成立的已完成 Task 当前执行的 `result.outputs` 里（`evidence` 类解引用到调查记录），缺项以 `required_output:<key>` 点名；交出它的 Task 已投影为非完成时，缺口写明是哪个 Task 不再成立。改变义务由用户切回 Mission 重新规划。
 
@@ -728,9 +732,9 @@ Investigation Loop / Mission Loop、专业委派和补证方向由实际加载�
 - 归档记录保留实际 catalog fingerprint、完整结果及 toolCallId，沿既有 owner/hash、委派引用与配额规则读取；目录材料不是原生观察或五阶段签名。
 - 持久化失败仍给错误且不生成假引用。
 - 搜索按关键词相关度保留部分匹配，`total` / `truncated` 仅表示本次候选覆盖，不能用于断言全目录没有某能力。
-- `list` 以绑定 fingerprint 的游标有界分页，提供全冻结目录的 scope/effects/prerequisites 静态准入汇总及同源策略；不替代参数、路径、身份、审批和运行期检查，不授予权限，也不证明外部原生状态为空。
+- `list` 使用绑定 fingerprint 的游标分页。观察实例的 `search` 和 `list` 只列出可观察项，`describe` 可读取其他已冻结定义。查阅定义不授予执行权限，也不能证明实际回放状态。
 
-超阈值的原生 RDC `shell` 回执保留完整 session artifact 引用和文件 hash；模型可见摘要从同一主进程校验后的结果提取四项 execution identity、原生 result kind/ok/trace。Pixel History 另投影目标、事件、历史/片元/通过/有效 shader 数量和少量通过的 primitive ID。摘要仅是可追溯的事实索引，不替代完整 payload；身份不一致时显式报错，不生成看似可信的正常摘要。
+超阈值的原生 `rdc` 回执保留完整 session artifact 引用和文件 hash；模型可见摘要从同一主进程校验后的结果提取四项 execution identity、原生 result kind/ok/trace。Pixel History 另投影目标、事件、历史/片元/通过/有效 shader 数量和少量通过的 primitive ID。摘要仅是可追溯的事实索引，不替代完整 payload；身份不一致时显式报错，不生成看似可信的正常摘要。
 
 Capsule 的 `profile` 选择 Agent 身份，不提供自由 `model` / `reasoningLevel`。子执行按目标 Agent 从 Settings → Agents 解析模型和推理档位（本 Agent 设置优先，其余字段取默认），不继承父会话覆盖；缺失或不可用时明确失败，不回退父模型。`sourceRefs`、`challengeRefs`、`inputArtifactRefs` 只接受已有受控 URI；自然语言质疑属于 hypotheses/negativePaths。工具搜索无匹配只证明当前筛选无匹配。
 

@@ -46,7 +46,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "c4dcce12b4067ce90568ef1a"
+    "ref": "44a24062c7e6f3382cc06912"
    }
   ],
   "settings:getProviderCatalog": [

@@ -50,7 +50,7 @@ export const BUILTIN_AGENT_TOOL_IDS = [
   'mcp',
   'subagent',
   'runtime_context',
-  'rdc_probe',
+  'rdc',
   'tool_search',
   'code_interpreter',
   'knowledge_browse',
@@ -106,7 +106,7 @@ export const CANONICAL_TOOL_TOKEN_EXPANSIONS: Record<string, string[]> = {
   mcp: ['mcp', 'mcp__*'],
   tool_search: ['tool_search'],
   runtimeContext: ['runtime_context'],
-  rdcProbe: ['rdc_probe'],
+  rdc: ['rdc'],
   subagent: ['subagent'],
   knowledge: [
     'knowledge_browse',

@@ -35,7 +35,7 @@ RDC-Agent 是通用 agent workbench，并一等公民支持 RenderDoc `.rdc`。�
 - **交接**：`handoffs` 只驱动建议行和计划门；用户批准并点声明后由 General 就地执行与交付，战略改变由用户切回 Mission。
 - **Knowledge** 使用 markdown-first 六 lane。
 
-操作知识与执行权限分开。三条 Mission 可按需通过 `skills` / `skill_read` 读取共享 `rdc-tool-shell` 及各自一本专业手册和引用，用于规划参数、证据与调用成本；其它专业手册对它们不可见。手册正文不自动预载，也不改变 profile 的工具集或在途权限。
+操作知识与执行权限分开。三条 Mission 可按需通过 `skills` / `skill_read` 读取共享 `rdc-operations` 及各自一本专业手册和引用，用于规划参数、证据与调用成本；其它专业手册对它们不可见。手册正文不自动预载，也不改变 profile 的工具集或在途权限。
 
 Mission 为 plan-only。General 经批准计划、声明交接及 requiredSkillIds 的真实预载后，按冻结 catalog、审批和 owning lease 执行。
 
@@ -95,7 +95,7 @@ Settings 的 RDC 安装入口依次是检测安装、选择目录、验证并应
    - 切 Agent 保留显式模型覆盖；父 session 模型 **不传** sub agent。
    - Agent 可执行模型必须具备 source-backed `toolCalling.supported` 与已实现的 structured-tool adapter。`unknown` / `unsupported` 不是选择项；已持久 override 或 Agent route 指向它们时 fail-closed，并给出同 provider 已验证的候选项，不静默回退。
    - Settings catalog 保留完整可审计记录。非法 model fail-closed，不回退 Agent 种子。
-10. **Agent Shell**：命令工具 id 是 `shell`。
+10. **Agent Shell** 只执行 `shell` 的 `command`，可选 `timeout`。RDC 产品层拦截借命令绕行专用工具的请求，普通命令不接收回放绑定。
     - 解释器由 `ShellResolver` 解析：Settings `tooling.shell.executable` 本机覆盖 → 真实 pwsh 7 → Windows PowerShell 5.1；POSIX 优先 `$SHELL`（basename ∈ zsh/bash/sh/dash）→ `/bin/zsh` → `/bin/bash` → `/bin/sh`。
     - fish/csh/nu 等 fail-closed；全部失败抛 `SHELL_UNAVAILABLE`，不静默降级到 `cmd.exe`。
     - POSIX 非交互走 login `-lc`。Windows 5.1 不改 `[Console]::OutputEncoding`，改用独立 UTF-8 writer，并显式设置 `$PSNativeCommandUseErrorActionPreference = $false`。
@@ -186,7 +186,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 ### 安全与信任
 
 - **Secret**：`safeStorage` 不可用则 fail-closed；secret 不进入 renderer / IPC 明文 / Trace / RequestPlan。
-- **自动审查**依据实际工具、当前权限模式和有效策略。Default 与 Auto-review 均直接执行通过宿主校验的例行原生操作和可逆干预。Auto-review 下，声明了目标参数的网页读取每次只送审实际 URL，主子执行共用目标和外发内容检查。网站授权只在 Default 与 Custom 生效。普通 shell 或 Python 需要自动审核时，由独立、无工具的权限模型判断文件、网络与进程影响。判定为 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与支持覆盖的既有文件按权限合同处理。硬拒绝、profile、路径、租约和恢复约束对所有模式有效。审核模型路由取自 Settings 并随回合冻结（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`）。见 [工具权限合同](docs/contracts/permissions.md)。
+- **自动审查**依据实际工具、当前权限模式和有效策略。`rdc` 按该回合实例的最高 Access 统一审批。无额外策略时，observe 直接放行，mutate 与 execute 在 Default 和 Custom 下逐次人工确认，在 Auto-review 下由宿主规则裁决，在 Full access 下放行。目录查询与实际操作共用此基线。Auto-review 下，声明了目标参数的网页读取每次只送审实际 URL，主子执行共用目标和外发内容检查。网站授权只在 Default 与 Custom 生效。普通 shell 或 Python 需要自动审核时，由独立、无工具的权限模型判断文件、网络与进程影响。判定为 `undecidable` 时弹一次绑定本次调用的人工卡。显式 user floor、受保护路径与支持覆盖的既有文件按权限合同处理。硬拒绝、profile、路径、租约和恢复约束对所有模式有效。审核模型路由取自 Settings 并随回合冻结（`src/main/agent-runtime/orchestration/ReviewRoutes.ts`）。见 [工具权限合同](docs/contracts/permissions.md)。
 - **IPC Zod**：全部 IPC handler 经 `parseIpcArgs`；非法 payload fail-closed；`approvalToken` 单次消费。
   - 反方向同样在边界校验一次：main 推送给 renderer 的每个事件在任何监听器之前按 `src/shared/renderer-api/eventPayloads.ts` 的通道 schema 检查，非法 payload 丢弃并记一条 renderer console 警告（只含通道与失败路径）。
   - 流式 `conversation:event` 与体量大的投影只校验信封。
@@ -208,7 +208,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
 
 ### RDC 与 Capture
 
-- **RDC**：无内置 CLI 副本；Open `.rdc` 等垂直入口只走 Settings 配置的 CLI 与应用固定的生命周期对接。Mission 只读面与 `rdc_probe` 见裁决 J。
+- **RDC**：无内置 CLI 副本；Open `.rdc` 等垂直入口只走 Settings 配置的 CLI 与应用固定的生命周期对接。Mission 委派与 `rdc` 见裁决 J。
 - **RDC context lease**：仅 per-session lease（`setRdcRuntimeContextForSession` / `getRdcContextLease` / `assertRdcContextLeaseOwnership`）。
 - **禁止** RDC global mirror、`legacyGlobalMirror`、`getRdcRuntimeContext` 全局 API。
 - **Capture 所有权**：`ownerSessionId` 不匹配则 fail-closed；不跨 session 继承已打开的 capture。
@@ -246,7 +246,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - 读取只有一套检查（归属、路径、链接、大小、MIME、hash），两个入口只差取字节的方式：`load` 异步，能等待的调用方都用它；`loadSync` 同步，只留给必须在一步内完成的调用方（签名回执、权限准入、提交前校验）。分页、检索与 JSON 视图由纯函数 `artifactPage` 从已读内容里取，不再读文件。
   - `artifact_read` 遇到卸货 envelope 时返回 payload 的 hash/size/mime 与 owner/source，不以 envelope 文件自身的 hash 作为工具结果。
   - MIME 白名单：text/plain、text/markdown、application/json、text/csv、text/yaml、image/png|jpeg|gif|webp；硬拒 SVG / 可执行文件 / `.rdc`。
-  - 成功的 `rdc_probe` 只读查询即使低于卸货阈值，也保留实际返回内容及截断状态的证据引用；委派仍需逐项授权。
+  - 成功的 `rdc` 查询、执行与目录查阅即使低于卸货阈值，也保留实际返回内容及截断状态的证据引用；委派仍需逐项授权。
   - plans 活文件为 `session://plans/plan.md`（同意前覆盖写），同意后冻结为 `plan-<ISO>-<hash8>.md`，下一周期再写同一活文件。investigation 为调查记录。session artifact 不进入 attachments 自动授权，`read_file` 不放宽。
 
 ### 会话、投影与持久化
@@ -353,7 +353,7 @@ ESLint 在 `eslint.config.mjs` 里用 `no-restricted-imports` 与 `main-domains/
   - 文件与路径：`toolFiles.ts`、`FileOperationBoundary.ts`、`StorageIo.ts`、`storedDocument.ts`、`externalInput.ts`。
   - capture 文件身份：`captureContentHash.ts`、`replayFileSafety.ts`、`ExternalCaptureReference.ts`。
   - 其他：附件分类与预览、`rendererEventHub.ts`、`rendererTrust.ts`、`RuntimePermissionStateService.ts`、项目 registry schema（`projectRegistrySchema.ts`）。
-- **端口绑定**：低层域需要高层实现时，由低层声明端口，`src/main/index.ts` 在启动时绑定一次。现有端口：shell.rdc 权限（`registerRdcShellBaseline`）、Conversation 的 RDC 宿主（`registerConversationRdcHost`）、trace 投影来源（`bindTraceProjectionSource`）、计划批准的可执行路由判定（`bindExecutableRouteCheck`）、随 session 删除的 Agent runtime 文件（`SessionRecordStore.addSideChannels`）。
+- **端口绑定**：低层域需要高层实现时，由低层声明端口，`src/main/index.ts` 在启动时绑定一次。现有端口：RDC 权限预检与 Shell 命令拦截（`registerRdcPermissionGuards`）、Conversation 的 RDC 宿主（`registerConversationRdcHost`）、trace 投影来源（`bindTraceProjectionSource`）、计划批准的可执行路由判定（`bindExecutableRouteCheck`）、随 session 删除的 Agent runtime 文件（`SessionRecordStore.addSideChannels`）。
 
 **组合根**：`src/main/index.ts` 是进程的组合根，负责启动、宿主注册与关停顺序。子系统的单例在各自的组合根里构造一次：
 
@@ -496,8 +496,8 @@ Settings 文件不带格式版本（`src/main/settings/settings-core/settingsFil
 - 无平台级 InvestigationGraph、第二 TaskStore 或第二 Agent Runtime。
 - `TaskRecord.metadata`、`AgentProfile.metadata`、`ConversationMessage` 不带领域字段；垂直记录只引用 task id。用户消息上的 `planReference`（计划 id、版本、hash、冻结 URI、标题、目标 Agent 与声明标签）是通用 harness 字段，记录该消息执行或修订哪一份已审计划。
 - RDC 操作集合不注册为独立模型工具，RDC 不是 MCP；RDC 是外部 CLI，无内置副本。
-  - **Live RDC** 要求冻结 `access-ceiling: full`、owning lease，以及 Settings 配置的 CLI 与结构化 `shell.rdc`。
-  - `read-only` 天花板的 profile（内置 Debugger / Analyzer / Optimizer）不能使用 `shell` 或 `code_interpreter`；它们用 `runtime_context` 读取会话身份，在拥有 lease 时看到其中的 `rdc` 载荷；它们不持有 `rdc_probe`，现场观察以委派 lease 交给 executor，executor 随父级收窄为只读，只能经 `rdc_probe` 的 `probe` 调用目录里的只读操作。Full access 不抬高天花板。
+  - **Live RDC** 经本回合的 `rdc` 访问 Settings 配置的 CLI 与所属 lease。原生执行与控制要求有效上限为 `full`。
+  - 内置 Debugger、Analyzer 和 Optimizer 的上限为 `read-only`。它们通过 `runtime_context` 读取会话身份，将回放观察委派给借用 lease 的 Executor。子执行继承父子双方较窄的上限，Full access 不能提升此上限。
 - Knowledge 持久写入仅 human review；`FullAccess` 不可绕过；无自动 Memory / Knowledge / Candidate / Promote。
 - 新结构替代旧结构时直接收敛，不保留 legacy / deprecated shim。
 - 禁止恢复 Embedding capability / Semantic lane / `settings.llm.embedding` / `EmbeddingCatalog` / `EmbeddingExecutionService`；Discovery 剔除 embedding modality，Embedding 模型不进入 Agent / Composer / subagent picker，Settings 的严格 schema 拒绝 embedding 字段。
@@ -567,19 +567,19 @@ Embedding capability 与 Semantic lane 已删除，Knowledge 走 markdown-first 
 同轮工具并发只读工具 spec 声明的并发类（`AgentTool.spec.concurrency`，必填）：
 
 - `shared` 与 `orchestration-parallel` 可进并发组；`exclusive` 与 `orchestration-serial` 独占；未解析到工具的调用按不安全处理。MCP 工具共用默认 `MCP_TOOL_SPEC`（`exclusive`）。
-- `ConcurrentToolScheduler` 只并发同轮**连续**的安全组，不安全调用独占。`shell`、写入类工具、task mutation、RDC（含 `rdc_probe`）、MCP、ask、`output_register` 都不进并发组。
+- `ConcurrentToolScheduler` 只并发同轮**连续**的安全组，不安全调用独占。`shell`、写入类工具、task mutation、`rdc`、MCP、ask、`output_register` 都不进并发组。
 - `subagent` 声明 `orchestration-parallel`：派发可以并行，本身不取资源锁，委派出的效果各自取锁。offline subagent（未请求 `domainExtensions.rdc`）因此可以并行。
 - 无并发 RDC 双 owner：RDC lease / shader replace / replay 不进入并发组；`domainExtensions.rdc.requiresLease=true` 的 child 在授予 delegated lease 时检查，同一 parent 已有 live delegated lease 时以 `RDC_LEASE_DUAL_OWNER` 拒绝。
 - dispatch 前 `reserveDispatchBudget` 原子扣减，失败则整组不开。结果按 `callIndex` 稳定回填；部分失败不连坐同组已发出的调用，也不继续开新组；abort 以 `allSettled` join。
 
 **Delegated lease**（`grantDelegatedLease` / `revokeDelegatedLease`）：
 
-- `domainExtensions.rdc.requiresLease=true` 的 child 在 turn 前取得 parent 上下文副本（`delegatedFrom`）；同一 parent 同时只允许一条 live delegated lease，无 parent lease 则 fail-closed。
-- child 完成 / 取消 / 抛错时在 `finally` 立即撤销，parent lease 不变。
-- child 回合以自己持有的委派 lease 冻结 RDC binding（转写仍隔离），经 `assertRdcContextLeaseOwnership` 核对 parent 版本与登记后即是合法 owner，可执行 `shell.rdc`；排他证明使用 parent 回合在根会话持有的交互锁。内置 Executor 是承接它的 internal Agent；capture 切换、回到入口与受控恢复仍只归 General。
-- 编排闸门：获批执行回合的 General 冻结 `EffectiveRuntimePlan.orchestratorOnly`。`ToolCallAdmission.ts` 的 `orchestratorReplayDenial` 按工具 spec 在调用时拒绝回放查询（`capture.live` 且非生命周期）与原生操作（`capture.nativeOperation`），提示改派 executor；生命周期动作、离线 probe 与普通 shell command 放行。工具 schema 不变，缓存前缀不受影响；获批执行之外的 General 与 executor 子回合不受此闸门约束。
+- `domainExtensions.rdc.requiresLease=true` 仅申请借用。目标 Profile 须显式声明 `rdc`，父级策略允许，主进程才能按当前父回合与父 lease 授予委派 lease。同一 parent 同时只能借出一次。
+- 子执行完成、取消或抛错时在 `finally` 撤销委派。无法证明进程停止时，宿主隔离对应的父 lease。
+- 子执行以自己的委派 lease 冻结 `RdcTurnBinding`，`assertRdcContextLeaseOwnership` 核对父版本与登记。排他证明使用根会话的交互锁。子执行在准备时复核 Profile、Skill 交集和策略，任何一项移除 `rdc` 都会拒绝要求借用现场的委派。
+- 获批 General 在装配前冻结 `EffectiveRuntimePlan.orchestratorOnly`。模型定义和本地校验同时去掉现场查询、预览与原生操作，General 只保留目录、离线诊断及已授权的控制。现场工作交给 Executor。
 - 委派 lease 作用于根会话的同一回放实例（`replayIncarnation`）：签名回执写入根会话、`leaseVersion` 记 parent 版本，并以 output 授回 child；child 留下的未撤销干预在 lease 归还后由 parent 看见并撤销，回放观察也落在根会话的 binding。
-- 未请求 `domainExtensions.rdc` 的 child 在 allowlist 编译期剔除 `rdc_probe` 与旧 lease 别名，保留通用 `runtime_context` 但不附带 `rdc` 载荷（`shell` 可保留，但不继承 parent lease）。
+- 离线子执行没有 `rdc` 工具，其 `runtime_context` 不含回放载荷。通用 `shell` 不授予现场资格。
 - 普通 Capsule 省略领域扩展，且没有 RDC Lease prompt 段；仅 RDC 模块接受 `domainExtensions.rdc.requiresLease=true` 并注入租约上下文；旧顶层字段拒绝。
 
 ### G. Knowledge
@@ -643,8 +643,8 @@ Run 记录的严格 schema 在 `src/main/sessions/run/runRecord/`，不带格式
 
 工具按 `observe` / `record` / `mutate` / `execute` 分类；天花板决定工具类，不按 profile id 维护第二份白名单。
 
-- `read-only` 只留 observe 与 record；`workspace-write` 增加 mutate；`full` 才允许 execute（含原生 `shell.rdc`）；未知工具与 MCP 按 execute 处理。
-- Profile `access-ceiling` 在四处同时执行：(1) profile allowlist 解析（token 展开后过滤）；(2) 冻结 EffectiveRuntimePlan executor；(3) AgentPermissionPolicy hard deny；(4) tool activation。Full access 不能绕过。
+- `read-only` 只留 observe 与 record；`workspace-write` 增加 mutate；`full` 才允许 execute（含 `rdc` 的原生执行）；未知工具与 MCP 按 execute 处理。
+- Profile 的 `access-ceiling` 先筛选静态工具。动态工具保留为候选，装配后按实例的 `AgentToolSpec.access` 复核上限，`AgentPermissionPolicy` 在调用时再次核验。Full access 不能绕过。
 - 内置三 Mission 声明 `read-only` 与 `completion-contract: investigation-report`。
 - 工具在定义处声明效果（读/写路径参数、联网），权限策略只读声明，不按工具名推断；未声明效果的 mutate / execute 工具需审批。
 
@@ -657,22 +657,22 @@ Mission runtime allowlist：
 - Memory 只读：`memory_search` / `memory_read`
 - Skill 发现：`skills` / `skill_read`
 - Subagent：`subagent`（父 manifest `agents` 白名单；Mission 默认可委派 `general`、`researcher`、`investigator` 和 `executor`）。Knowledge 与网页检索交 `researcher`：Mission 不持有 `web` 与 `knowledge_*`，知识库根目录只为持有 Knowledge 工具的回合冻结，文件工具因此也不能免审批读取它。
-- 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）。Mission 只编排，不持有 `rdc_probe`，现场观察经 executor 委派。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
+- 运行时身份：`runtime_context`（会话、scope、权限 revision；有 lease 时 `rdc` 载荷含回放身份，不把打开时的原始响应当作实时位置）。Mission 只编排，不持有 `rdc`，现场观察经 executor 委派。System Prompt 不携带运行时身份；RDC 工具由主进程注入并核验回放身份，回放切换不改写回合内 instructions。
   - 当前会话的回放按实际工具、Profile 和 owning lease 访问。选择其他 capture 时，计划冻结相应的已登记输入与设备。
   - owning General 第一次操作当前回放前签名入口基线。跨 capture 计划在执行前签名。之后由 `captureRestoration` 返回该基线及回执，实时位置另行观察。
 
-**`rdc_probe`**：
+**`rdc` 的回合装配**
 
-- 唯一执行路径：Settings `tooling.rdcCli` 指定的同安装捆绑 Python 与 `cli/run_cli.py`（lease 仅当前 session）。`probe` 与 `shell.rdc` 共用同一执行与失败判定；获批 General 的 capture 生命周期复用主进程会话服务。应用 session ID 不作为 CLI replay ID；拥有者 daemon context 显式绑定。
-- 输入为 `enumerate` / `doctor` / `version` / `probe` / `preview_status`，以及拥有者的 `capture_restore` / `capture_recover` 和按已冻结输入选择的 `capture_select(inputId)`。
-  - 模型不提供路径或 context ID。
-  - `probe` 接受与 `shell.rdc` 相同的 `{operation, args}` 或 `{discovery}`，只准入冻结目录中 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作（另排除 `rd.session.observe`、`rd.replay.set_frame`、`rd.event.set_active`），不接受任意 argv。主进程在调用后切回入口事件并核验，输出路径一律由主进程选在私有暂存目录，图片以图片块返回，其他输出不返回内容。按操作名的用户策略照样生效。
-- 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`rdc_probe` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
+- `TurnPreparationService` 在工具装配前根据角色、Profile、Skill、策略、委派、回放状态和获批范围生成不可变的 `RdcToolCapabilities`，写入 `EffectiveRuntimePlan` 与指纹。`RuntimeToolAssembly` 以它建立模型定义与执行实例，`tool_search` 从执行映射读取同一套参数和 Access。
+- 模型每次只选一种请求。已知契约直接提交 `{operation, args}`，有执行权限时可绑定 `experimentId`。未知操作用 `{discovery}` 搜索，缺参数细节时再查描述。诊断与控制使用 `{action, ...}`，切换只接收计划冻结的 `inputId`。
+- Offline General 保留 `doctor` 和 `version`，完整上限另有 `enumerate`。隔离时拥有者保留 `capture_recover`。有可用回放时，普通 General 按上限取得观察或执行能力。`capture_restore`、`capture_recover` 仅限 full General，`capture_select` 另须有获批范围。
+- 持有委派 lease 的 Executor 按有效上限取得 `observe` 或 `execute`。两者都能查询目录和预览状态，都没有 Capture 控制。观察实例搜索和列举时只返回可观察项，描述可读任一冻结定义。观察输出暂存在私有目录，宿主负责恢复并核验入口事件。执行实例另支持调试、实验和获准输出，须履行签名及撤销责任。
+- 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`rdc` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
 - capture 切换核验冻结的输入与设备，入口恢复核验签名位置。两者均检查当前权限和 policy、现场身份及回执。
 - Agent 的 `capture_recover` 与 Capture 面板共用 `classifyRecovery`（keep / rebuild / quarantined）。它只读 `context status`，按身份链与签名回执里的次数预算判断。任何权限模式下，一次工具调用使获批回放进入隔离时，宿主在返回工具结果前尝试恢复。成功时返回恢复回执并要求重新取基线，受阻时把具体原因与可用出口交给 Agent，回合继续。见 `docs/architecture/rdc-runtime.md`「身份链恢复」。
-- General 需要 Live RDC mutate（shader replace、replay variant、timing experiment apply）时走 `shell` + Settings action，且必须持有 exclusive lease。
+- `rdc` 的策略按工具名设置。操作名和参数供宿主验证路径、身份、可逆性、回执和审计使用。宿主恢复签名入口属于必要清理，独立于模型的审批流程。
 
-Mission 的禁止面：`shell`、`code_interpreter`、`write` / `edit` / `git` / `file-manage`、`output_register`、`memory_write` / `memory_delete`、session create/delete/rewrite/branch、model/settings mutation、generic filesystem、MCP tools、project/output/external mutation，以及任意不在共享只读查询闭集中的 RDC action。
+Mission 的禁止面：`shell`、`code_interpreter`、`write` / `edit` / `git` / `file-manage`、`output_register`、`memory_write` / `memory_delete`、session create/delete/rewrite/branch、model/settings mutation、generic filesystem、MCP tools、project/output/external mutation，以及直接调用 `rdc`。
 
 ### K. Hook Trust Fingerprint
 

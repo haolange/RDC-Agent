@@ -3,7 +3,7 @@
  */
 import { createHash } from 'node:crypto';
 import { toolParameterSchema } from '../core/toolParameterSchema';
-import { toolMayRequireApproval, type AgentTool, type AgentToolResult } from '../agent/AgentTool';
+import { agentToolAccess, toolMayRequireApproval, type AgentTool, type AgentToolResult } from '../agent/AgentTool';
 
 export type ToolSearchToolInfo = Pick<
   AgentTool,
@@ -22,6 +22,7 @@ export interface ToolSearchMatch {
   name: string;
   description: string;
   category: string | undefined;
+  access: ReturnType<typeof agentToolAccess>;
   requiresApproval: boolean;
   parameters: unknown;
 }
@@ -92,6 +93,7 @@ export function searchTools(tools: ToolSearchToolInfo[], params: ToolSearchParam
     name: tool.name,
     description: tool.description,
     category: tool.spec.category,
+    access: agentToolAccess(tool),
     requiresApproval: toolMayRequireApproval(tool),
     parameters: toolParameterSchema(tool.parameters),
   }));
@@ -126,6 +128,7 @@ export function formatToolSearchResult(page: ToolSearchPage): string {
       `- name: ${tool.name}`,
       `  description: ${tool.description}`,
       `  category: ${tool.category ?? '(none)'}`,
+      `  access: ${tool.access}`,
       `  requiresApproval: ${tool.requiresApproval}`,
       `  parameters: ${JSON.stringify(tool.parameters, null, 2).split('\n').join('\n  ')}`,
     ];
@@ -148,6 +151,7 @@ export function createToolSetFingerprint(tools: readonly ToolSearchToolInfo[]): 
       spec: tool.spec,
       permissionHint: tool.permissionHint,
       effects: tool.effects,
+      access: agentToolAccess(tool),
       requiresApproval: toolMayRequireApproval(tool),
     }))
     .sort((left, right) => left.name.localeCompare(right.name));

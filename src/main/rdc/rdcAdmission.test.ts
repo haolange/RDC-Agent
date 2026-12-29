@@ -83,32 +83,24 @@ const turn: AdmissionTurn = {
   },
   captureReadiness: () => ({ state: 'ready' }),
 };
-const shell = { spec: { capture: { nativeOperation: (args: Record<string, unknown>) => args.rdc !== undefined } } };
-const probe = {
-  spec: {
-    capture: {
-      replayLifecycle: (args: Record<string, unknown>) =>
-        ['capture_select', 'capture_restore', 'capture_recover'].includes(String(args.action)) ? args.action : null,
-    },
-  },
-};
+const rdc = { spec: { capture: {}, access: 'execute' } };
 function shaderRequest(args: Record<string, unknown>, experimentId?: string, ctx = context()): AdmissionRequest {
   return {
     decision: { action: 'auto_review', risk: 'medium', reason: 'Shader change', temporaryPathRoots: [] },
     toolCall: {
       id: 'call',
-      name: 'shell',
-      arguments: { rdc: { operation: replacement.name, args, ...(experimentId ? { experimentId } : {}) } },
+      name: 'rdc',
+      arguments: { operation: replacement.name, args, ...(experimentId ? { experimentId } : {}) },
     },
-    tool: shell,
+    tool: rdc,
     executionContext: ctx,
   } as unknown as AdmissionRequest;
 }
 function lifecycleRequest(args: Record<string, unknown>): AdmissionRequest {
   return {
     decision: { action: 'auto_review', risk: 'medium', reason: 'Replay change', temporaryPathRoots: [] },
-    toolCall: { id: 'call', name: 'rdc_probe', arguments: args },
-    tool: probe,
+    toolCall: { id: 'call', name: 'rdc', arguments: args },
+    tool: rdc,
   } as unknown as AdmissionRequest;
 }
 const route = (assessment: ReturnType<ReturnType<typeof createRdcAdmissionAdapter>>) =>
@@ -162,7 +154,7 @@ describe('shader replacement facts', () => {
     const read = { ...replacement, name: 'rd.texture.get_data', effects: ['replay_position'], evidence_kind: null };
     const ctx = context([read as RdcOperationDefinition, revert]);
     const request = shaderRequest(boundArgs, 'experiment', ctx);
-    (request.toolCall.arguments.rdc as Record<string, unknown>).operation = read.name;
+    request.toolCall.arguments.operation = read.name;
     expect(createRdcAdmissionAdapter(host())(request, turn)).toBeNull();
     const edit = {
       ...request,
@@ -272,11 +264,7 @@ describe('current replay guards', () => {
     ).toMatchObject({ verdict: { verdict: 'deny', failedChecks: ['baseline-recorded'] } });
   });
 
-  it('requires a permitted rollback and a matching capture when a controller manages it', () => {
-    const request = shaderRequest(boundArgs, 'experiment');
-    expect(
-      route(createRdcAdmissionAdapter(host())({ ...request, isToolDenied: (name) => name === revert.name }, turn)),
-    ).toMatchObject({ verdict: { verdict: 'deny', failedChecks: ['rollback-available'] } });
+  it('requires a matching capture when a controller manages it', () => {
     const ctx = context();
     ctx.captureControl = { coversBoundReplay: () => false } as unknown as ToolExecutionContext['captureControl'];
     expect(route(createRdcAdmissionAdapter(host())(shaderRequest(boundArgs, 'experiment', ctx), turn))).toMatchObject({

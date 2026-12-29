@@ -33,6 +33,7 @@ import {
   resolveAgentToolAllowlistFromDefinition,
 } from '../agent-runtime/orchestration/RuntimeToolPolicy';
 import { SubagentRunner } from '../agent-runtime/orchestration/SubagentRunner';
+import { resolveRdcToolCapabilities } from '../rdc/RdcToolCapabilities';
 import { validateRdcArguments } from '../rdc/RdcOperationPolicy';
 import type { AgentTool } from '../agent-runtime/agent/AgentTool';
 import type { CompiledPolicy } from '../agent-runtime/permissions/PolicyCompiler';
@@ -105,7 +106,6 @@ const ANSWERED_DENIALS = new Set(['TOOL_PERMISSION_DENIED', 'AUTO_REVIEW_DENIED'
 
 /** Host decisions that depend on state a session directory does not hold: leases, receipts, budgets, live turns. */
 const NOT_REPLAYABLE_PREFIXES = [
-  'ORCHESTRATOR_REPLAY_DENIED',
   'HOOK_DENIED',
   'TOOL_CANCELLED',
   'RDC_EXECUTION_DENIED',
@@ -225,7 +225,19 @@ export function createReplayEnvironment(input: {
         null,
         projectRoot,
         null,
-        { accessCeiling },
+        {
+          accessCeiling,
+          rdcCapabilities: profile.tools.includes('rdc')
+            ? resolveRdcToolCapabilities({
+                agentId,
+                accessCeiling,
+                delegated: false,
+                lease: 'owned',
+                orchestratorOnly: false,
+                captureScope: true,
+              })
+            : null,
+        },
       );
       scope = { allowlist, skillAllowlist: narrowed ? new Set(narrowed) : null, tools: toolMap, accessCeiling };
     }
@@ -268,24 +280,19 @@ export function replayCall(call: RecordedCall, environment: ReplayEnvironment): 
   } catch (error) {
     return denied(errorCodeOf(error) ?? 'TOOL_SCHEMA_VIOLATION');
   }
-  const rdc = rdcOperationOf(call.arguments);
-  if (rdc) {
+  if (toolName === 'rdc' && typeof call.arguments.operation === 'string') {
     if (!environment.rdcCatalog) return { outcome: 'environment-missing', code: 'RDC_CATALOG' };
-    const schema = environment.rdcCatalog.get(rdc.operation);
+    const schema = environment.rdcCatalog.get(call.arguments.operation);
     if (!schema) return denied('TOOL_ARGUMENTS_INVALID');
     try {
-      validateRdcArguments(rdc.args, schema);
+      validateRdcArguments(call.arguments.args, schema);
     } catch {
       return denied('TOOL_ARGUMENTS_INVALID');
     }
   }
+  // The catalog can validate a request, but the session does not record the live turn's grant.
+  if (toolName === 'rdc') return { outcome: 'not-replayable', code: 'RDC_EXECUTION_DENIED' };
   return permissionVerdict(call, tool, scope, environment);
-}
-
-/** The `rdc` input a shell or rdc_probe call names, when it names an operation. */
-function rdcOperationOf(args: Record<string, unknown>): { operation: string; args: unknown } | null {
-  const rdc = args.rdc as { operation?: unknown; args?: unknown } | undefined;
-  return rdc && typeof rdc.operation === 'string' ? { operation: rdc.operation, args: rdc.args ?? {} } : null;
 }
 
 function permissionVerdict(

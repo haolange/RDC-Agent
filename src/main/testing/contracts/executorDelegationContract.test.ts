@@ -1,9 +1,9 @@
 /**
  * Executor delegation against a controlled RDC-Tool sample: the built-in Executor profile receives a delegated lease
- * through SubagentRunner, freezes its child binding from that lease, runs native `shell.rdc` operations serially on the
+ * through SubagentRunner, freezes its child binding from that lease, runs native `rdc` operations serially on the
  * borrowed replay, and hands the replay back. Receipts live with the root session's replay incarnation, so the parent
  * reverts what the child left applied; an exit that is not confirmed isolates the parent. A read-only Executor lent a
- * planning Mission's replay observes it through `rdc_probe`, which returns the replay to its entry event.
+ * planning Mission's replay observes it through `rdc`, which returns the replay to its entry event.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,8 +19,8 @@ import {
   type TurnHandle,
 } from '../../agent-runtime/orchestration/TurnCoordinator';
 import { wireSubagentRunner } from '../subagentRunnerDoubles';
-import { createRdcProbeTool } from '../../agent-runtime/orchestration/RdcProbeTool';
-import { executeRdcShell } from '../../rdc/executeRdcShell';
+import { createRdcTool } from '../../agent-runtime/orchestration/RdcTool';
+import { executeRdcOperation } from '../../rdc/executeRdcOperation';
 import { readRdcHostControls } from '../../rdc/RdcHostControls';
 import { setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
 import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
@@ -331,7 +331,12 @@ describe('Executor delegation on a controlled RDC sample', () => {
       );
       expect(controls).toMatchObject({ replayIsolation: { available: true, turnId: 'executor-turn' } });
       const run = async (operation: string, args: Record<string, unknown>, call: string) => {
-        const result = await executeRdcShell({ operation, args, experimentId: 'experiment' }, call, undefined, context);
+        const result = await executeRdcOperation(
+          { operation, args, experimentId: 'experiment' },
+          call,
+          undefined,
+          context,
+        );
         if (result.isError) throw new Error(result.details.code);
         return result;
       };
@@ -363,7 +368,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
     expect(pending.map((receipt) => receipt.evidence)).toEqual([
       { kind: 'intervention', replacementId: 'replacement-1' },
     ]);
-    const rollback = await executeRdcShell(
+    const rollback = await executeRdcOperation(
       {
         operation: 'rd.shader.revert_replacement',
         args: { replacement_id: 'replacement-1' },
@@ -395,7 +400,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
         const context = executionContext(child, 'executor-turn', 'executor');
         expect(context.rdcBinding!.identity).toMatchObject({ ownerSessionId: child, delegatedFrom: ROOT });
         await expect(
-          executeRdcShell({ operation: 'rd.perf.get_event_durations', args: {} }, 'read', undefined, {
+          executeRdcOperation({ operation: 'rd.perf.get_event_durations', args: {} }, 'read', undefined, {
             ...context,
             accessCeiling: 'read-only',
           }),
@@ -410,7 +415,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
     expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
   });
 
-  it('lets the read-only Executor observe the lent replay through rdc_probe and returns it to its entry event', async () => {
+  it('lets the read-only Executor observe the lent replay through rdc and returns it to its entry event', async () => {
     const rootLease = getRdcContextLease(ROOT)!;
     const result = await delegate(
       async (child) => {
@@ -419,9 +424,14 @@ describe('Executor delegation on a controlled RDC sample', () => {
           accessCeiling: 'read-only' as const,
           visionInputMode: 'native' as const,
         };
-        const probe = createRdcProbeTool(child, PROJECT, false);
+        const probe = createRdcTool(child, PROJECT, {
+          access: 'observe',
+          operations: 'observe',
+          discovery: 'observe',
+          actions: ['preview_status'],
+        });
         const observe = (operation: string, args: Record<string, unknown>, call: string) =>
-          probe.execute(call, { action: 'probe', rdc: { operation, args } }, undefined, undefined, context);
+          probe.execute(call, { operation, args }, undefined, undefined, context);
         const history = await observe('rd.debug.pixel_history', { x: 4, y: 2 }, 'history');
         expect(history.isError).not.toBe(true);
         expect(native.activeEvent).toBe(11);
@@ -446,7 +456,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
   it('isolates the parent replay when the child exit is not confirmed', async () => {
     vi.spyOn(shellInvocationService, 'hasUnconfirmedProcesses').mockReturnValue(true);
     const result = await delegate(async (child) => {
-      await executeRdcShell(
+      await executeRdcOperation(
         { operation: 'rd.perf.get_event_durations', args: {} },
         'read',
         undefined,

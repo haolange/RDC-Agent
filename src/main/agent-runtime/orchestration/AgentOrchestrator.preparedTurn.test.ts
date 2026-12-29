@@ -163,6 +163,7 @@ const baseInput = {
   projectId: null,
   effectiveProfile: {
     id: 'ask',
+    tools: [],
     skills: [],
     mcpServers: [],
     provenance: { scope: 'builtin', sourcePath: 'test', sourceHash: 'test' },

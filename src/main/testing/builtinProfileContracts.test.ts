@@ -36,10 +36,10 @@ describe('builtin profile contracts', () => {
     const root = copyBuiltinRuntime();
     const file = path.join(root, 'resources', 'agent-runtime', 'agents', 'verifier.agent.md');
     const source = readFileSync(file, 'utf8');
-    const mutated = source.replace('  - artifact_read\n', '  - artifact_read\n  - rdc_probe\n');
+    const mutated = source.replace('  - artifact_read\n', '  - artifact_read\n  - rdc\n');
     expect(mutated).not.toBe(source);
     writeFileSync(file, mutated, 'utf8');
-    expect(() => assertBuiltinProfileContracts(root)).toThrow(/verifier tools must not include rdc_probe/);
+    expect(() => assertBuiltinProfileContracts(root)).toThrow(/verifier tools must not include rdc/);
   });
 
   it('fails when a mission profile gains write tools or drops its coordinator skill', () => {

@@ -3,6 +3,7 @@ import { copyFileSync, cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSy
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
+import { createRdcTool } from '../agent-runtime/orchestration/RdcTool';
 import { rdcInstallationFiles } from '../platform/rdcLayout';
 import { isolatedRdcTools } from '../testing/isolatedRdcTools';
 import { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
@@ -11,7 +12,7 @@ import { recordedExperiment } from '../testing/investigationTestFixtures';
 import { RdcExecutionReceipts } from './RdcExecutionReceipts';
 import { rdcCliInvokerService } from './RdcCliInvokerService';
 import { parseRdcNativeResult } from './RdcNativeProtocol';
-import { executeRdcShell } from './executeRdcShell';
+import { resolveRdcToolCapabilities } from './RdcToolCapabilities';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
 import { setRdcRuntimeContextForSession, getRdcContextLease } from './RdcRuntimeContextRegistry';
 import type { InvestigationContentRef, ExperimentRecord } from '@shared/types/renderdocInvestigation';
@@ -91,14 +92,31 @@ describe.skipIf(!enabled)('native process execution and signed A-B-A (explicit d
         sessionId,
         turnId: 'qa-turn',
         agentId: 'general',
+        accessCeiling: 'full' as const,
         rdcBinding: freezeRdcTurnBinding(
           settings,
           (await rdcCliInvokerService.loadCatalog(settings, true)).tools,
           getRdcContextLease(sessionId),
         ),
       };
+      const capabilities = resolveRdcToolCapabilities({
+        agentId: context.agentId,
+        accessCeiling: context.accessCeiling,
+        delegated: false,
+        lease: 'owned',
+        orchestratorOnly: false,
+        captureScope: false,
+      });
+      expect(capabilities?.operations).toBe('execute');
+      const tool = createRdcTool(sessionId, context.projectId, capabilities!);
       const invoke = async (phase: string, operation: string, args: Record<string, unknown>) => {
-        const result = await executeRdcShell({ operation, args, experimentId: 'qa-aba' }, phase, undefined, context);
+        const result = await tool.execute(
+          phase,
+          { operation, args, experimentId: 'qa-aba' },
+          undefined,
+          undefined,
+          context,
+        );
         expect(result.isError).not.toBe(true);
         return result.details!.receipt as InvestigationContentRef;
       };

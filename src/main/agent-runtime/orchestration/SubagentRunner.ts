@@ -211,6 +211,15 @@ async function grantChild(
   };
 }
 
+function assertRdcDelegationAllowed(tools: readonly string[], parentTurn?: TurnHandle | null) {
+  if (!tools.some(isRdcLeaseToolName) || parentTurn?.runtimePlan?.policy.deniedTools.includes('rdc')) {
+    throw new AppError(
+      'RDC_LEASE_DELEGATE_DENIED',
+      'The target Profile must declare rdc and parent policy must permit it.',
+    );
+  }
+}
+
 /** One delegated run, as the subagent tool or the background service starts it. */
 export interface SubagentRunInput {
   parentAgentId: AgentRole;
@@ -339,14 +348,7 @@ export class SubagentRunner implements SubagentToolHost {
       ...targetDefinition,
       accessCeiling: narrowerAccessCeiling(agentAccessCeiling(targetDefinition), input.parentAccessCeiling),
     };
-    if (
-      rdcDelegation.requiresLease &&
-      !definition.tools.some(
-        (tool) => isRdcLeaseToolName(tool) || (tool === 'shell' && agentAccessCeiling(definition) === 'full'),
-      )
-    ) {
-      throw new AppError('RDC_LEASE_DELEGATE_DENIED', 'target Agent has no live RDC capability.');
-    }
+    if (rdcDelegation.requiresLease) assertRdcDelegationAllowed(definition.tools, input.parentTurn);
     if (!definition.compiledRoute.providerId || !definition.compiledRoute.modelId) {
       return rejectConfiguration(
         'MODEL_ROUTE_REQUIRED',

@@ -4,7 +4,7 @@ import type { RdcOperationFrame } from './RdcOperationWatcher';
 /** Progress reaches the Working row at most this often; the last state before a pause is always delivered. */
 export const RDC_PROGRESS_UPDATE_INTERVAL_MS = 1_000;
 
-/** The partial result a shell `rdc` call reports while it runs; AgentEventBridge turns it into `tool.progress`. */
+/** The partial result an `rdc` call reports while it runs; AgentEventBridge turns it into `tool.progress`. */
 export interface RdcProgressUpdate {
   kind: 'rdc-operation-progress';
   progress: RdcOperationProgress;

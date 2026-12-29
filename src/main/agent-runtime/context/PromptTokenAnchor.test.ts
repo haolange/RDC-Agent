@@ -315,14 +315,14 @@ describe('PromptTokenAnchor', () => {
     const step = (index: number): AgentMessage[] => [
       {
         ...assistant(''),
-        content: [...reasoning(index), { type: 'toolCall', id: `c${index}`, name: 'rdc_probe', arguments: { index } }],
+        content: [...reasoning(index), { type: 'toolCall', id: `c${index}`, name: 'rdc', arguments: { index } }],
         usage: { inputTokens: 0, outputTokens, totalTokens: outputTokens },
         stopReason: 'toolUse',
       },
       {
         role: 'toolResult',
         toolCallId: `c${index}`,
-        toolName: 'rdc_probe',
+        toolName: 'rdc',
         content: [{ type: 'text', text: `event ${index}: blend enabled` }],
         isError: false,
         timestamp: 3,

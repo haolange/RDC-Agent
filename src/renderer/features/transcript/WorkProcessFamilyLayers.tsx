@@ -181,6 +181,7 @@ export function familyInlineSummary(row: ToolRowModel): string {
   if (row.family === 'memory') return row.bodyText?.trim() || row.previewLines[0] || '';
   if (row.family === 'skill') return row.chips?.join(' · ') || row.target;
   if (row.family === 'mcp') return row.bodyText?.trim() || row.previewLines[0] || '';
+  if (row.toolName === 'rdc') return row.target;
   if (row.family === 'runtime') return row.pathChip?.trim() ? '' : row.bodyText?.trim() || '';
   return '';
 }

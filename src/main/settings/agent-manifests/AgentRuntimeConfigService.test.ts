@@ -37,6 +37,21 @@ describe('AgentRuntimeConfigService scoped resources', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it.each([
+    ['rdc-tool-shell', 'name: Retired'],
+    ['review', 'allowed-tools: [rdc_probe]'],
+  ])('names an unsupported skill or tool in %s without changing the file', async (id, declaration) => {
+    const directory = path.join(userRoot, 'skills', id);
+    fs.mkdirSync(directory, { recursive: true });
+    const file = path.join(directory, 'SKILL.md');
+    const raw = '---\n' + declaration + '\n---\nInstructions.';
+    fs.writeFileSync(file, raw);
+    const { AgentRuntimeConfigService } = await import('./AgentRuntimeConfigService');
+    const service = new AgentRuntimeConfigService();
+    expect(() => service.listSkills()).toThrow(file);
+    expect(fs.readFileSync(file, 'utf8')).toBe(raw);
+  });
+
   it('projects the same scope winners and target visibility as runtime discovery without skill bodies', async () => {
     const project = path.join(root, 'project');
     const writeSkill = (base: string, id: string, name: string) => {
@@ -72,7 +87,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
         projection.options.filter((skill) => !skill.unavailableToAgentIds.includes(target)).map((skill) => skill.id),
       ).toEqual(service.listSkills(project, target).map((skill) => skill.id));
     }
-    expect(projection.options.find((skill) => skill.id === 'rdc-tool-shell')?.unavailableToAgentIds).toEqual([]);
+    expect(projection.options.find((skill) => skill.id === 'rdc-operations')?.unavailableToAgentIds).toEqual([]);
   });
 
   it('parses skill files again only when they change, and picks up an edit on the next read', async () => {
@@ -415,10 +430,10 @@ describe('AgentRuntimeConfigService scoped resources', () => {
     const { AgentRuntimeConfigService } = await import('./AgentRuntimeConfigService');
     const { isSkillVisibleToProfile } = await import('@shared/constants/canonicalSkills');
     const service = new AgentRuntimeConfigService();
-    const manuals = ['rdc-tool-shell', 'debugger-rdc-tools', 'analyzer-rdc-tools', 'optimizer-rdc-tools'];
+    const manuals = ['rdc-operations', 'debugger-rdc-tools', 'analyzer-rdc-tools', 'optimizer-rdc-tools'];
     for (const mission of ['debugger', 'analyzer', 'optimizer'] as const) {
       for (const skillId of manuals) {
-        const visible = skillId === 'rdc-tool-shell' || skillId === `${mission}-rdc-tools`;
+        const visible = skillId === 'rdc-operations' || skillId === `${mission}-rdc-tools`;
         const audience = service.loadSkill(skillId)?.audience;
         expect(isSkillVisibleToProfile(mission, skillId, audience)).toBe(visible);
         expect(service.listSkills(undefined, mission).some((skill) => skill.id === skillId)).toBe(visible);

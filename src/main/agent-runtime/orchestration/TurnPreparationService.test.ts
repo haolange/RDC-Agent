@@ -50,7 +50,7 @@ function prepare(segments: unknown[], overrides: Record<string, unknown> = {}) {
     projectRootPath: null,
     visibleTurnIds: [],
     requestPlan: { effectiveModelId: 'text-model', route: { protocol: 'OpenAIResponses' } },
-    effectiveProfile: { id: 'general', skills: ['document-method'], mcpServers: [] },
+    effectiveProfile: { id: 'general', tools: ['read_file'], skills: ['document-method'], mcpServers: [] },
     promptPlan: { segments },
     toolAllowlist: ['read_file'],
     subagentDepth: 0,
@@ -100,7 +100,12 @@ it('rejects delegated Skill intersections that make required source reads and st
   }));
   const capsule = { inputArtifactRefs: ['session://tool-outputs/source.json'], challengeRefs: [], acceptedFacts: [] };
   const overrides = {
-    effectiveProfile: { id: 'general', skills: ['document-method', 'other-method'], mcpServers: [] },
+    effectiveProfile: {
+      id: 'general',
+      tools: ['read_file'],
+      skills: ['document-method', 'other-method'],
+      mcpServers: [],
+    },
     toolAllowlist: ['artifact_read', 'turn_complete', 'read_file', 'tool_search'],
     frozenDelegationCapsule: capsule,
   };

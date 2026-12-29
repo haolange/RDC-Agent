@@ -1,5 +1,5 @@
 import { DELEGATION_CAPSULE_JSON_SCHEMA } from '../types/delegationCapsule';
-import { RDC_PROBE_ACTIONS } from './rdcProbe';
+import { RDC_ACTIONS } from './rdcActions';
 export type AgentWorkbenchToolPermission = 'readonly' | 'mutation' | 'destructive' | 'approval';
 
 export interface AgentWorkbenchToolDeclaration {
@@ -483,22 +483,25 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
     approvalRequired: false,
   },
   {
-    id: 'rdc_probe',
-    permission: 'readonly',
+    id: 'rdc',
+    permission: 'approval',
     inputSchema: {
       type: 'object',
-      required: ['action'],
+      oneOf: [{ required: ['action'] }, { required: ['operation', 'args'] }, { required: ['discovery'] }],
       properties: {
         action: {
           type: 'string',
-          enum: [...RDC_PROBE_ACTIONS],
+          enum: [...RDC_ACTIONS],
         },
         inputId: { type: 'string' },
-        rdc: { type: 'object' },
+        operation: { type: 'string' },
+        args: { type: 'object' },
+        discovery: { type: 'object' },
+        experimentId: { type: 'string' },
       },
     },
     icon: 'radar',
-    approvalRequired: false,
+    approvalRequired: true,
   },
   {
     id: 'code_interpreter',

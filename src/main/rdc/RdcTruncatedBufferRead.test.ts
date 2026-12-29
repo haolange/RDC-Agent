@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
-import { executeRdcShell } from './executeRdcShell';
+import { executeRdcOperation } from './executeRdcOperation';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 
@@ -107,7 +107,7 @@ it('keeps a verified replay usable after oversized constant-buffer output and su
     })
     .mockResolvedValueOnce(snapshot(19));
 
-  await expect(executeRdcShell(input, 'buffer-read', undefined, context)).rejects.toThrow(
+  await expect(executeRdcOperation(input, 'buffer-read', undefined, context)).rejects.toThrow(
     /RDC_CLI_OUTPUT_TRUNCATED:.*Replay verified at event 19; select a reflection slot/s,
   );
   expect(mock.quarantine).not.toHaveBeenCalled();
@@ -134,7 +134,9 @@ it.each([
     })
     .mockResolvedValueOnce(snapshot(19, failure.workerGeneration));
 
-  await expect(executeRdcShell(input, 'buffer-read', undefined, context)).rejects.toThrow('RDC_CLI_OUTPUT_TRUNCATED');
+  await expect(executeRdcOperation(input, 'buffer-read', undefined, context)).rejects.toThrow(
+    'RDC_CLI_OUTPUT_TRUNCATED',
+  );
   expect(mock.quarantine).toHaveBeenCalledOnce();
   expect(mock.observe).not.toHaveBeenCalled();
 });

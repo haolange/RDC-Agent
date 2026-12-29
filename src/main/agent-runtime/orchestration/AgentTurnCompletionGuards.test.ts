@@ -118,7 +118,7 @@ function captureControllerHarness(options?: {
   turn.runtimePlan = {
     fingerprint: '1'.repeat(24),
     accessCeiling: 'full',
-    policy: { deniedTools: options?.mayRestore ? [] : ['capture_restore'], approval: 'none', approvalFloorByTool: {} },
+    policy: { deniedTools: options?.mayRestore ? [] : ['rdc'], approval: 'none', approvalFloorByTool: {} },
   } as unknown as EffectiveRuntimePlan;
   const cli = {
     enabled: true,
@@ -223,7 +223,7 @@ const sampleBlockedDeclaration = (
     unresolved: [
       {
         gap: 'Entry capture position cannot be restored',
-        attempted: 'Called rdc_probe capture_restore',
+        attempted: 'Called rdc capture_restore',
         blocker: 'external',
         resumeWhen: 'User restores capture in Capture panel',
       },
@@ -249,7 +249,7 @@ describe('host capture restoration at turn_complete', () => {
     const h = captureControllerHarness({ agentId: 'general', mayRestore: true });
     await drift(h);
     const declaration = sampleBlockedDeclaration('partial');
-    await expect(h.feedback(declaration)).resolves.toContain('Use rdc_probe capture_restore');
+    await expect(h.feedback(declaration)).resolves.toContain('Use rdc capture_restore');
     expect(h.host.restorePosition).not.toHaveBeenCalled();
     await expect(h.feedback(declaration, true)).resolves.toBeUndefined();
     expect(h.host.restorePosition).toHaveBeenCalledOnce();
@@ -258,19 +258,17 @@ describe('host capture restoration at turn_complete', () => {
     );
   });
 
-  it('keeps asking the model to restore when the policy denies the step or the Agent does not own the replay', async () => {
+  it('restores the signed entry even when policy denies the model tool and requires ownership', async () => {
     runtimePermissionStateService.initialize('default');
     const denied = captureControllerHarness({ agentId: 'general', mayRestore: false });
     await drift(denied);
-    await expect(denied.feedback(sampleBlockedDeclaration('partial'), true)).resolves.toContain(
-      'Use rdc_probe capture_restore',
-    );
+    await expect(denied.feedback(sampleBlockedDeclaration('partial'), true)).resolves.toBeUndefined();
     const observer = captureControllerHarness({ agentId: 'debugger', mayRestore: true });
     await drift(observer);
     await expect(observer.feedback(sampleBlockedDeclaration('partial'), true)).resolves.toContain(
-      'Use rdc_probe capture_restore',
+      'Use rdc capture_restore',
     );
-    expect(denied.host.restorePosition).not.toHaveBeenCalled();
+    expect(denied.host.restorePosition).toHaveBeenCalledOnce();
     expect(observer.host.restorePosition).not.toHaveBeenCalled();
   });
 });

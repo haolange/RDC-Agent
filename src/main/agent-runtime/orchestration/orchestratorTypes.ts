@@ -95,7 +95,7 @@ export interface AgentProfileTurnOptions extends AgentTurnOptions {
   extraPromptSegments?: import('@shared/types/rdcRuntime').PromptSegment[];
   /** Frozen capsule stored on the child EffectiveRuntimePlan. */
   frozenDelegationCapsule?: import('./delegationCapsule').DelegationCapsule;
-  /** Offline children strip rdc_context / rdc_probe at allowlist compile time. */
+  /** Offline children strip rdc at allowlist compile time. */
   excludeRdcLeaseTools?: boolean;
   /** Exact profile snapshot used to build this child turn. */
   effectiveProfile?: EffectiveAgentProfile | null;
@@ -131,6 +131,13 @@ export interface ActiveTurnLookup {
   getActiveTurn(sessionId?: string | null): TurnHandle | null;
 }
 
+export interface RuntimeToolOptions {
+  excludeRdcLeaseTools?: boolean;
+  excludeSubagent?: boolean;
+  accessCeiling?: AgentAccessCeiling;
+  rdcCapabilities?: EffectiveRuntimePlan['rdcCapabilities'];
+}
+
 /** Builds a turn's runtime tools and their order-free signature (RuntimeToolAssembly). */
 export interface RuntimeToolResolver {
   resolveRuntimeTools(
@@ -141,7 +148,7 @@ export interface RuntimeToolResolver {
     projectId?: string | null,
     projectRootPath?: string | null,
     mcpPoolKey?: string | null,
-    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean; accessCeiling?: AgentAccessCeiling },
+    options?: RuntimeToolOptions,
   ): ResolvedRuntimeTools;
   createToolSignature(tools: ToolDefinition[]): string;
 }

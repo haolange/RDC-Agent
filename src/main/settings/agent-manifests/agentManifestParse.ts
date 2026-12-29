@@ -10,6 +10,7 @@ import {
   handoffLabelTranslationsSchema,
   handoffPromptTranslationsSchema,
 } from '@shared/utils/handoffLabels';
+import { assertCurrentRdcReferences } from '../../runtime/rdcResourceIdentifiers';
 import type {
   AgentHandoffDefinition,
   AgentManifestDefinition,
@@ -186,6 +187,7 @@ export function parseAgentMarkdownStrict(
     if (!frontmatter || typeof frontmatter !== 'object' || Array.isArray(frontmatter)) {
       return { ok: false, reason: 'Manifest frontmatter must be a YAML object.' };
     }
+    assertCurrentRdcReferences('agent', filePath, frontmatter);
     const record = frontmatter as Record<string, unknown>;
     const unknown = unknownFields(record, FRONTMATTER_FIELDS);
     if (unknown.length > 0) {

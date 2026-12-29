@@ -266,38 +266,62 @@ export class PromptPlanBuilder {
       });
     }
 
-    const systemPrompt = segments.map((segment) => segment.content).join('\n\n');
-    const stableSegments = segments.filter((segment) => segment.stability === 'stable');
-    const firstVolatileIndex = segments.findIndex((segment) => segment.stability === 'volatile');
-    if (
-      firstVolatileIndex >= 0 &&
-      segments.slice(firstVolatileIndex).some((segment) => segment.stability === 'stable')
-    ) {
-      throw new Error('PromptPlan stable segments must form one contiguous prefix.');
-    }
-    const stablePrefix = {
-      fingerprint: hashScopedResource(
-        stableSegments.map((segment) => ({
-          id: segment.id,
-          sourceHash: segment.sourceHash,
-          content: segment.content,
-        })),
-      ),
-      segmentIds: stableSegments.map((segment) => segment.id),
-      sourceHashes: stableSegments.map((segment) => segment.sourceHash),
-      tokenEstimate: stableSegments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
-      volatileSegmentIds: segments.filter((segment) => segment.stability === 'volatile').map((segment) => segment.id),
-    };
-    const plan: PromptPlan = {
-      id: generateEventId('prompt-plan'),
-      segments,
-      systemPrompt,
-      totalTokenEstimate: segments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
-      stablePrefix,
-      diagnostics,
-    };
+    const plan = composePromptPlan(segments, diagnostics);
     return input.requestPlan ? applyRequestPlanFacts(plan, input.requestPlan) : plan;
   }
+}
+
+function composePromptPlan(
+  segments: PromptSegment[],
+  diagnostics: PromptPlan['diagnostics'],
+  id = generateEventId('prompt-plan'),
+): PromptPlan {
+  const systemPrompt = segments.map((segment) => segment.content).join('\n\n');
+  const stableSegments = segments.filter((segment) => segment.stability === 'stable');
+  const firstVolatileIndex = segments.findIndex((segment) => segment.stability === 'volatile');
+  if (firstVolatileIndex >= 0 && segments.slice(firstVolatileIndex).some((segment) => segment.stability === 'stable')) {
+    throw new Error('PromptPlan stable segments must form one contiguous prefix.');
+  }
+  const stablePrefix = {
+    fingerprint: hashScopedResource(
+      stableSegments.map((segment) => ({
+        id: segment.id,
+        sourceHash: segment.sourceHash,
+        content: segment.content,
+      })),
+    ),
+    segmentIds: stableSegments.map((segment) => segment.id),
+    sourceHashes: stableSegments.map((segment) => segment.sourceHash),
+    tokenEstimate: stableSegments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
+    volatileSegmentIds: segments.filter((segment) => segment.stability === 'volatile').map((segment) => segment.id),
+  };
+  return {
+    id,
+    segments,
+    systemPrompt,
+    totalTokenEstimate: segments.reduce((sum, segment) => sum + segment.tokenEstimate, 0),
+    stablePrefix,
+    diagnostics,
+  };
+}
+
+/** Finalize the tool surface after Skill, route, host and delegation restrictions are known. */
+export function applyEffectiveTools(plan: PromptPlan, names: string[]): PromptPlan {
+  const segments = plan.segments
+    .map((segment) => {
+      if (segment.id !== 'runtime:tools' && segment.id !== 'core:file-tool-routing') return segment;
+      const routing = segment.id === 'core:file-tool-routing';
+      const content = routing ? buildFileToolRouting(names) : buildEffectiveToolContent(names);
+      return {
+        ...segment,
+        content,
+        sourceHash: hashScopedResource(routing ? content : names),
+        tokenEstimate: charsToTokens(content.length),
+      };
+    })
+    .filter((segment) => segment.content)
+    .map((segment, precedence) => ({ ...segment, precedence }));
+  return composePromptPlan(segments, plan.diagnostics, plan.id);
 }
 
 /** Every enabled profile's loop ceiling and delegated record kinds, so a plan assigns work a profile can perform. */

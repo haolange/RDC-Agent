@@ -50,12 +50,8 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const approval = createToolApprovalPresentation(call.approval, t);
   const rawResult = call.error || call.resultPreview;
   const parsedResult = parsePreview(rawResult);
-  // A delegated permission receipt describes admission, not the child's execution result.
-  const ruleReceipt =
-    call.approval?.status === 'approved' &&
-    call.approval.reviewMethod === 'rule' &&
-    rawResult?.startsWith('RULE_APPROVED:');
-  const restore = toolName === 'rdc_probe' && toRecord(parsePreview(call.argsPreview))?.action === 'capture_restore';
+  const ruleReceipt = hasRuleReceipt(call, rawResult);
+  const restore = toolName === 'rdc' && toRecord(parsePreview(call.argsPreview))?.action === 'capture_restore';
   // The approval card states what is asked; the refusal the call returned meanwhile adds nothing to it.
   const suppressApprovalPreview = Boolean(approval) && isApprovalRequiredResult(parsedResult);
   const toolStatus = deriveToolStatus(call, parsedResult);
@@ -71,7 +67,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const unwrapped =
     suppressApprovalPreview ||
     ruleReceipt ||
-    restore ||
+    toolName === 'rdc' ||
     call.error ||
     toolName === 'turn_complete' ||
     toolName === 'present_ui'
@@ -79,17 +75,10 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
       : unwrapToolContentLayer(call.toolName, parsedResult, call.resultPreview, call.argsPreview, t);
   const previewLines = unwrapped.previewLines;
 
-  // A failed read or search already says so in its title and on its pill; the HTTP reason stays in the raw receipt.
-  const failure =
+  const diagnosticCaption =
     status === 'error' && !webPresentation.webPages && !webPresentation.webQuery
-      ? extractDiagnosticCaption(
-          parsePreview(call.resultPreview) ?? parsedResult,
-          call.error || call.resultPreview,
-          previewLines,
-        ) || undefined
+      ? toolRowFailure(toolName, call, parsedResult, previewLines, t)
       : undefined;
-
-  const diagnosticCaption = toolFailureCaption(toolName, failure, t);
 
   const outcome = status === 'complete' ? getToolOutcome(toolName, parsedResult, call.argsPreview) : undefined;
   const diagnostics = [
@@ -110,7 +99,10 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
     groupKind: display.groupKind,
     family: getToolFamily(call.toolName),
     toolName: call.toolName,
-    target: ruleReceipt || restore ? '' : workToolTarget(toolName, call.argsPreview, t),
+    target:
+      ruleReceipt || (restore && status === 'complete')
+        ? ''
+        : workToolTarget(toolName, call.argsPreview, t, parsedResult),
     duration: formatDurationMs(t.language, call.executionStartedAt, call.completedAt),
     startedAt: call.executionStartedAt,
     completedAt: call.completedAt,
@@ -147,9 +139,37 @@ const runtimeRecoveryLine = (
   };
 };
 
-function toolFailureCaption(tool: string, failure: string | undefined, t: Translator) {
+// A delegated permission receipt describes admission, not the child's execution result.
+function hasRuleReceipt(call: ConversationToolCall, rawResult?: string): boolean {
+  return (
+    call.approval?.status === 'approved' &&
+    call.approval.reviewMethod === 'rule' &&
+    (rawResult?.startsWith('RULE_APPROVED:') === true || (call.toolName === 'rdc' && Boolean(call.delegatedRequest)))
+  );
+}
+
+function toolRowFailure(
+  toolName: string,
+  call: ConversationToolCall,
+  parsedResult: unknown,
+  previewLines: string[],
+  t: Translator,
+): string | undefined {
+  const result = parsePreview(call.resultPreview) ?? parsedResult;
+  const raw = call.error || call.resultPreview;
+  const failure = extractDiagnosticCaption(result, raw, previewLines) || undefined;
   if (failure?.startsWith('the replay this turn was bound to has been rebuilt or replaced'))
     return t('chat.replayBindingChanged');
+  if (toolName !== 'rdc') return toolFailureCaption(toolName, failure, t);
+  if (call.approval?.status === 'rejected') return undefined;
+  return humanizeError(
+    readNestedString(toRecord(result) ?? {}, ['error', 'code']) || raw,
+    t,
+    'errors.RDC_NATIVE_FAILURE',
+  );
+}
+
+function toolFailureCaption(tool: string, failure: string | undefined, t: Translator) {
   if (failure?.startsWith('args: oneOf ')) return t('chat.toolArgumentsInvalid');
   if (tool === 'task_update' && failure?.startsWith('Completed Task definitions cannot change.'))
     return t('chat.taskDefinitionLocked');
@@ -319,7 +339,8 @@ const fallbackApprovalMessage = (status: ConversationToolApprovalStatus, t: Tran
   return t('chat.approvalCancelledMessage');
 };
 
-const isGenericDecisionText = (value: string): boolean => /^(approved once|user denied)$/i.test(value.trim());
+const isGenericDecisionText = (value: string): boolean =>
+  /^(approved once|user denied|已批准一次|用户已拒绝)$/i.test(value.trim());
 
 const isToolApprovalRejected = (approval: ConversationToolApproval | undefined): boolean =>
   approval?.status === 'rejected';

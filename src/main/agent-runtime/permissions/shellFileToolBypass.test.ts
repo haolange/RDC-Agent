@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rdcCommandGuard } from '../../rdc/rdcCommandGuard';
 import { matchShellFileToolBypass } from './shellFileToolBypass';
 const tools = ['read_file', 'grep', 'glob', 'edit_file', 'write_file'];
 describe('dedicated file routing', () => {
@@ -67,7 +68,9 @@ describe('dedicated file routing', () => {
     'python -m rdc_tool.cli version',
     'powershell -File C:\\Tools\\scripts\\rdc_bat_launcher.ps1 version',
   ])('rejects native command bypass %s', (command) => {
-    expect(matchShellFileToolBypass(command, 'pwsh', [])).toMatchObject({ code: 'RDC_VIA_COMMAND_DENIED' });
+    expect(matchShellFileToolBypass(command, 'pwsh', [], rdcCommandGuard)).toMatchObject({
+      code: 'RDC_VIA_COMMAND_DENIED',
+    });
   });
   it.each([
     'echo "rg x; cat f"',

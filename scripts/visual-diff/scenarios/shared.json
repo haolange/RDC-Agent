@@ -12627,7 +12627,7 @@
    "refreshing": false
   }
  },
- "02de13936378777d8ca4f69a": {
+ "ef4f8e261864daf02b88b65c": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -17675,7 +17675,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -17704,7 +17703,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -17763,7 +17762,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -17793,7 +17791,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -17860,7 +17858,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -17930,7 +17928,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -17959,7 +17956,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -18471,7 +18468,7 @@
    "kind": "image"
   }
  },
- "0652be3052f4610cf18f7a10": {
+ "92b24590659a92561b73054a": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -23519,7 +23516,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -23548,7 +23544,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -23607,7 +23603,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -23637,7 +23632,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -23704,7 +23699,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -23774,7 +23769,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -23803,7 +23797,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -24308,7 +24302,7 @@
    }
   }
  },
- "06a8492a6a26d03be9a0abcb": {
+ "0c16e94e5f3153ff1ecf507d": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -29356,7 +29350,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -29385,7 +29378,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -29444,7 +29437,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -29474,7 +29466,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -29541,7 +29533,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -29611,7 +29603,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -29640,7 +29631,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -33673,7 +33664,7 @@
    }
   }
  },
- "09042c8e181e2b25a65302ea": {
+ "ac233296ee26d445b9c98928": {
   "argsKey": "[\"sess_1f1cb87051f7\"]",
   "result": {
    "session": {
@@ -33862,7 +33853,7 @@
          "status": "running",
          "toolCalls": [],
          "startedAt": 1796632560655,
-         "summary": "General started the model and tool loop.\nModel: ollama / qa-stub:4b\nTools: shell, read_file, artifact_read, read_image, write_file, edit_file, glob, grep, git_status, git_diff, git_log, web_fetch, web_search, turn_complete, runtime_context, rdc_probe, ask_user, skills, skill_read, present_ui, background_query, background_wait, background_result, background_message, background_cancel, background_join, tool_search, task_create, task_update, task_get, task_list, task_stop, output_register"
+         "summary": "General started the model and tool loop.\nModel: ollama / qa-stub:4b\nTools: shell, read_file, artifact_read, read_image, write_file, edit_file, glob, grep, git_status, git_diff, git_log, web_fetch, web_search, turn_complete, runtime_context, rdc, ask_user, skills, skill_read, present_ui, background_query, background_wait, background_result, background_message, background_cancel, background_join, tool_search, task_create, task_update, task_get, task_list, task_stop, output_register"
         },
         {
          "id": "runtime-loop-1",
@@ -37204,7 +37195,7 @@
    "refreshing": false
   }
  },
- "0a10536467de131fae2244ab": {
+ "c8d9b0ad6ee1ac9523e24ad9": {
   "result": {
    "userRoot": "/visual-diff/.rdc-agent",
    "projectRoot": "/visual-diff/visual-diff-project",
@@ -37576,8 +37567,8 @@
       "unavailableToAgentIds": []
      },
      {
-      "id": "rdc-tool-shell",
-      "name": "rdc-tool-shell",
+      "id": "rdc-operations",
+      "name": "rdc-operations",
       "description": "Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to owning General through the frozen Settings CLI binding.",
       "allowedTools": [],
       "audience": [
@@ -37587,7 +37578,7 @@
        "optimizer"
       ],
       "scope": "builtin",
-      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-tool-shell/SKILL.md",
+      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-operations/SKILL.md",
       "sourceHash": "2d45abfc2e1c3119ea046324d7281ea0e633fece519accf3f711768f4e4e6bf1",
       "effectiveStatus": "effective",
       "unavailableToAgentIds": []
@@ -37743,7 +37734,7 @@
    "diagnostics": []
   }
  },
- "0b99df2a85da284d72a288b1": {
+ "05e2f763b11d00bcb3265de9": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -42813,7 +42804,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -42842,7 +42832,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -42901,7 +42891,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -42931,7 +42920,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -42998,7 +42987,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -43069,7 +43058,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -43098,7 +43086,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -50390,7 +50378,7 @@
    "kind": "image"
   }
  },
- "12cd6d106bfc422a0ec053c8": {
+ "579b3c2a4632bf8334c3667a": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -55460,7 +55448,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -55489,7 +55476,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -55548,7 +55535,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -55578,7 +55564,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -55645,7 +55631,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -55716,7 +55702,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -55745,7 +55730,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -56254,7 +56239,7 @@
    }
   }
  },
- "1362e1e49995bd619b2a39f1": {
+ "1e16c80cdf3bb04fb3413e33": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -61324,7 +61309,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -61353,7 +61337,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -61412,7 +61396,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -61442,7 +61425,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -61509,7 +61492,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -61580,7 +61563,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -61609,7 +61591,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -70185,7 +70167,7 @@
    }
   }
  },
- "1c6d671de14552bb6575a860": {
+ "53c0c27e6b5085fe60681980": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -75233,7 +75215,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -75262,7 +75243,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -75321,7 +75302,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -75351,7 +75331,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -75418,7 +75398,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -75488,7 +75468,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -75517,7 +75496,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -80489,7 +80468,7 @@
    }
   }
  },
- "1f5db4f6b536063e55f1962c": {
+ "17adf2d4c495304d73bdd6a3": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -85559,7 +85538,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -85588,7 +85566,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -85647,7 +85625,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -85677,7 +85654,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -85744,7 +85721,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -85815,7 +85792,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -85844,7 +85820,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -87736,7 +87712,7 @@
    }
   }
  },
- "23c79a24a8c7aceabf52123b": {
+ "5466205ac79544204953c5d3": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -92806,7 +92782,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -92835,7 +92810,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -92894,7 +92869,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -92924,7 +92898,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -92991,7 +92965,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -93062,7 +93036,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -93091,7 +93064,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -96745,7 +96718,7 @@
    "refreshing": false
   }
  },
- "24628ed509e94807a4e832d3": {
+ "e18af437caf4179f1d7dd6a6": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -101815,7 +101788,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -101844,7 +101816,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -101903,7 +101875,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -101933,7 +101904,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -102000,7 +101971,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -102071,7 +102042,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -102100,7 +102070,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -112124,7 +112094,7 @@
    "kind": "image"
   }
  },
- "3ab72a0cf603935dda7eb55a": {
+ "fea6e02612ab533d71bf3468": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -117194,7 +117164,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -117223,7 +117192,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -117282,7 +117251,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -117312,7 +117280,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -117379,7 +117347,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -117450,7 +117418,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -117479,7 +117446,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -125825,7 +125792,7 @@
    }
   }
  },
- "4542a7e68e82a25a2c80480f": {
+ "ec2d6a363afed35cf64c88f3": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -130895,7 +130862,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -130924,7 +130890,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -130983,7 +130949,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -131013,7 +130978,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -131080,7 +131045,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -131151,7 +131116,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -131180,7 +131144,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -131689,7 +131653,7 @@
    }
   }
  },
- "4553d3e6457447a6a88efe72": {
+ "5df68882c05a49aef2762702": {
   "argsKey": "[]",
   "result": {
    "userRoot": "/visual-diff/.rdc-agent",
@@ -132026,8 +131990,8 @@
       "unavailableToAgentIds": []
      },
      {
-      "id": "rdc-tool-shell",
-      "name": "rdc-tool-shell",
+      "id": "rdc-operations",
+      "name": "rdc-operations",
       "description": "Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to the lease owner via the frozen Settings CLI binding.",
       "allowedTools": [],
       "audience": [
@@ -132038,7 +132002,7 @@
        "executor"
       ],
       "scope": "builtin",
-      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-tool-shell/SKILL.md",
+      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-operations/SKILL.md",
       "sourceHash": "2bbe1d44fe6ca3a6d282acc0280960e900db9e6c8c5a403dc68db704dd475eb4",
       "effectiveStatus": "effective",
       "unavailableToAgentIds": []
@@ -138507,7 +138471,7 @@
    "refreshing": false
   }
  },
- "47f336ae05823fec4f4ab28a": {
+ "cae10ca79b8e278579fe2722": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -143664,7 +143628,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -143823,7 +143787,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -143835,14 +143799,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-11T05:45:25.505Z",
@@ -144309,7 +144273,7 @@
    }
   }
  },
- "48055172fbc69256da381711": {
+ "927d6a488a6e9f287ec4e059": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -149379,7 +149343,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -149408,7 +149371,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -149467,7 +149430,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -149497,7 +149459,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -149564,7 +149526,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -149635,7 +149597,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -149664,7 +149625,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -154445,7 +154406,7 @@
    "kind": "image"
   }
  },
- "5612448511e61d0aec9cfbd3": {
+ "dc209d8e62b9898aaa317edb": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -159515,7 +159476,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -159544,7 +159504,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -159603,7 +159563,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -159633,7 +159592,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -159700,7 +159659,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -159771,7 +159730,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -159800,7 +159758,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -160309,7 +160267,7 @@
    }
   }
  },
- "579eb84db6b7eafb3c0fa8a4": {
+ "7d150b8aceccf1d753abcc49": {
   "argsKey": "[\"sess_593435d4dde7\"]",
   "result": {
    "messages": [
@@ -160445,7 +160403,7 @@
         "status": "running",
         "toolCalls": [],
         "startedAt": 1796633919792,
-        "summary": "General started the model and tool loop.\nModel: ollama / qa-stub:4b\nTools: shell, read_file, artifact_read, read_image, write_file, edit_file, glob, grep, git_status, git_diff, git_log, web_fetch, web_search, turn_complete, runtime_context, rdc_probe, ask_user, skills, skill_read, present_ui, background_query, background_wait, background_result, background_message, background_cancel, background_join, tool_search, task_create, task_update, task_get, task_list, task_stop, output_register"
+        "summary": "General started the model and tool loop.\nModel: ollama / qa-stub:4b\nTools: shell, read_file, artifact_read, read_image, write_file, edit_file, glob, grep, git_status, git_diff, git_log, web_fetch, web_search, turn_complete, runtime_context, rdc, ask_user, skills, skill_read, present_ui, background_query, background_wait, background_result, background_message, background_cancel, background_join, tool_search, task_create, task_update, task_get, task_list, task_stop, output_register"
        }
       ],
       "updatedAt": 1796633919792
@@ -162840,7 +162798,7 @@
    }
   }
  },
- "5d57102404e5c89a09207e4b": {
+ "bd7fca5c48ba463592f77e01": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -167910,7 +167868,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -167939,7 +167896,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -167998,7 +167955,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -168028,7 +167984,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -168095,7 +168051,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -168166,7 +168122,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -168195,7 +168150,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -171872,7 +171827,7 @@
    "kind": "image"
   }
  },
- "66d2ec7f89d2ed6130ba8731": {
+ "939bc3934cf9b8bbae13a25b": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -176942,7 +176897,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -176971,7 +176925,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -177030,7 +176984,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -177060,7 +177013,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -177127,7 +177080,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -177198,7 +177151,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -177227,7 +177179,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -177736,7 +177688,7 @@
    }
   }
  },
- "672ef3a0bf4ea2eb59fb7697": {
+ "7bb43dde947a0f4d16488693": {
   "argsKey": "[]",
   "result": {
    "revision": 1,
@@ -182872,7 +182824,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -183031,7 +182983,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -183043,14 +182995,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-11T05:45:25.505Z",
@@ -183994,7 +183946,7 @@
    }
   }
  },
- "67ed3f9865a048aa4348c123": {
+ "04bb5053068ba9c7c59d1018": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -189064,7 +189016,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -189093,7 +189044,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -189152,7 +189103,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -189182,7 +189132,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -189249,7 +189199,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -189320,7 +189270,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -189349,7 +189298,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -199341,7 +199290,7 @@
    "refreshing": false
   }
  },
- "6faef6871e62520c641f9442": {
+ "bffa4fe8d0bedf410d058729": {
   "argsKey": "[{\"sessionId\":\"sess_274f8117f71a\"}]",
   "result": {
    "request": {
@@ -199379,11 +199328,11 @@
      "tokens": 7998,
      "children": [
       {
-       "id": "tools/rdc_probe",
+       "id": "tools/rdc",
        "kind": "tool",
        "category": "tools",
-       "name": "rdc_probe",
-       "preview": "Observe the bound replay without changing it. probe runs one read-only catalog operation with the same rdc input as shell.rdc, or a discovery query over the operations it may run. Main returns the replay to its entry event, chooses every output path, returns exported images as image blocks on vision routes and names other outputs without returning them. Delegate the returned evidence URI and hash; use artifact_read to page large results. The owning General can restore its signed entry: capture_restore compares the current position with that entry, including when changed is false; when restored",
+       "name": "rdc",
+       "preview": "Use one RenderDoc request per call.",
        "hasMore": true,
        "tokens": 1540
       },
@@ -199862,11 +199811,11 @@
        "tokens": 994,
        "children": [
         {
-         "id": "skills/skills:catalog/rdc-tool-shell",
+         "id": "skills/skills:catalog/rdc-operations",
          "kind": "skill-entry",
          "category": "skills",
-         "name": "rdc-tool-shell",
-         "preview": "- rdc-tool-shell: Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to owning General through the frozen Settings CLI binding. [builtin]",
+         "name": "rdc-operations",
+         "preview": "- rdc-operations: Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to owning General through the frozen Settings CLI binding. [builtin]",
          "tokens": 49
         },
         {
@@ -200484,7 +200433,7 @@
    "kind": "image"
   }
  },
- "732cf413be84ef899cee9466": {
+ "fae8a47927192dbc53e1d2ae": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -205554,7 +205503,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -205583,7 +205531,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -205642,7 +205590,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -205672,7 +205619,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -205739,7 +205686,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -205810,7 +205757,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -205839,7 +205785,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -215822,7 +215768,7 @@
    "refreshing": false
   }
  },
- "79128498f15940f75aff2776": {
+ "8648f1d1fbb34d9ec948e6e6": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -220870,7 +220816,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -220899,7 +220844,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -220958,7 +220903,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -220988,7 +220932,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -221055,7 +220999,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -221125,7 +221069,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -221154,7 +221097,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -242477,7 +242420,7 @@
    ]
   }
  },
- "88390a930c5a50a6eb793860": {
+ "36d39eef03c0b0e07e7a4da5": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -247638,7 +247581,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -247797,7 +247740,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -247809,14 +247752,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-11T08:23:33.143Z",
@@ -311973,7 +311916,7 @@
    "refreshing": false
   }
  },
- "a0b062ef9e11d7561ac0a37a": {
+ "b95331cf6139f34e9c37c540": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -316947,7 +316890,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -316977,7 +316919,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -317036,7 +316978,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -317067,7 +317008,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -317134,7 +317075,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -317206,7 +317147,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -317236,7 +317176,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -317292,7 +317232,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -317304,14 +317244,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在 General 借给你的回放上执行委派的 RDC 操作。按 $rdc-tool-shell 调用和读结果；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在 General 借给你的回放上执行委派的 RDC 操作。按 $rdc-operations 调用和读结果；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-09T09:49:51.753Z",
@@ -317815,7 +317755,7 @@
    }
   }
  },
- "a1e24d63f217db8e04befaa2": {
+ "d47d379d28cc45ebb8120e86": {
   "result": {
    "revision": 3,
    "appearance": {
@@ -322884,7 +322824,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -322913,7 +322852,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -322972,7 +322911,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -323002,7 +322940,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -323069,7 +323007,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -323139,7 +323077,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -323168,7 +323105,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -326828,7 +326765,7 @@
    "refreshing": false
   }
  },
- "a48783659602f849b2406d9d": {
+ "89318e7a53612873e250915d": {
   "result": {
    "revision": 3,
    "appearance": {
@@ -331897,7 +331834,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -331926,7 +331862,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -331985,7 +331921,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -332015,7 +331950,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -332082,7 +332017,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -332152,7 +332087,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -332181,7 +332115,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -332680,7 +332614,7 @@
    }
   }
  },
- "a5e2fe95430f626e0c85a6f0": {
+ "ca6c60d5e3690d714beec275": {
   "argsKey": "[]",
   "result": {
    "userRoot": "/visual-diff/.rdc-agent",
@@ -332987,8 +332921,8 @@
       "unavailableToAgentIds": []
      },
      {
-      "id": "rdc-tool-shell",
-      "name": "rdc-tool-shell",
+      "id": "rdc-operations",
+      "name": "rdc-operations",
       "description": "Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to owning General through the frozen Settings CLI binding.",
       "allowedTools": [],
       "audience": [
@@ -332998,7 +332932,7 @@
        "optimizer"
       ],
       "scope": "builtin",
-      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-tool-shell/SKILL.md",
+      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-operations/SKILL.md",
       "sourceHash": "3d91f46789ee001cef294af061780f4efea0158391b72a51ac066da08fb6a6e4",
       "effectiveStatus": "effective",
       "unavailableToAgentIds": []
@@ -334604,7 +334538,7 @@
    }
   }
  },
- "ab1798d9770a68ebb5f87ffb": {
+ "aa01bc532b90b370db1134a1": {
   "argsKey": "[]",
   "result": {
    "userRoot": "/visual-diff/.rdc-agent",
@@ -334958,8 +334892,8 @@
       "unavailableToAgentIds": []
      },
      {
-      "id": "rdc-tool-shell",
-      "name": "rdc-tool-shell",
+      "id": "rdc-operations",
+      "name": "rdc-operations",
       "description": "Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to the lease owner via the frozen Settings CLI binding.",
       "allowedTools": [],
       "audience": [
@@ -334970,7 +334904,7 @@
        "executor"
       ],
       "scope": "builtin",
-      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-tool-shell/SKILL.md",
+      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-operations/SKILL.md",
       "sourceHash": "fba526789e9e774b086da72c36ae2c038d590ee80bc731676b9d2f425a50f2d8",
       "effectiveStatus": "effective",
       "unavailableToAgentIds": []
@@ -338656,7 +338590,7 @@
    "refreshing": false
   }
  },
- "ada54d4fd44bd913c73b6e01": {
+ "de43ad6de0d4d9281fc2d658": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -343726,7 +343660,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -343755,7 +343688,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -343814,7 +343747,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -343844,7 +343776,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -343911,7 +343843,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -343982,7 +343914,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -344011,7 +343942,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -344520,7 +344451,7 @@
    }
   }
  },
- "ae9c647454d3040f98ba5455": {
+ "6d8fc300fb7ed5204315293b": {
   "argsKey": "[]",
   "result": {
    "revision": 1,
@@ -349503,7 +349434,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -349593,7 +349524,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -349660,7 +349591,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -349762,7 +349693,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -349818,7 +349749,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -349830,14 +349761,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。只读委派用 `rdc_probe` 查询，原生操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。只读委派用 `rdc` 查询，原生操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-09T14:26:50.074Z",
@@ -350347,7 +350278,7 @@
    }
   }
  },
- "b116cf1456c31943d57bf264": {
+ "ff91a366d083067038d2a5ab": {
   "argsKey": "[]",
   "result": {
    "revision": 1,
@@ -355330,7 +355261,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -355420,7 +355351,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -355487,7 +355418,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -355589,7 +355520,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -355645,7 +355576,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -355657,14 +355588,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。只读委派用 `rdc_probe` 查询，原生操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。只读委派用 `rdc` 查询，原生操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-09T14:26:50.074Z",
@@ -356658,7 +356589,7 @@
    }
   }
  },
- "b4a6d635bb70901ed4257eed": {
+ "42b62976964de6ba71d65d35": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -361819,7 +361750,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -361978,7 +361909,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -361990,14 +361921,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-11T08:23:33.143Z",
@@ -373151,7 +373082,7 @@
    }
   }
  },
- "c351ae6190ff52e2c105f2cd": {
+ "e5c539865f63d45d3358ad99": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -378221,7 +378152,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -378250,7 +378180,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -378309,7 +378239,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -378339,7 +378268,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -378406,7 +378335,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -378477,7 +378406,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -378506,7 +378434,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -382183,7 +382111,7 @@
    "kind": "image"
   }
  },
- "c3eb5107a6db911888bcb215": {
+ "b5fba78f8c417b387da1f685": {
   "result": {
    "revision": 3,
    "appearance": {
@@ -387252,7 +387180,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -387281,7 +387208,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -387340,7 +387267,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -387370,7 +387296,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -387437,7 +387363,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -387507,7 +387433,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -387536,7 +387461,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -388035,7 +387960,7 @@
    }
   }
  },
- "c4084fb6217a97d7b072af84": {
+ "fabbad79699142e0b7880bf7": {
   "argsKey": "[\"sess_c4307e01d2fd\"]",
   "result": {
    "messages": [
@@ -388171,7 +388096,7 @@
         "status": "running",
         "toolCalls": [],
         "startedAt": 1796633889573,
-        "summary": "General started the model and tool loop.\nModel: ollama / qa-stub:4b\nTools: shell, read_file, artifact_read, read_image, write_file, edit_file, glob, grep, git_status, git_diff, git_log, web_fetch, web_search, turn_complete, runtime_context, rdc_probe, ask_user, skills, skill_read, present_ui, background_query, background_wait, background_result, background_message, background_cancel, background_join, tool_search, task_create, task_update, task_get, task_list, task_stop, output_register"
+        "summary": "General started the model and tool loop.\nModel: ollama / qa-stub:4b\nTools: shell, read_file, artifact_read, read_image, write_file, edit_file, glob, grep, git_status, git_diff, git_log, web_fetch, web_search, turn_complete, runtime_context, rdc, ask_user, skills, skill_read, present_ui, background_query, background_wait, background_result, background_message, background_cancel, background_join, tool_search, task_create, task_update, task_get, task_list, task_stop, output_register"
        }
       ],
       "updatedAt": 1796633889573
@@ -388284,7 +388209,7 @@
    }
   }
  },
- "c4dcce12b4067ce90568ef1a": {
+ "44a24062c7e6f3382cc06912": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -393332,7 +393257,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -393361,7 +393285,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -393420,7 +393344,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -393450,7 +393373,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -393517,7 +393440,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -393587,7 +393510,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -393616,7 +393538,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -394846,7 +394768,7 @@
    }
   }
  },
- "c855f0c75aae907fc2c9f755": {
+ "e727b48b03ed8ac416b3ece6": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -399916,7 +399838,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -399945,7 +399866,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -400004,7 +399925,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -400034,7 +399954,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -400101,7 +400021,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -400172,7 +400092,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -400201,7 +400120,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -400710,7 +400629,7 @@
    }
   }
  },
- "c970d6ffef9c9c3a5d058a5b": {
+ "e9b331434fde030bb19811c3": {
   "result": {
    "revision": 3,
    "appearance": {
@@ -405779,7 +405698,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -405808,7 +405726,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -405867,7 +405785,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -405897,7 +405814,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -405964,7 +405881,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -406034,7 +405951,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -406063,7 +405979,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -409723,7 +409639,7 @@
    "refreshing": false
   }
  },
- "ccbe390b310fe81be90e57bc": {
+ "e3e145b1fc356b8024bb805f": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -414880,7 +414796,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -415039,7 +414955,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -415051,14 +414967,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-11T05:45:25.505Z",
@@ -416250,7 +416166,7 @@
    }
   }
  },
- "ce25f5129a46ef43eebd4c5a": {
+ "f81fa06ae6b1132465c7f06d": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -421320,7 +421236,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -421349,7 +421264,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -421408,7 +421323,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -421438,7 +421352,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -421505,7 +421419,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -421576,7 +421490,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -421605,7 +421518,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -425952,7 +425865,7 @@
    }
   }
  },
- "d4a307c1da957ad4ee8e4a18": {
+ "c75f62e6346ec2af0ae1a2c6": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -431022,7 +430935,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -431051,7 +430963,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -431110,7 +431022,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -431140,7 +431051,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -431207,7 +431118,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -431278,7 +431189,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -431307,7 +431217,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -468646,7 +468556,7 @@
    }
   }
  },
- "e32598fbc31ed1b329c3a4aa": {
+ "b75e5ff98ea7b353ee44acc3": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -473620,7 +473530,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -473650,7 +473559,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -473709,7 +473618,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -473740,7 +473648,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -473807,7 +473715,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -473879,7 +473787,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -473909,7 +473816,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -473965,7 +473872,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -473977,14 +473884,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在 General 借给你的回放上执行委派的 RDC 操作。按 $rdc-tool-shell 调用和读结果；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在 General 借给你的回放上执行委派的 RDC 操作。按 $rdc-operations 调用和读结果；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-09T09:49:51.753Z",
@@ -474711,7 +474618,7 @@
    }
   }
  },
- "e634f5e93d5f1c726151c3cb": {
+ "1600e3e032edac35e92c66b2": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -479781,7 +479688,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -479810,7 +479716,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -479869,7 +479775,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -479899,7 +479804,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -479966,7 +479871,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -480037,7 +479942,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -480066,7 +479970,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -483736,7 +483640,7 @@
    "refreshing": false
   }
  },
- "e83b32c39310f8a0318aa854": {
+ "a4f5f0e8b664756362c342a5": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -488710,7 +488614,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -488740,7 +488643,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -488799,7 +488702,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -488830,7 +488732,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -488897,7 +488799,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -488969,7 +488871,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -488999,7 +488900,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -489055,7 +488956,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -489067,14 +488968,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在 General 借给你的回放上执行委派的 RDC 操作。按 $rdc-tool-shell 调用和读结果；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在 General 借给你的回放上执行委派的 RDC 操作。按 $rdc-operations 调用和读结果；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-09T09:49:51.753Z",
@@ -502854,7 +502755,7 @@
    "refreshing": false
   }
  },
- "efde11af9e02f60beb1a4d56": {
+ "c32bb06622c4e37c588fb373": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -507924,7 +507825,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -507953,7 +507853,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -508012,7 +507912,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -508042,7 +507941,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -508109,7 +508008,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -508180,7 +508079,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -508209,7 +508107,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -515756,7 +515654,7 @@
    }
   }
  },
- "f5bdd33040593b138cfb8477": {
+ "2caefdcca3c6d9c5f5ff9220": {
   "argsKey": "[]",
   "result": {
    "revision": 1,
@@ -520805,7 +520703,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -520834,7 +520731,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -520893,7 +520790,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -520923,7 +520819,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -520990,7 +520886,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -521061,7 +520957,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -521090,7 +520985,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -523219,7 +523114,7 @@
    }
   }
  },
- "f78dc24412f93c3ab667026d": {
+ "9cb5ad3dfc757742975d06fe": {
   "argsKey": "[]",
   "result": {
    "revision": 3,
@@ -528289,7 +528184,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -528318,7 +528212,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -528377,7 +528271,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -528407,7 +528300,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -528474,7 +528367,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -528545,7 +528438,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -528574,7 +528466,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -530171,7 +530063,7 @@
    }
   }
  },
- "f7db3d8b99fb7e8cb2ceb6e4": {
+ "0d48bc3d62cd43c6382823a1": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -535219,7 +535111,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -535248,7 +535139,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -535307,7 +535198,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -535337,7 +535227,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -535404,7 +535294,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -535474,7 +535364,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -535503,7 +535392,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -536008,7 +535897,7 @@
    }
   }
  },
- "f8d11653f49381707337b403": {
+ "7a976a241c382b0604af4b36": {
   "result": {
    "revision": 1,
    "appearance": {
@@ -541056,7 +540945,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -541085,7 +540973,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "analyzer-architecture-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "analyzer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -541144,7 +541032,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -541174,7 +541061,7 @@
          "renderdoc-execution",
          "pixel-forensics",
          "debugger-causal-method",
-         "rdc-tool-shell",
+         "rdc-operations",
          "debugger-rdc-tools"
         ],
         "requiredToolIds": [
@@ -541241,7 +541128,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation"
@@ -541311,7 +541198,6 @@
        "planArtifact",
        "memory",
        "runtimeContext",
-       "rdc_probe",
        "subagent",
        "tool_search",
        "skill",
@@ -541340,7 +541226,7 @@
         "requiredSkillIds": [
          "renderdoc-execution",
          "optimization-experiment",
-         "rdc-tool-shell",
+         "rdc-operations",
          "optimizer-rdc-tools"
         ],
         "requiredToolIds": [
@@ -541845,7 +541731,7 @@
    }
   }
  },
- "fa3f30e8ba6a47bf34aa4e64": {
+ "8272969585ea56cf10be8606": {
   "result": {
    "userRoot": "/visual-diff/.rdc-agent",
    "userPaths": {
@@ -542200,8 +542086,8 @@
       "unavailableToAgentIds": []
      },
      {
-      "id": "rdc-tool-shell",
-      "name": "rdc-tool-shell",
+      "id": "rdc-operations",
+      "name": "rdc-operations",
       "description": "Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to owning General through the frozen Settings CLI binding.",
       "allowedTools": [],
       "audience": [
@@ -542211,7 +542097,7 @@
        "optimizer"
       ],
       "scope": "builtin",
-      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-tool-shell/SKILL.md",
+      "sourcePath": "/visual-diff-repo/resources/agent-runtime/skills/rdc-operations/SKILL.md",
       "sourceHash": "2d45abfc2e1c3119ea046324d7281ea0e633fece519accf3f711768f4e4e6bf1",
       "effectiveStatus": "effective",
       "unavailableToAgentIds": []
@@ -542372,7 +542258,7 @@
    "kind": "image"
   }
  },
- "fb599f47e3172f58f05241b6": {
+ "ee7c0195d1be44cbd5249990": {
   "argsKey": "[]",
   "result": {
    "revision": 4,
@@ -547533,7 +547419,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -547692,7 +547578,7 @@
       "tools": [
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "tool_search",
@@ -547704,14 +547590,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-tool-shell；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-operations；实验按委派的设计逐阶段取得签名回执，回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-11T08:23:33.143Z",
@@ -552195,7 +552081,7 @@
    }
   }
  },
- "ffa52f83f96ccdbbc8fffbaf": {
+ "00bb253e54e5a497a086a739": {
   "argsKey": "[{\"sessionId\":\"sess_f17a7887abd7\"}]",
   "result": {
    "request": {
@@ -552233,11 +552119,11 @@
      "tokens": 7998,
      "children": [
       {
-       "id": "tools/rdc_probe",
+       "id": "tools/rdc",
        "kind": "tool",
        "category": "tools",
-       "name": "rdc_probe",
-       "preview": "Observe the bound replay without changing it. probe runs one read-only catalog operation with the same rdc input as shell.rdc, or a discovery query over the operations it may run. Main returns the replay to its entry event, chooses every output path, returns exported images as image blocks on vision routes and names other outputs without returning them. Delegate the returned evidence URI and hash; use artifact_read to page large results. The owning General can restore its signed entry: capture_restore compares the current position with that entry, including when changed is false; when restored",
+       "name": "rdc",
+       "preview": "Use one RenderDoc request per call.",
        "hasMore": true,
        "tokens": 1540
       },
@@ -552716,11 +552602,11 @@
        "tokens": 994,
        "children": [
         {
-         "id": "skills/skills:catalog/rdc-tool-shell",
+         "id": "skills/skills:catalog/rdc-operations",
          "kind": "skill-entry",
          "category": "skills",
-         "name": "rdc-tool-shell",
-         "preview": "- rdc-tool-shell: Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to owning General through the frozen Settings CLI binding. [builtin]",
+         "name": "rdc-operations",
+         "preview": "- rdc-operations: Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to owning General through the frozen Settings CLI binding. [builtin]",
          "tokens": 49
         },
         {
@@ -564912,7 +564798,7 @@
    ]
   }
  },
- "71cf24b4af7fdf38f2135e3b": {
+ "0bad01c4bae0abdfc44d499b": {
   "argsKey": "[]",
   "result": {
    "revision": 1,
@@ -570313,7 +570199,7 @@
        "mcp",
        "subagent",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "tool_search",
        "knowledge",
        "investigation",
@@ -570470,7 +570356,7 @@
        "present_ui",
        "shell",
        "runtimeContext",
-       "rdcProbe",
+       "rdc",
        "read",
        "skill",
        "turn_complete",
@@ -570481,14 +570367,14 @@
        "investigation_write"
       ],
       "skills": [
-       "rdc-tool-shell",
+       "rdc-operations",
        "artifact-provenance"
       ],
       "mcpServers": [],
       "agents": [],
       "handoffs": [],
       "metadata": {},
-      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-tool-shell；实验按委派点名的 designed Experiment 逐阶段取得签名回执，委派写明了改动和预测而没有点名设计时，先按委派写下设计再执行；回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
+      "instructions": "你是 Executor：在委派方借给你的回放上执行委派的 RDC 操作。RDC 操作按 $rdc-operations；实验按委派点名的 designed Experiment 逐阶段取得签名回执，委派写明了改动和预测而没有点名设计时，先按委派写下设计再执行；回放上未撤销的干预在返回前撤销并复测。按委派要求返回结果、回执、来源和未解决的问题；不扩大目标或结论强度。",
       "builtin": true,
       "enabled": true,
       "updatedAt": "2026-12-25T05:03:24.262Z",

@@ -136,7 +136,7 @@ function hasLifecycleKnowledgeWrite(source) {
 }
 
 function isLegitimateRdcCliSurface(posixPath) {
-  return /RdcCliInvokerSettings|RdcShellAction/.test(posixPath);
+  return /RdcCliInvokerSettings/.test(posixPath);
 }
 
 function hasRdcMcpRegistration(source) {

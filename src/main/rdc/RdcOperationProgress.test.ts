@@ -72,13 +72,13 @@ it('turns only RDC progress into the ephemeral tool.progress event', () => {
   const context = { agentId: 'general' as const, sessionId: 'session', turnId: 'turn' };
   const update = (partialResult: unknown) =>
     translateCoreToSharedAgentEvent(
-      { type: 'tool_execution_update', toolCallId: 'call', toolName: 'shell', partialResult },
+      { type: 'tool_execution_update', toolCallId: 'call', toolName: 'rdc', partialResult },
       context,
     );
   expect(update(updates[0])).toMatchObject({
     type: 'tool.progress',
     sessionId: 'session',
-    payload: { toolCallId: 'call', toolName: 'shell', progress: { stage: 'walk', state: 'running' } },
+    payload: { toolCallId: 'call', toolName: 'rdc', progress: { stage: 'walk', state: 'running' } },
   });
   expect(update({ content: [{ type: 'text', text: 'live shell output' }] })).toBeNull();
 });

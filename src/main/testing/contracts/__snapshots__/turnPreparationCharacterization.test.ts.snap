@@ -94,6 +94,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -269,6 +270,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -444,6 +446,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -619,6 +622,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -729,7 +733,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "structure-analyst",
       "verifier",
     ],
-    "excludeRdcLeaseTools": false,
+    "excludeRdcLeaseTools": true,
     "excludeSubagent": true,
     "investigationDeliverables": [],
     "investigationMission": "analyzer",
@@ -798,6 +802,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -971,6 +976,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -1146,6 +1152,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -1321,6 +1328,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -1496,6 +1504,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -1606,7 +1615,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "structure-analyst",
       "verifier",
     ],
-    "excludeRdcLeaseTools": false,
+    "excludeRdcLeaseTools": true,
     "excludeSubagent": true,
     "investigationDeliverables": [],
     "investigationMission": "debugger",
@@ -1675,6 +1684,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -1820,13 +1830,23 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
+      "sourceHash": "7e47060ea6739aa02a7b747440698c61d4f3479cace77d09eef190afb60f9ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": {
+      "access": "observe",
+      "actions": [
+        "enumerate",
+        "doctor",
+        "version",
+      ],
+      "discovery": "none",
+      "operations": "none",
+    },
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -1876,7 +1896,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "mcp__*",
       "subagent",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "tool_search",
       "knowledge_browse",
       "knowledge_search",
@@ -1919,7 +1939,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "task_stop",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "ask_user",
       "memory_search",
       "memory_read",
@@ -2049,13 +2069,23 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
+      "sourceHash": "7e47060ea6739aa02a7b747440698c61d4f3479cace77d09eef190afb60f9ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": {
+      "access": "observe",
+      "actions": [
+        "enumerate",
+        "doctor",
+        "version",
+      ],
+      "discovery": "none",
+      "operations": "none",
+    },
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -2105,7 +2135,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "mcp__*",
       "subagent",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "tool_search",
       "knowledge_browse",
       "knowledge_search",
@@ -2148,7 +2178,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "task_stop",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "ask_user",
       "memory_search",
       "memory_read",
@@ -2277,13 +2307,23 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
+      "sourceHash": "7e47060ea6739aa02a7b747440698c61d4f3479cace77d09eef190afb60f9ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": {
+      "access": "observe",
+      "actions": [
+        "enumerate",
+        "doctor",
+        "version",
+      ],
+      "discovery": "none",
+      "operations": "none",
+    },
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -2333,7 +2373,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "mcp__*",
       "subagent",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "tool_search",
       "knowledge_browse",
       "knowledge_search",
@@ -2376,7 +2416,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "task_stop",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "ask_user",
       "memory_search",
       "memory_read",
@@ -2505,13 +2545,23 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
+      "sourceHash": "7e47060ea6739aa02a7b747440698c61d4f3479cace77d09eef190afb60f9ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": {
+      "access": "observe",
+      "actions": [
+        "enumerate",
+        "doctor",
+        "version",
+      ],
+      "discovery": "none",
+      "operations": "none",
+    },
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -2561,7 +2611,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "mcp__*",
       "subagent",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "tool_search",
       "knowledge_browse",
       "knowledge_search",
@@ -2604,7 +2654,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "task_stop",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
+      "rdc",
       "ask_user",
       "memory_search",
       "memory_read",
@@ -2696,7 +2746,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "structure-analyst",
       "verifier",
     ],
-    "excludeRdcLeaseTools": false,
+    "excludeRdcLeaseTools": true,
     "excludeSubagent": true,
     "investigationDeliverables": [],
     "investigationMission": null,
@@ -2737,13 +2787,14 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "aea01dc7315bda7ded0c0afed72f98a33f1d33bdf227e4d0000f4b2600b9811f",
+      "sourceHash": "7e47060ea6739aa02a7b747440698c61d4f3479cace77d09eef190afb60f9ec1",
     },
     "profileSkills": [
       "execution-orchestrator",
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -2792,7 +2843,6 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "mcp",
       "mcp__*",
       "runtime_context",
-      "rdc_probe",
       "tool_search",
       "knowledge_browse",
       "knowledge_search",
@@ -2835,7 +2885,6 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "task_stop",
       "turn_complete",
       "runtime_context",
-      "rdc_probe",
       "ask_user",
       "memory_search",
       "memory_read",
@@ -2991,6 +3040,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -3166,6 +3216,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -3341,6 +3392,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -3516,6 +3568,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     ],
     "projectId": "<project>",
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [
@@ -3626,7 +3679,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "structure-analyst",
       "verifier",
     ],
-    "excludeRdcLeaseTools": false,
+    "excludeRdcLeaseTools": true,
     "excludeSubagent": true,
     "investigationDeliverables": [],
     "investigationMission": "optimizer",
@@ -3695,6 +3748,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     ],
     "projectId": null,
     "projectRootPath": "<root>/project",
+    "rdcCapabilities": null,
     "requestPlanFingerprint": "35ce01d20ff84ce1ae4c0a20b650dae1f30aead8c2d33f56f5f9648197d389a2",
     "skillIntersection": null,
     "toolAllowlist": [

@@ -84,7 +84,7 @@ vi.mock('../../settings/agent-manifests/AgentRuntimeConfigService', () => ({
         'inspect',
         'renderdoc-execution',
         'debugger-causal-method',
-        'rdc-tool-shell',
+        'rdc-operations',
         'debugger-rdc-tools',
         'analyzer-rdc-tools',
         'optimizer-rdc-tools',
@@ -326,7 +326,7 @@ describe('PromptPlanForTurn', () => {
     { mission: 'analyzer', method: 'analyzer-architecture-method' },
     { mission: 'optimizer', method: 'optimization-experiment' },
   ])('materializes actual builtin $mission manuals as preloaded skill content', ({ mission, method }) => {
-    const requiredSkillIds = ['renderdoc-execution', method, 'rdc-tool-shell', `${mission}-rdc-tools`];
+    const requiredSkillIds = ['renderdoc-execution', method, 'rdc-operations', `${mission}-rdc-tools`];
     const plan = service.buildPromptPlanForAgentTurn({
       agentId: 'ask',
       projectRootPath: null,

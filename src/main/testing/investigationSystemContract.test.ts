@@ -1532,12 +1532,12 @@ describe('investigation system contract', () => {
         }))(),
     ).resolves.not.toThrow();
     expect(
-      isSkillVisibleToProfile('debugger', 'rdc-tool-shell', ['general', 'debugger', 'analyzer', 'optimizer']),
+      isSkillVisibleToProfile('debugger', 'rdc-operations', ['general', 'debugger', 'analyzer', 'optimizer']),
     ).toBe(true);
     expect(isSkillVisibleToProfile('debugger', 'debugger-rdc-tools', ['debugger', 'general'])).toBe(true);
     expect(isSkillVisibleToProfile('debugger', 'optimizer-rdc-tools', ['optimizer', 'general'])).toBe(false);
     expect(isSkillVisibleToProfile('debugger', 'optimizer-rdc-tools')).toBe(true);
-    expect(isSkillVisibleToProfile('general', 'rdc-tool-shell', ['general', 'debugger', 'analyzer', 'optimizer'])).toBe(
+    expect(isSkillVisibleToProfile('general', 'rdc-operations', ['general', 'debugger', 'analyzer', 'optimizer'])).toBe(
       true,
     );
     // This integration case commits multiple fsync-backed investigation transactions.

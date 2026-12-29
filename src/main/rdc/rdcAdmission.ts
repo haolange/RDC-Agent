@@ -1,5 +1,5 @@
 import { ownsReplayLifecycle } from '@shared/types/agentManifest';
-import { parseShellRdcInput } from './RdcShellInput';
+import { RdcOperationInputSchema } from './RdcToolInput';
 import { revertsIntervention } from './RdcOperationPolicy';
 import { readReplayIsolation } from './RdcHostControls';
 import {
@@ -46,12 +46,17 @@ function assessIntervention(
   turn: AdmissionTurn,
   host: RdcAdmissionHost,
 ): AdmissionAssessment | null {
-  if (!request.tool.spec.capture?.nativeOperation?.(request.toolCall.arguments)) return null;
+  if (
+    !request.tool.spec.capture ||
+    request.tool.spec.access !== 'execute' ||
+    !('operation' in request.toolCall.arguments)
+  )
+    return null;
   const context = request.executionContext;
   const binding = context?.rdcBinding;
   const identity = binding?.identity;
-  const input = parseShellRdcInput(request.toolCall.arguments);
-  if (!context?.sessionId || !context.projectId || !binding || !identity || !input || 'discovery' in input) return null;
+  const input = RdcOperationInputSchema.parse(request.toolCall.arguments);
+  if (!context?.sessionId || !context.projectId || !binding || !identity || 'discovery' in input) return null;
   const definitions = binding.definitions as readonly RdcOperationDefinition[];
   const definition = definitions.find((item) => item.name === input.operation);
   if (!definition || definition.evidence_kind !== 'intervention') return null;
@@ -72,9 +77,7 @@ function assessIntervention(
       receipt.experimentId === experimentId &&
       outstandingInterventions(receipts.filter((prior) => prior.completedAt <= receipt.startedAt)).length === 0,
   );
-  const rollback = definitions.some(
-    (item) => revertsIntervention(item, definition) && !request.isToolDenied?.(item.name),
-  );
+  const rollback = definitions.some((item) => revertsIntervention(item, definition));
   const owner =
     isolation.available &&
     context.sessionId === turn.sessionId &&
@@ -128,8 +131,9 @@ function assessIntervention(
  * replay use the owning controller's identity and readiness.
  */
 function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): AdmissionAssessment | null {
-  const step = request.tool.spec.capture?.replayLifecycle?.(request.toolCall.arguments) ?? null;
-  if (!step) return null;
+  if (!request.tool.spec.capture) return null;
+  const step = request.toolCall.arguments.action;
+  if (step !== 'capture_select' && step !== 'capture_restore' && step !== 'capture_recover') return null;
   const scope = turn.captureScope?.inputs;
   const owner = ownsReplayLifecycle(turn);
   const readiness = turn.captureReadiness();

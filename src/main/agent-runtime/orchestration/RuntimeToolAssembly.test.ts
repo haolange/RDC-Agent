@@ -70,6 +70,7 @@ import {
   writeReadyReport,
 } from '../../testing/investigationTestFixtures';
 import { isolateHome } from '../../testing/isolatedHome';
+import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
 import { createApprovedGoalClosingCheck } from './AgentTurnCompletionGuards';
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
 import { CompletionChecklistError, missionReadinessGaps } from './TurnCompletionChecklist';
@@ -231,7 +232,7 @@ describe('RuntimeToolAssembly', () => {
           ]),
         );
         const tool = createSkillReadTool(mission);
-        const shared = await tool.execute('shared', { skill_id: 'rdc-tool-shell' }, undefined, undefined, context);
+        const shared = await tool.execute('shared', { skill_id: 'rdc-operations' }, undefined, undefined, context);
         expect(shared.isError).not.toBe(true);
         const page = await tool.execute(
           'method',
@@ -451,16 +452,94 @@ describe('RuntimeToolAssembly', () => {
     15_000,
   );
 
-  it('offers replay selection, restore and recovery only to the execution General with a full ceiling', () => {
-    const offered = (agentId: AgentRole, accessCeiling: AgentAccessCeiling) =>
-      createAssembly()
-        .resolveRuntimeTools(agentId, ['*'], 'schema-session', null, null, null, null, { accessCeiling })
-        .definitions.find((definition) => definition.name === 'rdc_probe')!.parameters.properties!.action!.enum;
-    const lifecycle = ['capture_select', 'capture_restore', 'capture_recover'];
-    expect(offered('general', 'full')).toEqual(expect.arrayContaining(lifecycle));
-    for (const observer of [offered('executor', 'read-only'), offered('general', 'read-only')]) {
-      expect(observer).toContain('probe');
-      for (const action of lifecycle) expect(observer).not.toContain(action);
+  it('restricts General to offline diagnostics and controlled recovery until a live lease is available', () => {
+    const assembly = createAssembly();
+    const offered = (lease: 'offline' | 'quarantined' | 'owned') => {
+      const rdcCapabilities = resolveRdcToolCapabilities({
+        agentId: 'general',
+        accessCeiling: 'full',
+        delegated: false,
+        lease,
+        orchestratorOnly: false,
+        captureScope: false,
+      });
+      const tools = assembly.resolveRuntimeTools('general', ['rdc'], 'schema-session', null, null, null, null, {
+        accessCeiling: 'full',
+        rdcCapabilities,
+      });
+      return tools.toolMap.get('rdc')!;
+    };
+    const offline = offered('offline');
+    const quarantined = offered('quarantined');
+    const live = offered('owned');
+    expect(offline.spec.access).toBe('observe');
+    expect(quarantined.spec.access).toBe('mutate');
+    expect(live.spec.access).toBe('execute');
+    for (const tool of [offline, quarantined, live]) {
+      const validate = (args: Record<string, unknown>) => toolValidator.validate(toolToDefinition(tool), args);
+      expect(validate({ action: 'doctor' })).toEqual({ action: 'doctor' });
+      expect(() => validate({ action: 'capture_select', inputId: 'outside-scope' })).toThrow();
+      const recover = () => validate({ action: 'capture_recover' });
+      if (tool === offline) expect(recover).toThrow();
+      else expect(recover).not.toThrow();
+      const restore = () => validate({ action: 'capture_restore' });
+      if (tool === live) expect(restore).not.toThrow();
+      else expect(restore).toThrow();
+      expect('discovery' in tool.parameters.properties!).toBe(tool === live);
+      expect('operation' in tool.parameters.properties!).toBe(tool === live);
+    }
+  });
+
+  it('applies a frozen RDC instance to the model, search, ceiling and executor together', async () => {
+    const assembly = createAssembly();
+    const offered = (
+      agentId: AgentRole,
+      accessCeiling: AgentAccessCeiling,
+      delegated: boolean,
+      orchestratorOnly: boolean,
+    ) => {
+      const rdcCapabilities = resolveRdcToolCapabilities({
+        agentId,
+        accessCeiling,
+        delegated,
+        lease: delegated ? 'delegated' : 'owned',
+        orchestratorOnly,
+        captureScope: orchestratorOnly,
+      });
+      return assembly.resolveRuntimeTools(
+        agentId,
+        ['rdc', 'tool_search', 'shell'],
+        'schema-session',
+        null,
+        null,
+        null,
+        null,
+        { accessCeiling, rdcCapabilities },
+      );
+    };
+    const observer = offered('executor', 'read-only', true, false);
+    const executor = offered('executor', 'full', true, false);
+    const manager = offered('general', 'full', false, true);
+    expect(observer.toolMap.has('shell')).toBe(false);
+    expect(offered('executor', 'full', false, false).toolMap.has('rdc')).toBe(false);
+    expect(offered('debugger', 'read-only', false, false).toolMap.has('rdc')).toBe(false);
+    expect(assembly.createToolSignature(observer.definitions)).not.toBe(
+      assembly.createToolSignature(executor.definitions),
+    );
+    for (const [tools, access] of [
+      [observer, 'observe'],
+      [executor, 'execute'],
+      [manager, 'mutate'],
+    ] as const) {
+      const parameters = tools.definitions.find((item) => item.name === 'rdc')!.parameters;
+      const result = await tools.toolMap.get('tool_search')!.execute('search', { query: 'rdc' });
+      expect(result.details).toMatchObject({
+        matches: [{ name: 'rdc', parameters, access, requiresApproval: access !== 'observe' }],
+      });
+      expect(tools.toolMap.get('rdc')!.spec.access).toBe(access);
+      expect('operation' in parameters.properties!).toBe(access !== 'mutate');
+      expect('experimentId' in parameters.properties!).toBe(access === 'execute');
+      expect(parameters.properties!.action!.enum!.includes('capture_select')).toBe(access === 'mutate');
     }
   });
 
@@ -985,14 +1064,18 @@ describe('RuntimeToolAssembly', () => {
     }
   });
 
-  it('createToolSignature sorts tool names', () => {
+  it('signs tool definitions independently of order and detects a schema change', () => {
     const assembly = createAssembly();
+    const first = { name: 'b', description: '', parameters: { type: 'object', properties: {} } };
+    const second = { ...first, name: 'a' };
+    const signature = assembly.createToolSignature([first, second]);
+    expect(assembly.createToolSignature([second, first])).toBe(signature);
     expect(
       assembly.createToolSignature([
-        { name: 'b', description: '', parameters: { type: 'object', properties: {} } },
-        { name: 'a', description: '', parameters: { type: 'object', properties: {} } },
+        second,
+        { ...first, parameters: { type: 'object', properties: { value: { type: 'number' } } } },
       ]),
-    ).toBe('a|b');
+    ).not.toBe(signature);
   });
 
   it('matchesToolAllowlist supports exact, star, and prefix wildcards', () => {
@@ -1100,7 +1183,7 @@ describe('RuntimeToolAssembly', () => {
       projectId: 'proj-1',
       captureControl: { restorationBaselineFor: () => ({ available: true }) },
     } as never;
-    const result = await createRuntimeContextTool('sess-1', 'proj-1').execute(
+    const result = await createRuntimeContextTool('sess-1', 'proj-1', true).execute(
       'context',
       {},
       undefined,
@@ -1110,7 +1193,7 @@ describe('RuntimeToolAssembly', () => {
     expect(JSON.parse((result.content[0] as { text: string }).text).rdc).toMatchObject({
       available: false,
       requiresRecovery: true,
-      recoveryAction: { tool: 'rdc_probe', arguments: { action: 'capture_recover' } },
+      recoveryAction: { tool: 'rdc', arguments: { action: 'capture_recover' } },
     });
   });
 

@@ -434,6 +434,7 @@ export class AgentTurnRunner {
         excludeRdcLeaseTools: preparedRuntime.effectivePlan.excludeRdcLeaseTools === true,
         excludeSubagent: preparedRuntime.effectivePlan.excludeSubagent === true,
         accessCeiling: preparedRuntime.effectivePlan.accessCeiling,
+        rdcCapabilities: preparedRuntime.effectivePlan.rdcCapabilities,
       },
     );
     if (preparedRuntime.intelligentUi === 'off') liveRuntimeTools.toolMap.delete('present_ui');

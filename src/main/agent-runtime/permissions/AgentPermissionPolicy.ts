@@ -1,18 +1,18 @@
 import * as path from 'path';
-import { isToolWithinCeiling } from '@shared/constants/toolAccess';
+import { ceilingAllowsAccess } from '@shared/constants/toolAccess';
 import { BUILTIN_AGENT_TOOL_ID_SET } from '@shared/constants/agentToolTokens';
 import { agentAccessCeiling, type AgentAccessCeiling } from '@shared/types/agentManifest';
 import { AppError } from '@shared/errors/appError';
 import { expandHomePath } from '../../platform/paths';
 import { defaultShellKind } from '../../platform/shell';
-import { toolMayRequireApproval } from '../agent/AgentTool';
+import { agentToolAccess, toolMayRequireApproval } from '../agent/AgentTool';
 import { matchShellHardDeny } from '../tools/primitives/shellHardDeny';
 import { resolveConfiguredShell } from '../../tools/resolveConfiguredShell';
 import { isWithinRootAllowingAliases } from '../../runtime/toolFiles';
 import { safeResolvePath } from '../../runtime/toolFiles';
 import { fileOperationBoundary } from '../../runtime/FileOperationBoundary';
 import { rdcArtifactStoreHash } from '../../runtime/rdcArtifactStore';
-import { matchShellFileToolBypass } from './shellFileToolBypass';
+import { matchShellFileToolBypass, type ShellCommandGuard } from './shellFileToolBypass';
 import { matchesDeniedCommandPrefix, shellCommandRiskAnalyzer } from './ShellCommandRiskAnalyzer';
 import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from './PolicyCompiler';
 import { networkHostOf } from './NetworkHostGrants';
@@ -40,10 +40,8 @@ export interface AgentPermissionDecision {
   reason?: string;
   risk: 'low' | 'medium' | 'high';
   temporaryPathRoots: string[];
-  /** The logical operation evaluated by policy, including a native operation carried by shell. */
+  /** Domain operation for audit and execution, never an additional policy key. */
   operation?: string;
-  /** Capability of the concrete operation carried by a transport, for class-wide policy floors. */
-  permissionHint?: AgentTool['permissionHint'];
   /** An intervention or capture lifecycle step must pass its domain adapter in every mode. */
   requiresHostChecks?: boolean;
   /** Run under the resource claim after permission revision has been checked. */
@@ -57,18 +55,15 @@ export interface AgentPermissionDecision {
   argumentError?: Error;
 }
 
-export type RdcShellBaseline = (
-  input: AgentPermissionDecisionInput,
-  mode: AgentPermissionMode,
-  ceiling: AgentAccessCeiling,
-  checkDenial: (operation: string) => AgentPermissionDecision | undefined,
-) => AgentPermissionDecision;
+interface RdcPermissionGuards {
+  preflight: (input: AgentPermissionDecisionInput, baseline: AgentPermissionDecision) => AgentPermissionDecision;
+  checkCommand: ShellCommandGuard;
+}
 
-let rdcShellBaseline: RdcShellBaseline | null = null;
+let rdcGuards: RdcPermissionGuards | undefined;
 
-/** RDC module registers the shell.rdc decision. The permission lattice stays here. */
-export function registerRdcShellBaseline(baseline: RdcShellBaseline): void {
-  rdcShellBaseline = baseline;
+export function registerRdcPermissionGuards(guards: RdcPermissionGuards): void {
+  rdcGuards = guards;
 }
 
 export interface AgentPermissionDecisionInput {
@@ -352,30 +347,30 @@ function applyFloor(
   };
 }
 
-function toolPolicyDenial(
-  input: AgentPermissionDecisionInput,
-  operation?: string,
-): AgentPermissionDecision | undefined {
-  const policy = input.compiledPolicy;
-  if (!policy) return;
-  const transport = input.toolCall.name;
-  for (const name of operation ? [transport, operation] : [transport]) {
-    if (isToolDeniedByPolicy(policy, name))
-      return { ...denied('POLICY_DENIED', `Policy deniedTools blocked ${name}.`), operation };
-  }
-}
-
 function applyPolicyFloor(
   input: AgentPermissionDecisionInput,
   baseline: AgentPermissionDecision,
-  hint = baseline.permissionHint ?? input.tool.permissionHint,
 ): AgentPermissionDecision {
   const policy = input.compiledPolicy;
   if (!policy) return baseline;
-  const transport = input.toolCall.name;
-  const operation = baseline.operation;
-  const decision = applyFloor(baseline, resolvePolicyApprovalFloor(policy, transport, hint), transport);
-  return operation ? applyFloor(decision, resolvePolicyApprovalFloor(policy, operation), operation) : decision;
+  const name = input.tool.name;
+  return applyFloor(baseline, resolvePolicyApprovalFloor(policy, name, input.tool.permissionHint), name);
+}
+
+/** One ceiling and one approval class for every call on the assembled instance. */
+function captureBaseline(input: AgentPermissionDecisionInput, ceiling: AgentAccessCeiling): AgentPermissionDecision {
+  const access = agentToolAccess(input.tool);
+  if (access !== 'observe' && ceiling !== 'full')
+    return denied('RDC_EXECUTION_DENIED', 'Replay control and execution require a full access ceiling.');
+  const mode = input.permissionState.mode;
+  const decision: AgentPermissionDecision = {
+    action:
+      access === 'observe' || mode === 'full-access' ? 'allow' : mode === 'auto-review' ? 'auto_review' : 'ask_user',
+    risk: access === 'observe' ? 'low' : 'medium',
+    reason: 'RDC tool access: ' + access + '.',
+    temporaryPathRoots: [],
+  };
+  return applyPolicyFloor(input, decision);
 }
 
 /**
@@ -424,7 +419,7 @@ export class AgentPermissionPolicyService {
     const workspaceRoot = input.projectRootPath ? path.resolve(input.projectRootPath) : null;
 
     const ceiling = agentAccessCeiling({ accessCeiling: input.accessCeiling });
-    if (!toolName.endsWith('*') && !isToolWithinCeiling(toolName, ceiling)) {
+    if (!toolName.endsWith('*') && !ceilingAllowsAccess(ceiling, agentToolAccess(input.tool))) {
       return denied(
         'ACCESS_CEILING_DENIED',
         `tool "${input.toolCall.name}" exceeds the ${ceiling} ceiling. Full access cannot bypass.`,
@@ -439,32 +434,13 @@ export class AgentPermissionPolicyService {
 
     // Tool behaviour comes from the tool's declared spec, never from its name.
     const { spec } = input.tool;
-    if (spec.capture?.nativeOperation?.(input.toolCall.arguments)) {
-      if (!rdcShellBaseline)
-        return denied('RDC_PERMISSION_UNREGISTERED', 'shell.rdc has no registered operation policy.');
-      return applyPolicyFloor(
-        input,
-        rdcShellBaseline(input, mode, ceiling, (operation) => toolPolicyDenial(input, operation)),
-      );
-    }
-    const replayAction = spec.capture?.replayLifecycle?.(input.toolCall.arguments) ?? null;
-    const observed = spec.capture?.observedOperation?.(input.toolCall.arguments);
-    const blocked = toolPolicyDenial(input, replayAction ?? observed);
-    if (blocked) return blocked;
-    if (replayAction) {
-      if (ceiling !== 'full') return denied('RDC_EXECUTION_DENIED', 'replay lifecycle requires a full access ceiling.');
-      return applyPolicyFloor(
-        input,
-        {
-          action: mode === 'auto-review' ? 'auto_review' : 'allow',
-          risk: replayAction === 'capture_restore' ? 'low' : 'medium',
-          reason: `${replayAction} changes the owning replay.`,
-          temporaryPathRoots: [],
-          operation: replayAction,
-          requiresHostChecks: true,
-        },
-        'mutation',
-      );
+    if (input.compiledPolicy && isToolDeniedByPolicy(input.compiledPolicy, input.tool.name))
+      return denied('POLICY_DENIED', 'Policy deniedTools blocked ' + input.tool.name + '.');
+    if (spec.capture) {
+      if (!rdcGuards) return denied('RDC_PERMISSION_UNREGISTERED', 'RDC execution guards are unavailable.');
+      const baseline = captureBaseline(input, ceiling);
+      if (baseline.action === 'deny') return baseline;
+      return rdcGuards.preflight(input, baseline);
     }
 
     // Catastrophic shell patterns are hard-denied in every mode, including full-access.
@@ -474,7 +450,12 @@ export class AgentPermissionPolicyService {
       if (hardDeny) {
         return denied('TOOL_PERMISSION_DENIED', `Shell command hard-denied (matched "${hardDeny}").`);
       }
-      const bypass = matchShellFileToolBypass(command, resolveShellKind(), input.effectiveToolNames ?? []);
+      const bypass = matchShellFileToolBypass(
+        command,
+        resolveShellKind(),
+        input.effectiveToolNames ?? [],
+        rdcGuards?.checkCommand,
+      );
       if (bypass) return denied(bypass.code, bypass.reason);
     }
 
@@ -482,7 +463,7 @@ export class AgentPermissionPolicyService {
     // The review model judges what it can see whole: a host program's text, or an outbound request's URL.
     const modelReviewable = !!spec.shellCommand || !!spec.hostCode || !!input.tool.effects?.network?.url;
     if (baseline.action === 'auto_review' && baseline.risk !== 'low' && !modelReviewable) baseline.action = 'ask_user';
-    return applyPolicyFloor(input, observed ? { ...baseline, operation: observed } : baseline);
+    return applyPolicyFloor(input, baseline);
   }
 
   private evaluateBaseline(

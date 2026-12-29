@@ -1207,34 +1207,101 @@ describe('buildWorkProcessPresentation', () => {
     expect(JSON.parse(resultPreview).data.details).toEqual({ evidenceArtifact: { ref, hash }, matched: 12 });
   });
 
-  it('uses the named catalog action in the shell result details', () => {
-    const resultPreview = buildToolResultPreview({
-      content: [{ type: 'text', text: 'Pipeline state' }],
-      details: { operation: 'rdc_tool.tools.search', exitCode: 0 },
-    });
-    const row = createToolRowForPresentation(
-      { id: 'discovery', toolName: 'shell', status: 'complete', startedAt: now, resultPreview },
-      t,
-    );
-    expect(row).toMatchObject({ type: 'tool', commandText: '搜索 RenderDoc 工具目录' });
-  });
+  it.each(['running', 'complete'] as const)(
+    'names the catalog request while %s and keeps its protocol in diagnostics',
+    (status) => {
+      const resultPreview =
+        status === 'complete'
+          ? buildToolResultPreview({
+              content: [{ type: 'text', text: 'rd.pipeline.get_state' }],
+              details: { operation: 'rdc_tool.tools.search', exitCode: 0 },
+            })
+          : undefined;
+      const row = createToolRowForPresentation(
+        {
+          id: 'discovery',
+          toolName: 'rdc',
+          status,
+          startedAt: now,
+          resultPreview,
+          argsPreview:
+            status === 'running' ? JSON.stringify({ discovery: { kind: 'search', query: 'pipeline' } }) : undefined,
+        },
+        t,
+      );
+      expect(row).toMatchObject({
+        type: 'tool',
+        icon: 'rdc',
+        target: '搜索 RenderDoc 工具目录',
+        previewLines: [],
+        commandText: undefined,
+      });
+      if (status === 'complete')
+        expect(row).toMatchObject({
+          diagnostics: expect.arrayContaining([expect.objectContaining({ value: resultPreview })]),
+        });
+    },
+  );
 
-  it('explains a catalog policy floor while the shell call awaits approval', () => {
+  it('explains the tool policy floor on a pending catalog request', () => {
     const row = createToolRowForPresentation(
       {
         id: 'discovery',
-        toolName: 'shell',
+        toolName: 'rdc',
         status: 'running',
         startedAt: now,
+        argsPreview: JSON.stringify({ discovery: { kind: 'list' } }),
         approval: {
           approvalId: 'review',
           status: 'pending',
-          reason: 'Policy requires approval for shell. Read the frozen RDC catalog.',
+          reason: 'Policy requires approval for rdc. RDC tool access: execute. rdc_tool.tools.list.',
         },
       },
       t,
     );
-    expect(row).toMatchObject({ type: 'tool', approval: { message: '当前策略要求你批准读取 RenderDoc 工具目录。' } });
+    expect(row).toMatchObject({
+      type: 'tool',
+      target: '列出 RenderDoc 操作',
+      approval: { message: '当前策略要求你批准「列出 RenderDoc 操作」。' },
+    });
+  });
+
+  it('keeps the native operation and protocol failure out of the visible row', () => {
+    const error = 'RDC_NATIVE_FAILURE: rd.texture.save_png failed for session://tool-outputs/test.json';
+    const row = createToolRowForPresentation(
+      {
+        id: 'native',
+        toolName: 'rdc',
+        status: 'error',
+        startedAt: now,
+        error,
+        argsPreview: JSON.stringify({ operation: 'rd.texture.save_png', args: { event_id: 42 } }),
+      },
+      t,
+    );
+    expect(row).toMatchObject({
+      target: 'RDC · save png（texture）',
+      diagnosticCaption: t('errors.RDC_NATIVE_FAILURE'),
+      previewLines: [],
+      diagnostics: expect.arrayContaining([expect.objectContaining({ value: error })]),
+    });
+  });
+
+  it('does not infer a RenderDoc command from shell result metadata', () => {
+    const row = createToolRowForPresentation(
+      {
+        id: 'command',
+        toolName: 'shell',
+        status: 'complete',
+        startedAt: now,
+        resultPreview: buildToolResultPreview({
+          content: [{ type: 'text', text: 'Workspace clean' }],
+          details: { operation: 'rdc_tool.tools.search' },
+        }),
+      },
+      t,
+    );
+    expect(row).toMatchObject({ commandText: undefined, previewLines: ['Workspace clean'] });
   });
 
   it('preserves receipt-like lines printed by a tool and the complete failure reason', () => {

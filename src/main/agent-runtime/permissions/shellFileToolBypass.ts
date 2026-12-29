@@ -1,3 +1,4 @@
+import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { ShellKind } from '../../runtime/ShellResolver';
 
 const FILE_COMMANDS: Record<string, string> = {
@@ -75,14 +76,17 @@ function tokenize(command: string, powershell: boolean, cmd: boolean): Token[] {
 
 /** A shell command that does a dedicated tool's work, and the tool to use for it. */
 interface ShellToolBypass {
-  code: 'SHELL_FILE_TOOL_BYPASS' | 'RDC_VIA_COMMAND_DENIED';
+  code: ErrorCode;
   reason: string;
 }
+
+export type ShellCommandGuard = (name: string, args: readonly string[]) => ShellToolBypass | null;
 
 export function matchShellFileToolBypass(
   command: string,
   shellKind: ShellKind | 'cmd',
   effectiveToolNames: readonly string[],
+  checkCommand?: ShellCommandGuard,
   depth = 0,
 ): ShellToolBypass | null {
   if (depth > 8) return { code: 'SHELL_FILE_TOOL_BYPASS', reason: 'nested command depth cannot be verified.' };
@@ -109,20 +113,8 @@ export function matchShellFileToolBypass(
           .replace(/\.(exe|cmd|bat)$/i, '')
           .toLowerCase();
         const args = segment.slice(first + 1).map((token) => token.value);
-        if (
-          name === 'rdc-tool' ||
-          name === 'renderdoccmd' ||
-          name === 'qrenderdoc' ||
-          ((name === 'py' || /^python(?:\d+(?:\.\d+)*)?$/.test(name)) &&
-            (args.some((arg) => /(?:^|[/\\])run_cli\.py$/i.test(arg)) ||
-              args.some((arg, index) => arg === '-m' && args[index + 1] === 'rdc_tool.cli'))) ||
-          (['pwsh', 'powershell'].includes(name) && args.some((arg) => /(?:^|[/\\])rdc_bat_launcher\.ps1$/i.test(arg)))
-        ) {
-          return {
-            code: 'RDC_VIA_COMMAND_DENIED',
-            reason: 'use shell.rdc with the frozen installation and owning lease.',
-          };
-        }
+        const bypass = checkCommand?.(name, args);
+        if (bypass) return bypass;
         const target = FILE_COMMANDS[name];
         if (target && effectiveToolNames.includes(target))
           return { code: 'SHELL_FILE_TOOL_BYPASS', reason: `use ${target} instead of ${name}.` };
@@ -133,6 +125,7 @@ export function matchShellFileToolBypass(
               args.slice(flag + 1).join(' '),
               name === 'powershell' || name === 'pwsh' ? 'pwsh' : name === 'cmd' ? 'cmd' : 'bash',
               effectiveToolNames,
+              checkCommand,
               depth + 1,
             );
             if (nested) return nested;

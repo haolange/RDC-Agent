@@ -9,18 +9,18 @@ function def(parameters: ToolDefinition['parameters'], name = 'demo'): ToolDefin
 }
 
 describe('ToolValidator', () => {
-  it('enforces command/rdc exclusive schema modes before dispatch', () => {
+  it('enforces command/filter exclusive schema modes before dispatch', () => {
     const tool = def({
       type: 'object',
-      properties: { command: { type: 'string' }, rdc: { type: 'object' } },
+      properties: { command: { type: 'string' }, filter: { type: 'object' } },
       oneOf: [
-        { required: ['command'], not: { required: ['rdc'] } },
-        { required: ['rdc'], not: { required: ['command'] } },
+        { required: ['command'], not: { required: ['filter'] } },
+        { required: ['filter'], not: { required: ['command'] } },
       ],
     });
     expect(validator.validate(tool, { command: 'echo ok' })).toEqual({ command: 'echo ok' });
-    expect(validator.validate(tool, { rdc: {} })).toEqual({ rdc: {} });
-    for (const args of [{}, { command: 'echo ok', rdc: {} }, { command: true }]) {
+    expect(validator.validate(tool, { filter: {} })).toEqual({ filter: {} });
+    for (const args of [{}, { command: 'echo ok', filter: {} }, { command: true }]) {
       expect(() => validator.validate(tool, args)).toThrow(ToolValidationError);
     }
     expect(() => validator.validate(def({ oneOf: [] }), {})).toThrow();
@@ -254,19 +254,23 @@ describe('ToolValidator', () => {
   });
 });
 
-it('validates actual shell discovery and execution modes without mixed fields', async () => {
-  const { shellTool } = await import('../tools/primitives/ShellTool');
-  const tool = { name: shellTool.name, description: shellTool.description, parameters: shellTool.parameters };
-  const validator = new ToolValidator();
+it('validates the assembled rdc discovery and execution schema without mixed fields', async () => {
+  const { createRdcTool } = await import('../orchestration/RdcTool');
+  const tool = createRdcTool('session', 'project', {
+    access: 'execute',
+    discovery: 'full',
+    operations: 'execute',
+    actions: ['preview_status'],
+  });
   for (const rdc of [
     { discovery: { kind: 'search', query: 'pixel', limit: 8 } },
     { discovery: { kind: 'describe', operation: 'rd.texture.get_pixel_history' } },
     { operation: 'rd.texture.get_pixel_history', args: { x: 0 } },
   ])
-    expect(() => validator.validate(tool, { rdc })).not.toThrow();
+    expect(() => validator.validate(tool, rdc)).not.toThrow();
   for (const rdc of [
     { discovery: { kind: 'search', query: 'pixel' }, operation: 'rd.core.init' },
     { discovery: { kind: 'describe', operation: 'rd.texture.get_pixel_history', query: 'pixel' } },
   ])
-    expect(() => validator.validate(tool, { rdc })).toThrow();
+    expect(() => validator.validate(tool, rdc)).toThrow();
 });

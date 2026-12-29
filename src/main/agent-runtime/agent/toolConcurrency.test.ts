@@ -5,7 +5,7 @@ import { editFileTool } from '../tools/primitives/EditFileTool';
 import { createTaskCreateTool, createTaskStopTool, createTaskUpdateTool } from '../tasks/TaskTools';
 import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
 import { createInvestigationTools } from '../../investigation/InvestigationTools';
-import { RDC_PROBE_TOOL_SPEC } from '../orchestration/RdcProbeTool';
+import { createRdcTool } from '../orchestration/RdcTool';
 import { RuntimeToolAssembly } from '../orchestration/RuntimeToolAssembly';
 import { createTurnCompletionTool, RUNTIME_CONTEXT_TOOL_SPEC } from '../orchestration/TurnControlTools';
 import {
@@ -58,7 +58,15 @@ describe('toolConcurrency', () => {
       ['task_create', createTaskCreateTool({} as never).spec],
       ['task_update', createTaskUpdateTool({} as never).spec],
       ['task_stop', createTaskStopTool({} as never).spec],
-      ['rdc_probe', RDC_PROBE_TOOL_SPEC],
+      [
+        'rdc',
+        createRdcTool('s', 'p', {
+          access: 'observe',
+          operations: 'observe',
+          discovery: 'observe',
+          actions: ['preview_status'],
+        }).spec,
+      ],
       ['ask_user', createAskUserTool('general').spec],
       ['plan_artifact', assembly.createPlanArtifactTool('session').spec],
       [

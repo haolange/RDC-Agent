@@ -11,7 +11,7 @@ import { rdcCliInvokerService } from './RdcCliInvokerService';
 import { parseRdcNativeResult, RdcNativeFailure } from './RdcNativeProtocol';
 import { parseRdcProcessIdentity } from './RdcProcessIdentity';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
-import { executeRdcShell } from './executeRdcShell';
+import { executeRdcOperation } from './executeRdcOperation';
 
 const root = process.env.RDC_NATIVE_TOOLS_ROOT;
 const capture = process.env.RDC_NATIVE_CAPTURE;
@@ -150,13 +150,13 @@ describe.skipIf(!root || !capture)('explicit native read-only host acceptance', 
       ) as { fingerprint: string; tool_count: number };
       expect(catalog.fingerprint).toBe(guideSnapshot.fingerprint);
       expect(catalog.tools).toHaveLength(guideSnapshot.tool_count);
-      const listed = await executeRdcShell(
+      const listed = await executeRdcOperation(
         { discovery: { kind: 'list', limit: 10 } },
         'discovery-list',
         undefined,
         context,
       );
-      const described = await executeRdcShell(
+      const described = await executeRdcOperation(
         { discovery: { kind: 'describe', operation: 'rd.resource.list_all' } },
         'discovery-describe',
         undefined,
@@ -178,7 +178,7 @@ describe.skipIf(!root || !capture)('explicit native read-only host acceptance', 
       expect(processes).toHaveLength(before);
       const results = [];
       for (const kind of ['texture', 'buffer']) {
-        const result = await executeRdcShell(
+        const result = await executeRdcOperation(
           { operation: 'rd.resource.list_all', args: { kind } },
           kind,
           undefined,
@@ -190,7 +190,7 @@ describe.skipIf(!root || !capture)('explicit native read-only host acceptance', 
       }
       expect(processes).toHaveLength(before + 2);
       const beforeRt = processes.length;
-      const rejected = await executeRdcShell(
+      const rejected = await executeRdcOperation(
         { operation: 'rd.pipeline.get_stage_state', args: { stage: 'RT' } },
         'unsupported-stage',
         undefined,
@@ -213,7 +213,7 @@ describe.skipIf(!root || !capture)('explicit native read-only host acceptance', 
       expect(getRdcContextLease(sessionId)).toEqual(frozenLease);
       const afterRt = await snapshot();
       expect(afterRt).toEqual(original);
-      const ps = await executeRdcShell(
+      const ps = await executeRdcOperation(
         { operation: 'rd.pipeline.get_stage_state', args: { stage: 'PS' } },
         'explicit-valid-stage',
         undefined,

@@ -44,7 +44,7 @@
 | 交接 | Mission 规划，用户批准计划并点击执行后才进入 General。需要重规划时，General 就地交付缺口与 Checkpoint，由用户切回原 Mission。没有自动交接；runtime 不按身份、深度或正文开下一轮 |
 | 身份 | 四个用户入口：General、Debugger、Analyzer、Optimizer。八个内部 Agent：investigator、executor、researcher、reporter、verifier、structure-analyst、shader-analyst、pixel-analyst。其余领域职责由 Skill 承载，按任务需要调用 |
 | 规划身份的能力 | Mission 只读，不运行 shell 或解释器，也不亲自查询 capture：现场观察以委派 lease 交给只读的 executor，知识交 researcher，竞争解释交 investigator |
-| 编排 | 规划期的 Mission 与获批执行期的 General 只编排。现场查询、取证与实验一律以委派 lease 交给 executor 串行执行；General 只保留切换 capture、回到入口与受控恢复，在获批执行外仍是可直接操作现场的通用 Agent。主进程在调用时拒绝获批执行中 General 的回放查询与原生操作，Mission 的工具不含 `rdc_probe` |
+| 编排 | 规划期的 Mission 与获批执行期的 General 只编排。Mission 不装配 `rdc`。获批执行期的 General 保留目录、离线诊断与获准的切换 capture、回到入口和受控恢复。现场查询、预览、取证与实验经委派 lease 交给 executor 串行执行。普通 General 依权限和现场状态直接使用 `rdc` |
 | 模型 | 模型与推理档位在 Settings → Agents 设置：一个默认值，每个 Agent 可逐项覆盖；项目不能指定。子执行按目标 Agent 解析，不继承父对话的选择；未设置或不可用时明确失败 |
 | 完成状态 | completed／partial／blocked／cancelled／budget_paused。多个解释无法区分时是 partial，逐项写明未能区分的解释及所需信息 |
 | 请求上限 | 不以固定默认总轮数收口，由目标与核验闭环决定继续和完成。用户显式限制、期限、取消和无进展检测始终有效；续跑、压缩、恢复和重新委派沿用累计消费与原期限 |
@@ -573,7 +573,7 @@ General 就地交付 / Report
 - 定义成功条件与验证要求；
 - 执行结束后，用户切回时评估成果。
 
-Mission 不运行 shell 或解释器，不做 Pixel History、Shader Debug、替换或实验。
+Mission 不运行 shell 或解释器，不直接使用 `rdc`。规划期的 executor 可做获准的只读观察。调用结束后，主进程恢复并验证入口事件，清理临时输出。Shader Debug、替换和实验需要完整执行委派。
 
 ### General：执行与编排
 
@@ -585,7 +585,9 @@ Mission 不运行 shell 或解释器，不做 Pixel History、Shader Debug、替
 - 请 verifier 独立核验，驱动 Investigation Loop；
 - 战略失效时交付缺口与 Checkpoint，由用户决定是否切回 Mission。
 
-Mission 负责"怎样调查"，General 负责"把调查推进完成"。
+普通 General 可在授权范围内直接调查。主进程按本轮身份、父子权限上限和委派范围装配唯一的 `rdc` 工具。模型选择业务操作，无法通过参数改变权限、执行模式或现场身份。通用 `shell` 不提供 RDC 权限。
+
+已掌握当前契约时直接调用 `{"operation":"rd.pipeline.get_state","args":{"event_id":42,"detail":"summary","sections":["output_targets","depth_stencil"]}}`。不清楚选哪个操作时用 `search`，需要核对参数或证据能力时用 `describe`。目录查询不改变现场，也不代替现场观察。具体契约见 [RDC 运行时](../architecture/rdc-runtime.md)。
 
 ---
 
@@ -607,7 +609,7 @@ Mission 负责"怎样调查"，General 负责"把调查推进完成"。
 | 内部 Agent | 职责 | 主要 Skill | 可写记录 |
 |---|---|---|---|
 | investigator | 没有解释被支持、证据又区分不开时，形成竞争解释、设计检查和候选实验；规划期由 Mission 委派，执行期由 General 委派。定位、归因、因果、结构与优化结论由 General 综合各方结果写出和修订 | renderdoc-investigation | Claim、Experiment |
-| executor | 持委派 lease 串行完成多步 RDC 操作、Pixel History、Shader Debug、Shader Edit／Replace、A/B/A 与 Replay Benchmark，并撤销自己做出的干预 | rdc-tool-shell | WorldState、Evidence、Experiment |
+| executor | 持委派 lease 串行完成获准的现场观察。完整执行委派下还可做 Shader Debug、Shader Edit／Replace、A/B/A 与 Replay Benchmark，并撤销自己做出的干预 | rdc-operations | WorldState、Evidence、Experiment |
 | researcher | 知识检索、外部研究、调查收敛后的知识提炼 | knowledge-retrieval、knowledge-research、knowledge-distillation | 知识提炼建议 |
 | reporter | 根据有效成果组织报告 | report-composition | Report、视觉报告 |
 | verifier | 独立核验来源、方法、覆盖、反例与结论资格 | skeptic-review | Challenge |

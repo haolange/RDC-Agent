@@ -32,7 +32,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "d4a307c1da957ad4ee8e4a18"
+    "ref": "c75f62e6346ec2af0ae1a2c6"
    }
   ],
   "settings:getProviderCatalog": [
@@ -809,7 +809,7 @@
   ],
   "workflow:getContextComposition": [
    {
-    "ref": "6faef6871e62520c641f9442"
+    "ref": "bffa4fe8d0bedf410d058729"
    }
   ],
   "session:readWorkspace": [

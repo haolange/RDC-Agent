@@ -4,7 +4,7 @@
 
 Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac471d3649a20f8a8`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
 
-所有 `shell.rdc` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$rdc-tool-shell`。
+所有 `rdc` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$rdc-operations`。
 
 ## `rd.event.get_action_tree`
 
@@ -32,10 +32,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.get_action_tree","args":{}}}
+{"operation":"rd.event.get_action_tree","args":{}}
 ```
 
 ## `rd.event.get_action_details`
@@ -56,10 +56,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.get_action_details","args":{}}}
+{"operation":"rd.event.get_action_details","args":{}}
 ```
 
 ## `rd.event.get_parent_chain`
@@ -80,10 +80,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.get_parent_chain","args":{"event_id":1}}}
+{"operation":"rd.event.get_parent_chain","args":{"event_id":1}}
 ```
 
 ## `rd.event.search_actions`
@@ -105,10 +105,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.search_actions","args":{"query":{}}}}
+{"operation":"rd.event.search_actions","args":{"query":{}}}
 ```
 
 ## `rd.event.list_passes`
@@ -129,10 +129,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.list_passes","args":{}}}
+{"operation":"rd.event.list_passes","args":{}}
 ```
 
 ## `rd.event.diff_pipeline_state`
@@ -156,10 +156,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.diff_pipeline_state","args":{"event_a":1,"event_b":1}}}
+{"operation":"rd.event.diff_pipeline_state","args":{"event_a":1,"event_b":1}}
 ```
 
 ## `rd.event.get_callstack`
@@ -181,10 +181,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.get_callstack","args":{"event_id":1}}}
+{"operation":"rd.event.get_callstack","args":{"event_id":1}}
 ```
 
 ## `rd.event.get_resource_usage`
@@ -205,10 +205,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.get_resource_usage","args":{"event_id":1}}}
+{"operation":"rd.event.get_resource_usage","args":{"event_id":1}}
 ```
 
 ## `rd.event.get_active`
@@ -228,10 +228,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.get_active","args":{}}}
+{"operation":"rd.event.get_active","args":{}}
 ```
 
 ## `rd.event.set_active`
@@ -252,10 +252,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.set_active","args":{"event_id":1}}}
+{"operation":"rd.event.set_active","args":{"event_id":1}}
 ```
 
 ## `rd.pipeline.get_state`
@@ -279,10 +279,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_state","args":{}}}
+{"operation":"rd.pipeline.get_state","args":{}}
 ```
 
 ## `rd.pipeline.get_stage_state`
@@ -305,10 +305,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_stage_state","args":{"stage":"ps"}}}
+{"operation":"rd.pipeline.get_stage_state","args":{"stage":"ps"}}
 ```
 
 ## `rd.pipeline.get_vertex_buffers`
@@ -329,10 +329,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_vertex_buffers","args":{}}}
+{"operation":"rd.pipeline.get_vertex_buffers","args":{}}
 ```
 
 ## `rd.pipeline.get_index_buffer`
@@ -353,10 +353,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_index_buffer","args":{}}}
+{"operation":"rd.pipeline.get_index_buffer","args":{}}
 ```
 
 ## `rd.pipeline.get_resource_bindings`
@@ -379,10 +379,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_resource_bindings","args":{"stage":"ps"}}}
+{"operation":"rd.pipeline.get_resource_bindings","args":{"stage":"ps"}}
 ```
 
 ## `rd.pipeline.get_constant_buffers`
@@ -409,10 +409,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_constant_buffers","args":{"stage":"ps"}}}
+{"operation":"rd.pipeline.get_constant_buffers","args":{"stage":"ps"}}
 ```
 
 ## `rd.pipeline.get_shader`
@@ -434,10 +434,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_shader","args":{"stage":"ps"}}}
+{"operation":"rd.pipeline.get_shader","args":{"stage":"ps"}}
 ```
 
 ## `rd.resource.list_all`
@@ -460,10 +460,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.resource.list_all","args":{}}}
+{"operation":"rd.resource.list_all","args":{}}
 ```
 
 ## `rd.resource.get_details`
@@ -485,10 +485,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.resource.get_details","args":{"resource_id":"ResourceId::1"}}}
+{"operation":"rd.resource.get_details","args":{"resource_id":"ResourceId::1"}}
 ```
 
 ## `rd.resource.get_usage`
@@ -510,10 +510,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.resource.get_usage","args":{"resource_id":"ResourceId::1"}}}
+{"operation":"rd.resource.get_usage","args":{"resource_id":"ResourceId::1"}}
 ```
 
 ## `rd.texture.get_data`
@@ -542,10 +542,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.get_data","args":{"texture_id":"ResourceId::1"}}}
+{"operation":"rd.texture.get_data","args":{"texture_id":"ResourceId::1"}}
 ```
 
 ## `rd.texture.get_pixel_value`
@@ -573,10 +573,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.get_pixel_value","args":{"texture_id":"ResourceId::1","x":0,"y":0}}}
+{"operation":"rd.texture.get_pixel_value","args":{"texture_id":"ResourceId::1","x":0,"y":0}}
 ```
 
 ## `rd.texture.get_region_values`
@@ -605,10 +605,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.get_region_values","args":{"texture_id":"ResourceId::1","rect":{}}}}
+{"operation":"rd.texture.get_region_values","args":{"texture_id":"ResourceId::1","rect":{}}}
 ```
 
 ## `rd.texture.get_pixel_history`
@@ -636,12 +636,12 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
-- 像素历史支持显式 texture 或当前输出目标，互斥目标参数不能同时提供。
+- 默认用当前输出。`texture_id`、`target.texture_id`、`target.rt_index`（颜色附件索引）最多选一项。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.get_pixel_history","args":{"x":0,"y":0}}}
+{"operation":"rd.texture.get_pixel_history","args":{"x":0,"y":0}}
 ```
 
 ## `rd.texture.get_histogram`
@@ -669,10 +669,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.get_histogram","args":{"texture_id":"ResourceId::1"}}}
+{"operation":"rd.texture.get_histogram","args":{"texture_id":"ResourceId::1"}}
 ```
 
 ## `rd.texture.compute_stats`
@@ -698,10 +698,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.compute_stats","args":{"texture_id":"ResourceId::1"}}}
+{"operation":"rd.texture.compute_stats","args":{"texture_id":"ResourceId::1"}}
 ```
 
 ## `rd.texture.render_overlay`
@@ -731,10 +731,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.render_overlay","args":{"texture_id":"ResourceId::1","overlay":"value"}}}
+{"operation":"rd.texture.render_overlay","args":{"texture_id":"ResourceId::1","overlay":"value"}}
 ```
 
 ## `rd.texture.diff`
@@ -758,10 +758,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.texture.diff","args":{"tex_a":{"texture_id":"ResourceId::1"},"tex_b":{"texture_id":"ResourceId::1"}}}}
+{"operation":"rd.texture.diff","args":{"tex_a":{"texture_id":"ResourceId::1"},"tex_b":{"texture_id":"ResourceId::1"}}}
 ```
 
 ## `rd.buffer.get_data`
@@ -789,10 +789,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.buffer.get_data","args":{"buffer_id":"ResourceId::1"}}}
+{"operation":"rd.buffer.get_data","args":{"buffer_id":"ResourceId::1"}}
 ```
 
 ## `rd.buffer.get_structured_data`
@@ -818,10 +818,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.buffer.get_structured_data","args":{"buffer_id":"ResourceId::1","layout":{"stride":1,"fields":[]}}}}
+{"operation":"rd.buffer.get_structured_data","args":{"buffer_id":"ResourceId::1","layout":{"stride":1,"fields":[]}}}
 ```
 
 ## `rd.buffer.search_pattern`
@@ -846,10 +846,10 @@ Current catalog fingerprint: `8a84ab0554239a84d89852d6e8eb591afe2315b8fc13a69ac4
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.buffer.search_pattern","args":{"buffer_id":"ResourceId::1","pattern":"value"}}}
+{"operation":"rd.buffer.search_pattern","args":{"buffer_id":"ResourceId::1","pattern":"value"}}
 ```
 
 ## `rd.mesh.get_post_transform_data`
@@ -876,10 +876,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.mesh.get_post_transform_data","args":{"stage":"vs"}}}
+{"operation":"rd.mesh.get_post_transform_data","args":{"stage":"vs"}}
 ```
 
 ## `rd.mesh.decode_index_data`
@@ -904,10 +904,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.mesh.decode_index_data","args":{"index_buffer_id":"0","format":"u16"}}}
+{"operation":"rd.mesh.decode_index_data","args":{"index_buffer_id":"0","format":"u16"}}
 ```
 
 ## `rd.mesh.get_drawcall_mesh_config`
@@ -930,10 +930,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.mesh.get_drawcall_mesh_config","args":{}}}
+{"operation":"rd.mesh.get_drawcall_mesh_config","args":{}}
 ```
 
 ## `rd.shader.get_source`
@@ -957,10 +957,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.get_source","args":{}}}
+{"operation":"rd.shader.get_source","args":{}}
 ```
 
 ## `rd.shader.get_disassembly`
@@ -985,10 +985,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.get_disassembly","args":{}}}
+{"operation":"rd.shader.get_disassembly","args":{}}
 ```
 
 ## `rd.shader.get_reflection`
@@ -1014,10 +1014,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.get_reflection","args":{}}}
+{"operation":"rd.shader.get_reflection","args":{}}
 ```
 
 ## `rd.shader.get_bindpoint_mapping`
@@ -1040,10 +1040,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.get_bindpoint_mapping","args":{}}}
+{"operation":"rd.shader.get_bindpoint_mapping","args":{}}
 ```
 
 ## `rd.shader.get_constant_block_layout`
@@ -1067,10 +1067,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.get_constant_block_layout","args":{"block_name_or_index":null}}}
+{"operation":"rd.shader.get_constant_block_layout","args":{"block_name_or_index":null}}
 ```
 
 ## `rd.shader.get_constant_buffer_contents`
@@ -1097,10 +1097,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.get_constant_buffer_contents","args":{"stage":"vs","slot":0}}}
+{"operation":"rd.shader.get_constant_buffer_contents","args":{"stage":"vs","slot":0}}
 ```
 
 ## `rd.shader.list_entry_points`
@@ -1123,10 +1123,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.list_entry_points","args":{}}}
+{"operation":"rd.shader.list_entry_points","args":{}}
 ```
 
 ## `rd.shader.get_messages`
@@ -1148,10 +1148,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.get_messages","args":{}}}
+{"operation":"rd.shader.get_messages","args":{}}
 ```
 
 ## `rd.shader.extract_binary`
@@ -1178,10 +1178,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.extract_binary","args":{}}}
+{"operation":"rd.shader.extract_binary","args":{}}
 ```
 
 ## `rd.shader.compile`
@@ -1215,10 +1215,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.compile","args":{"stage":"vs"}}}
+{"operation":"rd.shader.compile","args":{"stage":"vs"}}
 ```
 
 ## `rd.shader.edit_and_replace`
@@ -1259,10 +1259,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.edit_and_replace","args":{"stage":"vs"}}}
+{"operation":"rd.shader.edit_and_replace","args":{"stage":"vs"}}
 ```
 
 ## `rd.shader.list_replacements`
@@ -1283,10 +1283,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.list_replacements","args":{}}}
+{"operation":"rd.shader.list_replacements","args":{}}
 ```
 
 ## `rd.shader.revert_replacement`
@@ -1309,10 +1309,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.shader.revert_replacement","args":{"replacement_id":"value"}}}
+{"operation":"rd.shader.revert_replacement","args":{"replacement_id":"value"}}
 ```
 
 ## `rd.debug.step`
@@ -1335,10 +1335,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.step","args":{"shader_debug_id":"ResourceId::1"}}}
+{"operation":"rd.debug.step","args":{"shader_debug_id":"ResourceId::1"}}
 ```
 
 ## `rd.debug.continue`
@@ -1361,10 +1361,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.continue","args":{"shader_debug_id":"ResourceId::1"}}}
+{"operation":"rd.debug.continue","args":{"shader_debug_id":"ResourceId::1"}}
 ```
 
 ## `rd.debug.run_to`
@@ -1388,10 +1388,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.run_to","args":{"shader_debug_id":"ResourceId::1","target":{"pc":0}}}}
+{"operation":"rd.debug.run_to","args":{"shader_debug_id":"ResourceId::1","target":{"pc":0}}}
 ```
 
 ## `rd.debug.set_breakpoints`
@@ -1414,10 +1414,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.set_breakpoints","args":{"shader_debug_id":"ResourceId::1","breakpoints":[]}}}
+{"operation":"rd.debug.set_breakpoints","args":{"shader_debug_id":"ResourceId::1","breakpoints":[]}}
 ```
 
 ## `rd.debug.clear_breakpoints`
@@ -1439,10 +1439,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.clear_breakpoints","args":{"shader_debug_id":"ResourceId::1"}}}
+{"operation":"rd.debug.clear_breakpoints","args":{"shader_debug_id":"ResourceId::1"}}
 ```
 
 ## `rd.debug.get_variables`
@@ -1467,10 +1467,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.get_variables","args":{"shader_debug_id":"ResourceId::1"}}}
+{"operation":"rd.debug.get_variables","args":{"shader_debug_id":"ResourceId::1"}}
 ```
 
 ## `rd.debug.evaluate_expression`
@@ -1493,10 +1493,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.evaluate_expression","args":{"shader_debug_id":"ResourceId::1","expression":"value"}}}
+{"operation":"rd.debug.evaluate_expression","args":{"shader_debug_id":"ResourceId::1","expression":"value"}}
 ```
 
 ## `rd.debug.get_callstack`
@@ -1518,10 +1518,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.get_callstack","args":{"shader_debug_id":"ResourceId::1"}}}
+{"operation":"rd.debug.get_callstack","args":{"shader_debug_id":"ResourceId::1"}}
 ```
 
 ## `rd.debug.finish`
@@ -1543,10 +1543,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.debug.finish","args":{"shader_debug_id":"ResourceId::1"}}}
+{"operation":"rd.debug.finish","args":{"shader_debug_id":"ResourceId::1"}}
 ```
 
 ## `rd.diag.scan_common_issues`
@@ -1568,10 +1568,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.diag.scan_common_issues","args":{}}}
+{"operation":"rd.diag.scan_common_issues","args":{}}
 ```
 
 ## `rd.macro.scan_pipeline_state`
@@ -1598,10 +1598,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.macro.scan_pipeline_state","args":{"event_range":{"start_event_id":1,"end_event_id":1},"select":["shaders[stage=ps].resource_id"]}}}
+{"operation":"rd.macro.scan_pipeline_state","args":{"event_range":{"start_event_id":1,"end_event_id":1},"select":["shaders[stage=ps].resource_id"]}}
 ```
 
 ## `rd.perf.get_event_durations`
@@ -1624,10 +1624,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 计数器可用性由当前驱动决定；空采样、读取失败和整帧时间是不同语义。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.perf.get_event_durations","args":{}}}
+{"operation":"rd.perf.get_event_durations","args":{}}
 ```
 
 ## `rd.export.screenshot`
@@ -1654,10 +1654,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.export.screenshot","args":{"output_path":"intermediate/evidence.bin"}}}
+{"operation":"rd.export.screenshot","args":{"output_path":"intermediate/evidence.bin"}}
 ```
 
 ## `rd.export.texture`
@@ -1686,10 +1686,10 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.export.texture","args":{"texture_id":"ResourceId::1","output_path":"intermediate/evidence.bin"}}}
+{"operation":"rd.export.texture","args":{"texture_id":"ResourceId::1","output_path":"intermediate/evidence.bin"}}
 ```
 
 ## `rd.export.mesh`
@@ -1716,10 +1716,10 @@ Export post-VS positions or explicit VS input position/normal/UV as Wavefront OB
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 - 只支持 post-VS、OBJ、32 位浮点位置和受支持的 primitive topology；其它格式或属性必须返回 unsupported，不能写伪 OBJ。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.export.mesh","args":{"output_path":"intermediate/evidence.bin"}}}
+{"operation":"rd.export.mesh","args":{"output_path":"intermediate/evidence.bin"}}
 ```
 
 ## `rd.export.shader_bundle`
@@ -1746,10 +1746,10 @@ Export post-VS positions or explicit VS input position/normal/UV as Wavefront OB
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.export.shader_bundle","args":{"output_dir":"value"}}}
+{"operation":"rd.export.shader_bundle","args":{"output_dir":"value"}}
 ```
 
 ## `rd.export.cbuffer_dump`
@@ -1776,10 +1776,10 @@ Export post-VS positions or explicit VS input position/normal/UV as Wavefront OB
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.export.cbuffer_dump","args":{"output_dir":"value"}}}
+{"operation":"rd.export.cbuffer_dump","args":{"output_dir":"value"}}
 ```
 
 ## `rd.util.diff_images`
@@ -1802,10 +1802,10 @@ Compare Pillow-decodable images (including PNG/JPEG) as normalized RGBA. Honor r
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.util.diff_images","args":{"image_a_path":"intermediate/evidence.bin","image_b_path":"intermediate/evidence.bin"}}}
+{"operation":"rd.util.diff_images","args":{"image_a_path":"intermediate/evidence.bin","image_b_path":"intermediate/evidence.bin"}}
 ```
 
 ## `rd.capture.get_thumbnail`
@@ -1829,10 +1829,10 @@ Read embedded capture thumbnail without replay.
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 - 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.capture.get_thumbnail","args":{}}}
+{"operation":"rd.capture.get_thumbnail","args":{}}
 ```
 
 ## `rd.event.get_api_calls`
@@ -1860,10 +1860,10 @@ Read captured calls associated with an action or explicit chunk indices.
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.event.get_api_calls","args":{"event_id":1}}}
+{"operation":"rd.event.get_api_calls","args":{"event_id":1}}
 ```
 
 ## `rd.resource.get_descriptors`
@@ -1888,8 +1888,8 @@ Read descriptor-store ranges including entries not accessed by the current actio
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
 
-**`shell.rdc` 示例：**
+**`rdc` 示例：**
 
 ```json
-{"rdc":{"operation":"rd.resource.get_descriptors","args":{"descriptor_store_id":"value"}}}
+{"operation":"rd.resource.get_descriptors","args":{"descriptor_store_id":"value"}}
 ```

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import YAML from 'yaml';
 import { errorCodeOf } from '@shared/errors/appError';
+import { assertCurrentRdcReferences } from '../runtime/rdcResourceIdentifiers';
 import { appPathService } from '../runtime/AppPathService';
 import { scopedResourceResolver } from '../runtime/ScopedResourceResolver';
 import { directoryStamp } from '../runtime/externalInput';
@@ -54,6 +55,7 @@ export interface HookExecutionResult {
 const parseHookFile = (sourcePath: string): HookDefinition => {
   const parsed: unknown = YAML.parse(fs.readFileSync(sourcePath, 'utf8'));
   if (!parsed || typeof parsed !== 'object') throw new Error(`Invalid hook file: ${sourcePath}`);
+  assertCurrentRdcReferences('hook', sourcePath, parsed);
   const value = parsed as Partial<HookDefinition>;
   if (!value.id?.trim() || !value.event || !value.command?.trim())
     throw new Error(`Hook requires id, event, and command: ${sourcePath}`);

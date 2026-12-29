@@ -12,7 +12,7 @@ import {
 } from './RdcValidatedEvidence';
 import { completeRollbackRequest } from './RdcRollbackResolution';
 import { RdcOutputFiles } from './rdcOutputFiles';
-import { RdcShellInputSchema, type RdcShellInput } from './RdcShellInput';
+import { RdcOperationInputSchema, type RdcOperationInput } from './RdcToolInput';
 import { discoverRdcOperations, rdcCatalogView } from './RdcOperationDiscovery';
 import { rdcExecutionIdentity, runRdcCall, type RdcCall, type RdcCallScope } from './RdcOperationCall';
 import {
@@ -32,11 +32,11 @@ import type { InvestigationContentRef } from '@shared/types/renderdocInvestigati
 import type { RdcNativeEnvelope } from './RdcNativeProtocol';
 import type { RdcOperationFrame } from './RdcOperationWatcher';
 
-type RdcExecutionInput = Extract<RdcShellInput, { operation: string }>;
+type RdcExecutionInput = Extract<RdcOperationInput, { operation: string }>;
 type RdcBindingIdentity = NonNullable<NonNullable<ToolExecutionContext['rdcBinding']>['identity']>;
 
-/** One shell operation: what was asked, on whose replay, and the authority it runs under. */
-interface ShellCall {
+/** One native operation: what was asked, on whose replay, and the authority it runs under. */
+interface ExecutionCall {
   input: RdcExecutionInput;
   context: ToolExecutionContext;
   identity: RdcBindingIdentity;
@@ -47,7 +47,7 @@ interface ShellCall {
   notes: string[];
 }
 
-type ShellResult = AgentToolResult<{
+type ExecutionResult = AgentToolResult<{
   operation: string;
   exitCode: number;
   receipt?: InvestigationContentRef;
@@ -122,8 +122,11 @@ function resolveAuthorizedOperation(
 }
 
 /** Authorize the operation for this turn, then the protected inputs and experiment it names. */
-function authorizeShellCall(shell: ShellCall): { definition: RdcOperationDefinition; args: Record<string, unknown> } {
-  const { input, context, identity, scope } = shell;
+function authorizeExecutionCall(execution: ExecutionCall): {
+  definition: RdcOperationDefinition;
+  args: Record<string, unknown>;
+} {
+  const { input, context, identity, scope } = execution;
   const { definition, args, protectedPaths } = resolveAuthorizedOperation(
     input,
     context,
@@ -138,8 +141,8 @@ function authorizeShellCall(shell: ShellCall): { definition: RdcOperationDefinit
     );
   if (input.experimentId && !definition.evidence_kind) {
     // An ordinary read signs no phase, so the experiment id would only mislabel it; it is dropped and reported.
-    shell.input = { ...input, experimentId: undefined };
-    shell.notes.push(
+    execution.input = { ...input, experimentId: undefined };
+    execution.notes.push(
       `experimentId ${input.experimentId} was ignored: ${input.operation} has no measurement, intervention or rollback capability, so it ran as an ordinary call: this reading signs no receipt and does not count toward that experiment's receipts. Its result records when it ran and the shader replacements active then.`,
     );
     return { definition, args };
@@ -162,8 +165,8 @@ function authorizeShellCall(shell: ShellCall): { definition: RdcOperationDefinit
 }
 
 /** Sign the experiment phase a published result supports; an unchanged shader result signs nothing. */
-async function signShellEvidence(
-  shell: ShellCall,
+async function signExecutionEvidence(
+  execution: ExecutionCall,
   admitted: { definition: RdcOperationDefinition; args: Record<string, unknown>; outputs: RdcOutputFiles },
   payload: RdcNativeEnvelope,
   startedAt: number,
@@ -172,7 +175,7 @@ async function signShellEvidence(
   unchangedShader: boolean;
   executionInterval: { startedAt: number; completedAt: number };
 }> {
-  const { input, context, identity, scope } = shell;
+  const { input, context, identity, scope } = execution;
   const { definition, args, outputs } = admitted;
   const unchangedShader = isUnchangedShaderResult(definition, payload.data);
   const needsActiveReplacements =
@@ -198,7 +201,7 @@ async function signShellEvidence(
       ? signExperimentPhase(
           {
             projectId: scope.projectId,
-            turnId: shell.turnId,
+            turnId: execution.turnId,
             toolCallId: scope.toolCallId,
             experimentId: input.experimentId,
             contextId: scope.lease.contextId,
@@ -214,7 +217,7 @@ async function signShellEvidence(
             ...executionInterval,
           },
           scope.sessionId,
-          shell.incarnation,
+          execution.incarnation,
           scope.signal,
         )
       : undefined;
@@ -229,16 +232,16 @@ const NATIVE_SHADER_NOOP = {
 };
 
 /** Run the admitted operation, publish its outputs, sign its evidence and record what it left on the replay. */
-async function runShellCall(
-  shell: ShellCall,
+async function runExecutionCall(
+  execution: ExecutionCall,
   call: RdcCall,
   onProgress: ((frame: RdcOperationFrame) => void) | undefined,
-): Promise<ShellResult> {
-  const { definition, args } = authorizeShellCall(shell);
-  const { input, context, scope } = shell;
+): Promise<ExecutionResult> {
+  const { definition, args } = authorizeExecutionCall(execution);
+  const { input, context, scope } = execution;
   const outputs = new RdcOutputFiles(definition, args, context, input.args);
   call.admit({ operation: input.operation, definition, args, outputs });
-  const replayState = replayStateAt(rdcExecutionReceipts, shell.identity);
+  const replayState = replayStateAt(rdcExecutionReceipts, execution.identity);
   const startedAt = Date.now();
   await call.readEntry();
   let payload = await call.native(onProgress);
@@ -247,7 +250,7 @@ async function runShellCall(
   call.settle();
   scope.signal?.throwIfAborted();
   payload = outputs.publish(payload);
-  const signed = await signShellEvidence(shell, { definition, args, outputs }, payload, startedAt);
+  const signed = await signExecutionEvidence(execution, { definition, args, outputs }, payload, startedAt);
   if (!outputs.hasOutputs) await call.observe();
   const identity = rdcExecutionIdentity(scope);
   const invocation = { ...rdcInvocationRecord(input.operation, args), ...signed.executionInterval };
@@ -260,7 +263,7 @@ async function runShellCall(
         type: 'text',
         text: JSON.stringify({
           result: payload,
-          ...(shell.notes.length ? { notes: shell.notes } : {}),
+          ...(execution.notes.length ? { notes: execution.notes } : {}),
           receipt,
           executionEvidence,
           rdcExecutionIdentity: identity,
@@ -277,19 +280,19 @@ async function runShellCall(
       invocation,
       replayState,
       executionEvidence,
-      ...(shell.notes.length ? { notes: shell.notes } : {}),
+      ...(execution.notes.length ? { notes: execution.notes } : {}),
     },
   };
 }
 
-export async function executeRdcShell(
-  raw: RdcShellInput,
+export async function executeRdcOperation(
+  raw: RdcOperationInput,
   toolCallId: string,
   signal: AbortSignal | undefined,
   context?: ToolExecutionContext,
   onProgress?: (frame: RdcOperationFrame) => void,
-): Promise<ShellResult> {
-  const parsed = RdcShellInputSchema.parse(raw);
+): Promise<ExecutionResult> {
+  const parsed = RdcOperationInputSchema.parse(raw);
   signal?.throwIfAborted();
   const lease = assertRdcBindingOwnership(context);
   const ownedContext = context!;
@@ -319,7 +322,7 @@ export async function executeRdcShell(
     signal,
     readOnly: false,
   };
-  const shell: ShellCall = {
+  const execution: ExecutionCall = {
     input,
     context: ownedContext,
     identity,
@@ -328,5 +331,5 @@ export async function executeRdcShell(
     incarnation,
     notes: completed.note ? [completed.note] : [],
   };
-  return runRdcCall(scope, (call) => runShellCall(shell, call, onProgress));
+  return runRdcCall(scope, (call) => runExecutionCall(execution, call, onProgress));
 }

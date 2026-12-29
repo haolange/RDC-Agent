@@ -20,6 +20,7 @@ import type { AgentPermissionSettings } from '@shared/types/settings';
 import type { InvestigationDeliverable } from '@shared/types/renderdocInvestigation';
 import type { RequestPlan } from '@shared/types/providerCapability';
 import type { ToolDefinition } from './core/types';
+import type { RdcToolCapabilities } from '../rdc/RdcToolCapabilities';
 import type { DelegationCapsule } from './orchestration/delegationCapsule';
 
 export interface FrozenHandoffDefinition {
@@ -100,6 +101,7 @@ export interface EffectiveRuntimePlan {
    * denied at call time and go through an executor child; capture lifecycle stays with General.
    */
   orchestratorOnly: boolean;
+  readonly rdcCapabilities?: RdcToolCapabilities | null;
   /** Frozen Delegation Capsule when this plan was prepared for a subagent child. */
   delegationCapsule: DelegationCapsule | null;
   /** Frozen at plan build; Prompt 与 Executor 共用。 */
@@ -147,10 +149,11 @@ export interface BuildEffectiveRuntimePlanInput {
   /** User-level compaction percent before policy min-merge. */
   compactionThresholdPercent?: number;
   attachmentManifestFingerprint?: string | null;
-  /** When true, strip rdc_context / rdc_probe from frozen allowlists. */
+  /** When true, strip rdc from frozen allowlists. */
   excludeRdcLeaseTools?: boolean;
   excludeSubagent?: boolean;
   orchestratorOnly?: boolean;
+  rdcCapabilities?: RdcToolCapabilities | null;
   /** Structured clone stored on the child plan after capsule freeze. */
   delegationCapsule?: DelegationCapsule | null;
 }
@@ -268,36 +271,21 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
   );
   const excludeRdcLeaseTools = input.excludeRdcLeaseTools === true;
   const excludeSubagent = input.excludeSubagent === true;
+  const rdcCapabilities = excludeRdcLeaseTools ? null : (input.rdcCapabilities ?? null);
   const orchestratorOnly = input.orchestratorOnly === true;
   const withoutSubagent = (values: readonly string[]): string[] =>
     excludeSubagent ? values.filter((name) => name.trim().toLowerCase() !== 'subagent') : [...values];
   const ceiling = agentAccessCeiling(input.profile);
   const { completionContract, investigationMission, investigationDeliverables } = freezeCompletionObligation(input);
-  const applyCeiling = (values: readonly string[]): readonly string[] => filterToolsWithinCeiling(values, ceiling);
-  const rawAllowlist = excludeRdcLeaseTools
-    ? stripRdcLeaseToolsFromAllowlist(input.toolAllowlist)
-    : input.toolAllowlist;
-  const toolAllowlist = freezeStringList(withoutSubagent(applyCeiling(rawAllowlist)));
+  const applyCeiling = (values: readonly string[]): readonly string[] =>
+    filterToolsWithinCeiling(rdcCapabilities ? values : stripRdcLeaseToolsFromAllowlist(values), ceiling);
+  const toolAllowlist = freezeStringList(withoutSubagent(applyCeiling(input.toolAllowlist)));
   const knowledgeReadRoots = freezeStringList(grantsKnowledgeTools(toolAllowlist) ? input.knowledgeReadRoots : []);
   const skillIntersection =
     input.skillIntersection === undefined || input.skillIntersection === null
       ? null
-      : freezeStringList(
-          withoutSubagent(
-            applyCeiling(
-              excludeRdcLeaseTools ? stripRdcLeaseToolsFromAllowlist(input.skillIntersection) : input.skillIntersection,
-            ),
-          ),
-        );
-  const visibleToolNames = freezeStringList(
-    withoutSubagent(
-      applyCeiling(
-        excludeRdcLeaseTools
-          ? stripRdcLeaseToolsFromAllowlist(input.visibleToolNames ?? [])
-          : (input.visibleToolNames ?? []),
-      ),
-    ),
-  );
+      : freezeStringList(withoutSubagent(applyCeiling(input.skillIntersection)));
+  const visibleToolNames = freezeStringList(withoutSubagent(applyCeiling(input.visibleToolNames ?? [])));
   const delegationCapsule = input.delegationCapsule
     ? freezeDelegationCapsule(structuredClone(input.delegationCapsule))
     : null;
@@ -341,6 +329,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     excludeRdcLeaseTools,
     excludeSubagent,
     orchestratorOnly,
+    rdcCapabilities,
     delegationCapsule,
   ]);
   return {
@@ -376,6 +365,7 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     excludeRdcLeaseTools,
     excludeSubagent,
     orchestratorOnly,
+    rdcCapabilities,
     delegationCapsule,
     rdcBindingFingerprint: input.rdcBindingFingerprint,
     createdAt: Date.now(),
@@ -430,6 +420,7 @@ export function rebuildEffectiveRuntimePlan(
     excludeRdcLeaseTools: previous.excludeRdcLeaseTools,
     excludeSubagent: previous.excludeSubagent,
     orchestratorOnly: previous.orchestratorOnly,
+    rdcCapabilities: previous.rdcCapabilities,
     delegationCapsule: previous.delegationCapsule,
     rdcBindingFingerprint: input.rdcBindingFingerprint,
   });
@@ -440,7 +431,7 @@ export function activeToolNamesForPlan(definitions: readonly ToolDefinition[], p
   return definitions
     .map((definition) => definition.name)
     .filter((name) => {
-      if (plan.excludeRdcLeaseTools && isRdcLeaseToolName(name)) {
+      if (!plan.rdcCapabilities && isRdcLeaseToolName(name)) {
         return false;
       }
       if (plan.excludeSubagent && name.trim().toLowerCase() === 'subagent') return false;

@@ -10,7 +10,8 @@ import { resolveCompactionThresholdTokens, resolveEffectiveCompactionPercent } f
 import { nowMs } from '@shared/utils/id';
 import { requiredDeliverables } from '@shared/utils/deliverablePolicy';
 import { bindRdcTurn, freezeRdcTurnBinding, rdcBindingFingerprint } from '../../rdc/RdcTurnBindings';
-import { approvedExecutionOfferFact } from '../prompt/PromptPlanBuilder';
+import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
+import { applyEffectiveTools, approvedExecutionOfferFact } from '../prompt/PromptPlanBuilder';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import { approvedInvestigationContract } from '../../sessions/run/approvedInvestigationContract';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
@@ -192,6 +193,93 @@ interface TurnPreparationInput {
   excludeSubagent?: boolean;
 }
 
+function prepareToolScope(
+  input: TurnPreparationInput,
+  prompt: PromptPlan,
+  compiledPolicy: ReturnType<typeof compileEffectivePolicy>,
+  lease: Awaited<ReturnType<typeof freezeTurnRdcBinding>>['lease'],
+) {
+  const approvedExecution = freezeApprovedExecution(input.sessionId, input.agentId, prompt);
+  const approvedExecutionOffer = approvedExecution?.offer ?? null;
+  const preloadedSkillIds = prompt.segments
+    .filter((segment) => segment.kind === 'preloaded-skill')
+    .map((segment) => segment.id.slice('skill:'.length));
+  const skills = [
+    ...new Set([
+      ...input.effectiveProfile.skills,
+      ...preloadedSkillIds,
+      ...(approvedExecutionOffer?.requiredSkillIds ?? []),
+    ]),
+  ];
+  const profile = { ...input.effectiveProfile, skills };
+  const resolvedSkills = resolveSkillIntersection(
+    profile.skills,
+    input.toolAllowlist,
+    input.projectRootPath,
+    input.agentId,
+    prompt,
+  );
+  const skillIntersection = resolvedSkills.intersection;
+  assertExecutionOfferSkillCompatibility({
+    preloadedSkillIds,
+    sessionId: input.sessionId,
+    agentId: input.agentId,
+    tools: input.toolAllowlist,
+    intersection: skillIntersection,
+    deniedTools: compiledPolicy.deniedTools,
+  });
+  const preparedToolAllowlist = skillIntersection ?? input.toolAllowlist;
+  const orchestratorOnly = approvedExecution !== null && !input.frozenDelegationCapsule;
+  const excludeRdcLeaseTools =
+    input.excludeRdcLeaseTools === true ||
+    (!!input.frozenDelegationCapsule && !input.frozenDelegationCapsule.domainExtensions?.rdc?.requiresLease);
+  const accessCeiling = agentAccessCeiling(profile);
+  const canUse = (tool: string) =>
+    !compiledPolicy.deniedTools.includes(tool) &&
+    isToolAllowedByFrozenAllowlist(tool, input.agentId, preparedToolAllowlist);
+  const declared = !excludeRdcLeaseTools && profile.tools.includes('rdc') && canUse('rdc');
+  const rdcCapabilities = declared
+    ? resolveRdcToolCapabilities({
+        agentId: input.agentId,
+        accessCeiling,
+        orchestratorOnly,
+        delegated: Boolean(input.frozenDelegationCapsule),
+        captureScope: Boolean(approvedExecution?.investigation?.captureScope),
+        lease,
+      })
+    : null;
+  if (input.frozenDelegationCapsule) {
+    const refs = [...input.frozenDelegationCapsule.inputArtifactRefs, ...input.frozenDelegationCapsule.challengeRefs];
+    const missing: string[] = [];
+    if (input.frozenDelegationCapsule.domainExtensions?.rdc?.requiresLease && !rdcCapabilities) missing.push('rdc');
+    if (!canUse('turn_complete')) missing.push('turn_complete');
+    if (
+      refs.length &&
+      !canUse('artifact_read') &&
+      (refs.some((ref) => !ref.startsWith('session://investigation/')) || !canUse('investigation_read'))
+    ) {
+      missing.push('artifact_read (or investigation_read for Investigation records)');
+    }
+    if (missing.length)
+      throw new AppError(
+        'DELEGATION_PREPARATION_CONFLICT',
+        `${input.agentId} cannot use ${missing.join(', ')} under the prepared Profile, Skill intersection or policy. Review the declared methods and authorized profile; do not bypass policy or approved Task requirements.`,
+      );
+  }
+  return {
+    approvedExecution,
+    approvedExecutionOffer,
+    profile,
+    resolvedSkills,
+    skillIntersection,
+    preparedToolAllowlist,
+    orchestratorOnly,
+    excludeRdcLeaseTools,
+    accessCeiling,
+    rdcCapabilities,
+  };
+}
+
 export class TurnPreparationService {
   constructor(private readonly deps: TurnPreparationServiceDeps) {}
 
@@ -232,10 +320,10 @@ export class TurnPreparationService {
     // Compile the immutable policy before acquiring any external MCP lease.
     // Invalid policy must not spawn processes or establish network connections.
     const turnSettings = settingsService.snapshot().user;
-    const rdcBinding = await freezeTurnRdcBinding(input, turnSettings.tooling.rdcCli);
+    const { rdcBinding, lease } = await freezeTurnRdcBinding(input, turnSettings.tooling.rdcCli);
     throwIfCancelled();
     const compiledPolicy = compileEffectivePolicy(input.projectRootPath);
-    const promptPlan = applyExecutionLimitFacts(input.promptPlan, {
+    const prompt = applyExecutionLimitFacts(input.promptPlan, {
       profileMaxTurns: input.effectiveProfile.maxTurns,
       policyMaxTurns: compiledPolicy.maxTurns,
     });
@@ -245,56 +333,18 @@ export class TurnPreparationService {
       turnSettings.agentRuntime.context.compactionThresholdPercent,
       compiledPolicy.contextCompactionPercent,
     );
-    const approvedExecution = freezeApprovedExecution(input.sessionId, input.agentId, promptPlan);
-    const approvedExecutionOffer = approvedExecution?.offer ?? null;
-    const preloadedSkillIds = promptPlan.segments
-      .filter((segment) => segment.kind === 'preloaded-skill')
-      .map((segment) => segment.id.slice('skill:'.length));
-    const skills = [
-      ...new Set([
-        ...input.effectiveProfile.skills,
-        ...preloadedSkillIds,
-        ...(approvedExecutionOffer?.requiredSkillIds ?? []),
-      ]),
-    ];
-    const profile = { ...input.effectiveProfile, skills };
-    const resolvedSkills = resolveSkillIntersection(
-      profile.skills,
-      input.toolAllowlist,
-      input.projectRootPath,
-      input.agentId,
-      promptPlan,
-    );
-    const skillIntersection = resolvedSkills.intersection;
-    assertExecutionOfferSkillCompatibility({
-      preloadedSkillIds,
-      sessionId: input.sessionId,
-      agentId: input.agentId,
-      tools: input.toolAllowlist,
-      intersection: skillIntersection,
-      deniedTools: compiledPolicy.deniedTools,
-    });
-    const preparedToolAllowlist = skillIntersection ?? input.toolAllowlist;
-    if (input.frozenDelegationCapsule) {
-      const canUse = (tool: string) =>
-        !compiledPolicy.deniedTools.includes(tool) &&
-        isToolAllowedByFrozenAllowlist(tool, input.agentId, preparedToolAllowlist);
-      const refs = [...input.frozenDelegationCapsule.inputArtifactRefs, ...input.frozenDelegationCapsule.challengeRefs];
-      const missing: string[] = [];
-      if (!canUse('turn_complete')) missing.push('turn_complete');
-      if (
-        refs.length &&
-        !canUse('artifact_read') &&
-        (refs.some((ref) => !ref.startsWith('session://investigation/')) || !canUse('investigation_read'))
-      ) {
-        missing.push('artifact_read (or investigation_read for Investigation records)');
-      }
-      if (missing.length)
-        throw new AppError(
-          'DELEGATION_PREPARATION_CONFLICT',
-          `${input.agentId} cannot use ${missing.join(', ')} under the prepared Profile, Skill intersection or policy. Review the declared methods and authorized profile; do not bypass policy or approved Task requirements.`,
-        );
-    }
+    const {
+      approvedExecution,
+      approvedExecutionOffer,
+      profile,
+      resolvedSkills,
+      skillIntersection,
+      preparedToolAllowlist,
+      orchestratorOnly,
+      excludeRdcLeaseTools,
+      accessCeiling,
+      rdcCapabilities,
+    } = prepareToolScope(input, prompt, compiledPolicy, lease);
     const acquiredMcp = await this.deps.mcp.acquireConnections(
       input.agentId,
       input.projectRootPath,
@@ -306,7 +356,6 @@ export class TurnPreparationService {
     const mcpLease = acquiredMcp.lease;
     try {
       throwIfCancelled();
-      const excludeRdcLeaseTools = input.excludeRdcLeaseTools === true;
       const runtimeTools = this.deps.tools.resolveRuntimeTools(
         input.agentId,
         preparedToolAllowlist,
@@ -315,7 +364,7 @@ export class TurnPreparationService {
         input.projectId,
         input.projectRootPath,
         mcpLease?.poolKey ?? null,
-        { excludeRdcLeaseTools, excludeSubagent, accessCeiling: agentAccessCeiling(profile) },
+        { excludeRdcLeaseTools, excludeSubagent, accessCeiling, rdcCapabilities },
       );
       const executionScopeId = resolveExecutionScopeId(input.sessionId);
       const { intelligentUi, activatedDeferredTools, injected, deferred } = this.selectTools(
@@ -325,6 +374,10 @@ export class TurnPreparationService {
         approvedExecutionOffer?.requiredToolIds ?? [],
       );
       const activeToolDefinitions = input.routeCapability.toolCallingMode === 'native-structured' ? injected : [];
+      const promptPlan = applyEffectiveTools(
+        prompt,
+        activeToolDefinitions.map((definition) => definition.name),
+      );
       const toolTokens = charsToTokens(JSON.stringify(activeToolDefinitions).length);
       const fixedTokens = promptPlan.totalTokenEstimate + toolTokens;
       const compactionThreshold = resolveCompactionThresholdTokens(
@@ -417,7 +470,8 @@ export class TurnPreparationService {
         requiredDeliverables: requiredDeliverables(turnSettings.agentRuntime),
         excludeRdcLeaseTools,
         excludeSubagent,
-        orchestratorOnly: approvedExecution !== null && !input.frozenDelegationCapsule,
+        orchestratorOnly,
+        rdcCapabilities,
         delegationCapsule: input.frozenDelegationCapsule ?? null,
       });
       bindRdcTurn(effectivePlan, rdcBinding);
@@ -571,5 +625,8 @@ async function freezeTurnRdcBinding(
     assertRdcContextLeaseOwnership({ sessionId, projectId }) ??
     (sessionId && projectId ? quarantinedRdcContextLease({ sessionId, projectId }) : null);
   const catalog = lease ? await rdcCliInvokerService.loadCatalog(cli, true) : null;
-  return freezeRdcTurnBinding(cli, catalog?.tools ?? [], lease);
+  return {
+    rdcBinding: freezeRdcTurnBinding(cli, catalog?.tools ?? [], lease),
+    lease: !lease ? 'offline' : lease.quarantineReason ? 'quarantined' : lease.delegatedFrom ? 'delegated' : 'owned',
+  } as const;
 }

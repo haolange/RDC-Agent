@@ -55,8 +55,8 @@ Mission 使用 `plan_artifact.captureScope` 冻结调查中允许切换的已登
 - 拥有者以相同 session、project、turn 和 full ceiling 读取 `captureRestoration` 的原始位置及回执 URI/hash。没有计划的回执按 turn 归属。选择其他输入需要冻结范围；当前输入的恢复只使用签名位置和已验证的现场身份。
 - 空位置是已验证的空基线，不等于初始化失败；这份冻结基线不随 capture 切换更新，也不是当前现场。
 - 离线子执行和其他 scope 不获得该基线。
-- `turn_complete` 发现位置不一致时，本回合拥有回放且有权限（General、`full` 天花板、非 auto-review 模式、策略不禁止也不要求审批 `capture_restore`）的由宿主走同一控制器恢复并核验，工具结果写明已恢复；缺权限或恢复失败时反馈包含签名基线和当次实际观察，要求通过 `capture_restore` 恢复并重新声明。只有实际核验和终态签名才能闭合恢复。
-- 普通 General 和 Mission 交接均在结案时核对当前回放的签名干预与撤销回执。仍有活动替换时先撤销。租约丢失、撤销工具被禁或针对该替换的实际撤销失败时，部分交付应写明真实失败与剩余恢复操作。
+- `turn_complete` 发现位置不一致时，持有回放的 `full` General 由宿主经同一控制器恢复并核验入口。这项必要清理独立于模型调用审批。若未能恢复，反馈保留签名基线、当次观察或具体失败，按阻塞出口处理。只有实际核验和终态签名才能闭合恢复。
+- 普通 General 和 Mission 交接均在结案时核对当前回放的签名干预与撤销回执。仍有活动替换时先撤销。租约丢失、`rdc` 被禁或针对该替换的实际撤销失败时，部分交付应写明真实失败与剩余恢复操作。
 
 同一响应的 `hostControls` 提供宿主的可复查控制事实。
 
@@ -85,7 +85,7 @@ Mission 使用 `plan_artifact.captureScope` 冻结调查中允许切换的已登
 - 对照权威实现为上游 `rdc_tool/server_runtime.py` 的 `_list_replacement_payloads` / `_store_replacement_payload` 及 shader dispatch、`rdc_tool/core/patch_engine.py` 的 `list_patches`；这些位置用于工程核对，不是用户运行前提。
 - 实际三状态枚举、冻结身份和五阶段签名仍必需。
 - 数据写入控制只在完整冻结目录和有效权限确实没有该可达路径时限定为不适用；关键词空搜索、未知效果或查询失败不能证明无状态，也不能声明外部修改不存在。
-- `shell.rdc.discovery.list` 从同一冻结定义有界分页，游标绑定目录指纹，提供完整静态准入汇总及同源 scope/effects/prerequisites 策略；参数、路径、身份、审批和运行期检查仍由既有执行路径完成。
+- `rdc` 的 `{"discovery":{"kind":"list"}}` 从同一冻结定义有界分页，游标绑定目录指纹，提供完整静态准入汇总及同源 scope/effects/prerequisites 策略；参数、路径、身份、审批和运行期检查仍由既有执行路径完成。
 - 目录汇总不授予权限，也不是 live 原生状态观察。
 - 工具安装语义与方法合同冲突时保存实际反证，回到所属计划或工程修复，不放宽安全门。
 
@@ -156,22 +156,33 @@ RDC 操作不受固定时长约束，只受无进展预算约束（RDC-Tool 公�
 - 追加 `--no-progress-ms <冻结值> --request-id rdc-agent-<uuid> --progress-stream`，进程不设墙钟：静默的原生工作由 RDC-Tool 看门狗按冻结预算终止，以 `worker_stuck` 等规范错误返回。
 - stderr 的 NDJSON 帧（heartbeat、progress、native_call）经 zod 严格解析后交给 `onProgress`；声称是帧却不合规或属于别的 request id 记为 `RDC_CLI_PROTOCOL`（结果未知），普通 stderr 文本原样保留。
 - 首帧之前 CLI 在做控制工作（连接或启动 daemon），受 `RDC_CONTROL_TIMEOUT_MS` 约束；之后帧间隔超过 20 秒（`RDC_HEARTBEAT_GAP_MS`，daemon 每 2 秒心跳、CLI 自身 15 秒报 `daemon_unresponsive`）判为 `RDC_DAEMON_UNRESPONSIVE` 并终止 CLI，结果未知。
-- 中止不直接杀 CLI：先 `daemon cancel --request-id`（控制期限 `RDC_CANCEL_TIMEOUT_MS` 30 秒），等回执，再给 exec CLI 至多 5 秒输出信封并退出，仍未退出才终止；回执（cancelled、completed、terminated、not_found 或不可用原因）随结果返回，`executeRdcShell` 把它写进隔离记录。
-- 帧还驱动 Working 行的进度：`shell.rdc` 把帧折叠成当前状态（每秒至多一次）作为工具的部分结果，`AgentEventBridge` 只把这种部分结果转成临时事件 `tool.progress`，经会话流送到渲染端，不进入持久化消息、委派轨迹或模型可见结果。
+- 中止不直接杀 CLI：先 `daemon cancel --request-id`（控制期限 `RDC_CANCEL_TIMEOUT_MS` 30 秒），等回执，再给 exec CLI 至多 5 秒输出信封并退出，仍未退出才终止；回执（cancelled、completed、terminated、not_found 或不可用原因）随结果返回，`RdcCall` 在需要隔离时将其写入记录。
+- 帧还驱动 Working 行的进度：`rdc` 把帧折叠成当前状态（每秒至多一次）作为工具的部分结果，`AgentEventBridge` 只把这种部分结果转成临时事件 `tool.progress`，经会话流送到渲染端，不进入持久化消息、委派轨迹或模型可见结果。
 - `RdcNativeProtocol` 把进程级失败映射为各自的码并解析 details（`processFailure`）：`worker_stuck` → `RDC_OPERATION_STUCK`，`worker_lost` / `worker_request_failed` → `RDC_WORKER_LOST`，`worker_unavailable` → `RDC_WORKER_UNAVAILABLE`（未执行），`operation_cancelled` → `RDC_OPERATION_CANCELLED`，`daemon_lost` → `RDC_DAEMON_LOST`，`daemon_unresponsive` → `RDC_DAEMON_UNRESPONSIVE`；其余原生失败仍为 `RDC_NATIVE_FAILURE`。
 - Remote 准备没有自己的时长参数，和其它操作一样只受请求的无进展预算约束（见下文 Remote 准备预算）。
 
-`prepareTurn` 冻结 CLI 配置、完整操作定义及其指纹、owning session/context/replay lease 身份。在途 Settings 变化不影响该轮。General 使用已有 shell 的结构化 RDC 模式，普通 command 与 rdc 互斥；轻量发现只返回匹配操作或单个操作说明，不把完整 catalog 展开进每次模型请求。
+### 按回合装配的 rdc
+
+`prepareTurn` 冻结 CLI 配置、完整操作定义及其指纹、owning session/context/replay lease 身份。在途 Settings 变化不影响该轮。`src/main/rdc/RdcToolCapabilities.ts` 根据有效权限上限、角色、委派与现场状态确定能力，`src/main/agent-runtime/orchestration/RdcTool.ts` 的 `createRdcTool` 据此声明唯一的 `rdc` 工具。模型定义、`tool_search`、本地参数校验与调用使用同一份能力。审批后仍校验权限修订与租约，切换或重建后重新装配。通用 `shell` 只接收命令和可选超时，不能借用 RDC 租约，也不能用命令绕过专用工具。
+
+| 身份和条件 | 可以请求的能力 |
+|---|---|
+| Mission、未获 lease 的子执行、未声明该工具的 Profile | 不装配 `rdc`。Skill 只提供方法，`requiresLease` 只表达申请 |
+| 受委派的 Executor | 父子上限取交集。低于 `full` 时为只读观察，`full` 时允许执行与实验。两种情况下都可读预览状态，都不掌管 Capture 生命周期 |
+| 获批计划的 General | 保留离线诊断和获准的生命周期控制。持有获批 Capture 范围的 full General 在离线或隔离时也冻结目录、切换、回到入口和重建权限。目录只在成功打开或恢复并绑定健康 lease 后可查，隔离期间现场控制只放行 `capture_recover`。现场查询、预览和实验交给 Executor |
+| 普通 General | 依上限和现场状态装配诊断、观察或执行。切换需要获批输入范围。隔离时只保留离线诊断和具备权限的受控恢复 |
+
+每次调用只选一种请求。业务操作直接传 `{"operation":"rd.pipeline.get_state","args":{"event_id":42,"detail":"summary","sections":["output_targets","depth_stencil"]}}`，需要签名时另传顶层 `experimentId`。目录查询传 `{"discovery":{"kind":"describe","operation":"rd.texture.get_pixel_history"}}`。诊断或控制传 `{"action":"doctor"}`、`{"action":"capture_select","inputId":"…"}` 等当前实例声明的动作。模型无法选择执行模式、权限或借用身份。目录仅按需返回匹配项、单个契约或一页定义。
 
 普通执行先校验当前身份、定义的 scope、effects、参数 schema、前置条件和路径。
 
 - 未知操作（拒绝信息列出名称最接近的已知操作）、未知影响、模型给出与 lease 不一致的 session/context 身份、既非 owning General 也非其委派 lease 持有者、Mission 直接执行、越界路径均在执行前拒绝。
 - replay 操作才注入 replay session_id；daemon context 始终由主进程指定。模型在 args 里写出的身份键（`session_id`、`capture_file_id`、`context_id`、`daemon_context`、`target_context_id`、`owner_session_id`）与 lease 的值相同则接受，不同则拒绝，信息写明键、给出的值与实际使用的值；没有可复述值的身份键（`owner_lease_id`、`runtime_owner`、`remote_id`）一律拒绝。
 - 参数校验的拒绝信息点名缺失的键、列出允许的取值与可接受的形状（`oneOf` 各分支的必填与可选键），不只说“不合法”。
-- 绑定过期（owning lease 已重建或被替换，而本轮冻结的 binding 还指向旧版本）时，拒绝信息说明运行时会在重建完成后自行重新准备 binding：等待后重复该调用；仍不可用时由 owning General 用 `rdc_probe` 的 `capture_recover` 请求受控恢复。
+- 绑定过期（owning lease 已重建或被替换，而本轮冻结的 binding 还指向旧版本）时，拒绝信息说明运行时会在重建完成后自行重新准备 binding：等待后重复该调用；仍不可用时由 owning General 用 `rdc` 的 `capture_recover` 请求受控恢复。
 - context 更新只允许用户字段，VFS 只允许当前会话的受限结构化路径。
 - 生命周期、remote 控制、全局配置、桌面窗口、清理销毁由应用专门入口管理，目录和 Skill 不能自行授予权限。
-- 既有 shell 审批、realpath 路径边界、取消、串行 lease 和未知结果隔离继续生效。
+- `rdc` 独立审批。realpath 路径边界、取消、串行 lease 和未知结果隔离继续生效。
 
 `rd.core.get_capabilities` 的 summary 与普通 Context 读取不恢复或探测 replay controller；full 通过既有恢复路径只核验当前选中 session，并在原生 replay 线程读取能力。
 
@@ -205,13 +216,15 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 实验验收解释受支持的测量、干预和回滚结果，测量必须包含真实有限数值或可验证图像；不接受空值、伪造零值或成功文案。baseline → intervention → variant → rollback → restored 必须属于同一实验、context 和 lease，顺序有效；测量方法、参数与采样条件一致；回滚对应真实 replacement 并确认已恢复。历史记录不自动取得当前执行证明。签名证明执行和结果，不自动证明因果、质量、噪声或优化收益。
 
-冻结目录搜索包含并返回 `evidence_kind`，支持按 measurement/intervention/rollback 发现候选，完整参数仍由 describe 核对；不建立第二份操作白名单。无证据能力的操作携带 experimentId 时照普通读取执行，不签任何阶段回执，结果的 `notes` 写明该 experimentId 已忽略、这次读数不计入该实验的回执。
+Executor 按 `rdc-operations` 的指引自行判断是否需要查询冻结目录。已读的当前版手册或上下文足以确定本次调用契约且前置条件满足时可直接调用。操作选择不明时用 `search` 找候选，参数约束、`effects` 或所需的 `evidence_kind` 不明时用 `describe` 核对。现场状态由回放观察确认。主进程独立校验冻结契约、权限和执行条件，准入不依赖查询记录。
+
+冻结目录搜索包含并返回 `evidence_kind`，支持按 measurement/intervention/rollback 发现候选，不建立第二份操作白名单。无证据能力的操作携带 experimentId 时照普通读取执行，不签任何阶段回执，结果的 `notes` 写明该 experimentId 已忽略、这次读数不计入该实验的回执。
 回滚（`rollback`）需要 experimentId 与 `replacement_id` 指明被撤销的变更：宿主按该 replay 上尚未撤销的签名干预补全缺失的一项或两项——恰好一条符合时自动补全并在结果 `notes` 里说明，多条符合时拒绝并逐条列出 `experimentId` 与 `replacement_id`；补全之后仍照常核验该配对对应已签名的干预。
 测量带 experimentId 且要签图像时，`output_path` 与 `file_format`（png、jpg、jpeg、exr、hdr）在原生调用之前校验，错误点名字段，而不是在导出完成后才发现无法签名。Experiment 使用每次结果返回的 `receipt.uri/expectedHash`，普通工具输出及其外层制品不能代替签名文件。方法资源要求干预前取得 baseline 签名，缺失阶段保持未证，不事后补签或自动追认旧实验。
 
 图像实验固定事件、纹理和成像条件。基线、变体、恢复分别导出到新文件，回执按各自的实际图像内容签名，三张图可独立复核。
 
-共享执行 Skill 经 Mission 声明续跑上的 requiredSkillIds 写入 session execution offer，并在 General prepareTurn 真正加载。操作手册不进 General：Executor 的 profile 自带 `rdc-tool-shell`，专业手册随委派经 Capsule 或 Task 的 `requiredSkillIds` 交给它。Mission 在规划期可按需只读共享手册及对应专业手册和引用，核对操作参数与采证成本；读取不启动 CLI、不取得 lease、不改变冻结执行工具面。手册是操作知识，主进程执行规则是权限权威。生成参考及示例校验见 `pnpm run check:rdc-tool-guides`。
+共享执行 Skill 经 Mission 声明续跑上的 requiredSkillIds 写入 session execution offer，并在 General prepareTurn 真正加载。该交接不为 General 预载操作手册。Executor 的 profile 自带 `rdc-operations`，专业手册随委派经 Capsule 或 Task 的 `requiredSkillIds` 交给它。Mission 在规划期可按需只读共享手册及对应专业手册和引用，核对操作参数与采证成本；读取不启动 CLI、不取得 lease、不改变冻结执行工具面。手册是操作知识，主进程执行规则是权限权威。生成参考及示例校验见 `pnpm run check:rdc-tool-guides`。
 
 ## 内嵌回放、观察与 Session ownership
 
@@ -235,9 +248,9 @@ shader replacement 返回一致的 `status=noop`（顶层与 replacement 的身�
 
 `rd.session.get_replay_events` 返回完整事件列表；`rd.session.observe` 在原生串行区内应用事件、解析目标并导出画面。默认 final_output 只使用 Present 资源证据，无法识别时不冒充最终输出。Remote 屏幕呈现使用同一远程连接的原生确认，按事件、纹理和新鲜序号报告 presented；缺少能力为 unsupported，窗口或呈现失败为 unavailable。Local 图片路径不能证明设备屏幕显示。
 
-`executeRdcShell` 与人工操作共享 context 队列；native 返回及签名回执完成后，只有 catalog 声明改变回放位置或 shader replacement 的操作才观察并记录足迹，使用该 turn 的冻结 CLI。只读查询不触发额外 replay/export；测量操作是自包含的 awaited 调用，观察不会插入 sampling 内部。是否刷新由操作影响决定，不按工具名称特判。多条命令构成的 experiment 是证据生命周期，不是持续采样事务：有状态操作之间的观察会执行 replay/export，不承诺整个 experiment 零扰动。
+`executeRdcOperation` 与人工操作共享 context 队列；native 返回后，只有 catalog 声明改变回放位置或 shader replacement 的操作才观察并记录足迹，使用该 turn 的冻结 CLI。只读查询不触发额外 replay/export；测量操作是自包含的 awaited 调用，观察不会插入 sampling 内部。是否刷新由操作影响决定，不按工具名称特判。多条命令构成的 experiment 是证据生命周期，不是持续采样事务：有状态操作之间的观察会执行 replay/export，不承诺整个 experiment 零扰动。
 
-`rdc_probe` 的只读观察与 `shell.rdc` 共用 `src/main/rdc/RdcOperationCall.ts` 的执行、身份核验与失败判定。带 `replay_position` 的操作做完后，主进程在同一 context 队列内用 `rd.event.set_active` 切回调用前的事件并重读确认，再核对回放身份与替换集合；确认不了就隔离 lease，不把旧界面位置当作原生恢复证明。只读观察不记录界面观测：位置已回到原处。
+`rdc` 的 `observeRdcOperation` 和 `executeRdcOperation` 共用 `src/main/rdc/RdcOperationCall.ts` 的执行、身份核验与失败判定。带 `replay_position` 的操作做完后，主进程在同一 context 队列内用 `rd.event.set_active` 切回调用前的事件并重读确认，再核对回放身份与替换集合；确认不了就隔离 lease，不把旧界面位置当作原生恢复证明。只读观察不记录界面观测：位置已回到原处。
 
 `runtime_context.rdc.hostControls.replayIsolation` 是 Main 对当前受控 context 的点时排他证明，读取实际 owning lease、冻结身份和该 turn 持有的交互锁；委派 lease 读取授予它的 parent 回合在根会话持有的锁。非 owner、漂移、隔离、parent 在委派期间、同 context 重复 lease 或未持锁均返回 unavailable。
 
@@ -326,7 +339,7 @@ Android 回放使用匹配的 Tools/native 服务。服务端在等待用户下�
 - `operation` 是产品请求；`invocation` 记录实际失败的原生命令，内置状态前置查询失败时不得声称产品请求已经执行，后续恢复复核也不得覆盖原失败调用。
 - `nativeFailure.details` 保留可交付的原生诊断（包括可用取值、建议参数及原生证明声称），与经过主进程核验的 `proof` 和 `mainValidation` 分开；凭据与私有 owner 路径被移除时标记 `detailsRedacted`。
 - 二进制 stdout 与 stderr 不透传。
-- 执行器只接收 owning shell 路径绑定到该异常的投影，保留 `isError:true` 并经现有 ToolResultArtifactizer 固定保存，即使小于卸货阈值也提供 session owner/ref/hash；超出阈值则保存完整结果并提供 `artifact_read` 的精确读取选择。
+- 执行器只接收 `rdc` 工具绑定到该异常的投影，保留 `isError:true` 并经现有 ToolResultArtifactizer 固定保存，即使小于卸货阈值也提供 session owner/ref/hash；超出阈值则保存完整结果并提供 `artifact_read` 的精确读取选择。
 - 普通异常或其它工具不能通过同名属性冒充原生证明。
 - 持久化失败保留已返回的错误和可验证交付子集，不以落盘失败重试原生操作。
 - 后续真正需要的合法查询仍须通过正常冻结权限/lease 门禁，其连续性另行核验。
@@ -335,7 +348,7 @@ Android 回放使用匹配的 Tools/native 服务。服务端在等待用户下�
 
 共用 assertRdcCliBinding 校验 Settings 保存、安装验证与实际调用；command 固定为同安装捆绑 Python 绝对路径，唯一 argsPrefix 为 cli/run_cli.py。prepareTurn 经 catalog 验证冻结该配对。安装根由捆绑 Python 路径去掉宿主布局后缀得到（[`host-platform.md`](host-platform.md)），PYTHONHOME/PYTHONPATH 不接受外部导入路径。文件 realpath 不得逃出安装。bat/旧 PowerShell 转发器返回 RDC_BAT_REJECTED，不再改写启动命令。
 
-旧非法设置读取后仍展示，通用工作台可启动；保存和 RDC 执行 fail-closed。失效验证清除缓存；除版本与完整 catalog 安装诊断外，调用前必须有验证成功的同安装 catalog。shell.rdc 一次一操作，发现仅读冻结定义。
+旧非法设置读取后仍展示，通用工作台可启动；保存和 RDC 执行 fail-closed。失效验证清除缓存；除版本与完整 catalog 安装诊断外，调用前必须有验证成功的同安装 catalog。`rdc` 一次一操作，发现仅读冻结定义。
 
 Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 校验与 daemon 请求，顺序、首错停止，无新 catalog 操作、服务或 IPC。Agent 不接入 batch，继续使用单 owning lease 与独立签名回执。
 
@@ -346,7 +359,7 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - 敏感参数键存在时显式省略参数正文并标记原因。
 - 成功调用的 `invocation.startedAt` 和 `completedAt` 记录主进程在所属回放串行执行区内的起止时间，实验签名回执使用同一对时间。独立审查可以把原生状态枚举与每个测量阶段按时间对齐。
 - 它说明本次调用参数，不替代原生结果、签名实验回执或恢复证明。
-- 历史结果不回填；原模型请求只能通过 owning root General 的 hash-bound `artifact_read.includeRecordedRequest` 从已提交的 SessionContextJournal 生成独立限定来源凭据，再显式授予审查者。
+- 历史结果保留原工具名与载荷，不改写请求或恢复旧权限。仅限 `rdc` 原生操作，由 owning root General 通过绑定 hash 的 `artifact_read.includeRecordedRequest` 从已提交的 SessionContextJournal 生成独立的请求来源凭据，再显式授予审查者。
 - 正在执行的 turn 尚未提交，同一 turn 内重复查询不能取回其原请求；不可用时不从 native 参数或其他来源伪造模型请求。
 
 原生调用失败导致 owning lease 被隔离后，Capture 在执行锁释放时立即投影错误状态、清除旧设备呈现成功状态。`captureRecoveryStatus` 给出两种入口，都经 `capture:recover` 调用同一个 `recoverSessionCapture`：有未闭合的签名位置时为「恢复原位置」（`restore`）；没有位置可回、但回放被隔离或进入 error 时为「重建回放」（`rebuild`）。获批回合持锁时入口禁用，由宿主自动恢复。
@@ -364,14 +377,14 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - 获批切换失败而 lease 未被隔离时（例如旧 context 已释放、目标打开失败，没有可核验的现场），`capture_restore` 在回合锁下走与 Capture 恢复相同的会话恢复：恢复本回合签名的入口并写 `resolved`，回合随后重新准备、签发 `intent` 与 `transition`（`restored: true`）以记录 runtime epoch，再签新的 `baseline`；恢复链路中途失败则经 `quarantineChanged` 隔离 lease，不留半提交状态。
 - 失败没有取得可信恢复证明时仍 fail-closed；恢复通过应用生命周期重新建立 owning capture/replay/context 身份。
 
-`rdc_probe` 的 `probe` 接受与 `shell.rdc` 相同的输入（`{operation, args}` 或 `{discovery}`），只准入冻结目录里 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作，另排除 `rd.session.observe`、`rd.replay.set_frame` 与 `rd.event.set_active`（`isReadOnlyRdcObservation`）。规划与执行身份都可使用，不需要 full 天花板；准入之外的操作被拒绝时，持 full 天花板的调用者被告知用相同的 rdc 参数改走 `shell`，其余调用者被告知由持 full 权限的 Executor 执行；Shader 调试、替换、生命周期、远程控制与全局配置不准入。
+`rdc` 的只读观察由宿主装配。`isReadOnlyRdcObservation` 只准入冻结目录里 `effects` 不超出 `replay_position`、`replay_position_temporary`、`artifact_write` 的操作，另排除 `rd.session.observe`、`rd.replay.set_frame` 和 `rd.event.set_active`。观察不能绑定实验、持久化输出或执行 Shader 调试及替换。需要完整执行能力时交给获准的 `full` Executor。
 
-- discovery 只列出准入的操作，过滤后的列表有自己的总数、分页与指纹，`describe` 对冻结目录里的任何操作都可用（包括 probe 不能运行的），只读取契约；未知操作名的拒绝列出最接近的已知名称；discovery 不读回放。
-- 用户按操作名配置的禁用与审批下限照样作用于 probe（工具 spec 的 `capture.observedOperation`），决定的 `operation` 字段记录操作名。
-- 读入的文件照常受读取边界约束，命中受保护路径直接拒绝（probe 没有审批步骤）。输出路径一律由主进程填成本次调用的私有暂存目录，模型传了输出路径则忽略并在结果 `notes` 里说明（文件格式沿用 `file_format`，未给时取该路径的扩展名）；导出的图片作为图片块返回（视觉模式不是 native 时只给说明），其他文件与目录不返回内容，结果里的路径换成说明，暂存目录在调用结束时删除。
-- 结果完整返回，超过阈值时按普通工具结果保存为可分页检索的会话制品，不在工具内截断。
+- 观察视图的 `search` 和 `list` 只列出准入的操作，过滤后的列表有自己的总数、分页与指纹，`describe` 对冻结目录里的任何操作都可用（包括观察视图不能执行的操作），只读取契约；未知操作名的拒绝列出最接近的已知名称；discovery 不读回放。
+- `operation` 字段供审计和结果归属使用。禁用与审批下限统一针对 `rdc`。
+- 读入的文件照常受读取边界约束，命中受保护路径直接拒绝（观察不接受受保护路径授权）。输出路径一律由主进程填成本次调用的私有暂存目录，模型传了输出路径则忽略并在结果 `notes` 里说明（文件格式沿用 `file_format`，未给时取该路径的扩展名）；导出的图片作为图片块返回（视觉模式不是 native 时只给说明），其他文件与目录不返回内容，结果里的路径换成说明，暂存目录在调用结束时删除。
+- 目录查询和原生操作都保留会话证据 URI 与 hash。大结果整体保存为可分页检索的会话制品，工具本身不截断。
 
-获批调查可在同一 owning session 内通过 `rdc_probe` 的 `capture_select` 选择计划中经主进程冻结的 input ID、内容 hash 与设备，不能传任意路径或切换到未经批准的设备。
+获批调查可在同一 owning session 内通过 `rdc` 的 `capture_select` 选择计划中经主进程冻结的 input ID、内容 hash 与设备，不能传任意路径或切换到未经批准的设备。
 
 - 切换前核验实际 replay、事件、替换和进程身份，结束相关子执行及实验；完成旧 context 释放和 daemon stop 后打开目标，并以原冻结权限、模型、catalog 和消费重新准备。
 - `capture_restore` 恢复进入调查前的输入及位置，并返回当次主进程观察的入口基线、当前现场和一致性结果；即使无需移动也返回该比较。
@@ -381,7 +394,7 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - 切换、停止和新身份通过主进程签名回执关联。
 - 操作仍受当前权限模式约束，不能用能力声明代替授权。
 
-结果未知的原生调用只经 `RdcRuntimeContextRegistry.registerRdcFault({sessionId, expectedVersion, operation, nativeArgs, cause, reason})` 隔离 lease，`quarantineRdcContext` 是它的私有实现。原因必填：操作、原生参数的 `rdcDigest` 指纹与观察到的码（RDC-Tool 错误码或 Agent 码，取消为 `RDC_OPERATION_CANCELLED`），同一 lease 只保留首个原因。站点包括 `executeRdcShell`（含取消）、`executePreservedPipelineProbe`、`registerRdcReplayFailure`（probe 与 observe：每个没有无效果证明的原生故障与 CLI 协议错误）、`closeOwnedRemoteCapture`、`revokeDelegatedLease` 与获批 capture 切换失败（`quarantineChanged`）。因此每个隔离都带原因，受控恢复的既有身份与进程核验决定能否重建。
+结果未知的原生调用只经 `RdcRuntimeContextRegistry.registerRdcFault({sessionId, expectedVersion, operation, nativeArgs, cause, reason})` 隔离 lease，`quarantineRdcContext` 是它的私有实现。原因必填：操作、原生参数的 `rdcDigest` 指纹与观察到的码（RDC-Tool 错误码或 Agent 码，取消为 `RDC_OPERATION_CANCELLED`），同一 lease 只保留首个原因。站点包括 `RdcCall`（含取消）、`executePreservedPipelineProbe`、`registerRdcReplayFailure`（预览和回放观察中每个没有无效果证明的原生故障与 CLI 协议错误）、`closeOwnedRemoteCapture`、`revokeDelegatedLease` 与获批 capture 切换失败（`quarantineChanged`）。因此每个隔离都带原因，受控恢复的既有身份与进程核验决定能否重建。
 
 原生只读查询返回回放致命故障时，将故障记录在发起查询的冻结 lease 上。
 
@@ -423,9 +436,11 @@ Android 的 remote_display 由同一远程连接的原生呈现确认驱动，�
 
 ## 审批前原生事实
 
-权限策略与执行入口共用 owning binding 校验和 authorizeRdcOperation。宿主核对冻结 catalog 的 scope/effects、主进程注入的身份、参数和文件边界，按具体 `rd.*` 记录决定。读取、测量、临时调试和受控新文件导出可按规则执行。可逆干预另查顶层执行者独占回放、本实验的签名基线、操作要求的源绑定、可用的回滚工具以及前一次干预的撤销回执。普通 General 与计划交接进入的 General 使用同一准入路径。执行前和进入原生队列后继续校验身份，恢复失败时隔离租约。目录查询读取冻结目录。
+批准基线按本回合 `rdc` 实例的最高能力和权限模式确定。同一实例的目录、诊断、现场操作与控制共用这一基线。未设额外策略时，`observe` 放行。含控制的 `mutate` 与含执行的 `execute` 都要求 `full` 上限，在 Default 和 Custom 下逐次人工确认，在 Auto Review 下由宿主裁决，在 Full Access 下放行。禁用与审批下限按工具生效，单次授权绑定具体调用。
 
-显式 user floor、受保护路径和已有文件覆盖在所有挡位都要求用户批准。可暂存的普通原生输出在受控位置生成并按目标发布，已存在的显式普通文件逐个批准覆盖。目录批准不授予覆盖其子文件，执行期间出现的冲突文件保留原样。`rd.session.observe` 要求全新 PNG。`rd.shader.edit_and_replace` 的可选 `output_dir` 由宿主独占创建，供 daemon 保留有效的持久输出路径。任意宿主 shell/Python 的模型审核走独立权限合同。
+宿主按冻结 catalog 核对 scope、effects、身份、参数和文件边界。可逆干预另查回放排他性、签名基线、源绑定、可用的回滚操作与前一次撤销回执。生命周期控制由 owning General 经控制器执行。原生操作入队前后复核身份，恢复失败时隔离租约。操作名和参数用于上述执行检查、审计、错误解释与回执归属。
+
+执行实例访问受保护路径或覆盖已有文件时，在所有挡位都要求用户单次批准。可暂存的普通原生输出在受控位置生成并按目标发布，已存在的显式普通文件逐个批准覆盖。目录批准不授予覆盖其子文件，执行期间出现的冲突文件保留原样。`rd.session.observe` 要求全新 PNG。`rd.shader.edit_and_replace` 的可选 `output_dir` 由宿主独占创建，供 daemon 保留有效的持久输出路径。任意宿主 shell/Python 的模型审核走独立权限合同。
 
 ### 主机工具与设备发现
 

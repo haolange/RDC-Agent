@@ -462,8 +462,8 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | 项 | 云端 | 本机 |
 |---|---|---|
 | 名册收敛 | 通过（四个入口不变，内部 Agent 收为九个：Investigator、Researcher、Reporter、Pipeline Analyst 原地改名，新增 Executor；Investigator 在规划与执行两阶段复用；旧 id 进保留名单 fail-fast，Settings → Agents 里旧的模型指定失效需重选） | 通过（42e4e88d6 本机 Settings 九个内部 Agent，Executor 与 Researcher 模型保存后重开保留；本轮未重测） |
-| Executor 委派 lease | 通过（子回合以委派 lease 冻结 RDC binding 并执行 `shell.rdc`；签名回执记在根会话、按 parent 版本计回放实例，子回合留下的干预由父会话看见并撤销；正常结束回收 lease，退出未确认时隔离父会话；委派入参 `domainExtensions` 的 schema 只接受 `{"rdc":{"requiresLease":true}}`，拒绝时回显收到的值；父会话没有 lease 时提示请用户在 Capture 面板打开文件；受控 CLI 集成测试通过） | 通过（12-09 本机终答回到入口 147，直接回放查询被拒，子执行期间面板保持锁定；续测会话在 Android 上委派 Executor 79 次） |
-| Orchestrator 只编排 | 通过（规划期 Mission 不持有 `rdc_probe`，现场观察以委派 lease 交给收窄为只读的 Executor；获批执行期 General 的回放查询与原生操作在调用时被拒，只保留切换、回到入口与恢复，现场工作经 Executor；未打开 capture 时 `ask_user` 等待期间让出 Capture 面板，回答后收回，已打开的回放在提问期间保持锁定；单测与受控 CLI 集成测试通过） | 通过（12-09 获批执行期 General 直接查回放被拒，等待打开 capture 时面板可用；续测会话委派 Executor 79 次） |
+| Executor 委派 lease | 通过（子回合以委派 lease 冻结 RDC binding 并执行原生操作；签名回执记在根会话、按 parent 版本计回放实例，子回合留下的干预由父会话看见并撤销；正常结束回收 lease，退出未确认时隔离父会话；委派入参 `domainExtensions` 的 schema 只接受 `{"rdc":{"requiresLease":true}}`，拒绝时回显收到的值；父会话没有 lease 时提示请用户在 Capture 面板打开文件；受控 CLI 集成测试通过） | 通过（12-09 本机终答回到入口 147，直接回放查询被拒，子执行期间面板保持锁定；续测会话在 Android 上委派 Executor 79 次） |
+| Orchestrator 只编排 | 通过（规划期 Mission 不直接访问回放，现场观察以委派 lease 交给收窄为只读的 Executor；获批执行期 General 的回放查询与原生操作在调用时被拒，只保留切换、回到入口与恢复，现场工作经 Executor；未打开 capture 时 `ask_user` 等待期间让出 Capture 面板，回答后收回，已打开的回放在提问期间保持锁定；单测与受控 CLI 集成测试通过） | 通过（12-09 获批执行期 General 直接查回放被拒，等待打开 capture 时面板可用；续测会话委派 Executor 79 次） |
 | 知识提炼与 Candidate | 通过（Researcher 写 `knowledge_proposal` 调查记录；终答的 ask「创建知识候选」点击后由 General 按记录建 Candidate；受控样本在真实主进程与协议桩下走通到知识中心待审核） | 待执行（第 11 节；12-09 两次本机终答都没有出现按钮） |
 | 压缩保留来源与复核裁决 | 通过（宿主代发的提示与截断续写带 `hostOrigin`，模型侧加宿主前缀、摘要转录标为 `host:*`，压缩后置顶用户本人的最新消息；Checkpoint 前最后一次仍欠工作的收尾复核由宿主直接写入派生上下文；摘要转录就地写出图片引用，`media` 按 canonical `#N` 编号；`artifact_read journalMessage` 按 `#N` 读回原始消息；单测通过） | 通过（续测会话完成 6 次压缩，首次交接的 15 处引用对应 14 个文件，全部存在） |
 | Analyst 按模型槽合并 | 通过（Pipeline Analyst 与 Resource Analyst 合并为 Structure Analyst，预载 pass-graph-analysis、resource-versioning、cross-capture-alignment；Shader Analyst 与 Pixel Analyst 保留独立 Profile 与模型配置；旧 id 进保留名单 fail-fast，Settings → Agents 里两者旧的模型指定不再生效，需给 Structure Analyst 重选） | 无需（与 Shader Analyst 走同一条委派路径，后者在续测会话委派 7 次；派给哪个 analyst 由模型判断） |
@@ -475,7 +475,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | C1 质疑记录 | 通过（open Challenge 必带 `impact`（推翻什么、下一步怎么变），`wont_fix` 必带 `resolutionNote`，旧记录按 `INVESTIGATION_SCHEMA_INVALID` 拒读；复审可把已获授的开放 Challenge 以同一 challengeId 写成 resolved；证据闭包带上指向所审对象的开放 Challenge；收尾材料只取申报所引记录相关的 Challenge；单测通过） | 通过（续测会话写入 4 条质疑，25 次委派点名质疑交复审） |
 | C2 收尾复核 | 通过（investigate 退回必带 `decides`，写明哪种结果改变哪句结论或下一步；计划外的检查同用这把尺子；`not_required`、已写明的限制与只提高把握的检查不是退回理由；单测通过） | 通过（12-22 三次 partial 依次退回、退回、接受，两次退回都点名了现在能做的检查） |
 | C3 方法文本 | 通过（Verifier 只为过尺的缺口写 Challenge；实验成立后主张交 Verifier、机制交 analyst 同轮进行；报告与终答同序：结论、怎么验证、去哪改、只写会改变下一步的限制，不写记录 ID 与内部状态词） | 通过（12-23 实验后同一回合送 Verifier，复审后由 Reporter 写报告） |
-| C4 交接摩擦 | 通过（已完成的 Task 提示改为新建 Task 以 blockedBy 关联；不拥有回放的回合 `rdc_probe` 不含切换、回入口与恢复；General 读本会话产物不弹审批，委派子执行仍经授权；`replacementRef` 是模型填写的文本，不跟随，复测记录实际取值） | 通过（续测会话里 General 读本会话产物没有审批卡） |
+| C4 交接摩擦 | 通过（已完成的 Task 提示改为新建 Task 以 blockedBy 关联；不拥有回放的回合中，观察工具不含切换、回入口与恢复；General 读本会话产物不弹审批，委派子执行仍经授权；`replacementRef` 是模型填写的文本，不跟随，复测记录实际取值） | 通过（续测会话里 General 读本会话产物没有审批卡） |
 
 收尾尺度之后按四项跟踪：审查修正、提示预算与三个 Mission、计划合同承载义务、Task 归 General。目标形态：Mission 只规划并提交交付项；批准冻结交付什么、验证到哪级、必须独立核验；General 在执行期自建 Task。云端完成代码、单测与门禁。
 
@@ -491,7 +491,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | 项 | 云端 | 本机 |
 |---|---|---|
 | E1 停止标准与收尾复核 | 通过（「交付标准」按"剩余检查能否否定已写结论"取舍，未检验的其他解释转入下一步；收尾复核的义务只取用户原话与计划合同，partial 结论按等级写出、未决项列出即接受；General 自己写和改结论，Investigator 只在证据区分不开时委派；规划把用户对原因的说法列为待检解释。真实模型回放：收尾复核 sol high 对本轮申报 15/15 接受（旧规则 10/15），缺对照与未确立结论各 5/5 退回，Analyzer、Optimizer 各 5/5 接受；General terra medium 在实验后 5/5 自写结论或送核验、未派 Investigator，审查收窄后 5/5 自改结论，到「交付标准」5/5 申报；规划 5/5 不把漏光写成交付项） | 通过（12-12 第二次复测取得经独立核验的因果结论与 ready 报告；12-13 第四至六次正常收尾） |
-| E2 读数带阶段 | 通过（`rdc_probe` 与 `shell` 输出都带 `invocation.startedAt/completedAt` 与 `replayState.activeReplacements`，由宿主签名回执计算） | 通过（12-23 两组可逆实验的 WorldState 由宿主判为 experiment 与 restored_baseline） |
+| E2 读数带阶段 | 通过（回放观察和原生操作输出都带 `invocation.startedAt/completedAt` 与 `replayState.activeReplacements`，由宿主签名回执计算） | 通过（12-23 两组可逆实验的 WorldState 由宿主判为 experiment 与 restored_baseline） |
 | E3 审查材料整包 | 通过（实验的阶段 WorldState、其上 Evidence 与原始读数、回执与图像、撤销核验整套授予且不占 64 上限，给不了以 `DELEGATION_MATERIALS_MISSING` 点名；漏授项以 `notGranted` 回到父回合；Verifier 把未授予的材料写进 unresolved 而非 Challenge，真实模型回放 9/10，真实矛盾仍 5/5 写 Challenge） | 通过（12-12 第二次、12-13 第四至六次独立核验均完成；读取次数见 M5） |
 | E4 质疑结算与报错 | 通过（委派 `challengeRefs` 点名的开放质疑可由子执行以同一 challengeId 写成 resolved 或 wont_fix，宿主沿用原陈述；子执行重用他人记录 ID 时提示改用新 ID 或交回修订；原始请求不可取时指向输出的 invocation） | 通过（见 C1、F2） |
 | E5 失败与叫停 | 通过（`fetch failed` 等无 HTTP 应答的传输失败按网络错误重试；失败或取消的子执行以 `writtenBeforeStop` 交回已写内容；获批执行未交付报告就结束时附最后保存的报告链接） | 无需（单测覆盖；续测会话的出错回合来自压缩、余额与一次复核格式，没有网络中断） |
@@ -549,7 +549,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 |---|---|---|
 | K1 收尾复核路由开工前核验 | 通过（批准计划与获批执行准备时解析复核路由并租用一次凭据，失败以 `CLOSING_REVIEW_ROUTE_UNAVAILABLE` 拒绝批准或发送，不产生回合；详情写明复核模型与失败的一步） | 通过（12-22 未登录 Grok 时批准即拒，CLOSING_REVIEW_ROUTE_UNAVAILABLE。原会话续测 Sol 三次均给出裁决） |
 | K2 Mission 不是委派目标 | 通过（`completion-contract: investigation-report` 的 profile 不能作为 `subagent` 目标，省略 `profile` 回落到 Mission 自己时同样拒绝，拒绝信息列出可委派对象；General 的 `agents` 去掉三个 Mission，内置 profile 合同断言不再列入；12-21 Gemini 运行里子 debugger 连续 7 次收不了尾） | 通过（续测会话 101 次委派没有一次发往 Mission） |
-| K3 工具失败带登记码 | 通过（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，任务文件损坏用 `STORAGE_CORRUPT`，ESLint 拒绝该目录的裸 `Error`；委派胶囊用 `DELEGATION_CAPSULE_INVALID`，`skill_read` 与 `plan_artifact` 的失败带码，`rdc_probe` 不再从文本猜码；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 通过（续测会话的失败均有登记码，UNCODED 0 次） |
+| K3 工具失败带登记码 | 通过（工具结果的 `details.code` 写登记码；Task 工具链改用 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，任务文件损坏用 `STORAGE_CORRUPT`，ESLint 拒绝该目录的裸 `Error`；委派胶囊用 `DELEGATION_CAPSULE_INVALID`，`skill_read` 与 `plan_artifact` 的失败带码，回放观察直接使用登记码；统计脚本与裁决回放读 `details.code`；12-21 两次运行的 `task_update` 各失败 3 次且无码） | 通过（续测会话的失败均有登记码，UNCODED 0 次） |
 | K4 计划规则写进工具说明 | 通过（`plan_artifact` 的正文说明写明内部引用放哪里，`requiredOutputs` 的约束写进参数 schema；12-21 被拒 5 次） | 通过（12-22 计划第三次提交成功，前两次各报一个明确原因） |
 | K5 计划记录知识检索 | 通过（调查计划必填 `knowledgeRetrieval`，按界面语言渲染为「历史知识」或「Knowledge」一节，放在执行引用之前并同样不许出现内部引用；委派名单含 researcher 的 Mission 提交前须有一次 researcher 子执行结束，成败不限，以会话 `delegations/` 里的委派记录为准；补不补网页检索由 researcher 判断；规划与 Debugger 方法文本同步；12-21 GPT 三次规划都没派 researcher，同一方法下 Grok 第一步就派了） | 通过（12-22 归档计划含「历史知识」，规划派过 researcher） |
 | K6 WorldState 由宿主事实判定 | 通过（写入者持有回放时，`world_state` 按该回放的签名回执判定：没有生效干预为 baseline，干预全部撤销过为 restored_baseline，有生效干预为 experiment；`unknown` 由宿主填上并在结果列出，与有无生效干预矛盾的写法以 `INVESTIGATION_WORLD_STATE_CONFLICT` 拒绝，回执有读不了的则保持原样；12-21 写下的 WorldState 全是 unknown） | 通过（只读观察 7 条 WorldState 均为 baseline、valid，含 1 个被替换版本） |

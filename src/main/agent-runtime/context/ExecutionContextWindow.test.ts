@@ -512,7 +512,7 @@ it('injects host task, capture, open-work and failure facts across repeated comp
   const errA = {
     role: 'toolResult' as const,
     toolCallId: 'c1',
-    toolName: 'rdc_probe',
+    toolName: 'rdc',
     content: [{ type: 'text' as const, text: 'failed to switch capture' }],
     isError: true,
     details: {

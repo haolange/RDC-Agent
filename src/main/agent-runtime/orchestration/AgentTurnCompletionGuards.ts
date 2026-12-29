@@ -7,7 +7,6 @@
 import { AppError } from '@shared/errors/appError';
 import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import { ownsReplayLifecycle } from '@shared/types/agentManifest';
-import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from '../permissions/PolicyCompiler';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { isMissionCompletionError } from '../../investigation/missionCompletionContract';
@@ -90,22 +89,14 @@ function restorationEntriesNotice(
   return {
     title: 'Capture Restoration Required',
     observed,
-    next: 'These can be lifted inside this turn. Resolve the blocking condition (recover quarantined replay, join active children, close open experiments, or revert active replacements) and run rdc_probe capture_restore before declaring turn_complete.',
+    next: 'These can be lifted inside this turn. Resolve the blocking condition (recover quarantined replay, join active children, close open experiments, or revert active replacements) and run rdc capture_restore before declaring turn_complete.',
   };
 }
 
-/**
- * Whether the host may move the capture back to its entry on the turn's behalf: the same lifecycle step the owning
- * General runs with rdc_probe capture_restore (low risk, verified against the signed entry), so it needs that Agent's
- * ownership and a policy that neither denies nor asks about it.
- */
+/** Restoring the signed entry is mandatory host cleanup, independent of model tool consent. */
 function hostMayRestoreCapture(run: AgentTurnRun): boolean {
   const plan = run.turnHandle.runtimePlan;
-  if (!plan || !ownsReplayLifecycle({ agentId: run.input.agentId, accessCeiling: plan.accessCeiling })) return false;
-  return ['rdc_probe', 'capture_restore'].every(
-    (name) =>
-      !isToolDeniedByPolicy(plan.policy, name) && resolvePolicyApprovalFloor(plan.policy, name, 'mutation') === 'none',
-  );
+  return !!plan && ownsReplayLifecycle({ agentId: run.input.agentId, accessCeiling: plan.accessCeiling });
 }
 
 /** Restore the signed entry through the controller and verify it; a failed step is recorded by the controller. */
@@ -141,7 +132,7 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
         const outcome = await restoreAtDeclaration(turnHandle, control);
         if (outcome === 'restored') {
           turnHandle.noteCompletionAction(
-            'The host restored the capture to its signed entry position (the step rdc_probe capture_restore runs) and verified it.',
+            'The host restored the capture to its signed entry position (the step rdc capture_restore runs) and verified it.',
           );
           if (declaration) delete declaration.captureRestoreFailures;
           return undefined;
@@ -152,7 +143,7 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
         return {
           title: 'Capture Restoration Required',
           observed: `${UNRECEIPTED_ENTRY}\nFrozen signed entry baseline: ${JSON.stringify({ receipt: status.receipt, original: status.original })}\nHost-observed current position: ${JSON.stringify(status.current)}`,
-          next: 'Use rdc_probe capture_restore under the current permission mode to restore the signed entry position before declaring turn_complete.',
+          next: 'Use rdc capture_restore under the current permission mode to restore the signed entry position before declaring turn_complete.',
         };
       if (declaration) delete declaration.captureRestoreFailures;
       return undefined;

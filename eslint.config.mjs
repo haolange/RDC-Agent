@@ -635,7 +635,7 @@ export default [
   },
   {
     // An unobserved rejection in main is an unreported failure: every promise is awaited, handled or explicitly voided.
-    files: ['src/main/**/*.ts', 'src/shared/constants/rdcProbe.ts'],
+    files: ['src/main/**/*.ts', 'src/shared/constants/rdcActions.ts'],
     ignores: ['src/main/**/*.test.ts'],
     languageOptions: typedLintProgram,
     rules: {

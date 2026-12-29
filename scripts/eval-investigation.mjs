@@ -324,7 +324,7 @@ function selfTest() {
     console.error('[eval] evidence grading self-test failed', { cited, dangling });
     return false;
   }
-  const required = [{ name: 'rdc_probe', args: { rdc: { operation: 'rd.event.get_action_tree' } } }];
+  const required = [{ name: 'rdc', args: { operation: 'rd.event.get_action_tree' } }];
   const turn = (isError) => [
     {
       messages: [
@@ -334,8 +334,8 @@ function selfTest() {
             {
               type: 'toolCall',
               id: 't1',
-              name: 'rdc_probe',
-              arguments: { action: 'probe', rdc: { operation: 'rd.event.get_action_tree', args: {} } },
+              name: 'rdc',
+              arguments: { operation: 'rd.event.get_action_tree', args: {} },
             },
           ],
         },

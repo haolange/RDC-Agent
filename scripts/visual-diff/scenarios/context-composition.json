@@ -40,7 +40,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "23c79a24a8c7aceabf52123b"
+    "ref": "5466205ac79544204953c5d3"
    }
   ],
   "settings:getProviderCatalog": [
@@ -817,7 +817,7 @@
   ],
   "workflow:getContextComposition": [
    {
-    "ref": "ffa52f83f96ccdbbc8fffbaf"
+    "ref": "00bb253e54e5a497a086a739"
    }
   ],
   "session:readWorkspace": [

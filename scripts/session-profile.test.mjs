@@ -139,16 +139,16 @@ function writeSession(root) {
         call('c2', 'subagent', { ...capsule, profile: 'rdc-explorer' }),
         call('c3', 'knowledge_search', { query: SECRET }),
         call('c4', 'web_fetch', { url: SECRET }),
-        call('c5', 'shell', {}),
+        call('c5', 'rdc', {}),
       ),
       result('c1', 'subagent', `done ${SECRET}`, { details: { profile: 'rdc-analyst' } }),
       result('c2', 'subagent', `refused ${SECRET}`, { isError: true, details: { code: 'DELEGATION_CAPSULE_INVALID' } }),
       result('c3', 'knowledge_search', 'hits'),
       result('c4', 'web_fetch', 'x', { isError: true, details: { code: 'WEB_FETCH_BLOCKED' } }),
-      result('c5', 'shell', 'replay stuck', { isError: true, details: { code: 'RDC_REPLAY_STALLED' } }),
+      result('c5', 'rdc', 'replay stuck', { isError: true, details: { code: 'RDC_REPLAY_STALLED' } }),
     ]),
     turnLine('turn_2', 'complete', [
-      assistant(call('c6', 'turn_complete', { disposition: 'completed' }), call('c7', 'shell', {})),
+      assistant(call('c6', 'turn_complete', { disposition: 'completed' }), call('c7', 'rdc', {})),
       result('c6', 'turn_complete', 'accepted', {
         details: {
           disposition: 'completed',
@@ -156,7 +156,7 @@ function writeSession(root) {
         },
       }),
       // Recorded before results carried a code: the wording names one, and the profile does not read it.
-      result('c7', 'shell', 'RDC_REPLAY_STALLED: replay stuck', { isError: true }),
+      result('c7', 'rdc', 'RDC_REPLAY_STALLED: replay stuck', { isError: true }),
     ]),
     turnLine('turn_3', 'complete', [
       assistant(
@@ -336,8 +336,8 @@ test('profiles how a session was divided up, without any argument or message tex
     profile.failures.find((row) => row.scope === scope && row.tool === tool && row.code === code)?.count;
   assert.equal(failure('root', 'subagent', 'DELEGATION_CAPSULE_INVALID'), 1);
   assert.equal(failure('root', 'web_fetch', 'WEB_FETCH_BLOCKED'), 1);
-  assert.equal(failure('root', 'shell', 'RDC_REPLAY_STALLED'), 1);
-  assert.equal(failure('root', 'shell', 'UNCODED'), 1);
+  assert.equal(failure('root', 'rdc', 'RDC_REPLAY_STALLED'), 1);
+  assert.equal(failure('root', 'rdc', 'UNCODED'), 1);
   assert.equal(failure('subagent', 'web_search', 'WEB_SEARCH_OFFLINE'), 1);
 
   assert.equal(profile.llmCalls.compactionRequests, 1);

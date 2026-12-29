@@ -49,6 +49,17 @@ vi.mock('../../settings/agent-manifests/AgentManifestService', () => ({
   agentManifestService: {
     getEffectiveProfiles: () => [
       {
+        id: 'executor',
+        enabled: true,
+        instructions: 'Use the lease',
+        tools: ['rdc'],
+        skills: [],
+        mcpServers: [],
+        handoffs: [],
+        agents: [],
+        compiledRoute: { agentId: 'executor', providerId: 'openai', modelId: 'gpt-5.6-sol' },
+      },
+      {
         id: 'ask',
         enabled: true,
         instructions: 'Ask profile instructions',
@@ -971,7 +982,7 @@ describe('SubagentRunner', () => {
       parentAgentId: 'debugger',
       parentAccessCeiling: 'full',
       parentToolCallId: 'parent-tool',
-      targetProfile: 'ask',
+      targetProfile: 'executor',
       capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
       parentSessionId: 'parent',
       projectId: 'proj-1',
@@ -1011,7 +1022,7 @@ describe('SubagentRunner', () => {
       parentAgentId: 'debugger',
       parentAccessCeiling: 'full',
       parentToolCallId: 'parent-tool',
-      targetProfile: 'ask',
+      targetProfile: 'executor',
       capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
       parentSessionId: 'parent',
       projectId: 'proj-1',
@@ -1033,6 +1044,30 @@ describe('SubagentRunner', () => {
     clearRdcContextLeases();
   });
 
+  it.each(['ask', 'executor'])('refuses a shell-only child or a denied delegation (%s)', async (targetProfile) => {
+    const sendProfileMessage = vi.fn(async () => 'unexpected');
+    const runner = wireSubagentRunner({
+      sendProfileMessage,
+      systemPromptForAgent: () => 'fallback',
+      getActiveTurn: () => null,
+    });
+    await expect(
+      runner.runSubagent({
+        parentAgentId: 'general',
+        parentAccessCeiling: 'full',
+        parentToolCallId: 'shell-only',
+        targetProfile,
+        parentTurn: {
+          runtimePlan: { policy: { deniedTools: targetProfile === 'ask' ? [] : ['rdc'] } },
+        } as unknown as TurnHandle,
+        capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
+        parentSessionId: 'parent',
+        projectId: 'proj-1',
+      }),
+    ).rejects.toThrow(/RDC_LEASE_DELEGATE_DENIED/);
+    expect(sendProfileMessage).not.toHaveBeenCalled();
+  });
+
   it('fail-closes a lease-holding child when the parent has no RDC lease', async () => {
     clearRdcContextLeases();
     const sendProfileMessage = vi.fn(async () => 'should-not-run');
@@ -1045,7 +1080,7 @@ describe('SubagentRunner', () => {
       parentAgentId: 'debugger',
       parentAccessCeiling: 'full',
       parentToolCallId: 'parent-tool',
-      targetProfile: 'ask',
+      targetProfile: 'executor',
       capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
       parentSessionId: 'parent',
       projectId: 'proj-1',

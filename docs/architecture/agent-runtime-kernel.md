@@ -11,9 +11,9 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 - Prompt composition lives in `src/main/agent-runtime/prompt`. Conversation code collects context, but does not hand-code provider/tool prompt fragments.
 - Tool capability comes only from the effective profile manifest ∩ active skill ∩ policy ∩ runtime prerequisites. Empty tools fail-closed (`AGENT_TOOLS_EMPTY`). There is no Ask-readonly / Plan→Edit / custom→Edit hardcoded fallback. General is the Execution Orchestrator; Debugger / Analyzer / Optimizer are Planning Orchestrators. ask/plan/edit and S0 specialist ids are reserved historical ids: drop from the effective snapshot with `AGENT_ID_RESERVED_HISTORICAL`.  There is no custom-manifest runtime channel.
 - Mission profiles (`debugger` / `analyzer` / `optimizer`) are plan-only: they must not receive `shell` or `code_interpreter`.
-  - They do not hold `rdc_probe`; they read the session lease status through `runtime_context` and delegate replay observation to an Executor narrowed to read-only, which runs read-only catalog operations through `rdc_probe`'s `probe`.
+  - Mission 通过 `runtime_context` 读取会话身份，把现场观察委派给持有 lease 的 Executor。父子上限取交集后，观察实例的 `rdc` 只开放受限目录、观察和预览。
   - `plan_artifact` is a human-in-the-loop gate: approve freezes the plan and writes a session execution offer; the user clicks the declared continue button to switch to General.
-  - General executes lease-holding Live RDC operations through the fixed session boundary and `shell`; installation settings are mediated by `ShellInvocationService`.
+  - 获批执行期 General 只持有授权范围内的 Capture 控制、离线诊断和目录查阅，现场操作交给 Executor。普通 General 在拥有 lease 时按上限取得观察或执行能力。 有获批 Capture 范围的 full General 在回合内恢复或切换时沿用冻结的工具声明。隔离时先执行 `capture_recover`，宿主重新准备并安装健康绑定后才能查目录、切换或回到入口。
   - See `ARCHITECTURE.md` adjudication J and D.
 - No RDC-specific bridge, MCP server, or skill registry is injected as a hidden default tool path.
 - Assistant text is never parsed as an executable tool call. Textual tool-call shaped output produces a diagnostic event only.
@@ -31,13 +31,15 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 The execution path for RDC work is:
 
 ```text
-Mission planner -> read-only Executor (delegated lease) -> rdc_probe probe -> ShellInvocationService -> system-installed RDC-Tool CLI
-General or UI -> shell or Settings shell action (lease-holding Live RDC) -> ShellInvocationService -> system-installed RDC-Tool CLI -> RdcRuntimeContext
+Mission -> Executor (delegated lease) -> rdc (observe) -> RdcOperationCall -> RDC-Tool CLI
+Approved General -> Executor (delegated lease) -> rdc (execute) -> RdcOperationCall -> RDC-Tool CLI
+General -> rdc (authorized controls) -> ApprovedCaptureController -> RdcSessionService
+Capture UI -> IPC -> RdcSessionService -> RdcSessionRuntime -> RDC-Tool CLI
 ```
 
 Runtime tool requests are assembled by `RuntimeToolAssembly` (tool declarations in `TurnControlTools` for `turn_complete` / `runtime_context`, `WorkbenchTools` for `ask_user`, memory, Skills and the MCP catalog, `SubagentTool` for `subagent` and `BackgroundTaskTools` for `background_*`) and executed through `ToolExecutorFactory`, whose pre-permission gates (runtime allowlist, Skill intersection, policy, deferred activation, budget, argument validation, live-capture access) live in `ToolCallAdmission`;
 
-- RDC-Tool CLI command configuration is not stored there.
+- `TurnPreparationService` 在装配前解析 `RdcToolCapabilities`。工具声明、参数 schema、`tool_search` 与审批复用冻结结果。通用 `shell` 不接受 RDC 请求。
 - The executor reads per-tool behaviour (concurrency class, host prompts, capture access, Knowledge roots, result presentation) only from each tool's declared `spec`, never from its name; the traits are listed in `docs/contracts/runtime-kernel.md`.
 - Installation configuration is stored in `settings.tooling.rdcCli`; the catalog is read from that same CLI and lifecycle operations are fixed in the main session boundary.
 

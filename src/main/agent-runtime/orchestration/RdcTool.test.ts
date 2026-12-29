@@ -30,11 +30,15 @@ import {
   getRdcContextLease,
   setRdcRuntimeContextForSession,
   grantDelegatedLease,
+  revokeDelegatedLease,
   registerRdcFault,
 } from '../../rdc/RdcRuntimeContextRegistry';
+import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
 import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
-import { createRdcProbeTool, RdcProbeInputSchema, type RdcProbeInput } from './RdcProbeTool';
+import { searchTools } from '../tools/ToolSearch';
+import { createRdcTool } from './RdcTool';
+import type { RdcToolInput } from '../../rdc/RdcToolInput';
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
 import type { ApprovedCaptureController } from './ApprovedCaptureController';
 
@@ -206,47 +210,176 @@ const calledOperations = () =>
 
 beforeEach(() => {
   native.executeCLI.mockReset();
-  workspace = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-probe-test-')));
+  workspace = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-tool-test-')));
 });
 afterEach(() => {
   clearRdcContextLeases();
   fs.rmSync(workspace, { recursive: true, force: true });
 });
 
-describe('rdc_probe input', () => {
-  it('accepts read-only observations, catalog queries and approved capture actions, and nothing else', () => {
-    const definition = toolToDefinition(createRdcProbeTool('s', 'p', true));
-    const validator = new ToolValidator();
-    for (const input of [
-      { action: 'enumerate' },
-      { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: { query: { name_contains: 'Eye' } } } },
-      { action: 'probe', rdc: { discovery: { kind: 'search', query: 'pixel history' } } },
-      { action: 'capture_select', inputId: 'registered' },
-      { action: 'capture_restore' },
-      { action: 'capture_recover' },
-    ]) {
-      expect(validator.validate(definition, input)).toEqual(input);
-      expect(RdcProbeInputSchema.safeParse(input).success).toBe(true);
+const observe = {
+  access: 'observe',
+  operations: 'observe',
+  discovery: 'observe',
+  actions: ['enumerate', 'doctor', 'version', 'preview_status'],
+} as const;
+const control = {
+  access: 'mutate',
+  operations: 'none',
+  discovery: 'full',
+  actions: ['enumerate', 'doctor', 'version', 'capture_select', 'capture_restore', 'capture_recover'],
+} as const;
+const execute = {
+  access: 'execute',
+  operations: 'execute',
+  discovery: 'full',
+  actions: ['preview_status'],
+} as const;
+
+describe('rdc input', () => {
+  const validator = new ToolValidator();
+  const operation = 'rd.texture.get_pixel_history';
+  const direct = { operation, args: { x: 12, y: 24, target: { rt_index: 0 }, channels: { red: true } } };
+  const describeOperation = { discovery: { kind: 'describe', operation } };
+  const select = { action: 'capture_select', inputId: 'registered' };
+  const experiment = { ...direct, experimentId: 'experiment' };
+  const list = { discovery: { kind: 'list', limit: 3, cursor: { offset: 20, fingerprint: 'a'.repeat(64) } } };
+  const malformed = [
+    { action: 'capture_select', capturePath: '/file.rdc' },
+    { action: 'capture_select' },
+    { action: 'doctor', inputId: 'unexpected' },
+    { rdc: direct },
+    { ...direct, ...describeOperation },
+    { ...direct, ...select },
+    { ...direct, mode: 'execute' },
+    { ...direct, args: [] },
+    { ...describeOperation, experimentId: 'e' },
+    { discovery: { kind: 'search', query: '   ' } },
+    { discovery: { kind: 'list', query: 'hidden' } },
+    { discovery: { kind: 'list', limit: 21 } },
+    { discovery: { kind: 'list', cursor: { offset: -1, fingerprint: 'a'.repeat(64) } } },
+    { discovery: { kind: 'list', cursor: { offset: 0, fingerprint: 'invalid' } } },
+    { discovery: { kind: 'list', cursor: { offset: 0, fingerprint: 'a'.repeat(64), hidden: 1 } } },
+  ];
+  it.each([
+    { capabilities: observe, allowed: [direct, { action: 'preview_status' }], denied: [experiment, select] },
+    { capabilities: execute, allowed: [direct, experiment], denied: [select, { action: 'doctor' }] },
+    {
+      capabilities: control,
+      allowed: [select, { action: 'capture_restore' }, { action: 'capture_recover' }],
+      denied: [direct, experiment, { action: 'preview_status' }],
+    },
+  ])(
+    'gives the provider, tool search and admission the same $capabilities.access contract',
+    async ({ capabilities, allowed, denied }) => {
+      const tool = createRdcTool('s', 'p', capabilities);
+      const definition = toolToDefinition(tool);
+      expect(searchTools([tool]).matches[0].parameters).toEqual(definition.parameters);
+      expect(tool.spec.access).toBe(capabilities.access);
+      expect(tool.spec.concurrency).toBe('exclusive');
+      for (const input of [
+        ...allowed,
+        describeOperation,
+        list,
+        { discovery: { kind: 'search', query: 'pixel history' } },
+      ]) {
+        expect(validator.validate(definition, input)).toEqual(input);
+        expect(() => tool.validateArgs?.(input as RdcToolInput)).not.toThrow();
+      }
+      for (const input of [...denied, ...malformed]) {
+        expect(() => validator.validate(definition, input)).toThrow();
+        expect(() => tool.validateArgs?.(input as RdcToolInput)).toThrow();
+        expect((await tool.execute('invalid', input as RdcToolInput, undefined, undefined, context())).isError).toBe(
+          true,
+        );
+      }
+      expect(native.executeCLI).not.toHaveBeenCalled();
+    },
+  );
+
+  it('admits diagnostics alone on an offline tool', () => {
+    const tool = createRdcTool('s', 'p', {
+      access: 'observe',
+      operations: 'none',
+      discovery: 'none',
+      actions: ['doctor'],
+    });
+    const definition = toolToDefinition(tool);
+    expect(Object.keys(definition.parameters.properties!)).toEqual(['action']);
+    expect(validator.validate(definition, { action: 'doctor' })).toEqual({ action: 'doctor' });
+    expect(() => validator.validate(definition, list)).toThrow();
+    expect(() => tool.validateArgs?.(list as RdcToolInput)).toThrow();
+  });
+
+  it('exposes approved discovery on the same tool only while its binding holds a healthy lease', async () => {
+    const capabilities = resolveRdcToolCapabilities({
+      agentId: 'general',
+      accessCeiling: 'full',
+      delegated: false,
+      lease: 'offline',
+      orchestratorOnly: true,
+      captureScope: true,
+    })!;
+    const tool = createRdcTool('s', 'p', capabilities);
+    const lookup = (ctx: ToolExecutionContext) =>
+      tool.execute('list', { discovery: { kind: 'list', limit: 20 } }, undefined, undefined, ctx);
+    const opened = context({ agentId: 'general', accessCeiling: 'full' });
+    const offline = { ...opened, rdcBinding: freezeRdcTurnBinding(settings) };
+    expect((await lookup(offline)).details).toMatchObject({ code: 'RDC_EXECUTION_DENIED' });
+    expect((await lookup(opened)).isError).not.toBe(true);
+    registerRdcFault({
+      sessionId: 's',
+      expectedVersion: getRdcContextLease('s')!.version,
+      operation: 'rd.test',
+      nativeArgs: {},
+      cause: 'native_failure',
+      reason: 'uncertain',
+    });
+    expect((await lookup(opened)).details).toMatchObject({ code: 'RDC_CONTEXT_QUARANTINED' });
+  });
+
+  it('rejects late discovery and live operations after the delegated lease is revoked and reissued', async () => {
+    const parent = context();
+    const delegation = { parentSessionId: 's', childSessionId: 'child', ownerTurnId: 't' };
+    const lease = grantDelegatedLease(delegation);
+    const child = {
+      ...parent,
+      sessionId: 'child',
+      agentId: 'executor',
+      turnId: 'child-turn',
+      accessCeiling: 'read-only' as const,
+      rdcBinding: freezeRdcTurnBinding(settings, catalog, lease),
+    };
+    const tool = createRdcTool('child', 'p', { ...observe, actions: ['preview_status'] });
+    const lookup = { discovery: { kind: 'describe', operation: searchActions.name } } as const;
+    expect((await tool.execute('before', lookup, undefined, undefined, child)).isError).not.toBe(true);
+    expect(revokeDelegatedLease('child', { operationStopped: true })).toBe(true);
+    const current = grantDelegatedLease(delegation);
+    for (const request of [lookup, { operation: searchActions.name, args: {} }]) {
+      const late = await tool.execute('late', request, undefined, undefined, child);
+      expect(late.details).toMatchObject({ code: 'RDC_EXECUTION_DENIED' });
     }
-    for (const input of [
-      { action: 'capture_select', capturePath: '/file.rdc' },
-      { action: 'capture_select' },
-      { action: 'probe', contextId: 'foreign', rdc: { operation: 'rd.event.search_actions', args: {} } },
-      { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {}, experimentId: 'e' } },
-      { action: 'probe', args: { action: 'event_list' } },
-      { action: 'enumerate', rdc: { discovery: { kind: 'list' } } },
-    ]) {
-      expect(RdcProbeInputSchema.safeParse(input).success).toBe(false);
-    }
+    const next = { ...child, rdcBinding: freezeRdcTurnBinding(settings, catalog, current) };
+    expect((await tool.execute('after', lookup, undefined, undefined, next)).isError).not.toBe(true);
+    expect(native.executeCLI).not.toHaveBeenCalled();
+  });
+
+  it('rejects a structurally valid call at the native boundary for an unknown business field', async () => {
+    const tool = createRdcTool('s', 'p', observe);
+    const request = { operation: searchActions.name, args: { unknown: { id: 'unrecognized' } } };
+    expect(validator.validate(toolToDefinition(tool), request)).toEqual(request);
+    const result = await tool.execute('invalid', request, undefined, undefined, context());
+    expect(result.details).toMatchObject({ code: 'RDC_EXECUTION_DENIED' });
+    expect(native.executeCLI).not.toHaveBeenCalled();
   });
 });
 
 describe('read-only observation', () => {
   it('runs a catalog read on the owned replay and leaves it at its entry event', async () => {
     const state = replay({ answer: () => ({ matches: [{ event_id: 1248 }] }) });
-    const result = await createRdcProbeTool('s', 'p', false).execute(
+    const result = await createRdcTool('s', 'p', observe).execute(
       'search',
-      { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
+      { operation: 'rd.event.search_actions', args: {} },
       undefined,
       undefined,
       context(),
@@ -267,8 +400,8 @@ describe('read-only observation', () => {
   });
 
   it('returns a moved replay to its entry event, and quarantines it when the return cannot be shown', async () => {
-    const tool = createRdcProbeTool('s', 'p', false);
-    const request = { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } } as const;
+    const tool = createRdcTool('s', 'p', observe);
+    const request = { operation: 'rd.event.search_actions', args: {} } as const;
     const state = replay({ movesTo: 77 });
     expect((await tool.execute('moved', request, undefined, undefined, context())).isError).not.toBe(true);
     expect(state.active).toBe(42);
@@ -288,7 +421,7 @@ describe('read-only observation', () => {
     replay({ movesTo: 77, restores: false });
     const failed = await tool.execute('unrestored', request, undefined, undefined, context());
     expect(failed.isError).toBe(true);
-    expect(failed.details).toMatchObject({ code: 'RDC_PROBE_RESTORE_UNCONFIRMED' });
+    expect(failed.details).toMatchObject({ code: 'RDC_RESTORE_UNCONFIRMED' });
     expect(getRdcContextLease('s')?.quarantineReason).toBeDefined();
   });
 
@@ -302,14 +435,8 @@ describe('read-only observation', () => {
           error: { code: 'invalid_argument', category: 'validation', message: 'session_id must have type string' },
         }),
     });
-    const failure = await createRdcProbeTool('s', 'p', false)
-      .execute(
-        'artifacts',
-        { action: 'probe', rdc: { operation: 'rd.vfs.ls', args: { path: '/artifacts' } } },
-        undefined,
-        undefined,
-        context(),
-      )
+    const failure = await createRdcTool('s', 'p', observe)
+      .execute('artifacts', { operation: 'rd.vfs.ls', args: { path: '/artifacts' } }, undefined, undefined, context())
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(RdcNativeFailure);
     expect((failure as RdcNativeFailure).deliveryResult?.details).toMatchObject({
@@ -329,14 +456,8 @@ describe('read-only observation', () => {
           error: { code: 'replay_fatal_error', category: 'runtime', message: 'Connection lost to remote server' },
         }),
     });
-    const failure = await createRdcProbeTool('s', 'p', false)
-      .execute(
-        'fatal',
-        { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
-        undefined,
-        undefined,
-        context(),
-      )
+    const failure = await createRdcTool('s', 'p', observe)
+      .execute('fatal', { operation: 'rd.event.search_actions', args: {} }, undefined, undefined, context())
       .catch((error: unknown) => error);
     expect((failure as RdcNativeFailure).deliveryResult?.details).toMatchObject({
       mainValidation: { preservationVerified: false, leaseState: 'quarantined' },
@@ -351,40 +472,26 @@ describe('read-only observation', () => {
     'refuses %s without reaching the replay',
     async (name) => {
       replay();
-      const result = await createRdcProbeTool('s', 'p', false).execute(
+      const result = await createRdcTool('s', 'p', observe).execute(
         'refused',
-        { action: 'probe', rdc: { operation: name, args: {} } },
+        { operation: name, args: {} },
         undefined,
         undefined,
         context(),
       );
       expect(result.isError).toBe(true);
       expect((result.content[0] as { text: string }).text).toMatch(
-        /RDC_EXECUTION_DENIED: .*rdc_probe cannot run it; use shell with the same rdc arguments/,
+        /RDC_EXECUTION_DENIED: .*An Executor with full access must run it/,
       );
       expect(native.executeCLI).not.toHaveBeenCalled();
     },
   );
 
-  it('sends a caller without full access to an Executor that has it', async () => {
-    replay();
-    const result = await createRdcProbeTool('s', 'p', false).execute(
-      'refused',
-      { action: 'probe', rdc: { operation: 'rd.event.set_active', args: {} } },
-      undefined,
-      undefined,
-      context({ accessCeiling: 'read-only' }),
-    );
-    expect(result.isError).toBe(true);
-    expect((result.content[0] as { text: string }).text).toMatch(/an Executor with full access runs it/);
-    expect(native.executeCLI).not.toHaveBeenCalled();
-  });
-
   it('suggests the closest known operations for an unknown operation name', async () => {
     replay();
-    const result = await createRdcProbeTool('s', 'p', false).execute(
+    const result = await createRdcTool('s', 'p', observe).execute(
       'unknown',
-      { action: 'probe', rdc: { operation: 'rd.export.textur', args: {} } },
+      { operation: 'rd.export.textur', args: {} },
       undefined,
       undefined,
       context(),
@@ -397,10 +504,10 @@ describe('read-only observation', () => {
   });
 
   it('discovers only the operations an observation may run, under that view’s own fingerprint', async () => {
-    const tool = createRdcProbeTool('s', 'p', false);
+    const tool = createRdcTool('s', 'p', observe);
     const listed = await tool.execute(
       'list',
-      { action: 'probe', rdc: { discovery: { kind: 'list', limit: 20 } } },
+      { discovery: { kind: 'list', limit: 20 } },
       undefined,
       undefined,
       context(),
@@ -415,7 +522,7 @@ describe('read-only observation', () => {
     expect(page.fingerprint).not.toBe(context().rdcBinding!.definitionsFingerprint);
     const describeReplacement = await tool.execute(
       'describe',
-      { action: 'probe', rdc: { discovery: { kind: 'describe', operation: 'rd.shader.edit_and_replace' } } },
+      { discovery: { kind: 'describe', operation: 'rd.shader.edit_and_replace' } },
       undefined,
       undefined,
       context(),
@@ -434,14 +541,11 @@ describe('read-only observation', () => {
         return { saved_path: args.output_path };
       },
     });
-    const tool = createRdcProbeTool('s', 'p', false);
+    const tool = createRdcTool('s', 'p', observe);
     const given = path.join(workspace, 'a.png');
     const ignored = await tool.execute(
       'chosen-path',
-      {
-        action: 'probe',
-        rdc: { operation: 'rd.export.texture', args: { texture_id: 'tex', output_path: given } },
-      },
+      { operation: 'rd.export.texture', args: { texture_id: 'tex', output_path: given } },
       undefined,
       undefined,
       context(),
@@ -451,7 +555,7 @@ describe('read-only observation', () => {
     expect(ignoredText.notes).toEqual([expect.stringMatching(/^output_path .*a\.png.* was ignored/)]);
     expect(fs.existsSync(given)).toBe(false);
 
-    const request = { action: 'probe', rdc: { operation: 'rd.export.texture', args: { texture_id: 'tex' } } } as const;
+    const request = { operation: 'rd.export.texture', args: { texture_id: 'tex' } } as const;
     const exported = await tool.execute('export', request, undefined, undefined, context());
     expect(exported.isError).not.toBe(true);
     expect(exported.content[1]).toEqual({
@@ -477,12 +581,9 @@ describe('read-only observation', () => {
     const image = path.join(workspace, 'b.png');
     fs.writeFileSync(secret, 'TOKEN=x');
     fs.writeFileSync(image, ONE_PIXEL_PNG);
-    const result = await createRdcProbeTool('s', 'p', false).execute(
+    const result = await createRdcTool('s', 'p', observe).execute(
       'protected',
-      {
-        action: 'probe',
-        rdc: { operation: 'rd.util.diff_images', args: { image_a_path: secret, image_b_path: image } },
-      },
+      { operation: 'rd.util.diff_images', args: { image_a_path: secret, image_b_path: image } },
       undefined,
       undefined,
       context(),
@@ -494,8 +595,8 @@ describe('read-only observation', () => {
 
   it('does not observe the parent while a child holds its lease or while it is quarantined', async () => {
     replay();
-    const tool = createRdcProbeTool('s', 'p', false);
-    const request = { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } } as const;
+    const tool = createRdcTool('s', 'p', observe);
+    const request = { operation: 'rd.event.search_actions', args: {} } as const;
     const current = context();
     grantDelegatedLease({ parentSessionId: 's', childSessionId: 'child', ownerTurnId: 'turn' });
     expect((await tool.execute('t', request, undefined, undefined, current)).isError).toBe(true);
@@ -518,8 +619,8 @@ describe('read-only observation', () => {
 describe('installation queries and preview', () => {
   it('requires a configured binding and runs the installation commands', async () => {
     replay();
-    expect((await createRdcProbeTool('s', 'p', false).execute('t', { action: 'doctor' })).isError).toBe(true);
-    const tool = createRdcProbeTool('s', 'p', false);
+    expect((await createRdcTool('s', 'p', observe).execute('t', { action: 'doctor' })).isError).toBe(true);
+    const tool = createRdcTool('s', 'p', observe);
     for (const action of ['doctor', 'version', 'enumerate'] as const)
       expect((await tool.execute('t', { action }, undefined, undefined, context())).isError).not.toBe(true);
     expect(native.executeCLI.mock.calls.map(([command, args]) => [command, args ?? []])).toEqual([
@@ -538,7 +639,7 @@ describe('installation queries and preview', () => {
         error: { code: 'replay_fatal_error', category: 'runtime', message: 'Connection lost to remote server' },
       }),
     );
-    const result = await createRdcProbeTool('s', 'p', false).execute(
+    const result = await createRdcTool('s', 'p', observe).execute(
       'preview',
       { action: 'preview_status' },
       undefined,
@@ -550,14 +651,14 @@ describe('installation queries and preview', () => {
   });
 
   it.each([
-    { action: 'probe', args: { action: 'event_list' } },
+    { action: 'enumerate', args: { action: 'event_list' } },
     { action: 'doctor', rdc: { discovery: { kind: 'list' } } },
     { action: 'capture_select', inputId: '' },
     { action: 'lease_open', capturePath: '/file.rdc' },
   ])('rejects an invalid request without reaching RDC-Tool: %j', async (input) => {
-    const response = await createRdcProbeTool('s', 'p', true).execute(
+    const response = await createRdcTool('s', 'p', control).execute(
       't',
-      input as unknown as RdcProbeInput,
+      input as unknown as RdcToolInput,
       undefined,
       undefined,
       context(),
@@ -599,7 +700,7 @@ describe('approved capture lifecycle', () => {
       },
     }));
     const captureControl = { select, restore, recover, restorationStatus } as unknown as ApprovedCaptureController;
-    const tool = createRdcProbeTool('s', 'p', true);
+    const tool = createRdcTool('s', 'p', control);
     for (const denied of [
       current,
       { ...current, agentId: 'general', accessCeiling: 'read-only' as const, captureControl },
@@ -654,7 +755,7 @@ describe('approved capture lifecycle', () => {
       restorationStatus,
     } as unknown as ApprovedCaptureController;
     const owning = { ...current, agentId: 'general', accessCeiling: 'full' as const, captureControl };
-    const tool = createRdcProbeTool('s', 'p', true);
+    const tool = createRdcTool('s', 'p', control);
     const observed = await tool.execute('restore', { action: 'capture_restore' }, undefined, undefined, owning);
     expect(observed.details).toMatchObject({
       changed: true,

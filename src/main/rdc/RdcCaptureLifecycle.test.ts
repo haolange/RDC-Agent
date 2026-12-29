@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { selectedProbeDeviceId } from './RdcProbeLifecycle';
+import { selectedCaptureDeviceId } from './RdcCaptureLifecycle';
 
-describe('probe device selection', () => {
+describe('capture device selection', () => {
   it('uses the existing prepared Android selection without falling back to Local', () => {
     expect(
-      selectedProbeDeviceId({
+      selectedCaptureDeviceId({
         replayDeviceId: null,
         preparation: { targetDeviceId: 'android-1', phase: 'ready', issue: null },
       }),
@@ -12,22 +12,22 @@ describe('probe device selection', () => {
   });
   it('rejects missing, unready or inconsistent device selection', () => {
     expect(() =>
-      selectedProbeDeviceId({
+      selectedCaptureDeviceId({
         replayDeviceId: null,
         preparation: { targetDeviceId: null, phase: 'idle', issue: null },
       }),
-    ).toThrow('RDC_PROBE_DEVICE_REQUIRED');
+    ).toThrow('RDC_DEVICE_NOT_PREPARED');
     expect(() =>
-      selectedProbeDeviceId({
+      selectedCaptureDeviceId({
         replayDeviceId: 'android-1',
         preparation: { targetDeviceId: 'android-1', phase: 'failed', issue: null },
       }),
-    ).toThrow('RDC_PROBE_DEVICE_REQUIRED');
+    ).toThrow('RDC_DEVICE_NOT_PREPARED');
     expect(() =>
-      selectedProbeDeviceId({
+      selectedCaptureDeviceId({
         replayDeviceId: 'android-1',
         preparation: { targetDeviceId: 'local', phase: 'ready', issue: null },
       }),
-    ).toThrow('RDC_PROBE_DEVICE_MISMATCH');
+    ).toThrow('RDC_DEVICE_BINDING_MISMATCH');
   });
 });

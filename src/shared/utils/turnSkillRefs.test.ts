@@ -14,7 +14,7 @@ describe('extractDollarSkillRefs', () => {
     expect(extractDollarSkillRefs('Open an independent `$skeptic-review`; use $debugger-causal-method here.')).toEqual([
       'debugger-causal-method',
     ]);
-    expect(extractDollarSkillRefs('Example:\n```text\n$rdc-tool-shell\n```\nUse $renderdoc-execution.')).toEqual([
+    expect(extractDollarSkillRefs('Example:\n```text\n$rdc-operations\n```\nUse $renderdoc-execution.')).toEqual([
       'renderdoc-execution',
     ]);
   });

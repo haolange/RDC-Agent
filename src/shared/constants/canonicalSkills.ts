@@ -10,7 +10,7 @@ export const GENERAL_SKILL_IDS = [
   'remember',
   'surface-composition',
   'rdc-context',
-  'rdc-tool-shell',
+  'rdc-operations',
   'debugger-rdc-tools',
   'analyzer-rdc-tools',
   'optimizer-rdc-tools',
@@ -53,7 +53,7 @@ export type CanonicalSkillLane = 'general' | 'mission-knowledge-coordinator';
 
 /** Operation knowledge: shared CLI rules plus one manual for each Mission. Never an execution grant. */
 export const RDC_OPERATION_MANUAL_SKILL_IDS = [
-  'rdc-tool-shell',
+  'rdc-operations',
   'debugger-rdc-tools',
   'analyzer-rdc-tools',
   'optimizer-rdc-tools',

@@ -9,7 +9,7 @@ import { RdcCliInvokerService } from './RdcCliInvokerService';
 const root = process.env.RDC_NATIVE_TOOLS_ROOT;
 const files = root ? rdcInstallationFiles(root) : null;
 describe.skipIf(!files)('external native parser contract (explicit installation)', () => {
-  it('parses production invoker argv for every rdc_probe command shape; rejects fictional verbs', async () => {
+  it('parses production invoker argv for every rdc command shape; rejects fictional verbs', async () => {
     const calls: string[][] = [];
     class ParserCapture extends ShellInvocationService {
       override async invoke(request: Parameters<ShellInvocationService['invoke']>[0]) {
@@ -19,7 +19,7 @@ describe.skipIf(!files)('external native parser contract (explicit installation)
     }
     const invoker = new RdcCliInvokerService(new ParserCapture());
     vi.spyOn(invoker, 'loadCatalog').mockResolvedValue({} as never);
-    // The argv shapes rdc_probe and shell.rdc send: installation queries, the preview status and a catalog call.
+    // The argv shapes the rdc tool sends: installation queries, the preview status and a catalog call.
     const commands: Array<[string, string[]]> = [
       ['version', ['--json']],
       ['doctor', []],

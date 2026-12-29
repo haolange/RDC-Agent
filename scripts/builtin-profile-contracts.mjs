@@ -75,8 +75,7 @@ const MISSION_FORBIDDEN_TOOLS = [
   'output',
   'output_register',
   // Missions orchestrate planning: capture observation is delegated to executor under a delegated lease.
-  'rdc_probe',
-  'rdcProbe',
+  'rdc',
   // Missions plan what the work owes; General creates the Tasks once execution starts.
   'task',
   'task_create',
@@ -219,8 +218,8 @@ export function assertParsedProfileContracts(id, definition) {
     // The one internal Agent that operates the live replay, and only through a parent's delegated lease.
     assert(definition.userInvocable === false, 'executor must be an internal Agent');
     assert(definition.accessCeiling === 'full', 'executor must keep the full ceiling its delegating turn narrows');
-    assertIncludesAll(skills, ['rdc-tool-shell', 'artifact-provenance'], 'executor skills');
-    assertIncludesAll(tools, ['shell', 'rdcProbe', 'runtimeContext'], 'executor tools');
+    assertIncludesAll(skills, ['rdc-operations', 'artifact-provenance'], 'executor skills');
+    assertIncludesAll(tools, ['shell', 'rdc', 'runtimeContext'], 'executor tools');
     assertIncludesNone(tools, ['subagent', 'write', 'edit', 'git', 'file-manage', 'web'], 'executor tools');
     assert(handoffs.length === 0 && agents.length === 0, 'executor must not delegate or hand off');
     assert(
@@ -237,15 +236,7 @@ export function assertParsedProfileContracts(id, definition) {
     assertIncludesAll(skills, INTERNAL_PROFILE_SKILLS[id], `${id} skills`);
     assertIncludesNone(
       tools,
-      [
-        'shell',
-        'rdc_probe',
-        'subagent',
-        'knowledge',
-        'knowledge_candidate_create',
-        'knowledge_write',
-        'knowledge_promote',
-      ],
+      ['shell', 'rdc', 'subagent', 'knowledge', 'knowledge_candidate_create', 'knowledge_write', 'knowledge_promote'],
       `${id} tools`,
     );
     assert(handoffs.length === 0 && agents.length === 0, `${id} must not delegate or hand off`);

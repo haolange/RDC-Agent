@@ -52,3 +52,23 @@ it('says on the approve button that approving a fetch lets the session reach tha
   );
   expect(once).toContain('批准一次');
 });
+
+it('shows the RenderDoc action and exact overwrite target without exposing protocol fields', () => {
+  const markup = renderToStaticMarkup(
+    createElement(ToolApprovalRequestPanel, {
+      request: {
+        sessionId: 'session',
+        turnId: 'turn',
+        approvalId: 'approval',
+        toolName: 'rdc',
+        risk: 'high',
+        question: 'RDC tool access: execute. rd.texture.save_png.\nReplace existing file: D:/review/frame.png',
+      },
+    }),
+  );
+  expect(markup).toContain('RenderDoc');
+  expect(markup).toContain('save png');
+  expect(markup).toContain('覆盖已有文件 D:/review/frame.png');
+  expect(markup).toContain('批准一次');
+  expect(markup).not.toMatch(/RDC tool access|rd\.texture\.save_png|Replace existing file/);
+});

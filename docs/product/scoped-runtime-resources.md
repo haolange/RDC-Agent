@@ -46,6 +46,10 @@ Settings 的 Agents「新建智能体」沿当前 User/Project 作用域创建�
 
 解析顺序：`~/.rdc-agent/RDC.md` → 项目根 `RDC.md` → 根到活跃目标目录链上的每个 `RDC.md`。拒绝 traversal/symlink escape；有预算与 provenance；不静默截断；不自动导入 `AGENTS.md`/`CLAUDE.md`。指令是模型上下文，不扩展文件系统或权限权威。
 
+## 资源中的 RDC 引用
+
+Agent 的 `tools` 与交接 `requiredToolIds`、Skill 的 `allowed-tools`、Hook 的 `matcher.tools` 和策略中的工具键统一使用 `rdc`。`shell` 只匹配命令，已有的命令限制不会覆盖 `rdc`。需要同时限制两者时分别声明。共享操作手册用 `rdc-operations`，可在 Agent 的 `skills` 或交接 `requiredSkillIds` 引用。旧标识会在保存或加载时报告，用户文件原样保留。历史会话保留当时的调用名称。
+
 ## Skills
 
 目录：`skills/<skill-id>/SKILL.md`（可选 `scripts` / `references` / `assets`）。解析结果按 builtin/user/project 根目录缓存；每次读取都先核对各 `SKILL.md` 与其目录的修改时间和大小，变了才重新解析和计算 hash，所以文件编辑的生效时机不变。
@@ -136,7 +140,7 @@ General 默认只预载 execution-orchestrator；renderdoc-investigation 按真�
 
 Agent `max-turns` 属于 profile 资源，按 builtin < user < project 整资源替换解析，再与 policy 取较小者冻结进 prepareTurn。未声明 `max-turns` 时不设固定上限。Skill 用计划中的顺序与估算组织调查。执行者沿当前分支找回用户明确给出的限制，对照工具回执遵守。工具权限由实际工具、模式和策略决定，既有资源预算由宿主执行。
 
-Mission 必须先经 `plan_artifact` 计划门：用户点声明的 continue handoff 才冻结 Plan 并放行同 hash / 同 target 的 execute。RenderDoc Mission 的 execute 合同只绑定编排方法：共享执行方法、分工 `investigation-roles` 和对应领域方法。内部 Agent 预载的方法与 RDC 操作手册不进 General（`scripts/builtin-profile-contracts.mjs` 断言），由分工表指到对应 Agent：Executor 自带 `rdc-tool-shell`，专业手册随委派经 `requiredSkillIds` 交给它，Debugger 使用 `debugger-rdc-tools`，Analyzer 使用 `analyzer-rdc-tools`，Optimizer 使用 `optimizer-rdc-tools`。General 可发现四本手册；每条 Mission 可按需只读共享手册和对应的专业手册及引用，提前核对参数、输出及调用成本，其它专业手册保持不可见。知识可见性沿用 builtin/user/project 覆盖与来源解析，不自动预载、不授予执行或工作区编辑权限。Mission 的 plan-only、General 的 requiredSkillIds 真正预载与冻结工具交集不变；手册成员表是知识覆盖，不是权限表。未知操作、身份覆盖、路径越界或未满足前置条件仍在主进程执行前拒绝。
+Mission 必须先经 `plan_artifact` 计划门：用户点声明的 continue handoff 才冻结 Plan 并放行同 hash / 同 target 的 execute。RenderDoc Mission 的 execute 合同只绑定编排方法：共享执行方法、分工 `investigation-roles` 和对应领域方法。内部 Agent 预载的方法与 RDC 操作手册不进 General（`scripts/builtin-profile-contracts.mjs` 断言），由分工表指到对应 Agent：Executor 自带 `rdc-operations`，专业手册随委派经 `requiredSkillIds` 交给它，Debugger 使用 `debugger-rdc-tools`，Analyzer 使用 `analyzer-rdc-tools`，Optimizer 使用 `optimizer-rdc-tools`。General 可发现四本手册；每条 Mission 可按需只读共享手册和对应的专业手册及引用，提前核对参数、输出及调用成本，其它专业手册保持不可见。知识可见性沿用 builtin/user/project 覆盖与来源解析，不自动预载、不授予执行或工作区编辑权限。Mission 的 plan-only、General 的 requiredSkillIds 真正预载与冻结工具交集不变；手册成员表是知识覆盖，不是权限表。未知操作、身份覆盖、路径越界或未满足前置条件仍在主进程执行前拒绝。
 
 专业参数参考由 `scripts/generate-rdc-tool-guides.mjs` 生成并记录 catalog fingerprint。默认生成与 `pnpm run check:rdc-tool-guides` 使用本库 `scripts/fidelity/rdc-tool-guide-catalog.json` 源快照，独立检出不依赖相邻仓库。更新时显式执行 `node scripts/generate-rdc-tool-guides.mjs --catalog <RDC-Tool>/spec/tool_catalog.json`，同次刷新参考与源快照；`--check --catalog <path>` 只读核对指定来源。快照仅供开发生成校验，不随应用分发，不作为运行时 catalog；产品执行仍读取 prepareTurn 冻结的同一配置 CLI。
 

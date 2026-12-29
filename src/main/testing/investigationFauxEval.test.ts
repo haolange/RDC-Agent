@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { EventStream } from '../agent-runtime/core/EventStream';
 import { agentLoop } from '../agent-runtime/agent/AgentLoop';
-import { createRdcProbeTool } from '../agent-runtime/orchestration/RdcProbeTool';
+import { createRdcTool } from '../agent-runtime/orchestration/RdcTool';
 import { artifactizeToolResult } from '../agent-runtime/tools/ToolResultArtifactizer';
 import { createInvestigationTools } from '../investigation/InvestigationTools';
 import { clearRdcContextLeases, setRdcRuntimeContextForSession } from '../rdc/RdcRuntimeContextRegistry';
@@ -41,7 +41,7 @@ vi.mock('../rdc/RdcExecutionReceipts', async (original) => ({
 
 /**
  * Faux-provider investigation eval (`node scripts/eval-investigation.mjs --faux`). One investigation turn runs through
- * the agent loop with a scripted provider: the product's `rdc_probe` tool queries a recorded native replay (the
+ * the agent loop with a scripted provider: the product's `rdc` tool queries a recorded native replay (the
  * suite's `faux.replay`, served where the RDC-Tool CLI would answer), tool results are artifactized and pinned as
  * session evidence, the investigation tools record Evidence, observed Claims and a Report, and the turn commits
  * through the terminal append that writes conversation.jsonl and session-context.jsonl. The scripted model derives
@@ -152,8 +152,7 @@ function scriptedModel(context: Context): ToolCallContent | string {
     name,
     arguments: args,
   });
-  const probe = (operation: string, args: Record<string, unknown>) =>
-    call('rdc_probe', { action: 'probe', rdc: { operation, args } });
+  const probe = (operation: string, args: Record<string, unknown>) => call('rdc', { operation, args });
   if (!tree) return probe('rd.event.get_action_tree', {});
   const actions = flatten((nativeData(tree).actions ?? []) as ActionNode[]);
   const draw = actions.find((node) => node.flags.includes('Drawcall'))!;
@@ -198,7 +197,7 @@ function scriptedModel(context: Context): ToolCallContent | string {
     summary,
     epistemicStatus: 'observed',
     worldStateId,
-    source: { kind: 'tool', name: 'rdc_probe', parameterFingerprint: evidenceId },
+    source: { kind: 'tool', name: 'rdc', parameterFingerprint: evidenceId },
     artifactRefs: [{ uri: ref.uri, expectedHash: ref.hash }],
     claimIds: [],
     strength: 'strong',
@@ -307,7 +306,12 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     visionInputMode: 'native' as const,
   };
   const tools: AgentTool[] = [
-    createRdcProbeTool(SESSION_ID, PROJECT_ID, false) as unknown as AgentTool,
+    createRdcTool(SESSION_ID, PROJECT_ID, {
+      access: 'observe',
+      operations: 'observe',
+      discovery: 'observe',
+      actions: ['preview_status'],
+    }) as unknown as AgentTool,
     ...createInvestigationTools(SESSION_ID, { service: harness.service }),
   ];
   const user: Message = { role: 'user', content: suite.prompt.en!, timestamp: 1 };
@@ -398,8 +402,8 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     message.role === 'assistant' ? message.content.filter((block) => block.type === 'toolCall') : [],
   );
   expect(calls.map((call) => call.name)).toEqual([
-    'rdc_probe',
-    'rdc_probe',
+    'rdc',
+    'rdc',
     ...Array.from({ length: 6 }, () => 'investigation_write'),
   ]);
   expect((await harness.service.snapshot(SESSION_ID)).list().map((item) => item.kind)).toEqual(

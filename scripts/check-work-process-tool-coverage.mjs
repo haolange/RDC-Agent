@@ -285,7 +285,7 @@ const FIXTURES = {
     argsPreview: '{}',
     resultPreview: toolEnvelope('capture: demo.rdc', { capturePath: 'demo.rdc', available: true }),
   },
-  rdc_probe: {
+  rdc: {
     argsPreview: JSON.stringify({ action: 'doctor' }),
     resultPreview: toolEnvelope('{"action":"doctor","exitCode":0}', {
       action: 'doctor',

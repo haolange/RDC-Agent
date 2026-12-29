@@ -94,7 +94,7 @@ export class RdcSessionBindings {
     );
   }
   protected assertInteraction(binding: RdcReplayBinding, options: RdcLifecycleOptions = {}): void {
-    // Frozen probe lifecycle runs inside the owning Agent execution, not a human command.
+    // Frozen capture lifecycle runs inside the owning Agent execution, not a human command.
     const lock = this.lock(binding);
     if (lock && !(options.binding && lock === 'agent_running')) throw new AppError('RDC_INTERACTION_LOCKED', lock);
   }

@@ -16,7 +16,7 @@ flowchart LR
   IPC --> Runtime["Agent / session services"]
   Runtime --> Trace["Agentic Trace"]
   Runtime --> Settings["SettingsService"]
-  Runtime --> Actions["RDC shell actions"]
+  Runtime --> Actions["rdc / Capture 生命周期"]
   Actions --> Shell["ShellInvocationService"]
   Shell --> CLI["System-installed RDC-Tool CLI"]
   Trace --> Renderer
@@ -28,7 +28,7 @@ RDC-Tool is independently distributed. Settings accepts its root directory; main
 
 - Renderer/preload can read catalog and runtime status through IPC.
 - Renderer/preload do not expose arbitrary tool execution.
-- RDC lifecycle entries use the fixed native boundary and owning session lease. General executes structured `shell.rdc` against the prepared catalog; Mission profiles plan and assess with controlled probes.
+- 主进程以所属会话的 lease 管理回放。模型仅通过 `rdc` 使用本回合获准的能力。Mission 与获批执行期 General 将现场查询和操作委派给 Executor，只有 full General 可控制 Capture 生命周期。
 - Agentic Trace exposes projection APIs under `trace:*`.
 - Debugger workflow actions remain under `workflow:*`.
 

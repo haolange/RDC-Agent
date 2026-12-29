@@ -334,7 +334,7 @@ export class RdcSessionRuntime {
     }
 
     if (capture.status === 'pending') {
-      throw new Error(`Capture ${captureId} has not been opened by a configured RDC shell action.`);
+      throw new Error(`Capture ${captureId} has not been opened by the configured RDC-Tool.`);
     }
 
     this.activeCaptureId = captureId;

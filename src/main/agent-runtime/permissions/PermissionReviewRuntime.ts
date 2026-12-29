@@ -94,7 +94,7 @@ const urlVerdict = z
 
 function hostAction(action: HostAction) {
   const args = action.arguments;
-  if (action.tool === 'shell' && args.rdc === undefined && typeof args.command === 'string') {
+  if (action.tool === 'shell' && typeof args.command === 'string') {
     return {
       tool: action.tool,
       command: args.command,

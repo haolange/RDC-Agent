@@ -1,7 +1,7 @@
 import { AppError, errorCodeOf } from '@shared/errors/appError';
 import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from '../../rdc/RdcExecutionReceipts';
 import { assertRdcBindingOwnership, revertsIntervention, validateRdcArguments } from '../../rdc/RdcOperationPolicy';
-import { RdcShellInputSchema } from '../../rdc/RdcShellInput';
+import { RdcOperationInputSchema } from '../../rdc/RdcToolInput';
 import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
@@ -32,7 +32,7 @@ function failedRollback(
       .filter(
         (msg): msg is ToolResultMessage =>
           msg.role === 'toolResult' &&
-          msg.toolName === 'shell' &&
+          msg.toolName === 'rdc' &&
           msg.isError === true &&
           msg.timestamp >= change.completedAt,
       )
@@ -41,8 +41,8 @@ function failedRollback(
   if (!results.size) return undefined;
   for (const msg of messages.filter((item): item is AssistantMessage => item.role === 'assistant')) {
     for (const call of msg.content) {
-      if (call.type !== 'toolCall' || call.name !== 'shell' || !results.has(call.id)) continue;
-      const parsed = RdcShellInputSchema.safeParse(call.arguments.rdc);
+      if (call.type !== 'toolCall' || call.name !== 'rdc' || !results.has(call.id)) continue;
+      const parsed = RdcOperationInputSchema.safeParse(call.arguments);
       if (!parsed.success || !('operation' in parsed.data)) continue;
       const { operation, experimentId, args } = parsed.data;
       const tool = rollbacks.find((entry) => entry.name === operation);
@@ -98,10 +98,8 @@ export function replayInterventionRestorationFeedback(
     const unreverted: string[] = [];
     for (const change of pending) {
       const original = catalog.find((tool) => tool.name === change.operation);
-      const rollbacks =
-        original &&
-        catalog.filter((tool) => revertsIntervention(tool, original) && !isToolDeniedByPolicy(plan.policy, tool.name));
-      if (!rollbacks?.length || isToolDeniedByPolicy(plan.policy, 'shell'))
+      const rollbacks = original && catalog.filter((tool) => revertsIntervention(tool, original));
+      if (!rollbacks?.length || isToolDeniedByPolicy(plan.policy, 'rdc'))
         throw new AppError('RDC_EXECUTION_DENIED', 'There is no permitted rollback for the outstanding change.');
       const attempted = failedRollback(run.slot?.agent.messages ?? [], change, rollbacks);
       if (attempted && acknowledged(declaration, attempted)) continue;

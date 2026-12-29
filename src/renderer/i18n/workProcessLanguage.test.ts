@@ -21,7 +21,7 @@ const call = (toolName: string, status: ConversationToolCall['status'] = 'comple
   startedAt: 1,
   executionStartedAt: status === 'pending' ? undefined : 1,
   completedAt: status === 'running' || status === 'pending' ? undefined : 100,
-  argsPreview: '{"path":"中文文件.txt"}',
+  argsPreview: toolName === 'rdc' ? '{"action":"version"}' : '{"path":"中文文件.txt"}',
   resultPreview: '原始中文 output',
 });
 
@@ -44,7 +44,9 @@ it('covers every builtin and terminal state in both languages without translatin
           expect(row.diagnostics).toContainEqual(
             expect.objectContaining({ value: expect.stringContaining('原始中文 output') }),
           );
-          expect(row.target).toBe(name.startsWith('mcp__') ? 'server/tool' : '中文文件.txt');
+          if (name === 'rdc')
+            expect(row.target).toBe(language === 'en' ? 'Check the RenderDoc version' : '查看 RenderDoc 版本');
+          else expect(row.target).toBe(name.startsWith('mcp__') ? 'server/tool' : '中文文件.txt');
         }
       }
     }

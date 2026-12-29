@@ -14,7 +14,7 @@ import {
   type InvestigationPlanContract,
   type RequiredOutput,
 } from '../sessions/run/investigationPlanContract';
-import { selectedProbeDeviceId } from './RdcProbeLifecycle';
+import { selectedCaptureDeviceId } from './RdcCaptureLifecycle';
 import type { ProjectInputRecord, ProjectRecord } from '@shared/types/session';
 import type { CaptureReplayState } from '@shared/types/captureReplay';
 
@@ -67,7 +67,7 @@ export async function prepareInvestigationPlan(input: {
     throw new AppError('PLAN_CAPTURE_SCOPE_INVALID', 'session/project mismatch.');
   const project = input.host.project(input.projectId);
   if (!project) throw new AppError('PLAN_CAPTURE_SCOPE_INVALID', 'project is unavailable.');
-  const deviceId = selectedProbeDeviceId(input.host.replayState(input.sessionId, input.projectId));
+  const deviceId = selectedCaptureDeviceId(input.host.replayState(input.sessionId, input.projectId));
   if (deviceId !== proposal.deviceId)
     throw new AppError('PLAN_CAPTURE_SCOPE_INVALID', 'device differs from the prepared selection.');
   const inputs = [];

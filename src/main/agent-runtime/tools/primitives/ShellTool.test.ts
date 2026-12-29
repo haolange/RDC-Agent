@@ -24,6 +24,7 @@ vi.mock('../../../sessions/store/sessionStores', () => ({
 }));
 import { toolToDefinition } from '../../agent/AgentTool';
 import { toolValidator } from '../../core/ToolValidator';
+import { searchTools } from '../ToolSearch';
 import { shellTool } from './ShellTool';
 import { isPathInsideRoot, parseShellTrailer, wrapPosixCommand, wrapPowerShellCommand } from './shellTrailer';
 import type { ToolExecutionContext } from '../../agent/AgentTool';
@@ -36,7 +37,7 @@ afterEach(async () => {
 
 describe('shellTrailer', () => {
   it('strips a GUID trailer and reads cwd, provider, and exit', () => {
-    const marker = 'RDC_SHELL_TESTMARKER';
+    const marker = 'AGENT_SHELL_TESTMARKER';
     const parsed = parseShellTrailer(`hello\n${marker}\ncwd=D:\\\\proj\nprovider=FileSystem\nexit=7\n`, marker);
     expect(parsed.body).toBe('hello');
     expect(parsed.trailer).toEqual({
@@ -50,13 +51,13 @@ describe('shellTrailer', () => {
   });
 
   it('normalizes CRLF even when the trailer marker is missing', () => {
-    const parsed = parseShellTrailer('hello\r\nworld\r\n', 'RDC_SHELL_ABSENT');
+    const parsed = parseShellTrailer('hello\r\nworld\r\n', 'AGENT_SHELL_ABSENT');
     expect(parsed.trailer).toBeNull();
     expect(parsed.body).toBe('hello\nworld\n');
   });
 
   it('registers a POSIX EXIT trap, begin marker, and explicit cd', () => {
-    const wrapped = wrapPosixCommand('/tmp/rdc-agent-shell-x/command.sh', 'RDC_SHELL_POSIX', '/tmp/proj');
+    const wrapped = wrapPosixCommand('/tmp/agent-shell-x/command.sh', 'AGENT_SHELL_POSIX', '/tmp/proj');
     expect(wrapped).toContain("trap '__exit=$?; __emit' EXIT");
     expect(wrapped).toContain('pwd -P');
     expect(wrapped).toContain('printf \'%s\\n\' "$__begin"');
@@ -67,7 +68,7 @@ describe('shellTrailer', () => {
   });
 
   it('strips login-profile banner before the begin marker', () => {
-    const marker = 'RDC_SHELL_POSIX';
+    const marker = 'AGENT_SHELL_POSIX';
     const parsed = parseShellTrailer(
       `Welcome to zsh\n${marker}_BEGIN\nhello\n${marker}\ncwd=/tmp/proj\nprovider=FileSystem\nexit=0\n`,
       marker,
@@ -84,8 +85,8 @@ describe('shellTrailer', () => {
 
   it('treats a non-FileSystem provider as unusable persisted cwd', () => {
     const parsed = parseShellTrailer(
-      `ok\nRDC_SHELL_X\ncwd=HKLM:\\SOFTWARE\nprovider=Registry\nexit=0\n`,
-      'RDC_SHELL_X',
+      `ok\nAGENT_SHELL_X\ncwd=HKLM:\\SOFTWARE\nprovider=Registry\nexit=0\n`,
+      'AGENT_SHELL_X',
     );
     expect(parsed.trailer?.provider).toBe('Registry');
     expect(parsed.trailer?.provider).not.toBe('FileSystem');
@@ -95,7 +96,7 @@ describe('shellTrailer', () => {
     if (!currentHost().isWindows) return;
     const wrapped = wrapPowerShellCommand(
       "@([pscustomobject]@{Name='alpha';Count=1}, [pscustomobject]@{Name='beta';Count=2}) | Format-Table -AutoSize",
-      'RDC_FORMAT',
+      'AGENT_FORMAT',
     );
     const result = spawnSync(
       windowsPowerShellPath(),
@@ -103,7 +104,7 @@ describe('shellTrailer', () => {
       { encoding: 'utf8', timeout: 10000 },
     );
     expect(result.status).toBe(0);
-    const parsed = parseShellTrailer(result.stdout, 'RDC_FORMAT');
+    const parsed = parseShellTrailer(result.stdout, 'AGENT_FORMAT');
     expect(parsed.trailer?.exit).toBe(0);
     expect(parsed.body).toContain('alpha');
     expect(parsed.body).toContain('beta');
@@ -111,7 +112,7 @@ describe('shellTrailer', () => {
   });
 
   it('writes UTF-8 through an independent StreamWriter and keeps 5.1 OEM decode', () => {
-    const wrapped = wrapPowerShellCommand('Write-Output 中文', 'RDC_SHELL_UTF8');
+    const wrapped = wrapPowerShellCommand('Write-Output 中文', 'AGENT_SHELL_UTF8');
     expect(wrapped).toContain('New-Object System.Text.UTF8Encoding $false');
     expect(wrapped).not.toContain('[Console]::OutputEncoding =');
     expect(wrapped).toContain('$PSNativeCommandUseErrorActionPreference = $false');
@@ -137,7 +138,7 @@ describe('ShellTool', () => {
     const result = await shellTool.execute('s1', { command, timeout: 20_000 }, undefined, undefined, context);
     const text = result.content[0]?.type === 'text' ? result.content[0].text : '';
     expect(text).toContain('hello-rdc');
-    expect(text).not.toContain('RDC_SHELL_');
+    expect(text).not.toContain('AGENT_SHELL_');
     expect(result.isError).not.toBe(true);
     expect(result.details).toMatchObject({
       exitCode: 0,
@@ -176,65 +177,26 @@ describe('ShellTool', () => {
     expect(parameters).not.toHaveProperty('anyOf');
   });
 
-  it('rejects mixed or empty command/rdc at execute time', async () => {
-    await expect(
-      shellTool.execute('s-empty', {}, undefined, undefined, {
-        workspaceRoot: process.cwd(),
-        projectRootPath: process.cwd(),
-        projectId: null,
-        sessionId: null,
-      }),
-    ).rejects.toThrow('exactly one of command or rdc');
-    await expect(
-      shellTool.execute(
-        's-mixed',
-        { command: 'echo', rdc: { operation: 'rd.core.init', args: {} } },
-        undefined,
-        undefined,
-        {
-          workspaceRoot: process.cwd(),
-          projectRootPath: process.cwd(),
-          projectId: null,
-          sessionId: null,
-        },
-      ),
-    ).rejects.toThrow('exactly one of command or rdc');
-    await expect(
-      shellTool.execute('s-whitespace', { command: '  ' }, undefined, undefined, {
-        workspaceRoot: process.cwd(),
-        projectRootPath: process.cwd(),
-        projectId: null,
-        sessionId: null,
-      }),
-    ).rejects.toThrow('exactly one of command or rdc');
-  });
-
-  it('validates shell input modes without entering approval or execution', () => {
-    expect(() => shellTool.validateArgs?.({ command: 'echo ok' })).not.toThrow();
-    expect(() =>
-      shellTool.validateArgs?.({ rdc: { discovery: { kind: 'search', query: 'draw', limit: 5 } } }),
-    ).not.toThrow();
-    expect(() => shellTool.validateArgs?.({ command: '' })).toThrow('SHELL_INPUT');
-    expect(() =>
-      shellTool.validateArgs?.({ command: ' ', rdc: { discovery: { kind: 'search', query: 'draw', limit: 5 } } }),
-    ).toThrow('SHELL_INPUT');
-  });
-
-  it('validates bounded frozen catalog listing in the actual tool schema validator', () => {
+  it('admits only a nonempty command and optional timeout before permission review or execution', async () => {
     const definition = toolToDefinition(shellTool);
-    for (const discovery of [
-      { kind: 'list', limit: 20 },
-      { kind: 'list', limit: 3, cursor: { offset: 20, fingerprint: 'a'.repeat(64) } },
+    expect(searchTools([shellTool]).matches[0].parameters).toEqual(definition.parameters);
+    expect(shellTool.spec.capture).toBeUndefined();
+    const valid = { command: 'echo ok', timeout: 3000 };
+    expect(toolValidator.validate(definition, valid)).toEqual(valid);
+    expect(toolValidator.validate(definition, { ...valid, timeout: '3000' })).toEqual(valid);
+    expect(() => shellTool.validateArgs?.(valid)).not.toThrow();
+    const rdc = { operation: 'rd.core.init', args: {} };
+    for (const invalid of [
+      {},
+      { command: '  ' },
+      { rdc },
+      { command: 'echo', rdc },
+      { command: 'echo', timeout: 'invalid' },
     ]) {
-      expect(() => toolValidator.validate(definition, { rdc: { discovery } })).not.toThrow();
-    }
-    for (const discovery of [
-      { kind: 'list', query: 'hidden' },
-      { kind: 'list', limit: 21 },
-      { kind: 'list', cursor: { offset: -1, fingerprint: 'a'.repeat(64) } },
-      { kind: 'list', cursor: { offset: 0, fingerprint: 'invalid' } },
-    ]) {
-      expect(() => toolValidator.validate(definition, { rdc: { discovery } })).toThrow();
+      const params = invalid as Parameters<typeof shellTool.execute>[1];
+      expect(() => toolValidator.validate(definition, params)).toThrow();
+      expect(() => shellTool.validateArgs?.(params)).toThrow('SHELL_INPUT');
+      await expect(shellTool.execute('invalid', params)).rejects.toThrow('SHELL_INPUT');
     }
   });
 

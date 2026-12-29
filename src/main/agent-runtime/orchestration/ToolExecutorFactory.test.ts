@@ -28,6 +28,7 @@ import { writeFileTool } from '../tools/primitives/WriteFileTool';
 import { editFileTool } from '../tools/primitives/EditFileTool';
 import { codeInterpreterTool } from '../tools/primitives/CodeInterpreterTool';
 import { deleteFileTool } from '../tools/file/DeleteFileTool';
+import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { parseRdcNativeResult } from '../../rdc/RdcNativeProtocol';
 import { directoryLinkType } from '../../platform/paths';
 import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
@@ -37,7 +38,7 @@ import { readArtifactPage } from '../../testing/readArtifactPage';
 import { toolFailure } from '../../runtime/toolFailure';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
-import { RDC_PROBE_TOOL_SPEC } from './RdcProbeTool';
+import { createRdcTool } from './RdcTool';
 import { createPolicyBudgetState, type TurnHandle } from './TurnCoordinator';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
@@ -94,6 +95,12 @@ const { hookTrigger, hookHasMatch } = vi.hoisted(() => ({
   hookHasMatch: vi.fn(() => true),
 }));
 /** Every built EffectiveRuntimePlan carries its route capability. */
+const rdcTool = createRdcTool('s', 'p', {
+  access: 'execute',
+  operations: 'execute',
+  discovery: 'full',
+  actions: ['capture_restore', 'capture_recover'],
+});
 const TEST_ROUTE_CAPABILITY = { visionInputMode: 'disabled' } as const;
 const { permissionEvaluate } = vi.hoisted(() => ({
   permissionEvaluate: vi.fn(() => ({ action: 'allow' as const, temporaryPathRoots: [] as string[] })),
@@ -155,6 +162,59 @@ vi.mock('../interactions/AgentPlanReviewRequestService', () => ({
 }));
 
 describe('ToolExecutorFactory', () => {
+  it('invalidates a pending RDC call across a replay epoch and never borrows the next turn binding', async () => {
+    const execute = vi.fn(async () => ({ content: [] }));
+    const capabilities = {
+      access: 'execute',
+      operations: 'execute',
+      discovery: 'full',
+      actions: ['capture_restore', 'capture_recover'],
+    } as const;
+    const plan = { rdcCapabilities: capabilities, toolAllowlist: ['rdc'], accessCeiling: 'full' };
+    const turn = { turnId: 'turn', generation: 1, isLive: () => true, runtimePlan: plan };
+    const cli = {
+      enabled: true,
+      command: 'rdc',
+      argsPrefix: [],
+      workingDirectory: '',
+      env: {},
+      noProgressTimeoutMs: 300_000,
+    };
+    bindRdcTurn(plan, freezeRdcTurnBinding(cli));
+    const factory = new ToolExecutorFactory({
+      slots: {} as never,
+      deferredActivation: {} as never,
+      activeTurns: { getActiveTurn: () => turn as never },
+      tools: { resolveRuntimeTools: () => ({ toolMap: new Map([['rdc', { ...rdcTool, execute }]]), definitions: [] }) },
+      toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
+    });
+    const executor = preparedExecutor(factory, 'general', ['rdc'], 'owner', {
+      sessionId: 'owner',
+      turnId: 'turn',
+      effectivePlan: plan as never,
+    });
+    const call = { type: 'toolCall', id: 'old', name: 'rdc', arguments: { action: 'capture_restore' } } as const;
+    vi.spyOn(factory, 'triggerRuntimeHooks').mockImplementation(async (event) => {
+      if (event === 'tool.before-call') {
+        turn.runtimePlan = { ...plan };
+        bindRdcTurn(
+          turn.runtimePlan,
+          freezeRdcTurnBinding(cli, [], { contextId: 'second', ownerSessionId: 'owner', version: 2 }),
+        );
+      }
+      return { allowed: true };
+    });
+    await expect(executor.execute(call)).resolves.toMatchObject({
+      isError: true,
+      details: { code: 'PERMISSION_ADMISSION_STALE' },
+    });
+    turn.turnId = 'next';
+    await expect(executor.execute({ ...call, id: 'late' })).resolves.toMatchObject({
+      isError: true,
+      details: { code: 'PERMISSION_ADMISSION_STALE' },
+    });
+    expect(execute).not.toHaveBeenCalled();
+  });
   it('has the host recover a replay the call left quarantined and reports it beside the result', async () => {
     runtimePermissionStateService.commitMode('auto-review');
     let isolated = false;
@@ -175,10 +235,10 @@ describe('ToolExecutorFactory', () => {
       runtimePlan: null,
     };
     const tool = {
-      name: 'rdc_probe',
+      name: 'rdc',
       description: 'probe',
       parameters: { type: 'object', properties: {} },
-      spec: RDC_PROBE_TOOL_SPEC,
+      spec: rdcTool.spec,
       execute: vi.fn(async () => {
         isolated = true;
         throw new Error('RDC_CLI_PROTOCOL: native result was truncated.');
@@ -190,7 +250,7 @@ describe('ToolExecutorFactory', () => {
       activeTurns: { getActiveTurn: () => turn as never },
       tools: {
         resolveRuntimeTools: () => ({
-          toolMap: new Map([['rdc_probe', tool]]) as never,
+          toolMap: new Map([['rdc', tool]]) as never,
           definitions: [],
           deferredDefinitions: [],
         }),
@@ -199,24 +259,24 @@ describe('ToolExecutorFactory', () => {
     });
     vi.spyOn(factory, 'triggerRuntimeHooks').mockResolvedValue({ allowed: true });
     permissionEvaluate.mockReturnValue({ action: 'allow', risk: 'low', temporaryPathRoots: [] } as never);
-    const executor = preparedExecutor(factory, 'general', ['rdc_probe'], 'auto-recovery', {
+    const executor = preparedExecutor(factory, 'general', ['rdc'], 'auto-recovery', {
       sessionId: 'auto-recovery',
       turnId: 'turn',
       projectId: 'p',
       projectRootPath: process.cwd(),
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['rdc_probe'],
+        toolAllowlist: ['rdc'],
         skillIntersection: null,
-        activatedDeferredTools: ['rdc_probe'],
+        activatedDeferredTools: ['rdc'],
         accessCeiling: 'full',
       } as never,
     });
     const result = await executor.execute({
       id: 'probe',
       type: 'toolCall',
-      name: 'rdc_probe',
-      arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
+      name: 'rdc',
+      arguments: { operation: 'rd.event.search_actions', args: {} },
     });
     expect(result.isError).toBe(true);
     expect(recover).toHaveBeenCalledOnce();
@@ -236,10 +296,10 @@ describe('ToolExecutorFactory', () => {
       runtimePlan: null,
     };
     const tool = {
-      name: 'rdc_probe',
+      name: 'rdc',
       description: 'probe',
       parameters: { type: 'object', properties: {} },
-      spec: RDC_PROBE_TOOL_SPEC,
+      spec: rdcTool.spec,
       execute: effect,
     };
     const factory = new ToolExecutorFactory({
@@ -248,7 +308,7 @@ describe('ToolExecutorFactory', () => {
       activeTurns: { getActiveTurn: () => turn as never },
       tools: {
         resolveRuntimeTools: () => ({
-          toolMap: new Map([['rdc_probe', tool]]) as never,
+          toolMap: new Map([['rdc', tool]]) as never,
           definitions: [],
           deferredDefinitions: [],
         }),
@@ -256,23 +316,23 @@ describe('ToolExecutorFactory', () => {
       toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
     });
     vi.spyOn(factory, 'triggerRuntimeHooks').mockResolvedValue({ allowed: true });
-    const executor = preparedExecutor(factory, 'general', ['rdc_probe'], 'recovery-owner', {
+    const executor = preparedExecutor(factory, 'general', ['rdc'], 'recovery-owner', {
       sessionId: 'recovery-owner',
       turnId: 'turn',
       projectId: 'p',
       projectRootPath: process.cwd(),
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['rdc_probe'],
+        toolAllowlist: ['rdc'],
         skillIntersection: null,
-        activatedDeferredTools: ['rdc_probe'],
+        activatedDeferredTools: ['rdc'],
         accessCeiling: 'full',
       } as never,
     });
     const call = {
       id: 'recover',
       type: 'toolCall' as const,
-      name: 'rdc_probe',
+      name: 'rdc',
       arguments: { action: 'capture_recover' },
     };
     permissionEvaluate.mockReturnValueOnce({ action: 'deny', risk: 'high', temporaryPathRoots: [] } as never);
@@ -447,7 +507,7 @@ describe('ToolExecutorFactory', () => {
 
   it('delivers the actual auto-review risk and reason without executing a rejected call', async () => {
     const execute = vi.fn();
-    const toolMap = new Map([['shell', { ...shellTool, execute }]]);
+    const toolMap = new Map([['rdc', { ...rdcTool, execute }]]);
     const factory = new ToolExecutorFactory({
       slots: { getSlot: () => null } as never,
       deferredActivation: {} as never,
@@ -461,13 +521,13 @@ describe('ToolExecutorFactory', () => {
       reason: 'Native mutation requires review.',
       temporaryPathRoots: [],
     } as never);
-    const executor = preparedExecutor(factory, 'general', ['shell'], 'review-owner', {
+    const executor = preparedExecutor(factory, 'general', ['rdc'], 'review-owner', {
       sessionId: 'review-owner',
       turnId: 'review-turn',
       eventContext: { sessionId: 'review-owner', turnId: 'review-turn' },
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['shell'],
+        toolAllowlist: ['rdc'],
         skillIntersection: null,
       } as never,
     });
@@ -476,8 +536,8 @@ describe('ToolExecutorFactory', () => {
       {
         id: 'rejected-native',
         type: 'toolCall',
-        name: 'shell',
-        arguments: { rdc: { operation: 'rd.buffer.write', args: {} } },
+        name: 'rdc',
+        arguments: { operation: 'rd.buffer.write', args: {} },
       },
       undefined,
       undefined,
@@ -578,7 +638,7 @@ describe('ToolExecutorFactory', () => {
   it.each([false, true])(
     'delivers the actual small RDC query result to an explicitly granted reviewer (truncated=%s)',
     async (truncated) => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-probe-delivery-'));
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-observation-delivery-'));
       fs.writeFileSync(path.join(root, 'session.json'), '{}');
       const resolver = new SessionArtifactResolver({
         resolveSessionPath: (id) => (id === 'probe-owner' ? root : null),
@@ -601,12 +661,12 @@ describe('ToolExecutorFactory', () => {
       try {
         const toolMap = new Map([
           [
-            'rdc_probe',
+            'rdc',
             {
-              name: 'rdc_probe',
+              name: 'rdc',
               description: 'probe',
               parameters: { type: 'object', properties: {} },
-              spec: RDC_PROBE_TOOL_SPEC,
+              spec: rdcTool.spec,
               execute,
             },
           ],
@@ -618,18 +678,18 @@ describe('ToolExecutorFactory', () => {
           tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
           toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
         });
-        const result = await preparedExecutor(factory, 'general', ['rdc_probe'], 'probe-owner', {
+        const result = await preparedExecutor(factory, 'general', ['rdc'], 'probe-owner', {
           effectivePlan: {
             routeCapability: TEST_ROUTE_CAPABILITY,
-            toolAllowlist: ['rdc_probe'],
+            toolAllowlist: ['rdc'],
             skillIntersection: null,
-            activatedDeferredTools: ['rdc_probe'],
+            activatedDeferredTools: ['rdc'],
           } as never,
         }).execute({
           type: 'toolCall',
           id: 'context-query',
-          name: 'rdc_probe',
-          arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
+          name: 'rdc',
+          arguments: { operation: 'rd.event.search_actions', args: {} },
         });
         const evidence = (result.details as { evidenceArtifact?: { ref: string; hash: string } })?.evidenceArtifact;
         expect(execute).toHaveBeenCalledOnce();
@@ -640,7 +700,7 @@ describe('ToolExecutorFactory', () => {
           const grant = resolveDelegatedArtifactRead('probe-reviewer', evidence!.ref, evidence!.hash);
           const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
-          expect(envelope.source).toEqual({ toolName: 'rdc_probe', toolCallId: 'context-query' });
+          expect(envelope.source).toEqual({ toolName: 'rdc', toolCallId: 'context-query' });
           expect(envelope.content).toEqual(original.content);
           expect(envelope.details).toEqual(original.details);
           expect(() => resolveDelegatedArtifactRead('probe-reviewer', evidence!.ref, 'b'.repeat(64))).toThrow();
@@ -671,12 +731,12 @@ describe('ToolExecutorFactory', () => {
     try {
       const toolMap = new Map([
         [
-          'rdc_probe',
+          'rdc',
           {
-            name: 'rdc_probe',
+            name: 'rdc',
             description: 'probe',
             parameters: { type: 'object', properties: {} },
-            spec: RDC_PROBE_TOOL_SPEC,
+            spec: rdcTool.spec,
             execute,
           },
         ],
@@ -688,18 +748,18 @@ describe('ToolExecutorFactory', () => {
         tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
         toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
       });
-      const executor = preparedExecutor(factory, 'general', ['rdc_probe'], 'probe-scope', {
+      const executor = preparedExecutor(factory, 'general', ['rdc'], 'probe-scope', {
         effectivePlan: {
           routeCapability: TEST_ROUTE_CAPABILITY,
-          toolAllowlist: ['rdc_probe'],
+          toolAllowlist: ['rdc'],
           skillIntersection: null,
-          activatedDeferredTools: ['rdc_probe'],
+          activatedDeferredTools: ['rdc'],
         } as never,
       });
       const control = await executor.execute({
         type: 'toolCall',
         id: 'restore',
-        name: 'rdc_probe',
+        name: 'rdc',
         arguments: { action: 'capture_restore' },
       });
       expect(control.content).toEqual(original.content);
@@ -708,8 +768,8 @@ describe('ToolExecutorFactory', () => {
       const failed = await executor.execute({
         type: 'toolCall',
         id: 'failure',
-        name: 'rdc_probe',
-        arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
+        name: 'rdc',
+        arguments: { operation: 'rd.event.search_actions', args: {} },
       });
       expect(failed.isError).toBe(true);
       expect(pin).not.toHaveBeenCalled();
@@ -758,13 +818,9 @@ describe('ToolExecutorFactory', () => {
       try {
         const toolMap = new Map([
           [
-            'shell',
+            'rdc',
             {
-              name: 'shell',
-              description: 'shell',
-              parameters: shellTool.parameters,
-              spec: shellTool.spec,
-              validateArgs: shellTool.validateArgs,
+              ...rdcTool,
               execute,
             },
           ],
@@ -782,14 +838,14 @@ describe('ToolExecutorFactory', () => {
             : kind === 'describe'
               ? { kind, operation: 'rd.shader.debug_start' }
               : { kind, limit: 20 };
-        const result = await preparedExecutor(factory, 'general', ['shell'], 'catalog-owner', {
+        const result = await preparedExecutor(factory, 'general', ['rdc'], 'catalog-owner', {
           effectivePlan: {
             routeCapability: TEST_ROUTE_CAPABILITY,
-            toolAllowlist: ['shell'],
+            toolAllowlist: ['rdc'],
             skillIntersection: null,
             activatedDeferredTools: [],
           } as never,
-        }).execute({ type: 'toolCall', id: `catalog-${kind}`, name: 'shell', arguments: { rdc: { discovery } } });
+        }).execute({ type: 'toolCall', id: `catalog-${kind}`, name: 'rdc', arguments: { discovery } });
         const evidence = (result.details as { evidenceArtifact?: { ref: string; hash: string } })?.evidenceArtifact;
         expect(execute).toHaveBeenCalledOnce();
         expect(result.isError).not.toBe(true);
@@ -806,7 +862,7 @@ describe('ToolExecutorFactory', () => {
           const grant = resolveDelegatedArtifactRead('catalog-reviewer', evidence!.ref, evidence!.hash);
           const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
-          expect(envelope.source).toEqual({ toolName: 'shell', toolCallId: `catalog-${kind}` });
+          expect(envelope.source).toEqual({ toolName: 'rdc', toolCallId: `catalog-${kind}` });
           expect(envelope.content).toEqual(original.content);
           expect(envelope.details).toEqual(original.details);
           expect(() => resolveDelegatedArtifactRead('catalog-reviewer', evidence!.ref, 'b'.repeat(64))).toThrow();
@@ -845,13 +901,9 @@ describe('ToolExecutorFactory', () => {
     try {
       const toolMap = new Map([
         [
-          'shell',
+          'rdc',
           {
-            name: 'shell',
-            description: 'shell',
-            parameters: shellTool.parameters,
-            spec: shellTool.spec,
-            validateArgs: shellTool.validateArgs,
+            ...rdcTool,
             execute,
           },
         ],
@@ -863,18 +915,18 @@ describe('ToolExecutorFactory', () => {
         tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
         toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
       });
-      const result = await preparedExecutor(factory, 'general', ['shell'], 'catalog-full', {
+      const result = await preparedExecutor(factory, 'general', ['rdc'], 'catalog-full', {
         effectivePlan: {
           routeCapability: TEST_ROUTE_CAPABILITY,
-          toolAllowlist: ['shell'],
+          toolAllowlist: ['rdc'],
           skillIntersection: null,
           activatedDeferredTools: [],
         } as never,
       }).execute({
         type: 'toolCall',
         id: 'catalog-overflow',
-        name: 'shell',
-        arguments: { rdc: { discovery: { kind: 'search', query: 'trace', limit: 2 } } },
+        name: 'rdc',
+        arguments: { discovery: { kind: 'search', query: 'trace', limit: 2 } },
       });
       expect(execute).toHaveBeenCalledOnce();
       expect(result.isError).toBe(true);
@@ -1088,10 +1140,10 @@ describe('ToolExecutorFactory', () => {
   });
 
   it.each([
-    { native: true, shell: true, pinned: true },
-    { native: false, shell: true, pinned: false },
-    { native: true, shell: false, pinned: false },
-  ])('delivers only bound native shell failures through the artifact path: %j', async ({ native, shell, pinned }) => {
+    { native: true, rdc: true, pinned: true },
+    { native: false, rdc: true, pinned: false },
+    { native: true, rdc: false, pinned: false },
+  ])('delivers only bound native rdc failures through the artifact path: %j', async ({ native, rdc, pinned }) => {
     let nativeError: unknown;
     try {
       parseRdcNativeResult(
@@ -1130,7 +1182,7 @@ describe('ToolExecutorFactory', () => {
       deliveryResult: original,
     });
     const pin = vi.spyOn(toolResultArtifacts, 'artifactizeToolResult').mockImplementation((input) => input.result);
-    const name = shell ? 'shell' : 'read_file';
+    const name = rdc ? 'rdc' : 'read_file';
     const execute = vi.fn(async () => {
       throw failure;
     });
@@ -1147,7 +1199,7 @@ describe('ToolExecutorFactory', () => {
                 name,
                 description: name,
                 parameters: { type: 'object', properties: {} },
-                spec: shell ? shellTool.spec : readFileTool.spec,
+                spec: rdc ? rdcTool.spec : readFileTool.spec,
                 execute,
               },
             ],
@@ -1175,7 +1227,7 @@ describe('ToolExecutorFactory', () => {
           expect.objectContaining({
             sessionId: 'native-failure-session',
             toolCallId: 'native-failure-call',
-            toolName: 'shell',
+            toolName: 'rdc',
             result: original,
             pinBelowThreshold: true,
           }),
@@ -1268,7 +1320,7 @@ describe('ToolExecutorFactory', () => {
       type: 'toolCall',
       id: 'invalid-shell',
       name: 'shell',
-      arguments: { command: '', rdc: { discovery: { kind: 'search', query: 'checkpoint investigation', limit: 5 } } },
+      arguments: { command: '' },
     });
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result)).toContain('TOOL_SCHEMA_VIOLATION: SHELL_INPUT');
@@ -1841,12 +1893,14 @@ describe('ToolExecutorFactory', () => {
     const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'events' }] }));
     const toolMap = new Map([
       [
-        'rdc_probe',
+        'rdc',
         {
-          name: 'rdc_probe',
-          description: 'probe',
-          parameters: { type: 'object', properties: {} },
-          spec: RDC_PROBE_TOOL_SPEC,
+          ...createRdcTool('s', 'p', {
+            access: 'mutate',
+            operations: 'none',
+            discovery: 'full',
+            actions: ['capture_restore', 'capture_recover'],
+          }),
           execute,
         },
       ],
@@ -1858,11 +1912,11 @@ describe('ToolExecutorFactory', () => {
       tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
       toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
     });
-    const executor = preparedExecutor(factory, 'ask', ['rdc_probe'], null, {
+    const executor = preparedExecutor(factory, 'general', ['rdc'], null, {
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['rdc_probe'],
-        skillIntersection: ['rdc_probe'],
+        toolAllowlist: ['rdc'],
+        skillIntersection: ['rdc'],
         orchestratorOnly: true,
         permissionConstraints: {
           readableRoots: [],
@@ -1878,12 +1932,11 @@ describe('ToolExecutorFactory', () => {
     const result = await executor.execute({
       type: 'toolCall',
       id: 'tc-probe',
-      name: 'rdc_probe',
-      arguments: { action: 'probe', rdc: { operation: 'rd.event.search_actions', args: {} } },
+      name: 'rdc',
+      arguments: { operation: 'rd.event.search_actions', args: {} },
     });
     expect(execute).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ isError: true, details: { code: 'ORCHESTRATOR_REPLAY_DENIED' } });
-    expect(JSON.stringify(result.content)).toContain('profile executor');
+    expect(result).toMatchObject({ isError: true, details: { code: 'TOOL_SCHEMA_VIOLATION' } });
   });
 
   it('hands the replay to the user while ask_user waits and takes it back for the continuing turn', async () => {

@@ -31,7 +31,7 @@ const restoreGap: CompletionGap = {
   id: 'capture_restore',
   code: 'RDC_RESTORE_UNCONFIRMED',
   reason: 'Capture Restoration Required. Checked: the signed entry position has no verified terminal receipt.',
-  fix: 'Run rdc_probe capture_restore before declaring turn_complete.',
+  fix: 'Run rdc capture_restore before declaring turn_complete.',
 };
 const completed: TurnCompletionDeclaration = { disposition: 'completed', evidenceRefs: [] };
 

@@ -1,5 +1,35 @@
 # Acceptance Ledger
 
+## 2026-12-30：单一 rdc 的真实模型调用与回放
+
+- 提交：`cf5b424fd`（基线加本轮工作区）。
+- 证据：本地脱敏记录 `.local/rdc-assembly-trace.json`。
+- Windows 隐藏 Electron 在公开 vkcube 上通过 RuntimeToolAssembly、委派 lease、agentLoop 和 DeepSeek Flash 请求。模型只见本轮 rdc、内置指令和相关参考片段，回传像素结果仅保留必要字段。三组独立上下文，未人工修改调用。
+- 已知纹理两点直调，2 轮 7,479 Token，5,173 ms。截断参考先 describe，混用两个定位键被原生拒绝，模型自行修正，4 轮 15,365 Token，6,961 ms。完整执行委派按附件索引直调，2 轮 7,235 Token，4,094 ms。各点事件均为 6、11。
+- 5、20、45 秒主进程就绪，RSS 174、208、171 MiB。与此前按需查询的旧入口在对应三组中的 7 轮 25,689 Token 对照，本次 8 轮 30,079 Token，单样本含一次纠错。
+
+## 2026-12-30：未知 RDC 操作的目录检索
+
+- 提交：`cf5b424fd`（基线加本轮工作区）。
+- 证据：本地脱敏记录 `.local/rdc-assembly-search.json`。
+- 同一环境，提示查找 pixel history，未提供操作名和专业参考。搜索响应截取前两个候选，DeepSeek Flash 依次 search、describe、调用，得到事件 6 和 11。4 轮 8,788 Token，7,892 ms，无重试或人工改参。
+- 5、20、45 秒就绪，主进程 RSS 179、205、170 MiB。
+
+## 2026-12-30：Executor 借用、撤销与 General 恢复
+
+- 提交：`cf5b424fd`（基线加本轮工作区）。
+- 证据：本地脱敏记录 `.local/rdc-assembly-delegation.json`。
+- 隔离 Electron 通过 SubagentRunner 在 RDC-Tool 1.3.1 的 vkcube 回放上依次派出只读和完整 Executor。子回合由本地驱动调用实际装配的工具，未请求模型。只读查询前后 EID 均为 14，拒绝实验、干预、失效租约、Executor 控制和编排者现场查询。
+- 在 EID 11 调整片元 Shader 的光照常量，变体输出哈希变化，撤销后与基线相同。读回五份签名回执，无未撤销干预。General 恢复入口，宿主复核后签署终态。无人工现场操作。
+
+## 2026-12-30：Executor 按需查询 Pixel History 契约
+
+- 提交：`cf5b424fd`（基线，与本次工作区的手册、工具描述和生成参考对照）。
+- 证据：本地脱敏记录 `.local/rdc-discovery-trace.json`。
+- Windows 隐藏 Electron 通过 agentLoop、DeepSeek Flash 和委派 lease 调用 RDC-Tool 1.3.1 回放 vkcube.rdc。仅提供 shell、Executor 正文、共享手册和对应参考片段，工具结果仅回传相关字段。各场景独立上下文，最后一次修改只复跑改动侧。
+- 指定纹理查两个像素，两侧均直接调用。按颜色附件索引查询，完整参考下改动侧省去一次 describe。参考截断在参数表后，两侧都先 describe，基线混用两个定位键后重试一次，改动侧首次成功。
+- 两侧每个点都读到事件 6、11。三组单次样本合计模型请求 9 → 7，总 Token 35,457 → 25,689。试跑时模型曾猜键名或混用定位键，据此调整手册，最终对照未人工干预工具选择。
+
 ## 2026-12-28：Responses 原始推理分段实流
 
 - 提交：`7633b30f8`（本轮基线，复验含工作区修改）。

@@ -5,10 +5,10 @@ import {
   rdcCapabilityPolicy,
   rdcCatalogCapabilitySummary,
   rdcOperationCapability,
-  rdcToolRisk,
 } from './RdcOperationPolicy';
 import { operationFingerprint, type RdcOperationDefinition } from './RdcOperationCatalog';
-import { assertRdcDiscovery, type RdcDiscoveryRequest } from './RdcShellInput';
+import { isReadOnlyRdcObservation } from './rdcQuarantineDecision';
+import { assertRdcDiscovery, type RdcDiscoveryRequest } from './RdcToolInput';
 import type { RdcTurnBinding } from './RdcTurnBindings';
 
 /** The operations one entry point may call: their definitions and the fingerprint list cursors are bound to. */
@@ -30,6 +30,18 @@ export function rdcCatalogView(
   return { definitions: admitted, fingerprint: operationFingerprint(admitted) };
 }
 
+/** Observation can inspect any contract but only enumerate operations it may run. */
+export function rdcDiscoveryView(
+  binding: RdcTurnBinding,
+  request: RdcDiscoveryRequest,
+  discovery: 'observe' | 'full',
+): RdcCatalogView {
+  return rdcCatalogView(
+    binding,
+    discovery === 'observe' && request.kind !== 'describe' ? isReadOnlyRdcObservation : undefined,
+  );
+}
+
 function callableRdcDefinition(definition: RdcOperationDefinition): Record<string, unknown> {
   const inputSchema = structuredClone(definition.input_schema);
   const properties = inputSchema.properties as Record<string, unknown> | undefined;
@@ -45,7 +57,6 @@ function callableRdcDefinition(definition: RdcOperationDefinition): Record<strin
     description: definition.description,
     scope: definition.scope,
     effects: definition.effects,
-    risk: rdcToolRisk(definition),
     evidence_kind: definition.evidence_kind,
     path_inputs: definition.path_inputs,
     input_schema: inputSchema,
@@ -101,7 +112,6 @@ function searchRdcDefinitions(definitions: readonly RdcOperationDefinition[], qu
       description: item.description,
       scope: item.scope,
       effects: item.effects,
-      risk: rdcToolRisk(item),
       evidence_kind: item.evidence_kind,
     })),
     total: matches.length,
@@ -124,7 +134,6 @@ function listRdcDefinitions(view: RdcCatalogView, request: Extract<RdcDiscoveryR
       name: item.name,
       scope: item.scope,
       effects: item.effects,
-      risk: rdcToolRisk(item),
       evidence_kind: item.evidence_kind,
       capabilityAdmission: rdcOperationCapability(item),
     })),

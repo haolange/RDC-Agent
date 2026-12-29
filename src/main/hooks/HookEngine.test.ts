@@ -19,6 +19,30 @@ const emptyBuiltin = () => {
 afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 describe('HookEngine', { timeout: 20_000 }, () => {
+  it('reports a retired matcher and keeps separate shell and rdc hooks active', () => {
+    const root = makeRoot();
+    const engine = new HookEngine(path.join(root, 'trust.json'));
+    for (const tool of ['shell', 'rdc', 'rdc_probe']) {
+      fs.writeFileSync(
+        path.join(root, tool + '.hook.yml'),
+        YAML.stringify({
+          id: tool,
+          event: 'tool.before-call',
+          command: process.execPath,
+          failurePolicy: 'warn',
+          matcher: { tools: [tool] },
+        }),
+      );
+    }
+    engine.load(root, undefined, emptyBuiltin());
+    expect(engine.invalidFiles()).toMatchObject([
+      { sourcePath: path.join(root, 'rdc_probe.hook.yml'), reason: expect.stringContaining('rdc_probe') },
+    ]);
+    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'rdc')).toBe(true);
+    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'shell')).toBe(true);
+    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'rdc_probe')).toBe(false);
+  });
+
   it('requires content-hash trust for project hooks and revokes on change', async () => {
     const root = makeRoot();
     const project = path.join(root, 'project');

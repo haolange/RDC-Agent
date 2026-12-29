@@ -33,7 +33,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "c855f0c75aae907fc2c9f755"
+    "ref": "e727b48b03ed8ac416b3ece6"
    }
   ],
   "app:getMeta": [

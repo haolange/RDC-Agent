@@ -14,7 +14,6 @@ import {
 } from './AgentToolApprovalRequestService';
 import { routeAdmissionRequest, type TurnAdmission } from './PermissionAdmission';
 import { grantNetworkHost, grantedNetworkHosts } from './NetworkHostGrants';
-import { isToolDeniedByPolicy } from './PolicyCompiler';
 import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 import type { PermissionReviewAction, PermissionReviewer } from './PermissionReviewRuntime';
@@ -92,23 +91,22 @@ export async function authorizeToolPermission(
   });
   const toolCall = input.decision.toolCall;
   const argumentsSha256 = auditArgumentsHash(toolCall.arguments);
-  const operation = decision.operation ?? toolCall.name;
+  const operation = decision.operation;
   const destination = input.decision.tool.effects?.network?.url;
   const approval = input.approval
     ? {
         ...input.approval,
-        toolName: operation,
+        toolName: toolCall.name,
+        operation,
         argumentsPreview:
           destination && decision.action === 'auto_review' ? undefined : redactedArgumentsPreview(toolCall.arguments),
       }
     : undefined;
-  const policy = input.decision.compiledPolicy;
   const request = {
     decision,
     toolCall,
     tool: input.decision.tool,
     executionContext: input.decision.executionContext,
-    isToolDenied: policy && ((name: string) => isToolDeniedByPolicy(policy, name)),
   };
   const assess = () =>
     input.review?.admission?.assess(request, argumentsSha256) ?? {
@@ -120,7 +118,8 @@ export async function authorizeToolPermission(
       kind: 'tool-decision',
       decidedBy: 'policy',
       approved,
-      tool: operation,
+      tool: toolCall.name,
+      ...(operation ? { operation } : {}),
       toolCallId: toolCall.id,
       argumentsSha256,
       risk: decision.risk,

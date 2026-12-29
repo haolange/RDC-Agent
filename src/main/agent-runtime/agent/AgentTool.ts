@@ -1,4 +1,4 @@
-import { toolAccessOf } from '@shared/constants/toolAccess';
+import { toolAccessOf, type ToolAccess } from '@shared/constants/toolAccess';
 import { toolParameterSchema } from '../core/toolParameterSchema';
 import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { RdcOutputIdentity } from '../../rdc/rdcOutputIdentity';
@@ -85,21 +85,13 @@ export interface AgentToolResultPresentation {
   readonly deliversNativeFailure?: boolean;
 }
 
-/** A call that changes the owning replay itself: select a frozen input, restore the entry position, or recover. */
-export type ReplayLifecycleStep = 'capture_select' | 'capture_restore' | 'capture_recover';
-
 /** The live capture a call reaches, read from its validated arguments. */
 export interface AgentToolCaptureAccess {
   /** The call reads or drives the live replay, so the approved capture controller must allow live access. */
   readonly live: (args: Record<string, unknown>) => boolean;
   /** The call recovers a faulted capture: affected children are joined after authorization, before the resource claim. */
   readonly recovers?: (args: Record<string, unknown>) => boolean;
-  /** The call runs a native RDC operation through the turn binding; the registered RDC operation policy authorizes it. */
-  readonly nativeOperation?: (args: Record<string, unknown>) => boolean;
-  /** The replay lifecycle step the call performs, if any; permission review gates it as a change to the owning replay. */
-  readonly replayLifecycle?: (args: Record<string, unknown>) => ReplayLifecycleStep | null;
-  /** The catalog operation a read-only observation runs; per-operation policy denials, floors and audit apply to it. */
-  readonly observedOperation?: (args: Record<string, unknown>) => string | undefined;
+  readonly discovery?: 'none' | 'observe' | 'full';
 }
 
 /**
@@ -108,6 +100,8 @@ export interface AgentToolCaptureAccess {
  * declared effects and the tool's access class. Actual authorization applies to each call.
  */
 export interface AgentToolSpec {
+  /** The instance supplies the access class for tools whose authority varies per turn. */
+  readonly access?: ToolAccess;
   readonly concurrency: AgentToolConcurrency;
   readonly isReadOnly: boolean;
   readonly isDestructive: boolean;
@@ -204,13 +198,17 @@ export interface AgentTool<TParams extends object = Record<string, unknown>, TDe
   ): Promise<AgentToolResult<TDetails>>;
 }
 
+export function agentToolAccess(tool: Pick<AgentTool, 'name' | 'spec'>): ToolAccess {
+  return tool.spec.access ?? toolAccessOf(tool.name);
+}
+
 /**
  * Whether a call may need consent, from what the tool declares it does. The access class decides which agents may hold a
  * tool; it adds consent only for a tool that does not declare it writes session state alone: publishing an output is
  * kept from read-only agents, yet only copies a project file into the run.
  */
 export function toolMayRequireApproval(tool: Pick<AgentTool, 'name' | 'spec' | 'permissionHint' | 'effects'>): boolean {
-  const access = toolAccessOf(tool.name);
+  const access = agentToolAccess(tool);
   return Boolean(
     tool.spec.requiresApproval ||
     tool.spec.shellCommand ||

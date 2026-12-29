@@ -10,7 +10,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "4542a7e68e82a25a2c80480f"
+    "ref": "ec2d6a363afed35cf64c88f3"
    }
   ],
   "settings:getProviderCatalog": [
@@ -328,7 +328,7 @@
   ],
   "session:open": [
    {
-    "ref": "09042c8e181e2b25a65302ea"
+    "ref": "ac233296ee26d445b9c98928"
    }
   ],
   "capture:getReplayState": [

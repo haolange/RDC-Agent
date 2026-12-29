@@ -5,10 +5,8 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { RDC_DISCOVERY_OPERATION_IDS } from '@shared/constants/rdcDiscoveryOperations';
-import { parseShellRdcInput, RDC_DISCOVERY_PARAMETER, type RdcShellInput } from '../../../rdc/RdcShellInput';
-import { executeRdcShell } from '../../../rdc/executeRdcShell';
-import { createRdcProgressReporter } from '../../../rdc/RdcOperationProgress';
+import { z } from 'zod';
+import { AppError } from '@shared/errors/appError';
 import { processSupervisor, type ProcessExitReason } from '../../../runtime/ProcessSupervisor';
 import { shellResolver, type ShellKind } from '../../../runtime/ShellResolver';
 import { describeResolvedShell, resolveConfiguredShell } from '../../../tools/resolveConfiguredShell';
@@ -25,11 +23,8 @@ import {
 } from './shellTrailer';
 import type { AgentTool, AgentToolResult } from '../../agent/AgentTool';
 
-interface ShellParams {
-  command?: string;
-  rdc?: RdcShellInput;
-  timeout?: number;
-}
+const shellInput = z.object({ command: z.string().regex(/\S/), timeout: z.number().finite().optional() }).strict();
+type ShellParams = z.infer<typeof shellInput>;
 
 interface ShellDetails {
   command: string;
@@ -41,8 +36,9 @@ interface ShellDetails {
   cwd: string;
 }
 
-function validateShellInputMode(params: ShellParams): void {
-  parseShellRdcInput(params);
+function validateShellInput(params: ShellParams): void {
+  if (!shellInput.safeParse(params).success)
+    throw new AppError('SHELL_INPUT', 'provide a nonempty command and optional timeout.');
 }
 
 const sessionShellLocks = new Map<string, Promise<unknown>>();
@@ -92,30 +88,7 @@ function resolveReportedExitCode(trailerExit: number | undefined, processCode: n
   return processCode;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-/** Native RDC operations and catalog discovery keep their URI/hash as evidence even when small. */
-function isNativeRdcEvidence(result: AgentToolResult): boolean {
-  const details = result.details;
-  if (
-    typeof details !== 'object' ||
-    details === null ||
-    !('operation' in details) ||
-    typeof details.operation !== 'string'
-  )
-    return false;
-  return details.operation.startsWith('rd.') || RDC_DISCOVERY_OPERATION_IDS.has(details.operation);
-}
-
-export const shellTool: AgentTool<
-  ShellParams,
-  Partial<ShellDetails> & {
-    operation?: string;
-    receipt?: import('@shared/types/renderdocInvestigation').InvestigationContentRef;
-  }
-> = {
+export const shellTool: AgentTool<ShellParams, ShellDetails> = {
   name: 'shell',
   label: '终端命令',
   get description() {
@@ -130,36 +103,8 @@ export const shellTool: AgentTool<
     properties: {
       command: {
         type: 'string',
+        pattern: '\\S',
         description: 'The shell command to execute in the current session working directory',
-      },
-      rdc: {
-        type: 'object',
-        additionalProperties: false,
-        oneOf: [
-          {
-            type: 'object',
-            required: ['operation', 'args'],
-            properties: { operation: {}, args: {}, experimentId: {} },
-            additionalProperties: false,
-          },
-          { type: 'object', required: ['discovery'], properties: { discovery: {} }, additionalProperties: false },
-        ],
-        properties: {
-          discovery: RDC_DISCOVERY_PARAMETER,
-          operation: {
-            type: 'string',
-            description: 'Discovered RDC operation allowed by its frozen capability contract. Owning live replay only.',
-          },
-          args: {
-            type: 'object',
-            description:
-              'Native operation business arguments. Main injects the replay identity fields an operation lists as host_supplied_identity and rejects overrides.',
-          },
-          experimentId: {
-            type: 'string',
-            description: 'Bind a signed execution receipt to this experiment. Required for investigation closure.',
-          },
-        },
       },
       timeout: {
         type: 'number',
@@ -167,7 +112,7 @@ export const shellTool: AgentTool<
       },
     },
     additionalProperties: false,
-    description: 'Provide exactly one of command or rdc. Runtime rejects mixed or empty input.',
+    required: ['command'],
   },
   spec: {
     isReadOnly: false,
@@ -176,28 +121,13 @@ export const shellTool: AgentTool<
     sideEffect: 'process',
     category: 'system',
     requiresApproval: true,
-    capture: {
-      live: (args) => isRecord(args.rdc) && 'operation' in args.rdc,
-      nativeOperation: (args) => args.rdc !== undefined,
-    },
     shellCommand: 'command',
-    presentation: { pinEvidence: (_args, result) => isNativeRdcEvidence(result), deliversNativeFailure: true },
   },
   permissionHint: 'mutation',
-  validateArgs: validateShellInputMode,
+  validateArgs: validateShellInput,
 
   async execute(_toolCallId, params, signal, onUpdate, context) {
-    validateShellInputMode(params);
-    if (params.rdc) {
-      const rdc = params.rdc;
-      // The Working row follows the operation's progress; the model only ever sees the final result.
-      const requested: unknown = isRecord(rdc) && 'operation' in rdc ? rdc.operation : null;
-      const operation = typeof requested === 'string' ? requested : null;
-      const progress = onUpdate && operation ? createRdcProgressReporter(operation, onUpdate) : null;
-      return withSessionShellLock(context?.sessionId ?? null, () =>
-        executeRdcShell(rdc, _toolCallId, signal, context, progress?.onFrame),
-      ).finally(() => progress?.dispose());
-    }
+    validateShellInput(params);
     return withSessionShellLock(context?.sessionId ?? null, () =>
       executeShellCommand(params, signal, onUpdate, context),
     );
@@ -210,7 +140,7 @@ async function executeShellCommand(
   onUpdate: Parameters<typeof shellTool.execute>[3],
   context: Parameters<typeof shellTool.execute>[4],
 ): Promise<AgentToolResult<ShellDetails>> {
-  const command = params.command!;
+  const command = params.command;
   const timeoutMs = Math.max(
     1,
     Math.min(
@@ -224,7 +154,7 @@ async function executeShellCommand(
   const startedAt = Date.now();
   const shell = resolveConfiguredShell();
   const marker = createShellTrailerMarker();
-  const tempDir = isPosixShellKind(shell.kind) ? await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-shell-')) : null;
+  const tempDir = isPosixShellKind(shell.kind) ? await mkdtemp(path.join(os.tmpdir(), 'agent-shell-')) : null;
   try {
     const scriptPath = tempDir ? path.join(tempDir, 'command.sh') : undefined;
     if (scriptPath) {

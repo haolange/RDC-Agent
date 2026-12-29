@@ -20,11 +20,12 @@ import { rdcSessionService } from './rdc/RdcSessionService';
 import { harvestOwnedRdcDaemons } from './rdc/OwnedRdcDaemonRegistry';
 import { settingsService } from './settings/settings-core/SettingsService';
 import { SettingsFileError } from './settings/settings-core/settingsFileSchema';
-import { evaluateRdcShellBaseline } from './rdc/rdcShellPermission';
+import { evaluateRdcToolPreflight } from './rdc/rdcToolPreflight';
+import { rdcCommandGuard } from './rdc/rdcCommandGuard';
 import { createRdcAdmissionAdapter } from './rdc/rdcAdmission';
 import { acquireRdcPreparationLock, setRdcInteractionLock } from './rdc/RdcOperationCoordinator';
 import { registerConversationRdcHost } from './conversation/conversationRdcHost';
-import { registerRdcShellBaseline } from './agent-runtime/permissions/AgentPermissionPolicy';
+import { registerRdcPermissionGuards } from './agent-runtime/permissions/AgentPermissionPolicy';
 import { registerAdmissionAdapter } from './agent-runtime/permissions/PermissionAdmission';
 import { bindTraceProjectionSource } from './agent-runtime/orchestration/TraceProjectionRefreshService';
 import { bindExecutableRouteCheck } from './agent-runtime/interactions/sessionModelGate';
@@ -69,7 +70,7 @@ import type { ShutdownCause } from '@shared/types/lifecycle';
  * above, once, before anything else runs.
  */
 function bindCrossDomainHosts(): void {
-  registerRdcShellBaseline(evaluateRdcShellBaseline);
+  registerRdcPermissionGuards({ preflight: evaluateRdcToolPreflight, checkCommand: rdcCommandGuard });
   registerAdmissionAdapter(createRdcAdmissionAdapter());
   registerConversationRdcHost({
     acquirePreparationLock: acquireRdcPreparationLock,

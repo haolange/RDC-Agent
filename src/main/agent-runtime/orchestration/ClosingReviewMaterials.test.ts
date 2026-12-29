@@ -341,7 +341,7 @@ describe('closing review materials', () => {
     state.messages.push({
       role: 'toolResult',
       toolCallId: 'call-6',
-      toolName: 'rdc_probe',
+      toolName: 'rdc',
       content: [{ type: 'text', text: 'pixel: 0.4' }],
       isError: false,
       timestamp: 6,
@@ -419,7 +419,7 @@ describe('closing review materials', () => {
     state.messages.push({
       role: 'toolResult',
       toolCallId: 'call-probe',
-      toolName: 'rdc_probe',
+      toolName: 'rdc',
       content: [{ type: 'text', text: 'pixel: 0.4' }],
       isError: false,
       timestamp: 1,

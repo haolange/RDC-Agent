@@ -7,7 +7,7 @@ import { stripRdcLeaseToolsFromAllowlist } from '@shared/constants/rdcLeaseTools
 import { executeConcurrentToolGroups } from '../../agent-runtime/agent/ConcurrentToolScheduler';
 import { isConcurrencySafeSpec, partitionConsecutiveSafeGroups } from '../../agent-runtime/agent/toolConcurrency';
 import { readFileTool } from '../../agent-runtime/tools/primitives/ReadFileTool';
-import { RDC_PROBE_TOOL_SPEC } from '../../agent-runtime/orchestration/RdcProbeTool';
+import { createRdcTool } from '../../agent-runtime/orchestration/RdcTool';
 import { RUNTIME_CONTEXT_TOOL_SPEC } from '../../agent-runtime/orchestration/TurnControlTools';
 import { buildEffectiveRuntimePlan } from '../../agent-runtime/EffectiveRuntimePlan';
 import { compileFixturePolicy } from '../policyFixture';
@@ -187,7 +187,14 @@ describe('delegatedRdcLeaseContract: stable order', () => {
       partitionConsecutiveSafeGroups([
         isConcurrencySafeSpec(readFileTool.spec),
         isConcurrencySafeSpec(RUNTIME_CONTEXT_TOOL_SPEC),
-        isConcurrencySafeSpec(RDC_PROBE_TOOL_SPEC),
+        isConcurrencySafeSpec(
+          createRdcTool('child', 'project', {
+            access: 'observe',
+            operations: 'observe',
+            discovery: 'observe',
+            actions: ['preview_status'],
+          }).spec,
+        ),
       ]),
     ).toEqual([
       { callIndexes: [0, 1], parallel: true },
@@ -198,19 +205,13 @@ describe('delegatedRdcLeaseContract: stable order', () => {
 
 describe('delegatedRdcLeaseContract: offline child allowlist', () => {
   it('omits the RDC lease payload tools but keeps generic runtime_context', () => {
-    const stripped = stripRdcLeaseToolsFromAllowlist([
-      'read_file',
-      'runtime_context',
-      'rdc_probe',
-      'rdcProbe',
-      'shell',
-    ]);
+    const stripped = stripRdcLeaseToolsFromAllowlist(['read_file', 'runtime_context', 'rdc', 'shell']);
     expect(stripped).toEqual(['read_file', 'runtime_context', 'shell']);
     const plan = buildEffectiveRuntimePlan({
       agentId: 'general',
       projectRootPath: 'D:/Project',
       profile: { skills: [] },
-      toolAllowlist: ['read_file', 'runtime_context', 'rdc_probe', 'shell'],
+      toolAllowlist: ['read_file', 'runtime_context', 'rdc', 'shell'],
       permissionConstraints: {
         readableRoots: [],
         writableRoots: [],
@@ -227,7 +228,7 @@ describe('delegatedRdcLeaseContract: offline child allowlist', () => {
     });
     expect(plan.toolAllowlist).toContain('runtime_context');
     expect(plan.toolAllowlist).not.toContain('rdc_context');
-    expect(plan.toolAllowlist).not.toContain('rdc_probe');
+    expect(plan.toolAllowlist).not.toContain('rdc');
     expect(plan.toolAllowlist).toContain('shell');
     expect(plan.excludeRdcLeaseTools).toBe(true);
   });

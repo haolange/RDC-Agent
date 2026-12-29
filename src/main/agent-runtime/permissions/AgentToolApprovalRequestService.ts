@@ -20,6 +20,7 @@ export interface ToolApprovalRequestInput {
   turnId?: string;
   toolCallId: string;
   toolName: string;
+  operation?: string;
   /** Fingerprint of the exact arguments under decision; recorded in the audit log, never the arguments. */
   argumentsSha256: string;
   /** The redacted arguments, shown on the approval card; never recorded in the audit log. */
@@ -194,6 +195,7 @@ export class AgentToolApprovalRequestService {
         failedChecks: verdict.failedChecks,
         reviewMethod,
         tool: input.toolName,
+        ...(input.operation ? { operation: input.operation } : {}),
         toolCallId: input.toolCallId,
         argumentsSha256: input.argumentsSha256,
         risk: input.risk,
@@ -250,6 +252,7 @@ export class AgentToolApprovalRequestService {
       decidedBy: 'user',
       approved: input.approved,
       tool: pending.toolName,
+      ...(pending.operation ? { operation: pending.operation } : {}),
       toolCallId: pending.toolCallId,
       argumentsSha256: pending.argumentsSha256,
       risk: pending.risk,

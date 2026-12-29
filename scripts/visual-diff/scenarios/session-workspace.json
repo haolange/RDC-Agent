@@ -34,7 +34,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "71cf24b4af7fdf38f2135e3b"
+    "ref": "0bad01c4bae0abdfc44d499b"
    }
   ],
   "app:getMeta": [

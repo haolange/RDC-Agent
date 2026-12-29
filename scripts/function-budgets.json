@@ -21,30 +21,27 @@
       "params": 8
     },
     "src/main/agent-runtime/orchestration/SubagentRunner.ts": {
-      "lines": 363,
-      "complexity": 92
+      "lines": 356,
+      "complexity": 91
     },
     "src/main/agent-runtime/orchestration/SubagentTool.ts": {
       "lines": 226,
       "complexity": 57
     },
     "src/main/agent-runtime/orchestration/TurnControlTools.ts": {
-      "complexity": 52
+      "complexity": 51
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 283
+      "lines": 249
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
-      "lines": 215
+      "lines": 186
     },
     "src/main/agent-runtime/tasks/TaskStore.ts": {
       "complexity": 80
     },
     "src/main/agent-runtime/tools/primitives/GrepTool.ts": {
       "params": 8
-    },
-    "src/main/agent-runtime/tools/ToolResultSummarizer.ts": {
-      "complexity": 43
     },
     "src/main/agent-runtime/workTrace/ConversationWorkTrace.ts": {
       "complexity": 57
@@ -99,7 +96,7 @@
       "params": 7
     },
     "src/main/rdc/RecordedRdcRequest.ts": {
-      "complexity": 42
+      "complexity": 41
     },
     "src/main/runtime/ProcessSupervisor.ts": {
       "lines": 198

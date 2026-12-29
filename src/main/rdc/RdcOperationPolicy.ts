@@ -56,7 +56,7 @@ export function assertRdcLeaseBinding(context?: RdcBindingScope) {
   if (retained?.ownerProjectId === context.projectId && retained.quarantineReason) {
     throw new AppError(
       'RDC_CONTEXT_QUARANTINED',
-      'replay outcome is uncertain, so the replay is isolated; the runtime rebuilds it, or recover it with rdc_probe capture_recover.',
+      'replay outcome is uncertain, so the replay is isolated; the runtime rebuilds it, or recover it with rdc capture_recover.',
     );
   }
   const binding = context.rdcBinding;
@@ -71,7 +71,7 @@ export function assertRdcLeaseBinding(context?: RdcBindingScope) {
     denied(
       'the replay this turn was bound to has been rebuilt or replaced, so this call cannot use the old binding. ' +
         'The runtime re-prepares the binding itself when the rebuild finishes: wait for it, then repeat the call. ' +
-        'If the replay stays unavailable, request controlled recovery with rdc_probe action capture_recover (owning General only).',
+        'If the replay stays unavailable, request controlled recovery with rdc action capture_recover (owning General only).',
     );
   }
   if (
@@ -128,12 +128,6 @@ export function rdcOperationCapability(definition: RdcOperationDefinition | unde
     return { available: false, reason: 'unknown prerequisite' };
   }
   return { available: true, reason: null };
-}
-
-export function rdcToolRisk(definition: RdcOperationDefinition): 'low' | 'medium' | 'high' {
-  if (!rdcOperationCapability(definition).available) return 'high';
-  if (definition.evidence_kind === 'intervention' || definition.effects.includes('context_metadata')) return 'medium';
-  return 'low';
 }
 
 /** A reversible intervention needs a rollback on the same replay that undoes precisely its non-routine effects. */

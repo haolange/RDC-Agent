@@ -52,9 +52,9 @@
          "toolCalls": [
           {
            "id": "visual-diff-rdc-call",
-           "toolName": "shell",
+           "toolName": "rdc",
            "status": "running",
-           "argsPreview": "{\"rdc\": {\"operation\": \"rd.texture.get_pixel_history\", \"args\": {\"event_id\": 412, \"x\": 640, \"y\": 360}}}",
+           "argsPreview": "{\"operation\": \"rd.texture.get_pixel_history\", \"args\": {\"event_id\": 412, \"x\": 640, \"y\": 360}}",
            "executionStartedAt": {
             "$now": -95000
            },
@@ -142,7 +142,7 @@
       },
       "payload": {
        "toolCallId": "visual-diff-rdc-call",
-       "toolName": "shell",
+       "toolName": "rdc",
        "progress": {
         "operation": "rd.texture.get_pixel_history",
         "state": "running",
@@ -170,7 +170,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "e634f5e93d5f1c726151c3cb"
+    "ref": "1600e3e032edac35e92c66b2"
    }
   ],
   "settings:getProviderCatalog": [
@@ -642,7 +642,7 @@
   ],
   "conversation:getHistory": [
    {
-    "ref": "579eb84db6b7eafb3c0fa8a4"
+    "ref": "7d150b8aceccf1d753abcc49"
    }
   ],
   "workflow:getRunUsage": [

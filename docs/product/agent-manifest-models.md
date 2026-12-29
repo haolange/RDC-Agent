@@ -73,10 +73,10 @@ Composer 和计划面板选择「按 Agent 配置」时，模型与推理档位�
 
 ## Tool Tokens
 
-Manifest 的工具名是 canonical token，以 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 为准（`src/shared/constants/agentToolTokens.ts`），每组工具只有一个 token；也可以直接写具体工具 id、`mcp__*` 或以 `*` 结尾的通配。其他名字诊断为未知 token，整份判无效。Session 身份经 `runtimeContext` token 展开为 `runtime_context` 工具；RDC 只读查询用 `rdcProbe`。
+Manifest 的工具名是 canonical token，以 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 为准（`src/shared/constants/agentToolTokens.ts`），每组工具只有一个 token；也可以直接写具体工具 id、`mcp__*` 或以 `*` 结尾的通配。其他名字诊断为未知 token，整份判无效。Session 身份经 `runtimeContext` token 展开为 `runtime_context` 工具；RDC 能力由 `rdc` 声明。回合装配时根据角色、有效天花板、委派与现场绑定裁剪能力。只声明 `shell` 的 Profile 只能使用命令工具，不能借此申请回放租约。
 
 Tasks 能力由 route 与冻结工具集决定，不是独立 profile：只读 route 仅注入 `task_list` / `task_get`；可写 route 仅在冻结工具集确实包含 mutation 工具时才宣称可写（`task_create` / `task_update` / `task_stop`）。text-only route 不接收 tool schemas，Prompt 不得模仿或反复搜索不可用的 Tasks 工具。`askUser` token 仍是用户询问工具。`debugger` / `analyzer` / `optimizer` 是 Mission Planning Orchestrator；`general` 是 Execution Orchestrator。Mission 为 plan-only（见裁决 J）；General 在 policy 允许时可使用 `shell` / `write` / `edit` / `runtimeContext`。ask/plan/edit **不是**现行 agent 身份。
 
-## Plan 输出与 RDC Shell Actions
+## Plan 输出与 RDC 操作
 
 `plan_artifact` 人机门、execution offer 与声明交接见 `ARCHITECTURE.md` 裁决 D 与 J；Open `.rdc`、预览与关闭等固定原生操作及其边界见 `ARCHITECTURE.md` 裁决 J 与 [`docs/contracts/runtime-kernel.md`](../contracts/runtime-kernel.md)。

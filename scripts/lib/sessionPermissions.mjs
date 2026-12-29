@@ -174,7 +174,7 @@ export const REFUSAL_MECHANISMS = {
   'auto-review': ['AUTO_REVIEW_DENIED'],
   user: ['USER_DENIED', 'APPROVAL_REQUIRED'],
   budget: ['POLICY_LIMIT_EXCEEDED', 'SUBAGENT_BUDGET'],
-  capture: ['ORCHESTRATOR_REPLAY_DENIED', 'RDC_CONTEXT_QUARANTINED', 'RDC_RESTORE_UNCONFIRMED'],
+  capture: ['RDC_CONTEXT_QUARANTINED', 'RDC_RESTORE_UNCONFIRMED'],
 };
 const MECHANISM_OF = new Map(
   Object.entries(REFUSAL_MECHANISMS).flatMap(([mechanism, codes]) => codes.map((code) => [code, mechanism])),

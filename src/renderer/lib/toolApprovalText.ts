@@ -1,11 +1,30 @@
-import { toolCategoryLabel } from './toolCategoryLabel';
+import { rdcRequestLabel, toolCategoryLabel } from './toolCategoryLabel';
 import type { Translator } from '../i18n/messages';
 
 export const formatToolApprovalReason = (value: string | undefined, t: Translator, automatic = false): string => {
   const text = value?.trim() ?? '';
   if (!text) return '';
-  if (text.startsWith('Policy requires approval for ') && text.endsWith('. Read the frozen RDC catalog.'))
-    return t('composer.toolApprovalRdcCatalogPolicy');
+  const [summary, ...details] = text.split('\n');
+  const rdc =
+    /^(Policy requires approval for rdc\. )?RDC tool access: (?:observe|mutate|execute)\. ([a-z0-9_.]+)\.$/u.exec(
+      summary!,
+    );
+  if (rdc) {
+    const action = rdcRequestLabel(rdc[2]!, t);
+    if (automatic) return action;
+    return [
+      t(rdc[1] ? 'composer.toolApprovalRdcPolicy' : 'composer.toolApprovalRdcRequest', { action }),
+      ...details.map((line) => {
+        if (line.startsWith('Event: '))
+          return t('composer.toolApprovalRdcEvent', { event: line.slice('Event: '.length) });
+        if (line.startsWith('Access protected path: '))
+          return t('composer.toolApprovalRdcProtected', { path: line.slice('Access protected path: '.length) });
+        if (line.startsWith('Replace existing file: '))
+          return t('composer.toolApprovalRdcOverwrite', { path: line.slice('Replace existing file: '.length) });
+        return line;
+      }),
+    ].join(' ');
+  }
   const match =
     text.match(/^Network tool "([^"]+)" requires approval in the current permission mode\.?$/i) ??
     text.match(/^Tool "([^"]+)" requires approval(?: before it can run)?\.?$/i);

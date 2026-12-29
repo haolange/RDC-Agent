@@ -3,7 +3,8 @@ import * as path from 'path';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
-import { evaluateRdcShellBaseline } from '../../rdc/rdcShellPermission';
+import { evaluateRdcToolPreflight } from '../../rdc/rdcToolPreflight';
+import { rdcCommandGuard } from '../../rdc/rdcCommandGuard';
 import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
 import { compileFixturePolicy } from '../../testing/policyFixture';
 import { isWithinRootAllowingAliases } from '../../runtime/toolFiles';
@@ -20,14 +21,14 @@ import { webFetchTool, webSearchTool as productionWebSearch } from '../tools/pri
 import { deleteFileTool as productionDeleteFile } from '../tools/file/DeleteFileTool';
 import { moveFileTool as productionMoveFile } from '../tools/file/MoveFileTool';
 import { shellTool as productionShell } from '../tools/primitives/ShellTool';
-import { RDC_PROBE_TOOL_SPEC } from '../orchestration/RdcProbeTool';
+import { createRdcTool } from '../orchestration/RdcTool';
 import { appPathService } from '../../runtime/AppPathService';
 import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
 import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
-import { AgentPermissionPolicyService, registerRdcShellBaseline } from './AgentPermissionPolicy';
+import { AgentPermissionPolicyService, registerRdcPermissionGuards } from './AgentPermissionPolicy';
 import { routeAdmissionRequest } from './PermissionAdmission';
 
-registerRdcShellBaseline(evaluateRdcShellBaseline);
+registerRdcPermissionGuards({ preflight: evaluateRdcToolPreflight, checkCommand: rdcCommandGuard });
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
 import type { ToolCall } from '@shared/types/tool';
 import type { AgentTool, AgentToolSpec } from '../agent/AgentTool';
@@ -142,55 +143,57 @@ const deleteFileTool: AgentTool = {
   execute: async () => ({ content: [{ type: 'text', text: 'ok' }] }),
 };
 
-it('classifies replay lifecycle separately from read-only probe observations, which follow per-operation policy', () => {
+const executeTool = createRdcTool('session', 'project', {
+  access: 'execute',
+  operations: 'execute',
+  discovery: 'full',
+  actions: ['version', 'capture_restore'],
+});
+
+it('classifies the assembled instance once across calls, with independent shell and rdc policies', () => {
   const service = new AgentPermissionPolicyService();
-  const tool: AgentTool = { ...readFileTool, name: 'rdc_probe', effects: undefined, spec: RDC_PROBE_TOOL_SPEC };
+  const observeTool = createRdcTool('session', 'project', {
+    access: 'observe',
+    operations: 'observe',
+    discovery: 'observe',
+    actions: ['version'],
+  });
+  const controlTool = createRdcTool('session', 'project', {
+    access: 'mutate',
+    operations: 'none',
+    discovery: 'full',
+    actions: ['version', 'capture_restore'],
+  });
   const decision = (
-    args: Record<string, unknown>,
+    tool: AgentTool,
+    action: string,
     mode: AgentPermissionMode,
-    ceiling: 'full' | 'read-only',
+    ceiling: 'full' | 'read-only' | 'workspace-write',
     policy = {},
   ) =>
     service.evaluate({
-      ...permissionInput({
-        mode,
-        readableRoots: [],
-        writableRoots: [],
-        allowedCommandPrefixes: [],
-        deniedCommandPrefixes: [],
-      }),
+      ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode }),
       tool,
-      toolCall: { id: 'probe', name: 'rdc_probe', arguments: args },
+      toolCall: { id: 'rdc', name: 'rdc', arguments: { action } },
       accessCeiling: ceiling,
       compiledPolicy: compileFixturePolicy(policy),
     });
-  const observe = (operation: string) => ({ action: 'probe', rdc: { operation, args: {} } });
-  expect(decision(observe('rd.event.search_actions'), 'auto-review', 'read-only')).toMatchObject({
-    action: 'allow',
-    operation: 'rd.event.search_actions',
-  });
-  expect(
-    decision(observe('rd.debug.pixel_history'), 'full-access', 'read-only', {
-      deniedTools: ['rd.debug.pixel_history'],
-    }),
-  ).toMatchObject({ action: 'deny', operation: 'rd.debug.pixel_history' });
-  expect(
-    decision(observe('rd.export.texture'), 'full-access', 'read-only', {
-      approvalFloorByTool: { 'rd.export.texture': 'user' },
-    }),
-  ).toMatchObject({ action: 'ask_user', operation: 'rd.export.texture' });
-  const lifecycle = (action: string) => ({ action });
-  expect(decision(lifecycle('capture_select'), 'full-access', 'read-only').action).toBe('deny');
-  expect(decision(lifecycle('capture_select'), 'auto-review', 'full').action).toBe('auto_review');
-  expect(decision(lifecycle('capture_restore'), 'auto-review', 'full')).toMatchObject({
-    action: 'auto_review',
-    operation: 'capture_restore',
-    requiresHostChecks: true,
-  });
-  expect(decision(lifecycle('capture_select'), 'full-access', 'full').action).toBe('allow');
-  expect(decision(lifecycle('capture_select'), 'full-access', 'full', { approval: 'mutation' }).action).toBe(
-    'ask_user',
-  );
+  for (const mode of ['default', 'custom', 'auto-review', 'full-access'] as const) {
+    expect(decision(observeTool, 'version', mode, 'read-only').action).toBe('allow');
+    expect(decision(observeTool, 'version', mode, 'read-only', { deniedTools: ['rdc'] }).action).toBe('deny');
+    for (const tool of [executeTool, controlTool]) {
+      const expected = mode === 'full-access' ? 'allow' : mode === 'auto-review' ? 'auto_review' : 'ask_user';
+      expect(decision(tool, 'version', mode, 'full', { deniedTools: ['shell'] }).action).toBe(expected);
+      expect(decision(tool, 'capture_restore', mode, 'full')).toMatchObject({
+        action: expected,
+        operation: 'capture_restore',
+        requiresHostChecks: true,
+      });
+      expect(decision(tool, 'version', mode, 'workspace-write').action).toBe('deny');
+      expect(decision(tool, 'version', mode, 'full', { approvalFloorByTool: { rdc: 'user' } }).action).toBe('ask_user');
+      expect(decision(tool, 'version', mode, 'full', { approval: 'mutation' }).action).toBe('ask_user');
+    }
+  }
 });
 
 function makeReadFileToolCall(path: string): ToolCall {
@@ -410,13 +413,13 @@ describe('AgentPermissionPolicyService external reads', () => {
   });
 });
 
-describe('structured RDC semantic risk', () => {
+describe('RDC execution preflight', () => {
   const service = new AgentPermissionPolicyService();
   const evaluate = (arguments_: Record<string, unknown>, mode: AgentPermissionMode = 'auto-review', floor = false) =>
     service.evaluate({
       ...permissionInput(mockSettings.agentRuntime.permissions),
-      tool: shellTool,
-      toolCall: { id: 'rdc-query', name: 'shell', arguments: arguments_ },
+      tool: executeTool,
+      toolCall: { id: 'rdc-query', name: 'rdc', arguments: arguments_ },
       projectRootPath: workspaceRoot,
       ...permissionInput({
         mode,
@@ -425,34 +428,34 @@ describe('structured RDC semantic risk', () => {
         allowedCommandPrefixes: [],
         deniedCommandPrefixes: [],
       }),
-      compiledPolicy: compileFixturePolicy(floor ? { approvalFloorByTool: { shell: 'user' } } : {}),
+      compiledPolicy: compileFixturePolicy(floor ? { approvalFloorByTool: { rdc: 'user' } } : {}),
     });
   it.each([
     { kind: 'search', query: 'export.texture get_details', limit: 8 },
     { kind: 'describe', operation: 'rd.texture.get_details' },
     { kind: 'list' },
   ])('refuses a catalog query without a frozen binding: %j', (discovery) => {
-    expect(evaluate({ rdc: { discovery } })).toMatchObject({ action: 'deny' });
-    expect(evaluate({ rdc: { discovery } }, 'auto-review', true).action).toBe('deny');
+    expect(evaluate({ discovery })).toMatchObject({ action: 'deny' });
+    expect(evaluate({ discovery }, 'auto-review', true).action).toBe('deny');
   });
   it('refuses a replacement without a frozen binding', () => {
-    expect(evaluate({ rdc: { operation: 'rd.shader.edit_and_replace', args: {} } })).toMatchObject({
+    expect(evaluate({ operation: 'rd.shader.edit_and_replace', args: {} })).toMatchObject({
       action: 'deny',
       risk: 'high',
     });
   });
   it.each([
-    { rdc: { discovery: { kind: 'search', query: '' } } },
-    { rdc: { discovery: { kind: 'unknown' } } },
-    { rdc: { discovery: { kind: 'list', limit: 21 } } },
-    { rdc: { discovery: { kind: 'list' }, operation: 'rd.buffer.write', args: {} } },
-    { command: 'echo hidden', rdc: { discovery: { kind: 'list' } } },
+    { discovery: { kind: 'search', query: '' } },
+    { discovery: { kind: 'unknown' } },
+    { discovery: { kind: 'list', limit: 21 } },
+    { discovery: { kind: 'list' }, operation: 'rd.buffer.write', args: {} },
+    { command: 'echo hidden', discovery: { kind: 'list' } },
   ])('rejects malformed and mixed requests even in full access: %j', (args) => {
     expect(evaluate(args).action).toBe('deny');
     expect(evaluate(args, 'full-access').action).toBe('deny');
   });
   it('reports a malformed payload as an argument error, not a denial', () => {
-    expect(evaluate({ rdc: { discovery: { kind: 'unknown' } } }).argumentError).toBeInstanceOf(Error);
+    expect(evaluate({ discovery: { kind: 'unknown' } }).argumentError).toBeInstanceOf(Error);
   });
 });
 
@@ -1112,8 +1115,8 @@ describe('file routing across permission modes', () => {
     const evaluate = (out: string, mode: AgentPermissionMode, name = operation.name) =>
       service.evaluate({
         ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode }),
-        tool: shellTool,
-        toolCall: { id: 'export', name: 'shell', arguments: { rdc: { operation: name, args: { out } } } },
+        tool: executeTool,
+        toolCall: { id: 'export', name: 'rdc', arguments: { operation: name, args: { out } } },
         executionContext: {
           agentId: 'general',
           sessionId: 'session',
@@ -1130,7 +1133,7 @@ describe('file routing across permission modes', () => {
       });
     try {
       const out = path.join(root, 'sample.png');
-      expect(evaluate(out, 'default')).toMatchObject({ action: 'allow', operation: operation.name, risk: 'low' });
+      expect(evaluate(out, 'default')).toMatchObject({ action: 'ask_user', operation: operation.name, risk: 'medium' });
       await writeFile(out, 'existing sample');
       for (const mode of ['default', 'auto-review', 'full-access', 'custom'] as const)
         expect(evaluate(out, mode)).toMatchObject({
@@ -1156,7 +1159,7 @@ describe('file routing across permission modes', () => {
     }
   });
 
-  it('takes an RDC-Tool artifact as a native read input without approval and never as an output', async () => {
+  it('accepts an RDC-Tool artifact as a native read input without a path grant and never as an output', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-store-input-'));
     vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
       ...appPathService.getUserRdcPaths(),
@@ -1204,8 +1207,8 @@ describe('file routing across permission modes', () => {
     const evaluate = (args: Record<string, string>) =>
       new AgentPermissionPolicyService().evaluate({
         ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode: 'default' }),
-        tool: shellTool,
-        toolCall: { id: 'import', name: 'shell', arguments: { rdc: { operation: operation.name, args } } },
+        tool: executeTool,
+        toolCall: { id: 'import', name: 'rdc', arguments: { operation: operation.name, args } },
         executionContext: {
           agentId: 'executor',
           sessionId: 'session',
@@ -1223,11 +1226,11 @@ describe('file routing across permission modes', () => {
     try {
       const describe = new AgentPermissionPolicyService().evaluate({
         ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode: 'default' }),
-        tool: shellTool,
+        tool: executeTool,
         toolCall: {
           id: 'describe',
-          name: 'shell',
-          arguments: { rdc: { discovery: { kind: 'describe', operation: 'rd.example.imprt' } } },
+          name: 'rdc',
+          arguments: { discovery: { kind: 'describe', operation: 'rd.example.imprt' } },
         },
         executionContext: {
           agentId: 'executor',
@@ -1246,7 +1249,9 @@ describe('file routing across permission modes', () => {
       expect(describe.argumentError?.message).toMatch(
         /^TOOL_ARGUMENTS_INVALID: unknown operation rd\.example\.imprt; closest known operations: rd\.example\.import/u,
       );
-      expect(evaluate({ source: file, out: path.join(workspace, 'out.bin') })).toMatchObject({ action: 'allow' });
+      const read = evaluate({ source: file, out: path.join(workspace, 'out.bin') });
+      expect(read.action).toBe('ask_user');
+      expect(read.rdcProtectedPaths).toBeUndefined();
       const storeOutput = path.join(root, 'rdc-tool-intermediate', 'artifacts', 'ff', 'ff', 'f'.repeat(64));
       expect(evaluate({ source: file, out: storeOutput })).toMatchObject({
         action: 'deny',
@@ -1258,7 +1263,7 @@ describe('file routing across permission modes', () => {
     }
   });
 
-  it('uses verified catalog effects and ownership for native decisions without operation-name allowlists', () => {
+  it('combines tool-level approval with argument, replay identity and signed rollback checks', () => {
     const service = new AgentPermissionPolicyService();
     const lease = {
       contextId: 'owned',
@@ -1318,10 +1323,10 @@ describe('file routing across permission modes', () => {
     ) =>
       service.evaluate({
         ...permissionInput(mockSettings.agentRuntime.permissions),
-        tool: shellTool,
+        tool: executeTool,
         executionContext,
         compiledPolicy: compileFixturePolicy(policy),
-        toolCall: { id: 'native', name: 'shell', arguments: { rdc: { operation, args, experimentId } } },
+        toolCall: { id: 'native', name: 'rdc', arguments: { operation, args, experimentId } },
         ...permissionInput({
           mode,
           readableRoots: [],
@@ -1332,53 +1337,59 @@ describe('file routing across permission modes', () => {
       });
     expect(evaluate()).toMatchObject({
       action: 'auto_review',
-      risk: 'low',
+      risk: 'medium',
       operation: definition.name,
     });
-    expect(evaluate({}, 'default').action).toBe('allow');
-    expect(evaluate({}, 'default', definition.name, undefined, { approval: 'mutation' }).action).toBe('allow');
-    for (const key of ['shell', definition.name]) {
-      expect(
-        evaluate({}, 'default', definition.name, undefined, { approvalFloorByTool: { [key]: 'user' } }),
-      ).toMatchObject({ action: 'ask_user', operation: definition.name });
-      ownership.lease.mockClear();
-      expect(evaluate({}, 'full-access', definition.name, undefined, { deniedTools: [key] })).toMatchObject({
-        action: 'deny',
-        operation: definition.name,
-      });
-      expect(ownership.lease).not.toHaveBeenCalled();
-    }
+    expect(evaluate({}, 'default').action).toBe('ask_user');
+    expect(evaluate({}, 'full-access', definition.name, undefined, { approval: 'mutation' }).action).toBe('ask_user');
+    expect(
+      evaluate({}, 'full-access', definition.name, undefined, { approvalFloorByTool: { rdc: 'user' } }),
+    ).toMatchObject({ action: 'ask_user', operation: definition.name });
+    ownership.lease.mockClear();
+    expect(evaluate({}, 'full-access', definition.name, undefined, { deniedTools: ['rdc'] })).toMatchObject({
+      action: 'deny',
+      code: 'POLICY_DENIED',
+    });
+    expect(ownership.lease).not.toHaveBeenCalled();
     expect(evaluate({ session_id: 'forged' }, 'full-access').action).toBe('deny');
     expect(evaluate({ unknown: true }).action).toBe('deny');
-    const discovery = (kind: Record<string, unknown>, policy = {}) =>
+    const discovery = (kind: Record<string, unknown>, policy = {}, mode: AgentPermissionMode = 'full-access') =>
       service.evaluate({
         ...permissionInput(mockSettings.agentRuntime.permissions),
-        tool: shellTool,
+        tool: executeTool,
         executionContext,
         compiledPolicy: compileFixturePolicy(policy),
-        toolCall: { id: 'discovery', name: 'shell', arguments: { rdc: { discovery: kind } } },
+        toolCall: { id: 'discovery', name: 'rdc', arguments: { discovery: kind } },
         ...permissionInput({
-          mode: 'full-access',
+          mode,
           readableRoots: [],
           writableRoots: [],
           allowedCommandPrefixes: [],
           deniedCommandPrefixes: [],
         }),
       });
+    const openedBinding = executionContext.rdcBinding;
+    executionContext.rdcBinding = freezeRdcTurnBinding(openedBinding.cli);
+    expect(discovery({ kind: 'list' })).toMatchObject({ action: 'deny', code: 'RDC_EXECUTION_DENIED' });
+    executionContext.rdcBinding = openedBinding;
     expect(discovery({ kind: 'describe', operation: definition.name })).toMatchObject({
       action: 'allow',
       operation: 'rdc_tool.tools.describe',
     });
     expect(
-      discovery(
-        { kind: 'search', query: 'frame timing' },
-        { approvalFloorByTool: { 'rdc_tool.tools.search': 'user' } },
-      ),
+      discovery({ kind: 'search', query: 'frame timing' }, { approvalFloorByTool: { rdc: 'user' } }),
     ).toMatchObject({ action: 'ask_user', operation: 'rdc_tool.tools.search' });
-    expect(discovery({ kind: 'list' }, { deniedTools: ['rdc_tool.tools.list'] })).toMatchObject({
+    expect(discovery({ kind: 'list' }, { deniedTools: ['rdc'] })).toMatchObject({
       action: 'deny',
-      operation: 'rdc_tool.tools.list',
+      code: 'POLICY_DENIED',
     });
+    for (const mode of ['auto-review', 'full-access', 'default', 'custom'] as const) {
+      const native = evaluate({}, mode);
+      expect(discovery({ kind: 'describe', operation: definition.name }, {}, mode)).toMatchObject({
+        action: native.action,
+        risk: native.risk,
+      });
+    }
     expect(discovery({ kind: 'describe', operation: 'rd.example.unknown' }).action).toBe('deny');
     expect(discovery({ kind: 'list', cursor: { offset: 0, fingerprint: '0'.repeat(64) } }).action).toBe('deny');
     const replacement = { ...definition, evidence_kind: 'intervention' as const, effects: ['shader_replacement'] };
@@ -1405,7 +1416,7 @@ describe('file routing across permission modes', () => {
       risk: 'medium',
       operation: replacement.name,
     });
-    expect(evaluate({}, 'default')).toMatchObject({ action: 'allow', requiresHostChecks: true });
+    expect(evaluate({}, 'default')).toMatchObject({ action: 'ask_user', requiresHostChecks: true });
     expect(evaluate({}, 'default', replacement.name, undefined, { approval: 'mutation' }).action).toBe('ask_user');
     const receipt = {
       contextId: 'owned',
@@ -1417,7 +1428,7 @@ describe('file routing across permission modes', () => {
     } as RdcExecutionReceipt;
     const signed = vi.spyOn(rdcExecutionReceipts, 'list').mockReturnValue([receipt]);
     const revert = (id: string) => evaluate({ replacement_id: id }, 'default', rollback.name, 'probe');
-    expect(revert('ours')).toMatchObject({ action: 'allow', risk: 'low' });
+    expect(revert('ours')).toMatchObject({ action: 'ask_user', risk: 'medium' });
     expect(revert('other').action).toBe('deny');
     signed.mockReturnValue([{ ...receipt, leaseVersion: 6 }]);
     expect(revert('ours').action).toBe('deny');
@@ -1426,12 +1437,12 @@ describe('file routing across permission modes', () => {
     expect(
       service.evaluate({
         ...permissionInput(mockSettings.agentRuntime.permissions),
-        tool: shellTool,
+        tool: executeTool,
         executionContext,
         toolCall: {
           id: 'unknown-write',
-          name: 'shell',
-          arguments: { rdc: { operation: unknownWriter.name, args: {} } },
+          name: 'rdc',
+          arguments: { operation: unknownWriter.name, args: {} },
         },
         ...permissionInput({
           mode: 'auto-review',

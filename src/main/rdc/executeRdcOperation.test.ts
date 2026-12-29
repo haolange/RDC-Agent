@@ -3,14 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
+import { createRdcTool } from '../agent-runtime/orchestration/RdcTool';
 import { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { artifactizeToolResult } from '../agent-runtime/tools/ToolResultArtifactizer';
 import { readArtifactPage } from '../testing/readArtifactPage';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
 import { rdcDigest, type RdcOperationDefinition } from './RdcOperationCatalog';
 import * as RdcOperationPolicy from './RdcOperationPolicy';
-import { executeRdcShell } from './executeRdcShell';
-import { RdcShellInputSchema } from './RdcShellInput';
+import { executeRdcOperation } from './executeRdcOperation';
+import { RdcOperationInputSchema } from './RdcToolInput';
 import { verifyRollbackIdentity } from './RdcValidatedEvidence';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 const mock = vi.hoisted(() => ({
@@ -130,7 +131,7 @@ beforeEach(() => {
 });
 
 it('enumerates the complete frozen capability surface in hash-bound pages without native effects', async () => {
-  expect(RdcShellInputSchema.parse({ discovery: { kind: 'list' } })).toEqual({
+  expect(RdcOperationInputSchema.parse({ discovery: { kind: 'list' } })).toEqual({
     discovery: { kind: 'list', limit: 20 },
   });
   for (const discovery of [
@@ -139,12 +140,12 @@ it('enumerates the complete frozen capability surface in hash-bound pages withou
     { kind: 'list', cursor: { offset: -1, fingerprint: 'a'.repeat(64) } },
     { kind: 'list', cursor: { offset: 0, fingerprint: 'invalid' } },
   ]) {
-    expect(() => RdcShellInputSchema.parse({ discovery })).toThrow();
+    expect(() => RdcOperationInputSchema.parse({ discovery })).toThrow();
   }
   const definitions = Array.from({ length: 22 }, (_, index) => ({ ...definition, name: `rd.perf.query_${index}` }));
   definitions.push({ ...definition, name: 'rd.buffer.write', effects: ['buffer_write'] });
   const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, definitions, lease) };
-  const first = await executeRdcShell({ discovery: { kind: 'list', limit: 20 } }, 'page-1', undefined, bound);
+  const first = await executeRdcOperation({ discovery: { kind: 'list', limit: 20 } }, 'page-1', undefined, bound);
   expect(first.details).toMatchObject({ operation: 'rdc_tool.tools.list' });
   const page = JSON.parse((first.content[0] as { text: string }).text);
   expect(page.data).toMatchObject({
@@ -160,8 +161,8 @@ it('enumerates the complete frozen capability surface in hash-bound pages withou
     policy: { argumentChecksStillRequired: true, isAuthorization: false },
   });
   expect(page.data.operations).toHaveLength(20);
-  expect(page.data.operations[0].risk).toBe('low');
-  const last = await executeRdcShell(
+  expect(page.data.operations[0]).not.toHaveProperty('risk');
+  const last = await executeRdcOperation(
     { discovery: { kind: 'list', cursor: page.data.next, limit: 20 } },
     'page-2',
     undefined,
@@ -174,7 +175,7 @@ it('enumerates the complete frozen capability surface in hash-bound pages withou
   );
   expect(tail.data.operations.at(-1).capabilityAdmission).toMatchObject({ available: false });
   await expect(
-    executeRdcShell(
+    executeRdcOperation(
       { discovery: { kind: 'list', limit: 20, cursor: { ...page.data.next, fingerprint: '0'.repeat(64) } } },
       'stale',
       undefined,
@@ -182,16 +183,16 @@ it('enumerates the complete frozen capability surface in hash-bound pages withou
     ),
   ).rejects.toThrow(/fingerprint/);
   await expect(
-    executeRdcShell(
+    executeRdcOperation(
       { discovery: { kind: 'list', limit: 20, cursor: { offset: 24, fingerprint: page.fingerprint } } },
       'out-of-range',
       undefined,
       bound,
     ),
   ).rejects.toThrow(/offset/);
-  await expect(executeRdcShell({ operation: 'rd.buffer.write', args: {} }, 'denied', undefined, bound)).rejects.toThrow(
-    /capability/,
-  );
+  await expect(
+    executeRdcOperation({ operation: 'rd.buffer.write', args: {} }, 'denied', undefined, bound),
+  ).rejects.toThrow(/capability/);
   expect(mock.execute).not.toHaveBeenCalled();
   expect(mock.observe).not.toHaveBeenCalled();
   expect(mock.write).not.toHaveBeenCalled();
@@ -221,15 +222,15 @@ it.each(['replay_fatal_error', 'replay_health_unavailable'])(
         },
       }),
     });
-    await expect(executeRdcShell({ operation: query.name, args: {} }, 'fatal-read', undefined, bound)).rejects.toThrow(
-      code,
-    );
+    await expect(
+      executeRdcOperation({ operation: query.name, args: {} }, 'fatal-read', undefined, bound),
+    ).rejects.toThrow(code);
     expect(mock.quarantine).toHaveBeenCalledTimes(1);
     expect(mock.write).not.toHaveBeenCalled();
     expect(mock.observe).not.toHaveBeenCalled();
   },
 );
-describe('structured RDC shell', () => {
+describe('structured RDC operation', () => {
   it('delivers native disassembly target guidance in the model-visible failure', async () => {
     const query: RdcOperationDefinition = {
       ...definition,
@@ -271,7 +272,7 @@ describe('structured RDC shell', () => {
         },
       }),
     });
-    const failure = await executeRdcShell(
+    const failure = await executeRdcOperation(
       { operation: query.name, args: { target: 'DXIL' } },
       'target-miss',
       undefined,
@@ -303,7 +304,7 @@ describe('structured RDC shell', () => {
         },
       }),
     });
-    const largeFailure = await executeRdcShell(
+    const largeFailure = await executeRdcOperation(
       { operation: query.name, args: { target: 'DXIL' } },
       'large-target-miss',
       undefined,
@@ -316,7 +317,7 @@ describe('structured RDC shell', () => {
       const result = artifactizeToolResult({
         sessionId: 'session',
         toolCallId: 'large-target-miss',
-        toolName: 'shell',
+        toolName: 'rdc',
         result: largeFailure.deliveryResult,
         resolver,
         pinBelowThreshold: true,
@@ -359,7 +360,7 @@ describe('structured RDC shell', () => {
         },
       }),
     });
-    const failure = await executeRdcShell(
+    const failure = await executeRdcOperation(
       { operation: query.name, args: {} },
       'owner-unavailable',
       undefined,
@@ -412,7 +413,7 @@ describe('structured RDC shell', () => {
         error: { code: 'context_query_failed', category: 'runtime', message: 'No current native state' },
       }),
     });
-    const failure = await executeRdcShell(
+    const failure = await executeRdcOperation(
       { operation: query.name, args: {} },
       'preflight-failure',
       undefined,
@@ -482,7 +483,7 @@ describe('structured RDC shell', () => {
         error: { code: 'context_query_failed', category: 'runtime', message: 'Cannot verify current state' },
       }),
     });
-    const failure = await executeRdcShell(
+    const failure = await executeRdcOperation(
       { operation: query.name, args: {} },
       'restore-check-failure',
       undefined,
@@ -509,7 +510,7 @@ describe('structured RDC shell', () => {
         data: { event_durations: [{ event_id: 11, duration_us: 2 }] },
       }),
     });
-    await expect(executeRdcShell(input, 'missing-process', undefined, context)).rejects.toThrow(
+    await expect(executeRdcOperation(input, 'missing-process', undefined, context)).rejects.toThrow(
       /RDC_PROCESS_IDENTITY_REQUIRED/,
     );
     expect(mock.write).not.toHaveBeenCalled();
@@ -523,14 +524,21 @@ describe('structured RDC shell', () => {
       turnId: 'next-turn',
       rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [definition], null),
     };
-    await expect(executeRdcShell(input, 'call', undefined, fresh)).rejects.toThrow(
+    await expect(executeRdcOperation(input, 'call', undefined, fresh)).rejects.toThrow(
       /RDC_CONTEXT_QUARANTINED:.*capture_recover/,
     );
     expect(mock.execute).not.toHaveBeenCalled();
     expect(mock.write).not.toHaveBeenCalled();
   });
   it('injects only native replay identity and frozen binding, then issues a main receipt', async () => {
-    const result = await executeRdcShell(input, 'call', undefined, context);
+    const tool = createRdcTool('session', 'project', {
+      access: 'execute',
+      operations: 'execute',
+      discovery: 'full',
+      actions: [],
+    });
+    const result = await tool.execute('call', input, undefined, undefined, context);
+    expect(result.isError).not.toBe(true);
     expect(mock.execute).toHaveBeenCalledWith(
       'call',
       [
@@ -582,31 +590,33 @@ describe('structured RDC shell', () => {
   it.each(['read-only', 'workspace-write'] as const)(
     'denies the %s ceiling even with a valid lease',
     async (accessCeiling) => {
-      await expect(executeRdcShell(input, 'call', undefined, { ...context, accessCeiling })).rejects.toThrow(/DENIED/);
+      await expect(executeRdcOperation(input, 'call', undefined, { ...context, accessCeiling })).rejects.toThrow(
+        /DENIED/,
+      );
       expect(mock.execute).not.toHaveBeenCalled();
     },
   );
   it('allows a custom identity with a full ceiling and the owning lease', async () => {
     await expect(
-      executeRdcShell(input, 'call', undefined, { ...context, agentId: 'custom', accessCeiling: 'full' }),
+      executeRdcOperation(input, 'call', undefined, { ...context, agentId: 'custom', accessCeiling: 'full' }),
     ).resolves.toMatchObject({ details: { exitCode: 0 } });
     // The entry read, then the operation.
     expect(mock.execute).toHaveBeenCalledTimes(2);
   });
   it('denies offline children and foreign/default contexts', async () => {
     await expect(
-      executeRdcShell(input, 'call', undefined, { ...context, excludeRdcLeaseTools: true }),
+      executeRdcOperation(input, 'call', undefined, { ...context, excludeRdcLeaseTools: true }),
     ).rejects.toThrow();
     for (const invalid of [null, { ...lease, ownerProjectId: 'foreign' }, { ...lease, contextId: 'default' }]) {
       mock.lease.mockReturnValue(invalid);
-      await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow();
+      await expect(executeRdcOperation(input, 'call', undefined, context)).rejects.toThrow();
     }
     expect(mock.execute).not.toHaveBeenCalled();
   });
   it.each(['session_id', 'context_id', 'daemon_context'])('rejects model supplied %s', async (key) => {
-    await expect(executeRdcShell({ ...input, args: { [key]: 'foreign' } }, 'call', undefined, context)).rejects.toThrow(
-      /main-owned/,
-    );
+    await expect(
+      executeRdcOperation({ ...input, args: { [key]: 'foreign' } }, 'call', undefined, context),
+    ).rejects.toThrow(/main-owned/);
     expect(mock.execute).not.toHaveBeenCalled();
   });
   it.each([
@@ -616,7 +626,7 @@ describe('structured RDC shell', () => {
     { exitCode: 0, stdout: '{"ok":false}' },
   ])('does not issue a receipt after failure %j', async (result) => {
     mock.execute.mockResolvedValue(result);
-    await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow();
+    await expect(executeRdcOperation(input, 'call', undefined, context)).rejects.toThrow();
     expect(mock.write).not.toHaveBeenCalled();
     expect(mock.quarantine).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -653,13 +663,13 @@ describe('structured RDC shell', () => {
         }),
       });
       await expect(
-        executeRdcShell({ operation: replacement.name, args: {}, experimentId: 'exp' }, 'edit', undefined, bound),
+        executeRdcOperation({ operation: replacement.name, args: {}, experimentId: 'exp' }, 'edit', undefined, bound),
       ).rejects.toThrow(code);
       expect(mock.quarantine).toHaveBeenCalledOnce();
       expect(mock.write).not.toHaveBeenCalled();
       mock.lease.mockReturnValue(null);
       await expect(
-        executeRdcShell({ discovery: { kind: 'describe', operation: replacement.name } }, 'next', undefined, bound),
+        executeRdcOperation({ discovery: { kind: 'describe', operation: replacement.name } }, 'next', undefined, bound),
       ).rejects.toThrow();
       expect(mock.execute).toHaveBeenCalledTimes(2);
     },
@@ -698,7 +708,7 @@ describe('structured RDC shell', () => {
       }),
     });
     await expect(
-      executeRdcShell({ operation: replacement.name, args: {}, experimentId: 'exp' }, 'bad-diff', undefined, bound),
+      executeRdcOperation({ operation: replacement.name, args: {}, experimentId: 'exp' }, 'bad-diff', undefined, bound),
     ).rejects.toThrow('shader_patch_diff_failed');
     mock.execute.mockResolvedValueOnce({
       exitCode: 0,
@@ -708,7 +718,9 @@ describe('structured RDC shell', () => {
         data: { session_id: 'native-replay', active_event_id: 1248 },
       }),
     });
-    await expect(executeRdcShell({ operation: query.name, args: {} }, 'read', undefined, bound)).resolves.toBeDefined();
+    await expect(
+      executeRdcOperation({ operation: query.name, args: {} }, 'read', undefined, bound),
+    ).resolves.toBeDefined();
     expect(mock.execute).toHaveBeenCalledTimes(3);
     expect(mock.quarantine).not.toHaveBeenCalled();
     expect(mock.write).not.toHaveBeenCalled();
@@ -760,7 +772,7 @@ describe('structured RDC shell', () => {
         data,
       }),
     });
-    const result = await executeRdcShell(
+    const result = await executeRdcOperation(
       { operation: replacement.name, args: {}, experimentId: 'noop-exp' },
       'noop',
       undefined,
@@ -791,7 +803,7 @@ describe('structured RDC shell', () => {
       }),
     });
     await expect(
-      executeRdcShell({ operation: query.name, args: {} }, 'follow-up', undefined, bound),
+      executeRdcOperation({ operation: query.name, args: {} }, 'follow-up', undefined, bound),
     ).resolves.toBeDefined();
   });
 
@@ -809,7 +821,7 @@ describe('structured RDC shell', () => {
       stdout: JSON.stringify({ ok: true, result_kind: query.name, data: { resources: [] } }),
     });
     try {
-      const result = await executeRdcShell({ operation: query.name, args: {} }, 'sync-fast', undefined, {
+      const result = await executeRdcOperation({ operation: query.name, args: {} }, 'sync-fast', undefined, {
         ...bound,
         rdcAuthorized: {
           operation: query.name,
@@ -873,7 +885,7 @@ describe('structured RDC shell', () => {
         return { exitCode: 0, stdout: JSON.stringify({ ok: true, result_kind: replacement.name, data }) };
       });
       await expect(
-        executeRdcShell(
+        executeRdcOperation(
           { operation: replacement.name, args: {}, experimentId: 'untrusted-noop-exp' },
           'noop',
           controller.signal,
@@ -908,12 +920,12 @@ describe('structured RDC shell', () => {
         },
       }),
     });
-    await expect(executeRdcShell({ operation: query.name, args: {} }, 'invalid', undefined, bound)).rejects.toThrow(
+    await expect(executeRdcOperation({ operation: query.name, args: {} }, 'invalid', undefined, bound)).rejects.toThrow(
       /unsupported_target/,
     );
     expect(mock.quarantine).not.toHaveBeenCalled();
     await expect(
-      executeRdcShell({ discovery: { kind: 'describe', operation: query.name } }, 'next', undefined, bound),
+      executeRdcOperation({ discovery: { kind: 'describe', operation: query.name } }, 'next', undefined, bound),
     ).resolves.toBeDefined();
     expect(mock.write).not.toHaveBeenCalled();
   });
@@ -957,7 +969,7 @@ describe('structured RDC shell', () => {
           }),
         };
       });
-      const failure = await executeRdcShell(
+      const failure = await executeRdcOperation(
         { operation: query.name, args: { stage: 'RT' } },
         'unsupported-stage',
         undefined,
@@ -985,7 +997,7 @@ describe('structured RDC shell', () => {
         stdout: JSON.stringify({ ok: true, result_kind: query.name, data: { stage_state: { stage: 'PS' } } }),
       });
       await expect(
-        executeRdcShell({ operation: query.name, args: { stage: 'PS' } }, 'explicit-next-query', undefined, bound),
+        executeRdcOperation({ operation: query.name, args: { stage: 'PS' } }, 'explicit-next-query', undefined, bound),
       ).resolves.toBeDefined();
       expect(mock.execute).toHaveBeenCalledTimes(4);
       expect(mock.quarantine).not.toHaveBeenCalled();
@@ -1032,7 +1044,7 @@ describe('structured RDC shell', () => {
           },
         }),
       });
-      const failure = await executeRdcShell(
+      const failure = await executeRdcOperation(
         { operation: query.name, args: {} },
         'stage-failure',
         undefined,
@@ -1084,7 +1096,7 @@ describe('structured RDC shell', () => {
           },
         }),
       });
-      const failure = await executeRdcShell(
+      const failure = await executeRdcOperation(
         { operation: query.name, args: {} },
         'missing-resource',
         undefined,
@@ -1129,7 +1141,7 @@ describe('structured RDC shell', () => {
         stdout: JSON.stringify({ ok: true, result_kind: query.name, data: { indices: [2, 3, 5] } }),
       });
       await expect(
-        executeRdcShell({ operation: query.name, args: {} }, 'next-read', undefined, bound),
+        executeRdcOperation({ operation: query.name, args: {} }, 'next-read', undefined, bound),
       ).resolves.toBeDefined();
       expect(mock.execute).toHaveBeenCalledTimes(calls + 2);
       expect(mock.quarantine).not.toHaveBeenCalled();
@@ -1176,9 +1188,12 @@ describe('structured RDC shell', () => {
         }),
       });
       const args = { resource_id: '9007199254741021' };
-      const failure = await executeRdcShell({ operation: query.name, args }, 'details-miss', undefined, bound).catch(
-        (error) => error,
-      );
+      const failure = await executeRdcOperation(
+        { operation: query.name, args },
+        'details-miss',
+        undefined,
+        bound,
+      ).catch((error) => error);
       expect(failure.deliveryResult).toMatchObject({
         isError: true,
         details: {
@@ -1204,7 +1219,7 @@ describe('structured RDC shell', () => {
         }),
       });
       await expect(
-        executeRdcShell({ operation: query.name, args }, 'next-details', undefined, bound),
+        executeRdcOperation({ operation: query.name, args }, 'next-details', undefined, bound),
       ).resolves.toBeDefined();
       expect(mock.execute).toHaveBeenCalledTimes(2);
     },
@@ -1232,9 +1247,12 @@ describe('structured RDC shell', () => {
         },
       }),
     });
-    const failure = await executeRdcShell({ operation: query.name, args: {} }, 'fatal-read', undefined, bound).catch(
-      (error) => error,
-    );
+    const failure = await executeRdcOperation(
+      { operation: query.name, args: {} },
+      'fatal-read',
+      undefined,
+      bound,
+    ).catch((error) => error);
     expect(failure.deliveryResult.details).toMatchObject({
       nativeFailure: { code: 'replay_fatal_error' },
       mainValidation: { preservationVerified: false, leaseState: 'quarantined' },
@@ -1270,7 +1288,7 @@ describe('structured RDC shell', () => {
         },
       }),
     });
-    const failure = await executeRdcShell({ operation: query.name, args: {} }, 'invalid', undefined, bound).catch(
+    const failure = await executeRdcOperation({ operation: query.name, args: {} }, 'invalid', undefined, bound).catch(
       (error) => error,
     );
     expect(failure).toBeInstanceOf(Error);
@@ -1319,7 +1337,7 @@ describe('structured RDC shell', () => {
       }),
     });
     await expect(
-      executeRdcShell({ operation: replacement.name, args: {} }, 'edit', undefined, bound),
+      executeRdcOperation({ operation: replacement.name, args: {} }, 'edit', undefined, bound),
     ).rejects.toThrow();
     expect(mock.quarantine).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1335,20 +1353,20 @@ describe('structured RDC shell', () => {
       controller.abort();
       return { exitCode: 0, stdout: '{}' };
     });
-    await expect(executeRdcShell(input, 'call', controller.signal, context)).rejects.toThrow();
+    await expect(executeRdcOperation(input, 'call', controller.signal, context)).rejects.toThrow();
     mock.lease.mockReturnValueOnce(lease).mockReturnValueOnce({ ...lease, version: 8 });
-    await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow(/changed/);
+    await expect(executeRdcOperation(input, 'call', undefined, context)).rejects.toThrow(/changed/);
     expect(mock.write).not.toHaveBeenCalled();
   });
   it('fails before native mutation when trusted storage is unavailable', async () => {
     mock.prepare.mockImplementationOnce(() => {
       throw new Error('safeStorage unavailable');
     });
-    await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow(/safeStorage/);
+    await expect(executeRdcOperation(input, 'call', undefined, context)).rejects.toThrow(/safeStorage/);
     expect(mock.execute).not.toHaveBeenCalled();
   });
   it('does not persist ordinary native queries without an experiment binding', async () => {
-    const result = await executeRdcShell({ operation: input.operation, args: {} }, 'call', undefined, context);
+    const result = await executeRdcOperation({ operation: input.operation, args: {} }, 'call', undefined, context);
     expect(result.details).toMatchObject({
       invocation: { startedAt: expect.any(Number), completedAt: expect.any(Number) },
     });
@@ -1357,7 +1375,7 @@ describe('structured RDC shell', () => {
   });
   it('accepts only exact session-scoped native operation syntax', () => {
     for (const operation of ['rdXshaderXedit_and_replace', 'rd.shader.edit_and_replace;exit']) {
-      expect(RdcShellInputSchema.safeParse({ operation, args: {} }).success).toBe(false);
+      expect(RdcOperationInputSchema.safeParse({ operation, args: {} }).success).toBe(false);
     }
   });
 });
@@ -1368,13 +1386,13 @@ it.each([
 ])('refuses operation/replay mismatch before signing', async (payload) => {
   mock.execute.mockResolvedValueOnce(editEntrySnapshot);
   mock.execute.mockResolvedValue({ exitCode: 0, stdout: JSON.stringify({ ok: true, ...payload }) });
-  await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow(/mismatch|result_kind/);
+  await expect(executeRdcOperation(input, 'call', undefined, context)).rejects.toThrow(/mismatch|result_kind/);
   expect(mock.write).not.toHaveBeenCalled();
 });
 
 it('rejects using a newly rebound identity in an old prepared turn before invoking native code', async () => {
   mock.lease.mockReturnValue({ ...lease, version: 8 });
-  await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow(/prepare/);
+  await expect(executeRdcOperation(input, 'call', undefined, context)).rejects.toThrow(/prepare/);
   expect(mock.execute).not.toHaveBeenCalled();
   expect(mock.quarantine).not.toHaveBeenCalled();
 });
@@ -1401,7 +1419,7 @@ it('observes performance output only after native measurement and durable receip
   mock.observe.mockImplementationOnce(async () => {
     order.push('observe');
   });
-  await executeRdcShell(input, 'call', undefined, context);
+  await executeRdcOperation(input, 'call', undefined, context);
   expect(order).toEqual(['measure', 'receipt', 'observe']);
   expect(mock.observe).toHaveBeenCalledWith(
     { projectId: 'project', sessionId: 'session' },
@@ -1429,7 +1447,7 @@ it('returns a read-only native query without a second replay observation', async
       data: { active_event_id: 1248 },
     }),
   });
-  await executeRdcShell({ operation: query.name, args: {} }, 'read', undefined, bound);
+  await executeRdcOperation({ operation: query.name, args: {} }, 'read', undefined, bound);
   expect(mock.execute).toHaveBeenCalledTimes(1);
   expect(mock.observe).not.toHaveBeenCalled();
   expect(mock.write).not.toHaveBeenCalled();
@@ -1449,9 +1467,9 @@ it('holds one native transaction through observation so concurrent commands cann
         release = resolve;
       }),
   );
-  const first = executeRdcShell(input, 'first', undefined, context);
+  const first = executeRdcOperation(input, 'first', undefined, context);
   await vi.waitFor(() => expect(release).toBeTypeOf('function'));
-  const second = executeRdcShell(input, 'second', undefined, context);
+  const second = executeRdcOperation(input, 'second', undefined, context);
   await Promise.resolve();
   expect(order).toEqual(['entry', 'native', 'observe-start']);
   release();
@@ -1460,7 +1478,7 @@ it('holds one native transaction through observation so concurrent commands cann
 });
 
 it('discovers from frozen definitions without CLI execution or receipts', async () => {
-  const result = await executeRdcShell(
+  const result = await executeRdcOperation(
     { discovery: { kind: 'search', query: 'durations', limit: 8 } },
     'find',
     undefined,
@@ -1469,11 +1487,11 @@ it('discovers from frozen definitions without CLI execution or receipts', async 
   expect(result.details).toMatchObject({ operation: 'rdc_tool.tools.search' });
   expect(JSON.parse((result.content[0] as { text: string }).text).data.matches[0]).toMatchObject({
     name: definition.name,
-    risk: 'low',
+    effects: definition.effects,
   });
   expect(mock.execute).not.toHaveBeenCalled();
   expect(mock.write).not.toHaveBeenCalled();
-  const described = await executeRdcShell(
+  const described = await executeRdcOperation(
     { discovery: { kind: 'describe', operation: definition.name } },
     'describe',
     undefined,
@@ -1485,18 +1503,17 @@ it('discovers from frozen definitions without CLI execution or receipts', async 
     data: {
       input_schema: { properties: Record<string, unknown>; required: string[] };
       host_supplied_identity: string[];
-      risk: string;
     };
   };
   expect(payload.fingerprint).toBe(context.rdcBinding!.definitionsFingerprint);
   expect(payload.data.input_schema.properties).not.toHaveProperty('session_id');
   expect(payload.data.input_schema.required).not.toContain('session_id');
   expect(payload.data.host_supplied_identity).toEqual(['session_id']);
-  expect(payload.data.risk).toBe('low');
+  expect(payload.data).not.toHaveProperty('risk');
   expect(definition.input_schema.properties).toHaveProperty('session_id');
 });
 it('signs the image published under its derived name and reports the requested path in the invocation', async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'rdc-shell-export-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'rdc-export-'));
   try {
     const requestPath = path.join(root, 'image.jpeg');
     const published = path.join(root, 'image.png');
@@ -1537,7 +1554,12 @@ it('signs the image published under its derived name and reports the requested p
         }),
       };
     });
-    const result = await executeRdcShell({ operation, args, experimentId: 'experiment' }, 'export', undefined, bound);
+    const result = await executeRdcOperation(
+      { operation, args, experimentId: 'experiment' },
+      'export',
+      undefined,
+      bound,
+    );
     expect(mock.write.mock.calls[0]?.[0]).toMatchObject({
       args,
       result: { saved_path: published },
@@ -1548,7 +1570,7 @@ it('signs the image published under its derived name and reports the requested p
     expect(message.invocation.args.output_path).toBe(requestPath);
     expect(readFileSync(published)).toEqual(png);
     await expect(
-      executeRdcShell({ operation, args, experimentId: 'experiment' }, 'colliding', undefined, bound),
+      executeRdcOperation({ operation, args, experimentId: 'experiment' }, 'colliding', undefined, bound),
     ).rejects.toThrow(/already exists/);
     expect(mock.write).toHaveBeenCalledTimes(1);
     expect(mock.observe).toHaveBeenCalledTimes(2);
@@ -1577,7 +1599,7 @@ it('ranks the named native export above a loosely described output operation', a
     ...context,
     rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [observe, exportTexture], lease),
   };
-  const result = await executeRdcShell(
+  const result = await executeRdcOperation(
     { discovery: { kind: 'search', query: 'export texture native', limit: 2 } },
     'find',
     undefined,
@@ -1602,7 +1624,7 @@ it('discovers experiment evidence capabilities from the frozen catalog without e
     ...context,
     rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [ordinary, definition], lease),
   };
-  const result = await executeRdcShell(
+  const result = await executeRdcOperation(
     { discovery: { kind: 'search', query: 'measurement', limit: 8 } },
     'find',
     undefined,
@@ -1627,7 +1649,7 @@ it('runs an operation without evidence capability as an ordinary read and notes 
     exitCode: 0,
     stdout: JSON.stringify({ ok: true, result_kind: ordinary.name, data: { value: 1 } }),
   });
-  const result = await executeRdcShell(
+  const result = await executeRdcOperation(
     { operation: ordinary.name, args: {}, experimentId: 'experiment' },
     'read',
     undefined,
@@ -1653,7 +1675,7 @@ it('keeps partial catalog matches visible when a broad query spans two operation
     description: '读取管线状态',
   };
   const bound = { ...context, rdcBinding: freezeRdcTurnBinding(context.rdcBinding!.cli, [actions, pipeline], lease) };
-  const result = await executeRdcShell(
+  const result = await executeRdcOperation(
     { discovery: { kind: 'search', query: 'action details pipeline state', limit: 8 } },
     'find',
     undefined,
@@ -1671,7 +1693,7 @@ it('keeps partial catalog matches visible when a broad query spans two operation
 it.each(['rd.session.clear_context', 'rd.texture.invented'])(
   'rejects unknown or unauthorized %s before execution',
   async (operation) => {
-    await expect(executeRdcShell({ operation, args: {} }, 'call', undefined, context)).rejects.toThrow(
+    await expect(executeRdcOperation({ operation, args: {} }, 'call', undefined, context)).rejects.toThrow(
       /DENIED|TOOL_ARGUMENTS_INVALID/,
     );
     expect(mock.execute).not.toHaveBeenCalled();
@@ -1684,7 +1706,7 @@ it('rejects fake measurement success rather than signing zero/empty evidence', a
     exitCode: 0,
     stdout: JSON.stringify({ ok: true, result_kind: input.operation, data: { duration_ms: 0 } }),
   });
-  await expect(executeRdcShell(input, 'call', undefined, context)).rejects.toThrow(/EVIDENCE_INVALID/);
+  await expect(executeRdcOperation(input, 'call', undefined, context)).rejects.toThrow(/EVIDENCE_INVALID/);
   expect(mock.write).not.toHaveBeenCalled();
 });
 
@@ -1726,7 +1748,7 @@ it.each([11, 12])('verifies temporary replay restoration against context, after=
       }),
     })
     .mockResolvedValueOnce(snapshot(afterEvent));
-  const result = executeRdcShell({ operation: query.name, args: {} }, 'read', undefined, bound);
+  const result = executeRdcOperation({ operation: query.name, args: {} }, 'read', undefined, bound);
   if (afterEvent === 11) {
     await expect(result).resolves.toBeDefined();
     expect(mock.quarantine).not.toHaveBeenCalled();
@@ -1793,9 +1815,9 @@ it.each([
         }),
       })
       .mockResolvedValueOnce(snapshot(after));
-    await expect(executeRdcShell({ operation: screenshot.name, args: {} }, 'shot', undefined, bound)).rejects.toThrow(
-      /preview_event_output_unavailable/,
-    );
+    await expect(
+      executeRdcOperation({ operation: screenshot.name, args: {} }, 'shot', undefined, bound),
+    ).rejects.toThrow(/preview_event_output_unavailable/);
     expect(mock.quarantine).toHaveBeenCalledTimes(quarantined ? 1 : 0);
     expect(mock.write).not.toHaveBeenCalled();
     expect(mock.execute).toHaveBeenCalledTimes(proofEvent === 11 ? 3 : 2);
@@ -1864,7 +1886,7 @@ it.each([
       })
       .mockResolvedValueOnce(snapshot(after));
     await expect(
-      executeRdcShell({ operation: source.name, args: { event_id: 3029 } }, 'source', undefined, bound),
+      executeRdcOperation({ operation: source.name, args: { event_id: 3029 } }, 'source', undefined, bound),
     ).rejects.toThrow(/shader_binding_lookup_failed/);
     expect(mock.quarantine).toHaveBeenCalledTimes(quarantined ? 1 : 0);
     expect(mock.write).not.toHaveBeenCalled();
@@ -1935,7 +1957,7 @@ it.each(['process', 'replacement', 'missing-identity'])(
         }),
       })
       .mockResolvedValueOnce(snapshot(true));
-    const failure = await executeRdcShell({ operation: source.name, args: {} }, 'source', undefined, bound).catch(
+    const failure = await executeRdcOperation({ operation: source.name, args: {} }, 'source', undefined, bound).catch(
       (error) => error,
     );
     expect(failure.deliveryResult.details.mainValidation).toEqual({
@@ -2002,7 +2024,7 @@ it.each([
         }),
       })
       .mockResolvedValueOnce(snapshot(after));
-    const failure = await executeRdcShell({ operation: edit.name, args: {} }, 'edit', undefined, bound).catch(
+    const failure = await executeRdcOperation({ operation: edit.name, args: {} }, 'edit', undefined, bound).catch(
       (error) => error,
     );
     expect(failure.deliveryResult.details.mainValidation).toEqual({
@@ -2074,7 +2096,7 @@ it.each([
         }),
       })
       .mockResolvedValueOnce(snapshot(after));
-    const failure = await executeRdcShell({ operation: query.name, args: {} }, 'history', undefined, bound).catch(
+    const failure = await executeRdcOperation({ operation: query.name, args: {} }, 'history', undefined, bound).catch(
       (error) => error,
     );
     expect(failure.deliveryResult.details).toMatchObject({
@@ -2147,7 +2169,7 @@ it.each([
         }),
       })
       .mockResolvedValueOnce(snapshot(after));
-    const failure = await executeRdcShell({ operation: query.name, args: {} }, 'region', undefined, bound).catch(
+    const failure = await executeRdcOperation({ operation: query.name, args: {} }, 'region', undefined, bound).catch(
       (error) => error,
     );
     expect(failure.deliveryResult.details.mainValidation).toEqual({
@@ -2183,7 +2205,7 @@ it.each([false, true])(
         },
       }),
     });
-    const failure = await executeRdcShell({ operation: debug.name, args: {} }, 'debug', undefined, bound).catch(
+    const failure = await executeRdcOperation({ operation: debug.name, args: {} }, 'debug', undefined, bound).catch(
       (error) => error,
     );
     expect(failure.message).toMatch(/shader_debug_handle_invalid/);
@@ -2262,7 +2284,7 @@ it.each([
       })
       .mockResolvedValueOnce(snapshot(after));
     await expect(
-      executeRdcShell({ operation: buffer.name, args: { event_id: 19 } }, 'buffer', undefined, bound),
+      executeRdcOperation({ operation: buffer.name, args: { event_id: 19 } }, 'buffer', undefined, bound),
     ).rejects.toThrow(/constant_buffer_data_unavailable/);
     expect(mock.quarantine).toHaveBeenCalledTimes(quarantined ? 1 : 0);
     expect(mock.write).not.toHaveBeenCalled();
@@ -2298,7 +2320,7 @@ describe('stuck and cancelled operations', () => {
         },
       }),
     });
-    const failure = await executeRdcShell(input, 'stuck', undefined, context).catch((error: unknown) => error);
+    const failure = await executeRdcOperation(input, 'stuck', undefined, context).catch((error: unknown) => error);
     expect(failure).toMatchObject({ code: 'RDC_OPERATION_STUCK', params: { operation: input.operation } });
     expect(mock.quarantine).toHaveBeenCalledExactlyOnceWith({
       sessionId: 'session',
@@ -2342,7 +2364,7 @@ describe('stuck and cancelled operations', () => {
         cancellation,
       };
     });
-    await expect(executeRdcShell(input, 'cancelled', controller.signal, context)).rejects.toThrow();
+    await expect(executeRdcOperation(input, 'cancelled', controller.signal, context)).rejects.toThrow();
     expect(mock.quarantine).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         operation: input.operation,
@@ -2376,7 +2398,7 @@ describe('stuck and cancelled operations', () => {
       };
     });
     await expect(
-      executeRdcShell({ operation: query.name, args: {} }, 'cancelled-read', controller.signal, bound),
+      executeRdcOperation({ operation: query.name, args: {} }, 'cancelled-read', controller.signal, bound),
     ).rejects.toThrow();
     expect(mock.quarantine).not.toHaveBeenCalled();
   });

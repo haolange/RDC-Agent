@@ -4,6 +4,16 @@ import { parseAgentMarkdownStrict, serializeAgentMarkdown } from './agentManifes
 const wrap = (frontmatter: string, body = 'instructions') => `---\n${frontmatter}\n---\n\n${body}\n`;
 
 describe('strict agent manifest parse', () => {
+  it.each([
+    'tools: [rdcProbe]',
+    'skills: [rdc-tool-shell]',
+    'handoffs:\n  - {label: Go, agent: general, prompt: Run., requiredToolIds: [rdc_probe]}',
+    'handoffs:\n  - {label: Go, agent: general, prompt: Run., requiredSkillIds: [rdc-tool-shell]}',
+  ])('rejects retired RDC references and names the manifest with %s', (field) => {
+    const parsed = parseAgentMarkdownStrict(wrap(field), 'review.agent.md', 'review', 't', false);
+    expect(parsed.ok || parsed.reason).toContain('review.agent.md');
+  });
+
   it('rejects fields outside the manifest schema, and round trips based-on', () => {
     for (const field of ['model: [openai:gpt]', 'reasoning-level: high', 'id: review']) {
       const parsed = parseAgentMarkdownStrict(wrap(`name: Review\n${field}`), 'review.agent.md', 'review', 't', false);

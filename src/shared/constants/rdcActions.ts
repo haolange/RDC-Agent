@@ -1,10 +1,11 @@
-export const RDC_PROBE_ACTIONS = [
+export const RDC_ACTIONS = [
   'enumerate',
   'doctor',
   'version',
-  'probe',
   'capture_select',
   'capture_restore',
   'capture_recover',
   'preview_status',
 ] as const;
+
+export type RdcAction = (typeof RDC_ACTIONS)[number];

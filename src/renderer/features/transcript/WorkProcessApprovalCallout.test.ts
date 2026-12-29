@@ -105,13 +105,19 @@ it.each(['en', 'zh-CN'] as const)(
 
 it('keeps delegated rule receipts and replay payloads in diagnostics without printing them as results', () => {
   const t = localizedTranslator('zh-CN');
-  const receipt = 'RULE_APPROVED: Read the frozen RDC catalog.';
+  const receipt = 'The assembled tool access is permitted.';
   const call = { id: 'read', startedAt: 1, status: 'complete' } as const;
   const approval = createToolRowForPresentation(
     {
       ...call,
-      toolName: 'rdc_tool.tools.describe',
+      toolName: 'rdc',
       argsPreview: 'Child execution execution_123',
+      delegatedRequest: {
+        executionId: 'execution_123',
+        childSessionId: 'child',
+        turnId: 'child-turn',
+        toolCallId: 'read',
+      },
       resultPreview: receipt,
       approval: {
         approvalId: 'review',
@@ -131,7 +137,7 @@ it('keeps delegated rule receipts and replay payloads in diagnostics without pri
   });
   const raw = '{"action":"capture_restore","receipt":{"uri":"session://tool-output"}}';
   const restored = createToolRowForPresentation(
-    { ...call, toolName: 'rdc_probe', argsPreview: '{"action":"capture_restore"}', resultPreview: raw },
+    { ...call, toolName: 'rdc', argsPreview: '{"action":"capture_restore"}', resultPreview: raw },
     t,
   );
   expect(restored).toMatchObject({

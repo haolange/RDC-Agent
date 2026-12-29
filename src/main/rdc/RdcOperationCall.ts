@@ -310,7 +310,7 @@ export class RdcCall {
     if (response.cancellation) this.cancellation = response.cancellation;
     const result = parseRdcNativeResult(response, undefined, 'rd.event.set_active');
     if (result.data.active_event_id !== event)
-      throw new AppError('RDC_PROBE_RESTORE_UNCONFIRMED', 'RDC-Tool did not confirm the entry event.');
+      throw new AppError('RDC_RESTORE_UNCONFIRMED', 'RDC-Tool did not confirm the entry event.');
   }
 
   /** Bring the replay back to its entry event; whether it is there, with the same process and replacements. */
@@ -329,7 +329,7 @@ export class RdcCall {
     if (!this.call().definition.effects.includes('replay_position')) return;
     if (!(await this.returnToEntry()))
       throw new AppError(
-        'RDC_PROBE_RESTORE_UNCONFIRMED',
+        'RDC_RESTORE_UNCONFIRMED',
         'the replay did not return to its entry event with the same process and shader replacements.',
       );
   }

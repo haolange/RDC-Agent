@@ -45,12 +45,12 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 
 ## 现场与实验
 
-- **切换与恢复**：跨 capture 用计划批准的 inputId 经 `rdc_probe` 的 `capture_select` 切换，结束前用 `capture_restore` 回到入口；这三项生命周期动作之外，General 不直接查询或操作回放。
-- **故障**：现场被隔离时先读 `runtimeRecovery`。宿主已重建就重取基线，按错误改换检查；没有恢复结果时用 `rdc_probe` 的 `capture_recover`。恢复预算已用尽就保存缺口、交付受阻结果并释放 Capture。
+- **切换与恢复**：跨 capture 用计划批准的 inputId 经 `rdc` 的 `capture_select` 切换，结束前用 `capture_restore` 回到入口；这三项生命周期动作之外，General 不直接查询或操作回放。
+- **故障**：现场被隔离时先读 `runtimeRecovery`。宿主已重建就重取基线，按错误改换检查；没有恢复结果时用 `rdc` 的 `capture_recover`。恢复预算已用尽就保存缺口、交付受阻结果并释放 Capture。
 - **能力不支持**：unsupported 或输入附件限制（Pixel History、Shader Debug）不重试，改读事件前后区域值、生产者 pass 输出或别的纹理；都不行记 `blocker: capability`。
 - **取图**：临时图不可读或缺颜色目标时用 `rd.session.observe` 或导出写出。
 - **留存原文**：审查需要原生文本或补丁时，调用前指定新输出路径。对回执的 `saved_path` 用 `read_file(pinEvidence=true)` 分页覆盖所需原文，核对整文件哈希，把各页 URI 连同回执授给 Verifier。
-- **实验**：选有依据、预测可区分且可撤销的改动，由 executor 按 $rdc-tool-shell 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响判断的读数或图像。
+- **实验**：选有依据、预测可区分且可撤销的改动，由 executor 按 $rdc-operations 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响判断的读数或图像。
 - 用户没有要求时不写持久 Memory。
 
 ## 委派与独立审查

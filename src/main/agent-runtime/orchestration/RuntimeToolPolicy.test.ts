@@ -20,7 +20,7 @@ const DEBUGGER_LOOP_SKILLS = [
   'pixel-forensics',
   'report-composition',
   'capture-preflight',
-  'rdc-tool-shell',
+  'rdc-operations',
   'artifact-provenance',
   'pass-graph-analysis',
   'shader-ir-analysis',
@@ -71,14 +71,14 @@ describe('RuntimeToolPolicy tool tokens', () => {
     expect(isToolAllowedByFrozenAllowlist('output_register', 'debugger', mission)).toBe(false);
   });
 
-  it('expands Mission allowlists without shell, interpreter, or output_register', () => {
+  it('filters static tools at the read-only ceiling and leaves dynamic candidates for final assembly', () => {
     const expanded = resolveAgentToolAllowlistFromDefinition(
       'debugger',
-      ['read', 'search', 'web', 'shell', 'interpreter', 'task', 'output', 'runtimeContext', 'rdc_probe'],
+      ['read', 'search', 'web', 'shell', 'interpreter', 'task', 'output', 'runtimeContext', 'rdc'],
       'read-only',
     );
     expect(expanded).toEqual(
-      expect.arrayContaining(['read_file', 'task_create', 'task_stop', 'runtime_context', 'rdc_probe']),
+      expect.arrayContaining(['read_file', 'task_create', 'task_stop', 'runtime_context', 'rdc']),
     );
     expect(expanded).not.toContain('shell');
     expect(expanded).not.toContain('code_interpreter');
@@ -163,7 +163,7 @@ describe('combineActiveSkillAllowlists', () => {
       'investigation_list',
       'artifact_read',
       'runtime_context',
-      'rdc_probe',
+      'rdc',
       'read_file',
       'read_image',
       'ask_user',
@@ -183,7 +183,7 @@ describe('combineActiveSkillAllowlists', () => {
     expect(runtime).not.toContain('shell');
     const review = combineActiveSkillAllowlists(runtime, [readSkillAllowedTools('skeptic-review')]);
     expect(review).toContain('artifact_read');
-    expect(review).not.toContain('rdc_probe');
+    expect(review).not.toContain('rdc');
     expect(review).not.toContain('subagent');
   });
 

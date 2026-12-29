@@ -17,7 +17,7 @@ export interface ParsedShellOutput {
 }
 
 export function createShellTrailerMarker(): string {
-  return `RDC_SHELL_${randomUUID().replace(/-/g, '')}`;
+  return `AGENT_SHELL_${randomUUID().replace(/-/g, '')}`;
 }
 
 export function createShellBeginMarker(marker: string): string {

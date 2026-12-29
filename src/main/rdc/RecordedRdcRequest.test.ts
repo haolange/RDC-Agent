@@ -49,14 +49,14 @@ const entry = (
       provider: 'test',
       stopReason: 'toolUse',
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-      content: [{ type: 'toolCall', id: 'call', name: 'shell', arguments: { rdc: { operation, args } } }],
+      content: [{ type: 'toolCall', id: 'call', name: 'rdc', arguments: { operation, args } }],
     },
   ],
 });
 const envelope = () => ({
   owner: 'parent',
   ownerScope: 'product-session',
-  source: { toolName: 'shell', toolCallId: 'call' },
+  source: { toolName: 'rdc', toolCallId: 'call' },
   hash,
   size: 100,
   mime: 'application/json',
@@ -94,12 +94,12 @@ describe('recorded RDC requests', () => {
     first.messages.push({
       role: 'toolResult',
       toolCallId: 'call',
-      toolName: 'shell',
+      toolName: 'rdc',
       isError: false,
       timestamp: 124,
       content: [],
       details: {
-        evidenceArtifact: { ref: uri, hash, owner: 'parent', source: { toolName: 'shell', toolCallId: 'call' } },
+        evidenceArtifact: { ref: uri, hash, owner: 'parent', source: { toolName: 'rdc', toolCallId: 'call' } },
       },
     });
     const second = entry({ shader_debug_id: 'second' });
@@ -109,7 +109,7 @@ describe('recorded RDC requests', () => {
     second.messages.push({
       role: 'toolResult',
       toolCallId: 'second-call',
-      toolName: 'shell',
+      toolName: 'rdc',
       isError: true,
       timestamp: 124,
       content: [],
@@ -118,13 +118,13 @@ describe('recorded RDC requests', () => {
         ref: 'session://tool-outputs/private.json',
         hash,
         owner: 'other',
-        source: { toolName: 'shell', toolCallId: 'second-call' },
+        source: { toolName: 'rdc', toolCallId: 'second-call' },
       },
     });
     const other = entry({ api_key: 'private unrelated request' });
     if (other.messages[0].role === 'assistant' && other.messages[0].content[0].type === 'toolCall') {
       other.messages[0].content[0].id = 'other-call';
-      other.messages[0].content[0].arguments = { rdc: { operation: 'rd.debug.finish', args: {} } };
+      other.messages[0].content[0].arguments = { operation: 'rd.debug.finish', args: {} };
     }
     readEntries.mockReturnValue([first, { ...entry(), turnId: 'replayed' }, second, other]);
     const history = {
@@ -143,7 +143,7 @@ describe('recorded RDC requests', () => {
     expect(result.qualification).toBe('recorded-operation-index-only');
     expect(history.readConversationHistory).toHaveBeenCalledWith('parent');
     expect(index.coverage).toEqual({
-      requestShape: 'shell.rdc.operation',
+      requestShape: 'rdc.operation',
       journalEntryCount: 4,
       conversationTurnCount: 4,
       conversationTurnsMissingJournal: ['interrupted'],
@@ -175,7 +175,7 @@ describe('recorded RDC requests', () => {
       const other = entry();
       if (other.messages[0].role === 'assistant' && other.messages[0].content[0].type === 'toolCall') {
         if (mode === 'operation-conflict')
-          other.messages[0].content[0].arguments = { rdc: { operation: 'rd.debug.finish', args: {} } };
+          other.messages[0].content[0].arguments = { operation: 'rd.debug.finish', args: {} };
         else other.messages[0].content[0].name = 'read_file';
       }
       readEntries.mockReturnValue([entry(), other]);
@@ -185,7 +185,9 @@ describe('recorded RDC requests', () => {
       const e = entry();
       if (e.messages[0].role === 'assistant' && e.messages[0].content[0].type === 'toolCall') {
         e.messages[0].content[0].arguments = {
-          rdc: { operation, args: { shader_debug_id: 'handle', max_variables: 1 }, experimentId: 'other-experiment' },
+          operation,
+          args: { shader_debug_id: 'handle', max_variables: 1 },
+          experimentId: 'other-experiment',
         };
       }
       readEntries.mockReturnValue(mode === 'experiment-conflict' ? [entry(), e] : [e]);
@@ -206,11 +208,11 @@ describe('recorded RDC requests', () => {
         ...(shape === 'missing' ? {} : { args: shape === 'null' ? null : shape === 'array' ? [1] : 'invalid' }),
       };
       if (e.messages[0].role === 'assistant' && e.messages[0].content[0].type === 'toolCall')
-        e.messages[0].content[0].arguments = { rdc: request };
+        e.messages[0].content[0].arguments = request;
       e.messages.push({
         role: 'toolResult',
         toolCallId: 'call',
-        toolName: 'shell',
+        toolName: 'rdc',
         isError: true,
         timestamp: 124,
         content: [],
@@ -268,12 +270,12 @@ describe('recorded RDC requests', () => {
   it('preserves recorded experiment linkage and rejects invalid experiment ids instead of merging them', async () => {
     const e = entry();
     if (e.messages[0].role === 'assistant' && e.messages[0].content[0].type === 'toolCall')
-      e.messages[0].content[0].arguments = { rdc: { operation, args: {}, experimentId: 'experiment' } };
+      e.messages[0].content[0].arguments = { operation, args: {}, experimentId: 'experiment' };
     readEntries.mockReturnValue([e]);
     await materializeRecordedRdcRequest(context, uri, hash, deps);
     expect(JSON.parse(write.mock.calls[0][2]).request.experimentId).toBe('experiment');
     if (e.messages[0].role === 'assistant' && e.messages[0].content[0].type === 'toolCall')
-      e.messages[0].content[0].arguments = { rdc: { operation, args: {}, experimentId: 123 } };
+      e.messages[0].content[0].arguments = { operation, args: {}, experimentId: 123 };
     await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow(
       'ARTIFACT_REQUEST_UNAVAILABLE',
     );
@@ -361,7 +363,7 @@ describe('recorded RDC requests', () => {
         const e = entry();
         const c = e.messages[0];
         if (c.role === 'assistant' && c.content[0].type === 'toolCall')
-          c.content[0].arguments = { rdc: { operation: 'rd.debug.finish', args: {} } };
+          c.content[0].arguments = { operation: 'rd.debug.finish', args: {} };
         readEntries.mockReturnValue([e]);
       }
       if (mode === 'sensitive') readEntries.mockReturnValue([entry({ nested: { api_key: 'never disclose' } })]);
@@ -400,8 +402,21 @@ describe('recorded RDC requests', () => {
     }
     expect(readEntries).not.toHaveBeenCalled();
   });
-  it('points a read-only observation back to the invocation its output already carries', async () => {
-    read.mockReturnValue(loaded({ ...envelope(), source: { toolName: 'rdc_probe', toolCallId: 'call' } }));
+  it('does not reinterpret an earlier shell request as a direct RDC call', async () => {
+    const prior = entry();
+    const message = prior.messages[0];
+    if (message.role !== 'assistant' || message.content[0].type !== 'toolCall') throw new Error('Missing call');
+    const call = message.content[0];
+    call.name = 'shell';
+    call.arguments = { rdc: call.arguments };
+    readEntries.mockReturnValue([prior]);
+    await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow(
+      'ARTIFACT_REQUEST_UNAVAILABLE',
+    );
+    expect(write).not.toHaveBeenCalled();
+  });
+  it('rejects an unrelated tool without treating its artifact as RDC evidence', async () => {
+    read.mockReturnValue(loaded({ ...envelope(), source: { toolName: 'read_file', toolCallId: 'call' } }));
     await expect(materializeRecordedRdcRequest(context, uri, hash, deps)).rejects.toThrow(
       /invocation field already holds/,
     );

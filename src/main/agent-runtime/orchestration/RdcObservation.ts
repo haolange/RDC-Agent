@@ -1,11 +1,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { allowsNativeRdcExecution } from '@shared/constants/toolAccess';
 import { AppError } from '@shared/errors/appError';
 import { unknownRdcOperationError } from '../../rdc/rdcOperationNames';
 import { assertRdcLeaseBinding, authorizeRdcOperation } from '../../rdc/RdcOperationPolicy';
-import { discoverRdcOperations, rdcCatalogView, type RdcCatalogView } from '../../rdc/RdcOperationDiscovery';
+import { rdcCatalogView, type RdcCatalogView } from '../../rdc/RdcOperationDiscovery';
 import { rdcExecutionIdentity, runRdcCall, type RdcCall, type RdcCallScope } from '../../rdc/RdcOperationCall';
 import { RdcOutputFiles } from '../../rdc/rdcOutputFiles';
 import { isReadOnlyRdcObservation } from '../../rdc/rdcQuarantineDecision';
@@ -17,12 +16,10 @@ import { assertSafeImageAttachment } from '../attachments/ConversationAttachment
 import { recordToolImagePreview } from '../attachments/ToolImagePreviewStore';
 import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
 import type { RdcNativeEnvelope } from '../../rdc/RdcNativeProtocol';
-import type { RdcDiscoveryRequest } from '../../rdc/RdcShellInput';
+import type { RdcOperationFrame } from '../../rdc/RdcOperationWatcher';
 import type { AgentToolResult, ToolExecutionContext } from '../agent/AgentTool';
 
-/** A read-only observation: one catalog operation, or a query over the operations an observation may call. */
-export type RdcObservationRequest =
-  { operation: string; args: Record<string, unknown> } | { discovery: RdcDiscoveryRequest };
+type RdcObservationRequest = { operation: string; args: Record<string, unknown> };
 
 type ImageBlock = { type: 'image'; data: string; mimeType: string };
 
@@ -49,21 +46,13 @@ const NOT_RETURNED =
 const NO_VISION = '[image not returned: the selected model route does not accept images]';
 
 /** An operation outside the view changes the replay or its runtime, which a read-only observation never does. */
-function assertObservable(
-  operation: string,
-  binding: RdcTurnBinding,
-  view: RdcCatalogView,
-  context: ToolExecutionContext,
-): RdcOperationDefinition {
+function assertObservable(operation: string, binding: RdcTurnBinding, view: RdcCatalogView): RdcOperationDefinition {
   const definition = view.definitions.find((item) => item.name === operation);
   if (definition) return definition;
   if (binding.definitions.some((item) => item.name === operation))
     throw new AppError(
       'RDC_EXECUTION_DENIED',
-      `${operation} changes the replay or its runtime, so rdc_probe cannot run it; ` +
-        (allowsNativeRdcExecution(context)
-          ? 'use shell with the same rdc arguments.'
-          : 'an Executor with full access runs it during execution.'),
+      `${operation} changes the replay or its runtime. An Executor with full access must run it.`,
     );
   throw unknownRdcOperationError(
     operation,
@@ -171,6 +160,7 @@ async function runObservation(
   request: { operation: string; args: Record<string, unknown> },
   context: ToolExecutionContext,
   scope: RdcCallScope,
+  onProgress?: (frame: RdcOperationFrame) => void,
 ): Promise<{ payload: RdcNativeEnvelope; args: Record<string, unknown> }> {
   const { definition, args, protectedPaths } = authorizeRdcOperation(
     request.operation,
@@ -187,7 +177,7 @@ async function runObservation(
   const outputs = new RdcOutputFiles(definition, args, context, request.args);
   call.admit({ operation: request.operation, definition, args, outputs });
   await call.readEntry();
-  const payload = await call.native();
+  const payload = await call.native(onProgress);
   await call.restoreEntry();
   call.settle();
   const published = outputs.publish(payload);
@@ -217,25 +207,21 @@ function observationScope(
 }
 
 /**
- * Run one read-only catalog operation on the owning replay, or answer a query over the operations one may call.
+ * Run one read-only catalog operation on the owning replay.
  * Outputs go to a private staging directory that is removed afterwards; the replay is returned to its entry event.
  */
 export async function observeRdcOperation(
   request: RdcObservationRequest,
   toolCallId: string,
   signal: AbortSignal | undefined,
-  context: ToolExecutionContext | undefined,
+  context: ToolExecutionContext,
+  onProgress?: (frame: RdcOperationFrame) => void,
 ): Promise<AgentToolResult<Record<string, unknown>>> {
   signal?.throwIfAborted();
-  const scope = observationScope(context!, context!.rdcBinding!, toolCallId, signal);
-  const binding = context!.rdcBinding!;
+  const binding = context.rdcBinding!;
+  const scope = observationScope(context, binding, toolCallId, signal);
   const view = rdcCatalogView(binding, isReadOnlyRdcObservation);
-  if ('discovery' in request) {
-    // A contract is described for any frozen operation, including those this observation cannot run.
-    if (request.discovery.kind === 'describe') return discoverRdcOperations(request.discovery, rdcCatalogView(binding));
-    return discoverRdcOperations(request.discovery, view);
-  }
-  const definition = assertObservable(request.operation, binding, view, context!);
+  const definition = assertObservable(request.operation, binding, view);
   const staging = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rdc-observation-'));
   try {
     const outputs = withStagedOutputs(definition, request.args, staging);
@@ -243,7 +229,7 @@ export async function observeRdcOperation(
     return await withTemporaryPathAccess(context, [staging], async (scoped) => {
       const replayState = replayStateAt(rdcExecutionReceipts, binding.identity!);
       const startedAt = Date.now();
-      const observed = await runRdcCall(scope, (call) => runObservation(call, staged, scoped!, scope));
+      const observed = await runRdcCall(scope, (call) => runObservation(call, staged, scoped!, scope, onProgress));
       const invocation = {
         ...rdcInvocationRecord(request.operation, observed.args),
         startedAt,

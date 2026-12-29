@@ -3,11 +3,12 @@
  * the turn's tool map. Tool declarations live in TurnControlTools, WorkbenchTools and the tool modules.
  */
 
-import { ownsReplayLifecycle, type AgentAccessCeiling } from '@shared/types/agentManifest';
+import { createHash } from 'node:crypto';
+import { ceilingAllowsAccess } from '@shared/constants/toolAccess';
 import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
 import { INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 
-import { toolToDefinition } from '../agent/AgentTool';
+import { agentToolAccess, toolToDefinition } from '../agent/AgentTool';
 import { toolValidator } from '../core/ToolValidator';
 import { createToolSearchTool, getPrimitiveTools } from '../tools';
 import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
@@ -16,7 +17,7 @@ import { createInvestigationTools } from '../../investigation/InvestigationTools
 import { createPresentUiTool } from '../../investigation/surface/PresentUiTool';
 import { toolFailure } from '../../runtime/toolFailure';
 import { expandCanonicalToolToken, isToolAllowedByFrozenAllowlist, normalizeToolName } from './RuntimeToolPolicy';
-import { createRdcProbeTool } from './RdcProbeTool';
+import { createRdcTool } from './RdcTool';
 import { createTaskRuntimeTools as assembleTaskRuntimeTools } from './TaskRuntimeTools';
 import { createRuntimeContextTool, createTurnCompletionTool } from './TurnControlTools';
 import {
@@ -33,7 +34,12 @@ import { CompletionChecklistError, collectCompletionGaps } from './TurnCompletio
 import { declaredTaskSettlement, joinActiveDelegations, listUnfinishedDirectTasks } from './DirectTaskTurnLifecycle';
 import type { TurnHandle } from './TurnCoordinator';
 import type { McpConnectionCoordinator } from './McpConnectionCoordinator';
-import type { ActiveTurnLookup, ResolvedRuntimeTools, RuntimeToolResolver } from './orchestratorTypes';
+import type {
+  ActiveTurnLookup,
+  ResolvedRuntimeTools,
+  RuntimeToolOptions,
+  RuntimeToolResolver,
+} from './orchestratorTypes';
 import type { RuntimeToolPolicyCheck } from './ToolCallAdmission';
 import type { SubagentRunner } from './SubagentRunner';
 import type { BackgroundSubagentService } from './BackgroundSubagentService';
@@ -54,10 +60,8 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
   constructor(private readonly deps: RuntimeToolAssemblyDeps) {}
 
   createToolSignature(tools: ToolDefinition[]): string {
-    return tools
-      .map((tool) => tool.name)
-      .sort()
-      .join('|');
+    const ordered = [...tools].sort((left, right) => left.name.localeCompare(right.name));
+    return createHash('sha256').update(JSON.stringify(ordered)).digest('hex');
   }
 
   matchesToolAllowlist(toolName: string, toolAllowlist: string[]): boolean {
@@ -241,7 +245,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     projectId?: string | null,
     projectRootPath?: string | null,
     mcpPoolKey?: string | null,
-    options?: { excludeRdcLeaseTools?: boolean; excludeSubagent?: boolean; accessCeiling?: AgentAccessCeiling },
+    options?: RuntimeToolOptions,
   ): ResolvedRuntimeTools {
     const excludeRdcLeaseTools =
       options?.excludeRdcLeaseTools === true || turnHandle?.runtimePlan?.excludeRdcLeaseTools === true;
@@ -279,19 +283,18 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       }
     });
     availableTools.set(turnCompletionTool.name, turnCompletionTool);
+    const capabilities = excludeRdcLeaseTools ? null : options?.rdcCapabilities;
+    const ownerProjectId = projectId ?? turnHandle?.eventSink?.projectId ?? null;
     const runtimeContextTool = createRuntimeContextTool(
       sessionId,
-      projectId ?? turnHandle?.eventSink?.projectId ?? null,
+      ownerProjectId,
+      capabilities?.actions.includes('capture_recover'),
     );
     availableTools.set(runtimeContextTool.name, runtimeContextTool);
-    if (!excludeRdcLeaseTools) {
-      const accessCeiling = options?.accessCeiling ?? turnHandle?.runtimePlan?.accessCeiling;
-      const rdcProbeTool = createRdcProbeTool(
-        sessionId,
-        projectId ?? turnHandle?.eventSink?.projectId ?? null,
-        ownsReplayLifecycle({ agentId, accessCeiling }),
-      );
-      availableTools.set(rdcProbeTool.name, rdcProbeTool as unknown as AgentTool);
+    const accessCeiling = options?.accessCeiling ?? turnHandle?.runtimePlan?.accessCeiling;
+    if (capabilities) {
+      const tool = createRdcTool(sessionId, ownerProjectId, capabilities);
+      availableTools.set(tool.name, tool as unknown as AgentTool);
     }
     for (const tool of this.createWorkbenchTools(agentId, sessionId, turnHandle)) {
       if (excludeSubagent && normalizeToolName(tool.name) === 'subagent') continue;
@@ -307,21 +310,15 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     )) {
       availableTools.set(normalizeToolName(tool.name), tool);
     }
-    // tool_search 只能发现 allowlist + runtime policy 过滤后的工具集，
-    // 否则模型会看到（并尝试调用）本轮被禁止的工具。
-    const toolSearchTool = createToolSearchTool(() =>
-      Array.from(availableTools.values()).filter(
-        (tool) =>
-          this.matchesToolAllowlist(tool.name, toolAllowlist) &&
-          this.isAllowedForRuntime(agentId, tool.name, toolAllowlist, excludeRdcLeaseTools),
-      ),
-    );
+    // Search the same map that executes calls, including any later UI exclusions.
+    const toolMap = new Map<string, AgentTool>();
+    const toolSearchTool = createToolSearchTool(() => Array.from(toolMap.values()));
     toolValidator.assertCompilable(toolSearchTool.parameters, toolSearchTool.name);
     availableTools.set(normalizeToolName(toolSearchTool.name), toolSearchTool);
 
     const definitions: ToolDefinition[] = [];
-    const toolMap = new Map<string, AgentTool>();
     for (const tool of availableTools.values()) {
+      if (accessCeiling && !ceilingAllowsAccess(accessCeiling, agentToolAccess(tool))) continue;
       if (!this.matchesToolAllowlist(tool.name, toolAllowlist)) continue;
       if (!this.isAllowedForRuntime(agentId, tool.name, toolAllowlist, excludeRdcLeaseTools)) continue;
       const normalized = normalizeToolName(tool.name);

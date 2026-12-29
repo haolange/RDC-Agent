@@ -1,5 +1,5 @@
 /**
- * ToolResultSummarizer 单元测试 — 覆盖 file/search/shell/web/git/edit 族摘要规则。
+ * ToolResultSummarizer 单元测试 — 覆盖 file/search/shell/rdc/web/git/edit 族摘要规则。
  */
 import { describe, it, expect } from 'vitest';
 import { ToolResultSummarizer } from './ToolResultSummarizer';
@@ -61,7 +61,9 @@ describe('ToolResultSummarizer', () => {
       content: [{ type: 'text', text: JSON.stringify(native) }],
       details: { operation: 'rd.texture.get_pixel_history', exitCode: 0, rdcExecutionIdentity: identity },
     };
-    const summary = summarizer.trySummarize('shell', result, 400);
+    const summary = summarizer.trySummarize('rdc', result, 400);
+    expect(summary).toContain('[rdc/rd.texture.get_pixel_history] ok=true');
+    expect(summarizer.trySummarize('shell', result, 400)).toBe(`[shell] ${JSON.stringify(native).slice(0, 80)}...`);
     expect(summary).toContain('session=sess-owner context=rdc-context replay=sess-replay capture=capf-capture');
     expect(summary).toContain('event=15 target=ResourceId::3 pixel=(7,11)');
     expect(summary).toContain('history=80 eventFragments=75 passed=2 shaderValid=75 passedPrimitiveIds=7,9');
@@ -79,7 +81,9 @@ describe('ToolResultSummarizer', () => {
         rdcExecutionIdentity: { ...identity, replaySessionId: 'sess-other' },
       },
     };
-    expect(summarizer.trySummarize('shell', wrongIdentity, 400)).toContain('RDC_EXECUTION_IDENTITY_MISMATCH');
+    expect(summarizer.trySummarize('rdc', wrongIdentity, 400)).toContain(
+      '[rdc/rd.texture.get_pixel_history] RDC_EXECUTION_IDENTITY_MISMATCH',
+    );
   });
 
   it('keeps the raw disassembly edit plan visible when long ASM is offloaded', () => {
@@ -120,7 +124,8 @@ describe('ToolResultSummarizer', () => {
       content: [{ type: 'text', text: JSON.stringify(native) }],
       details: { operation: 'rd.shader.get_disassembly', exitCode: 0, rdcExecutionIdentity: identity },
     };
-    const summary = summarizer.trySummarize('shell', result, 400)!;
+    const summary = summarizer.trySummarize('rdc', result, 400)!;
+    expect(summary).toContain('[rdc/rd.shader.get_disassembly] ok=true');
     expect(summary).toContain('event=1248 shader=ResourceId::192587 target="SPIR-V ASM" encoding=spirvasm');
     expect(summary).toContain('sourceHash=' + 'a'.repeat(64));
     expect(summary).toContain('"canEditText":true,"canBuild":true,"canReplace":true');
@@ -138,21 +143,21 @@ describe('ToolResultSummarizer', () => {
         rdcExecutionIdentity: { ...identity, replaySessionId: 'sess-other' },
       },
     };
-    expect(summarizer.trySummarize('shell', mismatched, 400)).toContain('RDC_EXECUTION_IDENTITY_MISMATCH');
-    expect(summarizer.trySummarize('shell', mismatched, 400)).not.toContain('canReplace');
-    expect(summarizer.trySummarize('shell', mismatched, 400)).not.toContain('availableTargets');
+    expect(summarizer.trySummarize('rdc', mismatched, 400)).toContain('RDC_EXECUTION_IDENTITY_MISMATCH');
+    expect(summarizer.trySummarize('rdc', mismatched, 400)).not.toContain('canReplace');
+    expect(summarizer.trySummarize('rdc', mismatched, 400)).not.toContain('availableTargets');
 
     native.result.data.available_targets = [];
     native.result.data.available_targets_status = 'unavailable';
     native.result.data.available_targets_error = 'native query failed';
-    expect(summarizer.trySummarize('shell', resultWithNative(), 400)).toContain('"status":"unavailable","targets":[]');
-    expect(summarizer.trySummarize('shell', resultWithNative(), 400)).toContain('"error":"native query failed"');
+    expect(summarizer.trySummarize('rdc', resultWithNative(), 400)).toContain('"status":"unavailable","targets":[]');
+    expect(summarizer.trySummarize('rdc', resultWithNative(), 400)).toContain('"error":"native query failed"');
     native.result.data.available_targets_status = 'complete';
-    expect(summarizer.trySummarize('shell', resultWithNative(), 400)).toContain('"status":"complete","targets":[]');
+    expect(summarizer.trySummarize('rdc', resultWithNative(), 400)).toContain('"status":"complete","targets":[]');
     native.result.data.available_targets = Array.from({ length: 100 }, () => 'x'.repeat(500));
     native.result.data.available_targets_error = 'x'.repeat(500);
-    expect(summarizer.trySummarize('shell', resultWithNative(), 400)).toContain('"targets":"unverified"');
-    expect(summarizer.trySummarize('shell', resultWithNative(), 400)).toContain('"error":"unverified"');
+    expect(summarizer.trySummarize('rdc', resultWithNative(), 400)).toContain('"targets":"unverified"');
+    expect(summarizer.trySummarize('rdc', resultWithNative(), 400)).toContain('"error":"unverified"');
 
     function resultWithNative(): AgentToolResult {
       return { ...result, content: [{ type: 'text', text: JSON.stringify(native) }] };

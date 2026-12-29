@@ -82,9 +82,9 @@ export async function materializeRecordedRdcRequest(
   } catch {
     return fail('Invalid JSON output envelope.');
   }
-  if (!isSessionArtifactizedEnvelope(envelope) || envelope.owner !== sessionId || envelope.source.toolName !== 'shell')
+  if (!isSessionArtifactizedEnvelope(envelope) || envelope.owner !== sessionId || envelope.source.toolName !== 'rdc')
     fail(
-      "Only this session's own shell outputs have a recorded request; read-only observations and delegated outputs do not. The output's invocation field already holds the validated arguments and call time.",
+      "Only this session's own native RDC outputs have a recorded request. The output's invocation field already holds the validated arguments and call time.",
     );
   const output = envelope as import('../sessions/artifacts/sessionArtifactContract').SessionArtifactizedEnvelope;
   const details = object(output.details);
@@ -125,13 +125,8 @@ export async function materializeRecordedRdcRequest(
       if (message.role !== 'assistant') return [];
       return message.content.flatMap((block) => {
         if (block.type !== 'toolCall' || block.id !== output.source.toolCallId) return [];
-        const request = object(block.arguments.rdc);
-        if (!request)
-          throw new SessionArtifactError(
-            'ARTIFACT_REQUEST_UNAVAILABLE',
-            'Recorded call is not a structured RDC request.',
-          );
-        if (block.name !== 'shell' || request.operation !== operation || !object(request.args))
+        const request = block.arguments;
+        if (block.name !== output.source.toolName || request.operation !== operation || !object(request.args))
           fail('Recorded tool call does not match the native output operation.');
         return [
           {
@@ -199,9 +194,9 @@ function materializeOperationIndex(
     for (const message of entry.messages) {
       if (message.role !== 'assistant') continue;
       for (const block of message.content) {
-        if (block.type !== 'toolCall' || block.name !== 'shell') continue;
-        const request = object(block.arguments.rdc);
-        if (request?.operation !== operation) continue;
+        if (block.type !== 'toolCall' || block.name !== 'rdc') continue;
+        const request = block.arguments;
+        if (request.operation !== operation) continue;
         if (containsSensitiveRequestKey(request))
           return fail('A matching recorded request has sensitive arguments; no partial index is published.');
         const requestFingerprint = digest(request);
@@ -254,16 +249,16 @@ function materializeOperationIndex(
           }
         continue;
       }
-      if (message.role !== 'toolResult' || message.toolName !== 'shell') continue;
+      if (message.role !== 'toolResult') continue;
       const row = rows.get(message.toolCallId);
-      if (!row) continue;
+      if (!row || message.toolName !== 'rdc') continue;
       const details = object(message.details);
       const ref = object(details?.evidenceArtifact) ?? details;
       const source = object(ref?.source);
       const artifact =
         ref?.owner === sessionId &&
         source?.toolCallId === row.toolCallId &&
-        source.toolName === 'shell' &&
+        source.toolName === message.toolName &&
         typeof ref.ref === 'string' &&
         ref.ref.startsWith('session://tool-outputs/') &&
         typeof ref.hash === 'string' &&
@@ -287,9 +282,9 @@ function materializeOperationIndex(
     operation,
     anchor,
     warning:
-      'All matching structured shell.rdc requests in this committed session journal snapshot, not a complete native execution inventory. Unstructured shell, other tools and UI lifecycle calls are excluded. Recorded returns and artifact references require independent outcome verification. Uncommitted/interrupted calls, unmeasured fields and native defaults cannot be reconstructed.',
+      'This index covers matching rdc operation requests in the committed session journal snapshot. It is not a complete native execution inventory. Other tools and UI lifecycle calls are excluded. Recorded returns and artifact references require independent outcome verification. Uncommitted/interrupted calls, unmeasured fields and native defaults cannot be reconstructed.',
     coverage: {
-      requestShape: 'shell.rdc.operation',
+      requestShape: 'rdc.operation',
       journalEntryCount: entries.length,
       conversationTurnCount: historyTurns.length,
       conversationTurnsMissingJournal: historyTurns.filter((id) => id !== activeTurnId && !turns.has(id)),

@@ -112,12 +112,12 @@ describe('auto-review admission', () => {
       expect(permit.recheckHostFacts).toThrow('Revert the earlier change first.');
       expect(reviewer).not.toHaveBeenCalled();
       expect(audit.record).toHaveBeenLastCalledWith(
-        expect.objectContaining({ tool: 'rd.example.change', approved: false }),
+        expect.objectContaining({ tool: 'admission-flow', operation: 'rd.example.change', approved: false }),
       );
     },
   );
 
-  it('preserves a user floor on the actual operation and refuses an unmet guard before a card can be answered', async () => {
+  it('preserves a user floor on the tool and refuses an unmet guard before a card can be answered', async () => {
     evaluate.mockReturnValue({
       action: 'ask_user',
       operation: 'rd.example.change',
@@ -146,7 +146,7 @@ describe('auto-review admission', () => {
       facts: [{ check: 'target-matches', state: 'holds', basis: 'Matching target.' }],
     };
     await flow(vi.fn(), turn(), answer);
-    expect(cards[0]?.payload).toMatchObject({ toolName: 'rd.example.change', reason: 'Confirm stage=ps.' });
+    expect(cards[0]?.payload).toMatchObject({ toolName: 'admission-flow', reason: 'Confirm stage=ps.' });
     approved = false;
     await expect(flow(vi.fn(), turn(), answer)).rejects.toThrow('User denied this tool call. Confirm stage=ps.');
     expect(audit.record).toHaveBeenLastCalledWith(expect.objectContaining({ decidedBy: 'user', approved: false }));

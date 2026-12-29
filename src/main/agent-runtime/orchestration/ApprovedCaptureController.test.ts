@@ -5,12 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { bindRdcTurn, freezeRdcTurnBinding, getRdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
 import { noteRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
 import { RdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
+import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
 import { createInvestigationHarness } from '../../testing/investigationTestFixtures';
 import { TaskRegistry } from '../tasks/TaskRegistry';
 import { FileTaskStore } from '../tasks/TaskStore';
 import { TurnHandle } from './TurnCoordinator';
 import { ApprovedCaptureController } from './ApprovedCaptureController';
-import { createRdcProbeTool } from './RdcProbeTool';
+import { createRdcTool } from './RdcTool';
 import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
 import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
@@ -195,7 +196,7 @@ function sameLease(left: RdcLeaseIdentity | null, right: RdcLeaseIdentity | null
 }
 
 it.each(['direct', 'mission'] as const)(
-  'restores the signed entry via rdc_probe on a %s turn without cross-capture scope',
+  'restores the signed entry via rdc on a %s turn without cross-capture scope',
   async (entry) => {
     const f = fixture(entry);
     const { resolver, sessionPath } = createInvestigationHarness('rdc-entry-', { sessionId: 's' });
@@ -212,7 +213,12 @@ it.each(['direct', 'mission'] as const)(
       rdcBinding: getRdcTurnBinding(f.turn.runtimePlan!),
       captureControl: f.controller,
     };
-    const probe = createRdcProbeTool('s', 'p', true);
+    const tool = createRdcTool('s', 'p', {
+      access: 'mutate',
+      operations: 'none',
+      discovery: 'full',
+      actions: ['capture_restore', 'capture_recover', 'capture_select'],
+    });
     try {
       await f.controller.initialize();
       expect(receipts.pending('s', 'p')?.baseline).toMatchObject({
@@ -221,15 +227,9 @@ it.each(['direct', 'mission'] as const)(
       });
       f.setCurrent(point('a', 17));
       expect(await f.controller.recordTerminalRestoration()).toBe(false);
-      const denied = await probe.execute(
-        'other',
-        { action: 'capture_select', inputId: 'b' },
-        undefined,
-        undefined,
-        ctx,
-      );
+      const denied = await tool.execute('other', { action: 'capture_select', inputId: 'b' }, undefined, undefined, ctx);
       expect(denied.details).toMatchObject({ code: 'RDC_CAPTURE_NOT_APPROVED' });
-      const restored = await probe.execute('back', { action: 'capture_restore' }, undefined, undefined, ctx);
+      const restored = await tool.execute('back', { action: 'capture_restore' }, undefined, undefined, ctx);
       expect(restored.details).toMatchObject({
         changed: true,
         restoration: { restored: true, current: point('a', 42), terminalReceiptPending: true },
@@ -238,7 +238,7 @@ it.each(['direct', 'mission'] as const)(
       expect(await f.controller.recordTerminalRestoration()).toBe(true);
       expect(receipts.pending('s', 'p')).toBeNull();
       f.setCurrent(point('b', 17));
-      const drifted = await probe.execute('drifted', { action: 'capture_restore' }, undefined, undefined, ctx);
+      const drifted = await tool.execute('drifted', { action: 'capture_restore' }, undefined, undefined, ctx);
       expect(drifted.details).toMatchObject({ code: 'RDC_RESTORE_OWNER_INVALID' });
       expect(f.host.open).not.toHaveBeenCalled();
       expect(f.host.close).not.toHaveBeenCalled();
@@ -762,19 +762,38 @@ it('lets a quarantined lease recover first, then restores the entry position on 
 
 it('continues an earlier unresolved chain when a new turn meets its quarantined lease', async () => {
   const f = fixture();
+  const owner = { sessionId: 's', projectId: 'p', turnId: 't', agentId: 'general', accessCeiling: 'full' } as const;
+  const capabilities = resolveRdcToolCapabilities({
+    agentId: 'general',
+    accessCeiling: 'full',
+    delegated: false,
+    lease: 'quarantined',
+    orchestratorOnly: true,
+    captureScope: true,
+  })!;
+  const tool = createRdcTool('s', 'p', capabilities);
+  const call = (action: 'capture_recover' | 'capture_restore') =>
+    tool.execute(action, { action }, undefined, undefined, {
+      ...owner,
+      projectRootPath: '.',
+      workspaceRoot: '.',
+      rdcBinding: getRdcTurnBinding(f.turn.runtimePlan!),
+      captureControl: f.controller,
+    });
   f.quarantine({ contextId: 'context-a', leaseVersion: 1 });
   vi.mocked(f.host.pendingRecord).mockReturnValue(pendingRecord());
   await f.controller.initialize();
   expect(f.host.snapshot).not.toHaveBeenCalled();
   expect(() => f.controller.assertLiveAccess()).toThrow('RDC_CONTEXT_QUARANTINED');
-  const owner = { sessionId: 's', projectId: 'p', turnId: 't', agentId: 'general', accessCeiling: 'full' } as const;
   expect(f.controller.restorationBaselineFor(owner)).toMatchObject({
     available: true,
     original: { native: { eventId: 42 } },
     receipt: { uri: 'session://tool-outputs/earlier.json' },
   });
+  expect((await call('capture_restore')).details).toMatchObject({ code: 'RDC_CONTEXT_QUARANTINED' });
   await f.controller.prepareRecovery(1);
-  await f.controller.recover();
+  expect((await call('capture_recover')).isError).not.toBe(true);
+  expect(f.host.reprepare).toHaveBeenCalledOnce();
   expect(f.host.inspectRecovery).toHaveBeenCalledWith(
     expect.objectContaining({ native: expect.objectContaining({ contextId: 'context-a', eventId: 7 }) }),
     expect.anything(),
@@ -786,7 +805,7 @@ it('continues an earlier unresolved chain when a new turn meets its quarantined 
     ['transition', 't'],
   ]);
   expect(() => f.controller.assertLiveAccess()).not.toThrow();
-  await f.controller.restore();
+  expect((await call('capture_restore')).details).toMatchObject({ restoration: { restored: true } });
   expect(await f.controller.recordTerminalRestoration()).toBe(true);
   expect(f.receipts.at(-1)).toMatchObject({
     event: 'resolved',

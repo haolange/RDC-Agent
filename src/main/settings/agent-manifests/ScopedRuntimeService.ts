@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { hookEngine } from '../../hooks/HookEngine';
 import { mcpTrustService } from '../settings-core/McpTrustService';
 import { hashScopedResource, scopedResourceResolver } from '../../runtime/ScopedResourceResolver';
+import { assertCurrentRdcReferences } from '../../runtime/rdcResourceIdentifiers';
 import { appPathService } from '../../runtime/AppPathService';
 import { projectAgentTrust } from './ProjectAgentTrust';
 import { agentRuntimeConfigService } from './AgentRuntimeConfigService';
@@ -240,11 +241,13 @@ export class ScopedRuntimeService {
       if (!request.content.trim()) throw new Error('Resource content is empty.');
       if (request.kind === 'mcp') JSON.parse(request.content);
       if (request.kind === 'agent' || request.kind === 'skill') {
-        const frontmatter = request.content.match(/^---\r?\n([\s\S]*?)\r?\n---/u)?.[1];
+        const frontmatter = request.content.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/u)?.[1];
         if (request.kind === 'agent' && frontmatter === undefined) throw new Error('Agent requires YAML frontmatter.');
-        if (frontmatter !== undefined) YAML.parse(frontmatter);
+        const document: unknown = frontmatter === undefined ? {} : YAML.parse(frontmatter);
+        assertCurrentRdcReferences(request.kind, request.id, document, safeId(request.id));
       }
-      if (request.kind === 'hook' || request.kind === 'policy') YAML.parse(request.content);
+      if (request.kind === 'hook' || request.kind === 'policy')
+        assertCurrentRdcReferences(request.kind, request.id, YAML.parse(request.content));
       if (request.kind === 'policy' && request.scope === 'project' && request.projectRoot) {
         const userPolicyPath = path.join(
           appPathService.getUserRdcPaths().policiesPath,

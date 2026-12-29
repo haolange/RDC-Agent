@@ -17,6 +17,7 @@ export type AuditEvent =
       decidedBy: 'user' | 'auto-review' | 'policy';
       approved: boolean;
       tool: string;
+      operation?: string;
       toolCallId: string;
       argumentsSha256: string;
       risk?: 'low' | 'medium' | 'high';

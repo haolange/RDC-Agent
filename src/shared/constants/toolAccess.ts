@@ -13,7 +13,7 @@ import { BUILTIN_AGENT_TOOL_ID_SET, type BuiltinAgentToolId } from './agentToolT
  */
 export type ToolAccess = 'observe' | 'record' | 'mutate' | 'execute';
 
-export const TOOL_ACCESS: Readonly<Record<BuiltinAgentToolId, ToolAccess>> = {
+export const TOOL_ACCESS: Readonly<Record<BuiltinAgentToolId, ToolAccess | 'instance'>> = {
   read_file: 'observe',
   artifact_read: 'observe',
   read_image: 'observe',
@@ -35,7 +35,7 @@ export const TOOL_ACCESS: Readonly<Record<BuiltinAgentToolId, ToolAccess>> = {
   skill_read: 'observe',
   tool_search: 'observe',
   runtime_context: 'observe',
-  rdc_probe: 'observe',
+  rdc: 'instance',
   knowledge_browse: 'observe',
   knowledge_search: 'observe',
   knowledge_read: 'observe',
@@ -83,7 +83,8 @@ const CEILING_ALLOWS: Readonly<Record<AgentAccessCeiling, ReadonlySet<ToolAccess
 /** Unknown, MCP and wildcard tools are treated as `execute` (fail-closed). */
 export function toolAccessOf(toolName: string): ToolAccess {
   const name = toolName.trim();
-  return BUILTIN_AGENT_TOOL_ID_SET.has(name) ? TOOL_ACCESS[name as BuiltinAgentToolId] : 'execute';
+  const declared = BUILTIN_AGENT_TOOL_ID_SET.has(name) ? TOOL_ACCESS[name as BuiltinAgentToolId] : 'execute';
+  return declared === 'instance' ? 'execute' : declared;
 }
 
 export function ceilingAllowsAccess(ceiling: AgentAccessCeiling, access: ToolAccess): boolean {
@@ -94,8 +95,11 @@ export function isToolWithinCeiling(toolName: string, ceiling: AgentAccessCeilin
   return ceilingAllowsAccess(ceiling, toolAccessOf(toolName));
 }
 
+/** Keep dynamic candidates until assembly can apply the ceiling to the resolved instance. */
 export function filterToolsWithinCeiling(toolNames: readonly string[], ceiling: AgentAccessCeiling): string[] {
-  return toolNames.filter((name) => (name.endsWith('*') ? ceiling === 'full' : isToolWithinCeiling(name, ceiling)));
+  return toolNames.filter(
+    (name) => TOOL_ACCESS[name as BuiltinAgentToolId] === 'instance' || isToolWithinCeiling(name, ceiling),
+  );
 }
 
 /** Native RDC execution. Omitted ceiling is the profile default (`full`); a missing context is denied. */

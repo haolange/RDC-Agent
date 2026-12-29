@@ -122,7 +122,7 @@ function failureNotes(tool) {
   if (tool.name.startsWith('rd.perf.'))
     notes.push('计数器可用性由当前驱动决定；空采样、读取失败和整帧时间是不同语义。');
   if (tool.name === 'rd.texture.get_pixel_history')
-    notes.push('像素历史支持显式 texture 或当前输出目标，互斥目标参数不能同时提供。');
+    notes.push('默认用当前输出。`texture_id`、`target.texture_id`、`target.rt_index`（颜色附件索引）最多选一项。');
   if (tool.name === 'rd.export.mesh')
     notes.push(
       '只支持 post-VS、OBJ、32 位浮点位置和受支持的 primitive topology；其它格式或属性必须返回 unsupported，不能写伪 OBJ。',
@@ -138,7 +138,7 @@ function renderGuide(guide, toolsByName, catalog) {
     '',
     `Current catalog fingerprint: \`${catalog.fingerprint}\`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。`,
     '',
-    '所有 `shell.rdc` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$rdc-tool-shell`。',
+    '所有 `rdc` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$rdc-operations`。',
     '',
   ];
   for (const name of guide.operations) {
@@ -178,10 +178,10 @@ function renderGuide(guide, toolsByName, catalog) {
     for (const note of failureNotes(tool)) lines.push(`- ${note}`);
     lines.push(
       '',
-      '**`shell.rdc` 示例：**',
+      '**`rdc` 示例：**',
       '',
       '```json',
-      JSON.stringify({ rdc: { operation: name, args: exampleArgs } }),
+      JSON.stringify({ operation: name, args: exampleArgs }),
       '```',
       '',
     );

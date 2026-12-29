@@ -10,7 +10,7 @@ import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
 import { rdcLifecycleReceipts, type RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
 import { reopenQuarantinedCapture, verifyOpenReplayPosition } from '../../rdc/RdcCaptureRecovery';
 import { ownsRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
-import { selectedProbeDeviceId } from '../../rdc/RdcProbeLifecycle';
+import { selectedCaptureDeviceId } from '../../rdc/RdcCaptureLifecycle';
 import { replayDeviceService } from '../../rdc/captures/ReplayDeviceService';
 import { rdcSessionService } from '../../rdc/RdcSessionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
@@ -84,7 +84,7 @@ export function createApprovedCaptureHost(input: {
     )
       throw new AppError('RDC_APPROVED_CAPTURE_CHANGED', 'the registered input no longer matches its frozen bytes.');
     const state = rdcSessionService.snapshotReplayForSession(scope);
-    if (selectedProbeDeviceId(state) !== destination.deviceId) throw new AppError('RDC_APPROVED_DEVICE_CHANGED');
+    if (selectedCaptureDeviceId(state) !== destination.deviceId) throw new AppError('RDC_APPROVED_DEVICE_CHANGED');
     const device = replayDeviceService.getDeviceById(destination.deviceId);
     if (!device || device.status !== 'online') throw new AppError('RDC_APPROVED_DEVICE_UNAVAILABLE');
     assertOwningTurn();

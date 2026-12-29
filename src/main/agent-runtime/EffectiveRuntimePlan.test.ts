@@ -45,7 +45,7 @@ describe('EffectiveRuntimePlan', () => {
         agents: ['verifier'],
         handoffs: [{ agent: 'general', label: 'Execute', prompt: 'Go', requiredSkillIds: ['inspect'] }],
       },
-      toolAllowlist: ['read_file', 'rdc_probe'],
+      toolAllowlist: ['read_file', 'rdc'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'request' } },
@@ -415,20 +415,20 @@ describe('EffectiveRuntimePlan', () => {
       agentId: 'debugger',
       projectRootPath: 'D:/Project',
       profile: { skills: [], accessCeiling: 'read-only' },
-      toolAllowlist: ['read_file', 'shell', 'code_interpreter', 'output_register', 'rdc_probe', 'task_create'],
+      toolAllowlist: ['read_file', 'shell', 'code_interpreter', 'output_register', 'rdc', 'task_create'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'mission' } },
       promptPlan: { systemPrompt: 'system' },
       policy,
-      skillIntersection: ['read_file', 'shell', 'rdc_probe'],
-      visibleToolNames: ['read_file', 'shell', 'output_register', 'rdc_probe'],
+      skillIntersection: ['read_file', 'shell', 'rdc'],
+      visibleToolNames: ['read_file', 'shell', 'output_register', 'rdc'],
       activatedDeferredTools: [],
       mcpDescriptorHash: null,
     });
-    expect(plan.toolAllowlist).toEqual(['read_file', 'rdc_probe', 'task_create']);
-    expect(plan.skillIntersection).toEqual(['read_file', 'rdc_probe']);
-    expect(plan.visibleToolNames).toEqual(['read_file', 'rdc_probe']);
+    expect(plan.toolAllowlist).toEqual(['read_file', 'task_create']);
+    expect(plan.skillIntersection).toEqual(['read_file']);
+    expect(plan.visibleToolNames).toEqual(['read_file']);
     expect(plan.toolAllowlist).not.toContain('shell');
     expect(plan.toolAllowlist).not.toContain('output_register');
   });
@@ -439,7 +439,7 @@ describe('EffectiveRuntimePlan', () => {
       agentId: 'general',
       projectRootPath: 'D:/Project',
       profile: { skills: [] },
-      toolAllowlist: ['read_file', 'runtime_context', 'rdc_probe', 'shell'],
+      toolAllowlist: ['read_file', 'runtime_context', 'rdc', 'shell'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'offline' } },

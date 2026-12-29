@@ -10,7 +10,7 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "ccbe390b310fe81be90e57bc"
+    "ref": "e3e145b1fc356b8024bb805f"
    }
   ],
   "app:getMeta": [

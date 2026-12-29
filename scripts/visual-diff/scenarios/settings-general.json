@@ -25,10 +25,10 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "f5bdd33040593b138cfb8477"
+    "ref": "2caefdcca3c6d9c5f5ff9220"
    },
    {
-    "ref": "f5bdd33040593b138cfb8477"
+    "ref": "2caefdcca3c6d9c5f5ff9220"
    }
   ],
   "app:getMeta": [
@@ -161,7 +161,7 @@
   ],
   "rdc-runtime:overview": [
    {
-    "ref": "a5e2fe95430f626e0c85a6f0"
+    "ref": "ca6c60d5e3690d714beec275"
    }
   ],
   "app:getRequestSnapshotUsage": [

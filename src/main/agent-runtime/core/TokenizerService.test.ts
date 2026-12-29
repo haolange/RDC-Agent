@@ -45,7 +45,7 @@ describe('TokenizerService', () => {
       role: 'assistant',
       content: [
         { type: 'thinking', ...thinking },
-        { type: 'toolCall', id: 'c1', name: 'rdc_probe', arguments: { event: 12 } },
+        { type: 'toolCall', id: 'c1', name: 'rdc', arguments: { event: 12 } },
       ],
       usage: { outputTokens },
     });

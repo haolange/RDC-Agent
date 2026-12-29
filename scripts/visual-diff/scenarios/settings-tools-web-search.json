@@ -48,10 +48,10 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "672ef3a0bf4ea2eb59fb7697"
+    "ref": "7bb43dde947a0f4d16488693"
    },
    {
-    "ref": "672ef3a0bf4ea2eb59fb7697"
+    "ref": "7bb43dde947a0f4d16488693"
    }
   ],
   "app:getMeta": [
@@ -210,7 +210,7 @@
   ],
   "rdc-runtime:overview": [
    {
-    "ref": "ab1798d9770a68ebb5f87ffb"
+    "ref": "aa01bc532b90b370db1134a1"
    }
   ],
   "mcp:getStatusSummary": [

@@ -4,9 +4,34 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isolateHome } from '../../testing/isolatedHome';
 import { compileFixturePolicy } from '../../testing/policyFixture';
-import { isToolDeniedByPolicy, resolvePolicyApprovalFloor, compileEffectivePolicy } from './PolicyCompiler';
+import {
+  compilePolicySources,
+  isToolDeniedByPolicy,
+  resolvePolicyApprovalFloor,
+  compileEffectivePolicy,
+} from './PolicyCompiler';
 
 describe('PolicyCompiler', () => {
+  it.each([
+    'rd.event.search_actions',
+    'rd_example_observe',
+    'rdc_tool.tools.list',
+    'rdc-tool.tools.describe',
+    'rdc_tool.tools.search',
+    'capture_select',
+    'capture_restore',
+    'capture_recover',
+    'rdc_probe',
+    'rdcProbe',
+    'shell.rdc',
+  ])('rejects retired RDC key %s and identifies its source', (key) => {
+    for (const raw of [{ deniedTools: [key] }, { approvalFloorByTool: { [key]: 'user' } }]) {
+      expect(() => compilePolicySources([{ sourcePath: 'team.policy.yml', raw }])).toThrow(
+        'team.policy.yml has an unsupported RDC rule "' + key + '"',
+      );
+    }
+  });
+
   it('defaults to one child level without capping explicit policy limits', () => {
     expect(compileFixturePolicy({}).maxChildDepth).toBe(1);
     expect(compileFixturePolicy({ limits: { maxChildDepth: 0 } }).maxChildDepth).toBe(0);

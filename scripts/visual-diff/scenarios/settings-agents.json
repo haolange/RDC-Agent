@@ -29,10 +29,10 @@
  "responses": {
   "settings:get": [
    {
-    "ref": "ae9c647454d3040f98ba5455"
+    "ref": "6d8fc300fb7ed5204315293b"
    },
    {
-    "ref": "ae9c647454d3040f98ba5455"
+    "ref": "6d8fc300fb7ed5204315293b"
    }
   ],
   "settings:getProviderCatalog": [
@@ -191,10 +191,10 @@
   ],
   "rdc-runtime:overview": [
    {
-    "ref": "4553d3e6457447a6a88efe72"
+    "ref": "5df68882c05a49aef2762702"
    },
    {
-    "ref": "4553d3e6457447a6a88efe72"
+    "ref": "5df68882c05a49aef2762702"
    }
   ]
  }

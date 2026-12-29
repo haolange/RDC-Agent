@@ -6,6 +6,7 @@ import { MCP_TRANSPORTS } from '@shared/types/mcp';
 import { TOP_LEVEL_AGENT_IDS } from '@shared/types/agent';
 import { isSkillVisibleToProfile } from '@shared/constants/canonicalSkills';
 import { deepFreeze } from '@shared/utils/deepFreeze';
+import { assertCurrentRdcReferences } from '../../runtime/rdcResourceIdentifiers';
 import { appPathService } from '../../runtime/AppPathService';
 import { fileStamp, StampedValue } from '../../runtime/externalInput';
 import { scopedResourceResolver } from '../../runtime/ScopedResourceResolver';
@@ -65,6 +66,7 @@ const parseSkill = (skillDir: string, scope: SkillScope): SkillLoadResult | null
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/u.exec(raw);
   const frontmatter = match ? (YAML.parse(match[1]) as Record<string, unknown>) : {};
   const id = toRuntimeId(path.basename(skillDir), 'skill');
+  assertCurrentRdcReferences('skill', sourcePath, frontmatter, id);
   const name = typeof frontmatter.name === 'string' && frontmatter.name.trim() ? frontmatter.name.trim() : id;
   const description = typeof frontmatter.description === 'string' ? frontmatter.description.trim() : '';
   const allowedTools = Array.isArray(frontmatter['allowed-tools'])

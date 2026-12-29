@@ -9,7 +9,7 @@ import { rdcCliInvokerService } from './RdcCliInvokerService';
 import { parseRdcNativeResult, RdcNativeFailure } from './RdcNativeProtocol';
 import { parseRdcProcessIdentity } from './RdcProcessIdentity';
 import { freezeRdcTurnBinding } from './RdcTurnBindings';
-import { executeRdcShell } from './executeRdcShell';
+import { executeRdcOperation } from './executeRdcOperation';
 
 const root = process.env.RDC_NATIVE_TOOLS_ROOT;
 const capture = process.env.RDC_NATIVE_CAPTURE;
@@ -100,7 +100,7 @@ describe.skipIf(!root || !capture || !phase || !output)('native event rejection 
         };
         const entries = [];
         for (const operation of group) {
-          const error = await executeRdcShell(
+          const error = await executeRdcOperation(
             { operation, args: { event_id: 2147483647 } },
             operation,
             undefined,
@@ -128,7 +128,7 @@ describe.skipIf(!root || !capture || !phase || !output)('native event rejection 
             active_event_id: runtime.active_event_id,
           });
           expect(parseRdcProcessIdentity((after.meta as Record<string, unknown>).process_identity)).toEqual(identity);
-          const valid = await executeRdcShell(
+          const valid = await executeRdcOperation(
             { operation: 'rd.event.get_action_details', args: { event_id: runtime.active_event_id as number } },
             'valid-event',
             undefined,

@@ -256,7 +256,7 @@ describe('ToolResultArtifactizer', () => {
     const result = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'tc-native',
-      toolName: 'shell',
+      toolName: 'rdc',
       result: original,
       resolver,
       pinBelowThreshold: true,
@@ -264,7 +264,7 @@ describe('ToolResultArtifactizer', () => {
     expect(result.content[0]).toEqual(original.content[0]);
     const pinned = (result.details as { evidenceArtifact: { ref: string; hash: string } }).evidenceArtifact;
     expect(pinned.ref).toBe('session://tool-outputs/tc-native.json');
-    expect(pinned).toMatchObject({ owner: 'sess-1', ownerScope: 'product-session' });
+    expect(pinned).toMatchObject({ owner: 'sess-1', ownerScope: 'product-session', source: { toolName: 'rdc' } });
     expect(result.content[1]).toEqual({ type: 'text', text: `Evidence ref: ${pinned.ref}\nhash: ${pinned.hash}` });
     const read = readArtifactPage(resolver, 'sess-1', pinned.ref, { expectedHash: pinned.hash });
     const stored = JSON.parse(
@@ -345,7 +345,7 @@ describe('ToolResultArtifactizer', () => {
     const result = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'cleanup',
-      toolName: 'shell',
+      toolName: 'rdc',
       result: original,
       resolver,
       pinBelowThreshold: true,

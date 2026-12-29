@@ -37,7 +37,6 @@ import { recoverQuarantinedCapture } from './RuntimeCaptureRecovery';
 import {
   admitToolCall,
   captureAccessDenial,
-  orchestratorReplayDenial,
   reserveCallBudget,
   validateToolArguments,
   type DenyTool,
@@ -193,6 +192,7 @@ export class ToolExecutorFactory {
           excludeRdcLeaseTools: plan?.excludeRdcLeaseTools === true,
           excludeSubagent: plan?.excludeSubagent === true,
           accessCeiling: plan?.accessCeiling,
+          rdcCapabilities: plan?.rdcCapabilities,
         },
       ).toolMap;
     // Skill allowed-tools 收窄集（DESIGN Skills 条款：只收窄、不扩展）。
@@ -239,8 +239,14 @@ export class ToolExecutorFactory {
     if (!validated.ok) return validated.result;
     const call: ValidatedToolCall = { toolCall, tool, args: validated.value };
     const activeTurn = this.deps.activeTurns.getActiveTurn(runtimeContext?.sessionId ?? sessionId);
-    const orchestratorDenial = orchestratorReplayDenial(call, scope.plan);
-    if (orchestratorDenial) return denyTool(orchestratorDenial.code, orchestratorDenial.reason);
+    if (
+      tool.spec.capture &&
+      scope.plan?.rdcCapabilities &&
+      (activeTurn?.turnId !== runtimeContext?.turnId ||
+        activeTurn?.runtimePlan?.rdcCapabilities !== scope.plan.rdcCapabilities)
+    ) {
+      return denyTool('PERMISSION_ADMISSION_STALE', 'The turn owning this RDC tool has ended.');
+    }
     const captureDenial = await captureAccessDenial(call, activeTurn);
     if (captureDenial) return denyTool(captureDenial.code, captureDenial.reason);
     if (tool.spec.interaction === 'user-input') {
@@ -305,11 +311,13 @@ export class ToolExecutorFactory {
   ): ToolExecutionContext {
     const { plan, runtimeContext, sessionId } = scope;
     const projectRootPath = runtimeContext?.projectRootPath ?? plan?.projectRootPath ?? null;
-    const executionPlan = this.deps.activeTurns.getActiveTurn(executorSessionId)?.runtimePlan ?? plan;
+    const turn = this.deps.activeTurns.getActiveTurn(executorSessionId);
+    const executionPlan = turn?.runtimePlan ?? plan;
     return {
       successfulFileReads: this.sessionFileReads(runtimeContext?.sessionId ?? sessionId),
-      rdcBinding: executionPlan ? getRdcTurnBinding(executionPlan) : undefined,
-      captureControl: this.deps.activeTurns.getActiveTurn(executorSessionId)?.captureControl ?? undefined,
+      ...(!tool.spec.shellCommand && executionPlan
+        ? { rdcBinding: getRdcTurnBinding(executionPlan), captureControl: turn?.captureControl ?? undefined }
+        : {}),
       agentId: scope.agentId,
       accessCeiling: plan?.accessCeiling,
       turnId: runtimeContext?.turnId,
@@ -356,7 +364,31 @@ export class ToolExecutorFactory {
       : toolResourceKey(projectRootPath, ownerSessionId);
   }
 
-  /** Final permission admission, resource claim, the tool effect, lifecycle hooks and result presentation. */
+  /** Recheck the captured turn, binding and arguments after approval or a resource wait. */
+  private admissionGuard(
+    scope: ToolExecutorScope,
+    call: ValidatedToolCall,
+    executorSessionId: string | null,
+    toolContext: ToolExecutionContext,
+  ) {
+    const admissionTurn = this.deps.activeTurns.getActiveTurn(executorSessionId);
+    const admissionGeneration = admissionTurn?.generation;
+    const argumentIdentity = JSON.stringify(call.args);
+    return () => {
+      if (
+        JSON.stringify(call.args) !== argumentIdentity ||
+        (call.tool.spec.capture &&
+          scope.plan?.rdcCapabilities &&
+          (!admissionTurn?.runtimePlan ||
+            admissionTurn.runtimePlan.rdcCapabilities !== scope.plan.rdcCapabilities ||
+            getRdcTurnBinding(admissionTurn.runtimePlan) !== toolContext.rdcBinding)) ||
+        (admissionTurn && !admissionTurn.isLive(admissionGeneration!))
+      ) {
+        throw new AppError('PERMISSION_ADMISSION_STALE', 'call arguments or turn changed.');
+      }
+    };
+  }
+
   private async executeToolEffect(
     scope: ToolExecutorScope,
     call: ValidatedToolCall,
@@ -411,17 +443,7 @@ export class ToolExecutorFactory {
       // session/project/pool gate. Orchestration calls take no claim; locking a
       // dispatcher here would deadlock while awaiting child effects.
       const resourceKey = this.resolveExecutionResourceKey(scope, toolCall.name);
-      const admissionTurn = this.deps.activeTurns.getActiveTurn(executorSessionId);
-      const admissionGeneration = admissionTurn?.generation;
-      const argumentIdentity = JSON.stringify(validatedArgs);
-      const assertLive = () => {
-        if (
-          JSON.stringify(validatedArgs) !== argumentIdentity ||
-          (admissionTurn && !admissionTurn.isLive(admissionGeneration!))
-        ) {
-          throw new AppError('PERMISSION_ADMISSION_STALE', 'call arguments or turn changed.');
-        }
-      };
+      const assertLive = this.admissionGuard(scope, call, executorSessionId, toolContext);
       const result = await executeWithPermissionAdmission({
         signal,
         beforeExecute: () => this.runBeforeCallHooks(scope, toolCall, validatedArgs, signal),
@@ -431,6 +453,7 @@ export class ToolExecutorFactory {
             {
               decision: {
                 executionContext: toolContext,
+                accessCeiling: plan.accessCeiling,
                 effectiveToolNames: [...tools.keys()].filter(
                   (name) => !activeSkillAllowlist || activeSkillAllowlist.has(name),
                 ),

@@ -110,12 +110,12 @@ beforeAll(() => {
     'turn-2',
     'general',
     [
-      call('c4', 'rdc_probe', { action: 'probe', rdc: { operation: 'rd.event.find_nothing', args: {} } }),
+      call('c4', 'rdc', { operation: 'rd.event.find_nothing', args: {} }),
       call('c5', 'turn_complete', { disposition: 'completed' }),
       call('c6', 'read_file', { path: 'missing.txt' }),
     ],
     [
-      errorResult('c4', 'rdc_probe', 'TOOL_ARGUMENTS_INVALID', 'unknown operation rd.event.find_nothing'),
+      errorResult('c4', 'rdc', 'TOOL_ARGUMENTS_INVALID', 'unknown operation rd.event.find_nothing'),
       errorResult('c5', 'turn_complete', 'MISSION_COMPLETION_DENIED', 'missing_report'),
       errorResult('c6', 'read_file', 'TOOL_EXECUTION_FAILED', 'ENOENT: no such file'),
     ],

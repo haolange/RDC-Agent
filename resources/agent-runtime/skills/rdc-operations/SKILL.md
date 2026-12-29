@@ -1,5 +1,5 @@
 ---
-name: rdc-tool-shell
+name: rdc-operations
 description: Plan and interpret RDC operations using shared CLI, identity, output, error, evidence, and side-effect rules. Execution belongs to the lease owner via the frozen Settings CLI binding.
 audience:
   - general
@@ -9,28 +9,25 @@ audience:
   - executor
 ---
 
-# RDC-Tool CLI Shell
+# RDC 操作
 
-Mission 规划参数与成本；Executor 在借用的 lease 内用 `shell.rdc` 执行，只读委派用 `rdc_probe` 的 `probe`，输入相同。操作以冻结 catalog 为准，参数与示例见 $debugger-rdc-tools、$analyzer-rdc-tools 或 $optimizer-rdc-tools。
+Mission 只读手册规划参数与成本。Executor 在借用的回放上用 `rdc`。只读委派可观察现场，完整委派可执行实验。
 
-## 找到操作
+## 按需查阅操作
 
-- 用 `skill_read` 的 `reference` 读手册（例：`skill_id="debugger-rdc-tools", reference="references/tools.md"`），按整文件 hash 和截断状态用 `offset`／`limit` 分页。
-- Executor 在冻结目录里定向发现，不启动 CLI（Mission 只读上面的手册）：
+- 当前版手册或上下文已明确本次参数约束、`effects` 和所需的 `evidence_kind`，且前置条件满足时直接调用。换像素可复用同一契约。缺现场信息先观察回放。
+- 用 `skill_read` 读 $debugger-rdc-tools、$analyzer-rdc-tools 或 $optimizer-rdc-tools 的 `reference="references/tools.md"`，截断时按整文件 hash 和 `offset`／`limit` 分页。
+- 不确定选哪个操作时，Executor 用 `search` 在冻结目录找候选，按 `total`／`truncated` 判断覆盖。完整枚举用 `list`，将 `next` 原样传给 `cursor`。`available` 只表示静态准入。
+- 契约不明或理解有误时用 `describe` 核对。例如像素历史的 `target` 只读到 `object` 时，先查子字段。按附件索引定位就只传索引，别再附带纹理 ID。
 
 ```json
-{"rdc":{"discovery":{"kind":"search","query":"texture pixel","limit":8}}}
-{"rdc":{"discovery":{"kind":"describe","operation":"rd.texture.get_pixel_history"}}}
-{"rdc":{"discovery":{"kind":"list","limit":20}}}
+{"discovery":{"kind":"describe","operation":"rd.texture.get_pixel_history"}}
 ```
-
-- 用 `total`／`truncated` 判断覆盖，空或截断时换短词或精确操作名。`list` 的 `next` 原样用作 `cursor`。
-- 调用前用 `describe` 读完整参数、前置条件、`effects` 和 `evidence_kind`；候选名称不能代替它。`available` 只是静态准入，不是操作授权。
 
 ## 调用
 
 ```json
-{"rdc":{"operation":"rd.pipeline.get_state","args":{"event_id":42,"detail":"summary","sections":["output_targets","depth_stencil"]}}}
+{"operation":"rd.pipeline.get_state","args":{"event_id":42,"detail":"summary","sections":["output_targets","depth_stencil"]}}
 ```
 
 - 提交 operation、业务 args，以及实验需要时的 `experimentId`。`capture_file_id`、`session_id`、context 等身份由主进程注入。capture 打开关闭、context 切换、remote、daemon 生命周期和全局设置走应用的专门入口。
@@ -50,7 +47,7 @@ Mission 规划参数与成本；Executor 在借用的 lease 内用 `shell.rdc` �
 
 ## 实验回执
 
-- 用 `describe` 核对 `evidence_kind`。基线、变体、恢复用同一 measurement 和采样条件，各存一份新文件。干预和撤销用 intervention 和 rollback。普通像素查询可补充观察。
+- 按 `evidence_kind` 匹配实验阶段。基线、变体、恢复用同一 measurement 和采样条件，各存一份新文件。干预和撤销用 intervention 和 rollback。普通像素查询可补充观察。
 - 按 `edit_plan` 选有界操作或 `diff_text`；干预前可用 `rd.shader.compile` 带同一补丁预览前后原文与差异。涉及新操作数时，把它的定义和用处一并挂到实验依据上，让人看得出改了哪个变量。
 - 提交时核对目标事件、阶段、当前绑定 shader 和原文的 `expected_source_hash`。共用该资源的绘制都会看到变体。把定位和对照的原始读数挂到实验引用的证据上。
 - 各阶段传同一 `experimentId`。把 `receipt.uri`／`receipt.expectedHash` 填入 `Experiment.executionEvidence`；可用 `investigation_read` 读实验设计，按时间找回签名回执。外层工具输出不能代签。

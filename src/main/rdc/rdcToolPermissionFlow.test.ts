@@ -9,9 +9,11 @@ import { RuntimeToolAssembly } from '../agent-runtime/orchestration/RuntimeToolA
 import { ToolExecutorFactory } from '../agent-runtime/orchestration/ToolExecutorFactory';
 import { TurnHandle } from '../agent-runtime/orchestration/TurnCoordinator';
 import { createTurnPermissionReview } from '../agent-runtime/orchestration/TurnPermissionReview';
-import { registerRdcShellBaseline } from '../agent-runtime/permissions/AgentPermissionPolicy';
+import { registerRdcPermissionGuards } from '../agent-runtime/permissions/AgentPermissionPolicy';
 import { registerAdmissionAdapter } from '../agent-runtime/permissions/PermissionAdmission';
+import { authorizeToolPermission } from '../agent-runtime/permissions/ToolPermissionAuthorization';
 import { agentToolApprovalRequestService } from '../agent-runtime/permissions/AgentToolApprovalRequestService';
+import { createRdcTool } from '../agent-runtime/orchestration/RdcTool';
 import { shellTool } from '../agent-runtime/tools/primitives/ShellTool';
 import { appPathService } from '../runtime/AppPathService';
 import { auditLog } from '../runtime/AuditLog';
@@ -24,15 +26,93 @@ import { setRdcInteractionLock } from './RdcOperationCoordinator';
 import { setRdcRuntimeContextForSession } from './RdcRuntimeContextRegistry';
 import { bindRdcTurn, freezeRdcTurnBinding } from './RdcTurnBindings';
 import { createRdcAdmissionAdapter } from './rdcAdmission';
-import { evaluateRdcShellBaseline } from './rdcShellPermission';
+import { evaluateRdcToolPreflight } from './rdcToolPreflight';
+import { rdcCommandGuard } from './rdcCommandGuard';
 import type { RdcOperationDefinition } from './RdcOperationCatalog';
 import type { EffectiveRuntimePlan } from '../agent-runtime/EffectiveRuntimePlan';
 import type { AgentTurnRun } from '../agent-runtime/orchestration/AgentTurnRunner';
 import type { PermissionReviewer } from '../agent-runtime/permissions/PermissionReviewRuntime';
 import type { AgentTool } from '../agent-runtime/agent/AgentTool';
+import type { AgentApprovalEventPayload } from '@shared/types/agentRuntime';
 
-registerRdcShellBaseline(evaluateRdcShellBaseline);
+registerRdcPermissionGuards({ preflight: evaluateRdcToolPreflight, checkCommand: rdcCommandGuard });
 registerAdmissionAdapter(createRdcAdmissionAdapter());
+
+it('cannot reuse a consumed approval for an identical request on a different rdc instance', async () => {
+  const sessionId = 'same-session';
+  const turnId = 'same-turn';
+  const toolCallId = 'same-call';
+  const pending: string[] = [];
+  const audit = vi.spyOn(auditLog, 'record').mockImplementation(() => {});
+  const request = (tool: AgentTool) =>
+    authorizeToolPermission(
+      {
+        decision: {
+          tool,
+          toolCall: { name: 'rdc', id: toolCallId, arguments: { action: 'version' } },
+          accessCeiling: 'full',
+          permissionConstraints: {
+            readableRoots: [],
+            writableRoots: [],
+            allowedCommandPrefixes: [],
+            deniedCommandPrefixes: [],
+          },
+        },
+        approval: {
+          agentId: 'general',
+          sessionId,
+          turnId,
+          toolCallId,
+          toolName: 'rdc',
+          context: { sessionId, turnId },
+          onEvent(event) {
+            if (event.type === 'approval.requested') pending.push(event.payload.approvalId);
+          },
+        },
+        assertLive: () => {},
+      },
+      { mode: 'default', revision: 1 },
+      new AbortController().signal,
+    );
+  const answer = (approvalId: string, approved: boolean) =>
+    agentToolApprovalRequestService.answer({
+      sessionId,
+      turnId,
+      approvalId,
+      approved,
+    });
+  try {
+    const first = request(
+      createRdcTool(sessionId, 'project', {
+        access: 'mutate',
+        operations: 'none',
+        discovery: 'full',
+        actions: ['version', 'capture_restore'],
+      }),
+    );
+    answer(pending[0]!, true);
+    await expect(first).resolves.toMatchObject({ action: 'ask_user', operation: 'version' });
+    const second = request(
+      createRdcTool(sessionId, 'project', {
+        access: 'execute',
+        operations: 'execute',
+        discovery: 'full',
+        actions: ['version'],
+      }),
+    );
+    expect(pending).toHaveLength(2);
+    expect(() => answer(pending[0]!, true)).toThrow('TOOL_APPROVAL_REQUEST_NOT_FOUND');
+    expect(agentToolApprovalRequestService.isPending(sessionId, turnId, pending[1]!)).toBe(true);
+    answer(pending[1]!, false);
+    await expect(second).rejects.toMatchObject({ code: 'USER_DENIED' });
+    expect(audit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool: 'rdc', operation: 'version', approved: false }),
+    );
+  } finally {
+    agentToolApprovalRequestService.cancelTurn(turnId);
+    audit.mockRestore();
+  }
+});
 
 function definition(operation: string, evidence_kind: RdcOperationDefinition['evidence_kind'], properties = {}) {
   return {
@@ -91,7 +171,7 @@ it.each(['auto-review', 'default'] as const)(
     setRdcInteractionLock(sessionId, turnId, true);
     const plan = {
       accessCeiling: 'full',
-      toolAllowlist: ['shell'],
+      toolAllowlist: ['rdc', 'shell'],
       routeCapability: { visionInputMode: 'disabled' },
       permissionConstraints: {
         readableRoots: [],
@@ -124,9 +204,13 @@ it.each(['auto-review', 'default'] as const)(
       vi.spyOn(sessionRecordStore, 'getSessionAttachmentsDir').mockReturnValue(path.join(directory, 'attachments'));
       vi.spyOn(secretStorageService, 'getSecret').mockReturnValue('isolated-fixture-signing-key');
       const audit = vi.spyOn(auditLog, 'record').mockImplementation(() => {});
-      const manual = vi
-        .spyOn(agentToolApprovalRequestService, 'request')
-        .mockRejectedValue(new Error('Unexpected approval card'));
+      const approvals = new Set<string>();
+      const rdcTool = createRdcTool(sessionId, projectId, {
+        access: 'execute',
+        operations: 'execute',
+        discovery: 'full',
+        actions: [],
+      });
       const reviewer = vi.fn<PermissionReviewer>();
       let applied = 0,
         active: string | null = null;
@@ -171,17 +255,23 @@ it.each(['auto-review', 'default'] as const)(
         activeTurns: { getActiveTurn: () => turn },
         toolPolicy: new RuntimeToolAssembly({} as never),
         tools: {
-          resolveRuntimeTools: () => ({ toolMap: new Map<string, AgentTool>([['shell', shellTool]]), definitions: [] }),
+          resolveRuntimeTools: () => ({
+            toolMap: new Map<string, AgentTool>([
+              ['shell', shellTool],
+              ['rdc', rdcTool],
+            ]),
+            definitions: [],
+          }),
         },
       });
-      const executors = [null, { investigation: { mission: 'debugger' } }].map((approvedExecution) => {
+      const createExecutor = () => {
         const review = createTurnPermissionReview({
           input: { projectId, agentId: 'general' },
           executionScopeId: sessionId,
           turnHandle: turn,
-          preparedRuntime: { effectivePlan: plan, approvedExecution },
+          preparedRuntime: { effectivePlan: plan, approvedExecution: null },
         } as unknown as AgentTurnRun);
-        return factory.createToolExecutor('general', ['shell'], sessionId, {
+        return factory.createToolExecutor('general', ['rdc', 'shell'], sessionId, {
           ...review,
           reviewPermission: reviewer,
           effectivePlan: plan,
@@ -190,17 +280,26 @@ it.each(['auto-review', 'default'] as const)(
           projectId,
           projectRootPath: directory,
           eventContext: { sessionId, turnId },
+          onEvent(event) {
+            if (event.type !== 'approval.requested') return;
+            const card = event.payload as AgentApprovalEventPayload;
+            if (card.reviewer === 'auto_review') return;
+            expect(card.toolName).toBe('rdc');
+            expect(approvals.has(card.approvalId)).toBe(false);
+            approvals.add(card.approvalId);
+            agentToolApprovalRequestService.answer({ sessionId, turnId, approvalId: card.approvalId, approved: true });
+          },
         });
-      });
+      };
+      const executor = createExecutor();
       let callId = 0;
       for (let i = 0; i < 5; ++i) {
-        const executor = executors[i % executors.length]!;
         const call = (op: RdcOperationDefinition, args: Record<string, unknown>) =>
           executor.execute({
             type: 'toolCall',
-            name: 'shell',
+            name: 'rdc',
             id: 'call-' + ++callId,
-            arguments: { rdc: { operation: op.name, args, experimentId: 'experiment-' + i } },
+            arguments: { operation: op.name, args, experimentId: 'experiment-' + i },
           });
         const shader = {
           event_id: 42 + i,
@@ -224,13 +323,14 @@ it.each(['auto-review', 'default'] as const)(
       const signed = rdcExecutionReceipts.list(sessionId);
       for (const kind of ['intervention', 'rollback', 'measurement'])
         expect(signed.filter((entry) => entry.evidence.kind === kind)).toHaveLength(5);
-      expect(manual).not.toHaveBeenCalled();
+      expect(approvals.size).toBe(mode === 'default' ? callId : 0);
       expect(reviewer).not.toHaveBeenCalled();
       expect(audit).toHaveBeenCalledWith(
         expect.objectContaining({
-          tool: change.name,
+          tool: 'rdc',
+          operation: change.name,
           approved: true,
-          decidedBy: mode === 'auto-review' ? 'auto-review' : 'policy',
+          decidedBy: mode === 'auto-review' ? 'auto-review' : 'user',
         }),
       );
       if (mode === 'auto-review') {
@@ -239,7 +339,7 @@ it.each(['auto-review', 'default'] as const)(
           reason: 'Host command requires review.',
           failedChecks: ['authorized'],
         });
-        const command = await executors[0]!.execute({
+        const command = await executor.execute({
           type: 'toolCall',
           id: 'host-script',
           name: 'shell',

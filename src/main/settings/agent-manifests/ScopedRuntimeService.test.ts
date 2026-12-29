@@ -29,6 +29,21 @@ afterEach(() => {
 });
 
 describe('ScopedRuntimeService', () => {
+  it.each([
+    ['agent', '---\ntools: [rdcProbe]\n---\nInstructions.'],
+    ['skill', '---\nallowed-tools: [rdc_probe]\n---\nInstructions.'],
+    ['hook', 'matcher:\n  tools: [shell.rdc]'],
+    ['policy', 'approvalFloorByTool:\n  rd.shader.edit_and_replace: user'],
+  ] as const)('rejects a retired RDC identifier before overwriting a %s resource', (kind, content) => {
+    const request = { kind, scope: 'user' as const, id: 'review' };
+    const saved = service.upsert({
+      ...request,
+      content: kind === 'agent' || kind === 'skill' ? '---\nname: Review\n---\nInstructions.' : 'id: review',
+    });
+    expect(() => service.upsert({ ...request, content })).toThrow('unsupported RDC rule');
+    expect(fs.readFileSync(saved.sourcePath, 'utf8')).toBe(saved.content);
+  });
+
   it('projects a real skill-directory read failure through overview without claiming an empty catalog', () => {
     // An existing non-directory passes existsSync but makes the real readdirSync fail.
     const builtinRoot = path.join(userData, 'unreadable-builtin');

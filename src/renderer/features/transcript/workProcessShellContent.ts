@@ -1,5 +1,3 @@
-import { RDC_DISCOVERY_OPERATION_IDS } from '@shared/constants/rdcDiscoveryOperations';
-import { toolCategoryLabel } from '../../lib/toolCategoryLabel';
 import {
   type ToolContentInput,
   type UnwrappedToolContent,
@@ -15,10 +13,6 @@ export function presentShellContent(input: ToolContentInput): UnwrappedToolConte
   const commandText = sanitizeContentText(
     stringifyPreview(
       argsRecord?.command ??
-        readNestedValue(argsRecord ?? {}, ['rdc', 'operation']) ??
-        (typeof details?.operation === 'string' && RDC_DISCOVERY_OPERATION_IDS.has(details.operation)
-          ? toolCategoryLabel(details.operation, t)
-          : undefined) ??
         argsRecord?.cmd ??
         details?.command ??
         record?.command ??

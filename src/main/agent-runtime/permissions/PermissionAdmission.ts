@@ -38,8 +38,6 @@ export interface AdmissionTurn {
 
 export interface AdmissionRequest {
   decision: AgentPermissionDecision;
-  /** Checks another tool needed to complete the operation, such as its catalog rollback. */
-  isToolDenied?: (name: string) => boolean;
   toolCall: ToolCall;
   tool: AgentTool;
   executionContext?: ToolExecutionContext;
@@ -50,7 +48,7 @@ export type AdmissionAdapter = (request: AdmissionRequest, turn: AdmissionTurn) 
 
 const adapters: AdmissionAdapter[] = [];
 
-/** Domain modules register their adapters at startup, as the RDC module registers its shell baseline. */
+/** Domain modules register their host checks at startup. */
 export function registerAdmissionAdapter(adapter: AdmissionAdapter): void {
   if (!adapters.includes(adapter)) adapters.push(adapter);
 }
@@ -105,10 +103,9 @@ export function routeAdmissionRequest(
 ): AdmissionRoute {
   const spec = request.tool.spec;
   const arg = spec.shellCommand ?? spec.hostCode;
-  const hostProgram =
-    !!arg &&
-    typeof request.toolCall.arguments[arg] === 'string' &&
-    !spec.capture?.nativeOperation?.(request.toolCall.arguments);
+  const hostProgram = !!arg && typeof request.toolCall.arguments[arg] === 'string';
+  if (spec.capture && !request.decision.requiresHostChecks && !assessment)
+    return ruleVerdict({ verdict: 'allow', failedChecks: [], reason: 'The assembled tool access is permitted.' });
   return decideAdmission(
     assessment,
     request.decision.risk,
