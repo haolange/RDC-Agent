@@ -355,6 +355,20 @@ function textMatches(
   );
 }
 
+/** Shared capture keys weigh more than a heading; a search by keys alone returns only cards that carry one. */
+function structuralScore(entry: KnowledgeIndexEntry, request: KnowledgeQueryRequest, text: string | undefined): number {
+  const shared = (wanted: readonly string[] | undefined, held: readonly string[] | undefined) => {
+    const keys = new Set(held?.map((key) => key.toLowerCase()));
+    return (wanted ?? []).filter((key) => keys.has(key.toLowerCase())).length;
+  };
+  const keyed = !!(request.shaderFingerprints || request.passNames);
+  const keys =
+    shared(request.shaderFingerprints, entry.shaderFingerprints) * 8 + shared(request.passNames, entry.passNames) * 6;
+  if (!text) return keyed ? keys : entry.headings.length > 0 ? 1 : 0;
+  const wanted = normalizeKnowledgeText(text);
+  return keys + (entry.headings.some((heading) => normalizeKnowledgeText(heading).includes(wanted)) ? 4 : 0);
+}
+
 function scoreLane(
   lane: KnowledgeRetrievalLane,
   entry: KnowledgeIndexEntry,
@@ -389,6 +403,8 @@ function scoreLane(
         return request.cardId ||
           request.relativePath ||
           request.relationTargetCardId ||
+          request.shaderFingerprints ||
+          request.passNames ||
           request.scope ||
           request.type ||
           request.lifecycle ||
@@ -401,10 +417,7 @@ function scoreLane(
           : 3
         : 0;
     case 'Structural':
-      if (!text) return entry.headings.length > 0 ? 1 : 0;
-      return entry.headings.some((heading) => normalizeKnowledgeText(heading).includes(normalizeKnowledgeText(text)))
-        ? 4
-        : 0;
+      return structuralScore(entry, request, text);
     case 'Relation/Graph': {
       if (!request.relationTargetCardId) return 0;
       return entry.relations.some((relation) => relation.targetCardId === request.relationTargetCardId) ? 6 : 0;

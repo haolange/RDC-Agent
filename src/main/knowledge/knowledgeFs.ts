@@ -227,6 +227,8 @@ export function toCardDetail(
     ...(parsed.record.sourceStatus ? { sourceStatus: parsed.record.sourceStatus } : {}),
     ...(parsed.record.caseId ? { caseId: parsed.record.caseId } : {}),
     ...(parsed.record.chapters ? { chapters: parsed.record.chapters } : {}),
+    ...(parsed.record.shaderFingerprints ? { shaderFingerprints: parsed.record.shaderFingerprints } : {}),
+    ...(parsed.record.passNames ? { passNames: parsed.record.passNames } : {}),
     ...(parsed.record.images?.length ? { images: parsed.record.images } : {}),
     ...(parsed.record.missingAssets?.length ? { missingAssets: parsed.record.missingAssets } : {}),
     ...(parsed.record.sourceHash ? { sourceHash: parsed.record.sourceHash } : {}),

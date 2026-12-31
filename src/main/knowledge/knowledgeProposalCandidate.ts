@@ -5,13 +5,14 @@ import {
   type KnowledgeProposalItem,
 } from '@shared/types/renderdocInvestigation';
 import { InvestigationError } from '../investigation/investigationErrors';
+import { captureKeysOf } from './captureKeys';
 import type { InvestigationSnapshot } from '../investigation/InvestigationSnapshot';
-import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
+import type { SessionArtifactLoad, SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import type { KnowledgeCardRecord } from '@shared/types/knowledge';
 
 /** What turning a proposal into Candidates reads: the proposal, its sources and the current versions of its cards. */
 export interface ProposalCandidateSources {
-  investigation: { snapshot(sessionId: string): Promise<Pick<InvestigationSnapshot, 'record'>> };
+  investigation: { snapshot(sessionId: string): Promise<Pick<InvestigationSnapshot, 'record' | 'currentEvidence'>> };
   artifacts: Pick<SessionArtifactResolver, 'load'>;
   cardVersions(cardIds: readonly string[]): Promise<Map<string, string | null>>;
 }
@@ -28,23 +29,28 @@ export type ProposalItemOutcome =
   | {
       number: number;
       title: string;
-      card: Pick<KnowledgeCardRecord, 'type' | 'title' | 'scope' | 'relations' | 'body'>;
+      card: Pick<
+        KnowledgeCardRecord,
+        'type' | 'title' | 'scope' | 'relations' | 'body' | 'shaderFingerprints' | 'passNames'
+      >;
     }
   | { number: number; title: string; gap: string };
 
-async function sourceGap(
+async function readSources(
   sources: ProposalCandidateSources,
   sessionId: string,
   item: KnowledgeProposalItem,
-): Promise<string | null> {
+): Promise<{ gap: string } | { loaded: SessionArtifactLoad[] }> {
+  const loaded: SessionArtifactLoad[] = [];
   for (const ref of item.sourceRefs) {
     try {
-      await sources.artifacts.load(sessionId, ref.uri, { expectedHash: bareInvestigationHash(ref.expectedHash) });
+      const expectedHash = bareInvestigationHash(ref.expectedHash);
+      loaded.push(await sources.artifacts.load(sessionId, ref.uri, { expectedHash }));
     } catch {
-      return `source ${ref.uri} no longer reads at the version the proposal cites`;
+      return { gap: `source ${ref.uri} no longer reads at the version the proposal cites` };
     }
   }
-  return null;
+  return { loaded };
 }
 
 function cardGap(item: KnowledgeProposalItem, versions: Map<string, string | null>): string | null {
@@ -134,11 +140,13 @@ export async function proposalCandidates(
   const proposal = { title: read.manifest.title, link: investigationRecordLink(read.contentUri, read.contentHash) };
   const outcomes: ProposalItemOutcome[] = [];
   for (const { number, item } of chosen) {
-    const gap = (await sourceGap(sources, sessionId, item)) ?? cardGap(item, versions);
-    if (gap) {
-      outcomes.push({ number, title: item.title, gap });
+    const read = await readSources(sources, sessionId, item);
+    const gap = 'gap' in read ? read.gap : cardGap(item, versions);
+    if ('gap' in read || gap) {
+      outcomes.push({ number, title: item.title, gap: gap! });
       continue;
     }
+    const keys = await captureKeysOf(sources.artifacts, sessionId, read.loaded, () => snapshot.currentEvidence());
     outcomes.push({
       number,
       title: item.title,
@@ -148,6 +156,8 @@ export async function proposalCandidates(
         scope: item.scope,
         relations: item.relatedCards.map((card) => ({ kind: card.relation, targetCardId: card.cardId })),
         body: proposalCardBody(item, proposal),
+        ...(keys.shaderFingerprints.length ? { shaderFingerprints: keys.shaderFingerprints } : {}),
+        ...(keys.passNames.length ? { passNames: keys.passNames } : {}),
       },
     });
   }

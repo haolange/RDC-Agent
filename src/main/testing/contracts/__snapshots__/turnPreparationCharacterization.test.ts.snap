@@ -86,7 +86,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b2f0c190f1ab0a5f8b13e704377db9f414fd410891fe6845eb9ea7b9b09b7e1d",
+      "sourceHash": "0ab64661c44fd27f5747d02b3b61bd354b1f873182bfa6ff136b17ad7e08c30b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -104,6 +104,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -125,6 +126,7 @@ exports[`turn preparation characterization > analyzer · approved-plan 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -262,7 +264,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b2f0c190f1ab0a5f8b13e704377db9f414fd410891fe6845eb9ea7b9b09b7e1d",
+      "sourceHash": "0ab64661c44fd27f5747d02b3b61bd354b1f873182bfa6ff136b17ad7e08c30b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -280,6 +282,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -301,6 +304,7 @@ exports[`turn preparation characterization > analyzer · attachment 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -438,7 +442,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b2f0c190f1ab0a5f8b13e704377db9f414fd410891fe6845eb9ea7b9b09b7e1d",
+      "sourceHash": "0ab64661c44fd27f5747d02b3b61bd354b1f873182bfa6ff136b17ad7e08c30b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -456,6 +460,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -477,6 +482,7 @@ exports[`turn preparation characterization > analyzer · no-session 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -614,7 +620,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b2f0c190f1ab0a5f8b13e704377db9f414fd410891fe6845eb9ea7b9b09b7e1d",
+      "sourceHash": "0ab64661c44fd27f5747d02b3b61bd354b1f873182bfa6ff136b17ad7e08c30b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -632,6 +638,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -653,6 +660,7 @@ exports[`turn preparation characterization > analyzer · session 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -794,7 +802,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "b2f0c190f1ab0a5f8b13e704377db9f414fd410891fe6845eb9ea7b9b09b7e1d",
+      "sourceHash": "0ab64661c44fd27f5747d02b3b61bd354b1f873182bfa6ff136b17ad7e08c30b",
     },
     "profileSkills": [
       "investigation-planning",
@@ -812,6 +820,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -832,6 +841,7 @@ exports[`turn preparation characterization > analyzer · subagent 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -968,7 +978,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "795ea9a86e8cd46963d727265f0f7046633ba45929a86a3e14ffcde21c70ca25",
+      "sourceHash": "d574a2317c4722a18bb30adf48edca123cb9864f3599da5d37bf01dd7976455c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -986,6 +996,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -1007,6 +1018,7 @@ exports[`turn preparation characterization > debugger · approved-plan 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -1144,7 +1156,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "795ea9a86e8cd46963d727265f0f7046633ba45929a86a3e14ffcde21c70ca25",
+      "sourceHash": "d574a2317c4722a18bb30adf48edca123cb9864f3599da5d37bf01dd7976455c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1162,6 +1174,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -1183,6 +1196,7 @@ exports[`turn preparation characterization > debugger · attachment 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -1320,7 +1334,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "795ea9a86e8cd46963d727265f0f7046633ba45929a86a3e14ffcde21c70ca25",
+      "sourceHash": "d574a2317c4722a18bb30adf48edca123cb9864f3599da5d37bf01dd7976455c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1338,6 +1352,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -1359,6 +1374,7 @@ exports[`turn preparation characterization > debugger · no-session 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -1496,7 +1512,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "795ea9a86e8cd46963d727265f0f7046633ba45929a86a3e14ffcde21c70ca25",
+      "sourceHash": "d574a2317c4722a18bb30adf48edca123cb9864f3599da5d37bf01dd7976455c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1514,6 +1530,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -1535,6 +1552,7 @@ exports[`turn preparation characterization > debugger · session 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -1676,7 +1694,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "795ea9a86e8cd46963d727265f0f7046633ba45929a86a3e14ffcde21c70ca25",
+      "sourceHash": "d574a2317c4722a18bb30adf48edca123cb9864f3599da5d37bf01dd7976455c",
     },
     "profileSkills": [
       "investigation-planning",
@@ -1694,6 +1712,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -1714,6 +1733,7 @@ exports[`turn preparation characterization > debugger · subagent 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -1840,7 +1860,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
+      "sourceHash": "636875e66125fd992f0442c848eeb8976c591ac978fae2f8eb04573759732135",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -1855,6 +1875,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "web_fetch",
       "web_search",
       "shell",
@@ -1920,6 +1941,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "edit_file",
       "glob",
       "grep",
+      "project_map",
       "git_status",
       "git_diff",
       "git_log",
@@ -2081,7 +2103,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
+      "sourceHash": "636875e66125fd992f0442c848eeb8976c591ac978fae2f8eb04573759732135",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2096,6 +2118,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "web_fetch",
       "web_search",
       "shell",
@@ -2161,6 +2184,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "edit_file",
       "glob",
       "grep",
+      "project_map",
       "git_status",
       "git_diff",
       "git_log",
@@ -2321,7 +2345,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
+      "sourceHash": "636875e66125fd992f0442c848eeb8976c591ac978fae2f8eb04573759732135",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2336,6 +2360,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "web_fetch",
       "web_search",
       "shell",
@@ -2401,6 +2426,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "edit_file",
       "glob",
       "grep",
+      "project_map",
       "git_status",
       "git_diff",
       "git_log",
@@ -2561,7 +2587,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
+      "sourceHash": "636875e66125fd992f0442c848eeb8976c591ac978fae2f8eb04573759732135",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2576,6 +2602,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "web_fetch",
       "web_search",
       "shell",
@@ -2641,6 +2668,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "edit_file",
       "glob",
       "grep",
+      "project_map",
       "git_status",
       "git_diff",
       "git_log",
@@ -2796,7 +2824,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
+      "sourceHash": "636875e66125fd992f0442c848eeb8976c591ac978fae2f8eb04573759732135",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2811,6 +2839,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "web_fetch",
       "web_search",
       "shell",
@@ -2874,6 +2903,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "edit_file",
       "glob",
       "grep",
+      "project_map",
       "git_status",
       "git_diff",
       "git_log",
@@ -3042,7 +3072,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "9f118cf85cea437c74f542ebb459495055d413dad338a6abd39318700deda6c0",
+      "sourceHash": "95d2834c2f50da6e1b3dc31fde2b09c3ff98457128cd1dade00654bdf42bafe1",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3060,6 +3090,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -3081,6 +3112,7 @@ exports[`turn preparation characterization > optimizer · approved-plan 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -3218,7 +3250,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "9f118cf85cea437c74f542ebb459495055d413dad338a6abd39318700deda6c0",
+      "sourceHash": "95d2834c2f50da6e1b3dc31fde2b09c3ff98457128cd1dade00654bdf42bafe1",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3236,6 +3268,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -3257,6 +3290,7 @@ exports[`turn preparation characterization > optimizer · attachment 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -3394,7 +3428,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "9f118cf85cea437c74f542ebb459495055d413dad338a6abd39318700deda6c0",
+      "sourceHash": "95d2834c2f50da6e1b3dc31fde2b09c3ff98457128cd1dade00654bdf42bafe1",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3412,6 +3446,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -3433,6 +3468,7 @@ exports[`turn preparation characterization > optimizer · no-session 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -3570,7 +3606,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "9f118cf85cea437c74f542ebb459495055d413dad338a6abd39318700deda6c0",
+      "sourceHash": "95d2834c2f50da6e1b3dc31fde2b09c3ff98457128cd1dade00654bdf42bafe1",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3588,6 +3624,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -3609,6 +3646,7 @@ exports[`turn preparation characterization > optimizer · session 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",
@@ -3750,7 +3788,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "9f118cf85cea437c74f542ebb459495055d413dad338a6abd39318700deda6c0",
+      "sourceHash": "95d2834c2f50da6e1b3dc31fde2b09c3ff98457128cd1dade00654bdf42bafe1",
     },
     "profileSkills": [
       "investigation-planning",
@@ -3768,6 +3806,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "artifact_read",
       "glob",
       "grep",
+      "project_map",
       "ask_user",
       "turn_complete",
       "plan_artifact",
@@ -3788,6 +3827,7 @@ exports[`turn preparation characterization > optimizer · subagent 1`] = `
       "read_image",
       "glob",
       "grep",
+      "project_map",
       "turn_complete",
       "runtime_context",
       "ask_user",

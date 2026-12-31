@@ -332,6 +332,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - [`README.md`](docs/architecture/README.md)：模块地图与数据流入口。
   - [`browser-qa-surface.md`](docs/architecture/browser-qa-surface.md)：Browser QA 与桌面 channel 矩阵（debug-only）。
   - [`gpu-runtime.md`](docs/architecture/gpu-runtime.md)：GPU 操作契约、lease、回放身份。
+  - [`project-intelligence.md`](docs/architecture/project-intelligence.md)：项目源码索引、`project_map`、捕获到源码的确定度。
   - [`host-platform.md`](docs/architecture/host-platform.md)：宿主平台模块、能力契约、门禁、Linux 密钥策略。
 - `docs/workflows/`：[`README.md`](docs/workflows/README.md)；当前执行计划为 [`vertical-investigation-convergence.md`](docs/workflows/vertical-investigation-convergence.md)。
 
@@ -346,7 +347,7 @@ ESLint 在 `eslint.config.mjs` 里用 `no-restricted-imports` 与 `main-domains/
 - **主进程域分层**：域只 import 更低层的域，同层互不 import，所以域之间没有环（`MAIN_DOMAIN_LAYERS` 与 `main-domains/direction` 规则，含动态 `import()`；只导入类型不构成运行时依赖，允许）。新增域必须先在 `MAIN_DOMAIN_LAYERS` 里定层，否则 lint 直接失败。自下而上：
   1. `platform` / `provider-catalog` / `lifecycle`
   2. `runtime` → `hooks` → `settings`
-  3. `window` / `tools` / `media`
+  3. `window` / `tools` / `media` / `project-intelligence`
   4. `sessions` → `gpu` → `investigation` → `reports` → `knowledge`
   5. `agent-runtime` → `agent-trace` / `workers` → `conversation` → `commands`
   6. `ipc` → `browserAppBridge`；`src/main/index.ts` 在所有域之上。
@@ -592,6 +593,7 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
 - **长任务**：导入、导出与 `knowledge:index:rebuild` 带 renderer 生成的 `operationId`，主进程按操作节流发出 `knowledge:progress`。`knowledge:cancel` 经 AbortSignal 在两项之间停止，并以 `KNOWLEDGE_OPERATION_CANCELLED` 结束：取消的导入不留部分卡片，取消的导出不留文件或临时文件，取消的重建保留旧索引。
 - **工具与 Skill**：五个工具 `knowledge_browse/search/read/compile/candidate_create` 与 canonical `knowledge` token 已注册；`$knowledge-retrieval` / `$knowledge-research` / `$knowledge-distillation`（Researcher 的方法）与 `$knowledge-candidate` 是 builtin Skill；这些工具遵守真实 caller 与 skill 交集。
 - **六 retrieval lane**（markdown-first）：Identity/Path、Scope/Metadata、Lexical、Structural、Relation/Graph、Temporal/Version。
+- **捕获键**：Candidate 从提案引用的 GPU 工具结果里由宿主取 shader hash（`shaderFingerprints`）与 marker 名（`passNames`），Structural lane 按它们匹配，同一 shader 或 pass 再次出现时能找回已验证的案例；模型不填写这两项。
 - **单一事实源**：`knowledge_*` 由 main-owned `KnowledgeIndexService` 提供；grep/glob/read 只是补充证据；无第二索引或 renderer 事实源。index revision 绑定 content hash。
 - **读根**：`realpath(~/.gpu-agent/knowledge)` 与 `realpath(<projectRoot>/.gpu-agent/knowledge)` 对 `read_file` / `read_image` / `glob` / `grep` 免审批；写入经 `knowledge_*` + human review，`FullAccess` 不绕过。
 - **durable store**：user `~/.gpu-agent/knowledge` 与 project `<项目>/.gpu-agent/knowledge` 是 canonical store。会话不是知识库，只存 Candidate/review（`<sessionPath>/knowledge-state.json`，跨进程锁 + revision，`KnowledgeDurableStore`）；卡片正文/index 在 space markdown + `KnowledgeIndexService`。
@@ -610,6 +612,10 @@ Knowledge 位于 `src/main/knowledge/`。Knowledge Center 为三列 UI（Spaces 
 - Knowledge Center 的导入 / 导出 / 写入确认是叠加在三列之上的任务子弹窗，不替换阅读区。
 - **版本合同**：Knowledge Center 与 Agent 工具读取同一版本合同。摘要可首次读取；章节、范围和全文须提供搜索或摘要返回的当前内容 hash；版本不符时要求刷新，不混用搜索摘要与变化后的正文。
 - 无自动抽取 / 自动 Candidate / 自动 Promote。门禁 `pnpm run check:knowledge-system`。
+
+### G2. 项目索引
+
+`src/main/project-intelligence/` 增量索引打开项目的 shader、源码、文档、项目 Skill 与构建入口，只读项目根内文件，存放于应用状态目录。只读工具 `project_map`（`overview` / `find` / `locate`）供 General、三 Mission 与 Executor 使用；`locate` 用 GPU Tool 的 `exact` / `derived` / `inferred` / `unresolved` 确定度把捕获事实映射到源文件，并列时不升级。见 [`docs/architecture/project-intelligence.md`](docs/architecture/project-intelligence.md)。
 
 ### H. Legacy 清理
 
@@ -651,7 +657,7 @@ Run 记录的严格 schema 在 `src/main/sessions/run/runRecord/`，不带格式
 
 Mission runtime allowlist：
 
-- 信息只读：`read` / `search`（展开后的只读文件/搜索工具，不含 write/edit）
+- 信息只读：`read` / `search`（展开后的只读文件/搜索工具，不含 write/edit）与 `project_map`
 - 用户询问：`ask_user`
 - 任务进度：`task_create` / `task_update` / `task_get` / `task_list` / `task_stop`（`task` token 展开时剔除 `output_register`）
 - 制品：`plan_artifact`（人机门，与 `ask_user` 同构停顿）、`investigation_schema` / `investigation_read` / `investigation_write` / `investigation_list`

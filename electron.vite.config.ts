@@ -19,6 +19,7 @@ export default defineConfig({
         input: {
           index: resolve(repoRoot, 'src/main/index.ts'),
           grepRegexWorker: resolve(repoRoot, 'src/main/workers/grepRegexWorker.ts'),
+          projectIndexWorker: resolve(repoRoot, 'src/main/workers/projectIndexWorker.ts'),
           toolScriptWorker: resolve(repoRoot, 'src/main/workers/toolScriptWorker.ts'),
           turnPreparationWorker: resolve(repoRoot, 'src/main/workers/turnPreparationWorker.ts'),
         },

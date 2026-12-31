@@ -41,6 +41,8 @@ export function toPackageCard(card: KnowledgeCardDetail, images?: KnowledgeImage
     sourceStatus: card.sourceStatus,
     caseId: card.caseId,
     chapters: card.chapters,
+    shaderFingerprints: card.shaderFingerprints,
+    passNames: card.passNames,
     images,
   });
 }

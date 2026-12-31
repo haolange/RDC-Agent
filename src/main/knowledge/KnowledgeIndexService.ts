@@ -74,6 +74,8 @@ function toEntry(space: KnowledgeSpace, relativePath: string, source: string, up
     contentHash: contentHashOf(source),
     sourceStatus: parsed.record.sourceStatus,
     caseId: parsed.record.caseId,
+    ...(parsed.record.shaderFingerprints ? { shaderFingerprints: parsed.record.shaderFingerprints } : {}),
+    ...(parsed.record.passNames ? { passNames: parsed.record.passNames } : {}),
     ...(preview ? { preview } : {}),
   };
 }

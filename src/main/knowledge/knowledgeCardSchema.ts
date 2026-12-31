@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parse as parseYaml } from 'yaml';
 import {
+  KNOWLEDGE_CAPTURE_KEY_LIMIT,
   KNOWLEDGE_CARD_TYPES,
   KNOWLEDGE_CASE_CHAPTERS,
   KNOWLEDGE_IMAGE_ROLES,
@@ -39,6 +40,23 @@ export const KnowledgeCaseChaptersSchema = z
   })
   .strict();
 
+type CaptureKey = 'shaderFingerprints' | 'passNames';
+const captureKeyList = z.array(z.string().min(1).max(256)).max(KNOWLEDGE_CAPTURE_KEY_LIMIT);
+
+/** Hand-written frontmatter and packages may hold anything; only the usable strings become keys. */
+export function captureKeysIn(source: Record<string, unknown>): Pick<KnowledgeCardRecord, CaptureKey> {
+  const keys: Pick<KnowledgeCardRecord, CaptureKey> = {};
+  for (const name of ['shaderFingerprints', 'passNames'] as const) {
+    const value = source[name];
+    const values = (Array.isArray(value) ? value : [])
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => item.trim().slice(0, 256))
+      .slice(0, KNOWLEDGE_CAPTURE_KEY_LIMIT);
+    if (values.length) keys[name] = values;
+  }
+  return keys;
+}
+
 export const KnowledgeCardRecordSchema = z
   .object({
     cardId: z.string().trim().min(1),
@@ -54,6 +72,8 @@ export const KnowledgeCardRecordSchema = z
     updatedAt: z.number().int().nonnegative().optional(),
     sourceStatus: optionalString,
     caseId: optionalString,
+    shaderFingerprints: captureKeyList.optional(),
+    passNames: captureKeyList.optional(),
     chapters: KnowledgeCaseChaptersSchema.optional(),
     images: z.array(KnowledgeImageRefSchema).default([]),
     missingAssets: z.array(z.string().trim().min(1)).optional(),
@@ -201,6 +221,7 @@ export function parseKnowledgeFrontmatter(
   if (Number.isInteger(sourceSize) && sourceSize >= 0) record.sourceSize = sourceSize;
   if (typeParsed.success) record.type = typeParsed.data;
   if (lifecycleParsed.success) record.lifecycle = lifecycleParsed.data;
+  Object.assign(record, captureKeysIn(meta));
   if (record.type === 'case') record.chapters = parseChapters(meta.chapters, body);
   const images = sanitizeKnowledgeImages(
     Array.isArray(meta.images) ? (meta.images as KnowledgeImageRef[]) : undefined,
@@ -218,26 +239,13 @@ export function parseKnowledgeFrontmatter(
 }
 
 export function serializeKnowledgeCard(record: KnowledgeCardRecord): string {
-  const frontmatter = {
-    cardId: record.cardId,
-    type: record.type,
-    lifecycle: record.lifecycle,
-    title: record.title,
-    scope: record.scope,
-    relations: record.relations,
-    ...(record.sourceStatus ? { sourceStatus: record.sourceStatus } : {}),
-    ...(record.caseId ? { caseId: record.caseId } : {}),
-    ...(record.chapters ? { chapters: record.chapters } : {}),
-    ...(record.images?.length ? { images: record.images } : {}),
-    ...(record.missingAssets?.length ? { missingAssets: record.missingAssets } : {}),
-  };
   const yamlLines = [
-    `cardId: ${JSON.stringify(frontmatter.cardId)}`,
-    `type: ${JSON.stringify(frontmatter.type)}`,
-    `lifecycle: ${JSON.stringify(frontmatter.lifecycle)}`,
-    `title: ${JSON.stringify(frontmatter.title)}`,
-    `scope: ${JSON.stringify(frontmatter.scope)}`,
-    `relations: ${JSON.stringify(frontmatter.relations)}`,
+    `cardId: ${JSON.stringify(record.cardId)}`,
+    `type: ${JSON.stringify(record.type)}`,
+    `lifecycle: ${JSON.stringify(record.lifecycle)}`,
+    `title: ${JSON.stringify(record.title)}`,
+    `scope: ${JSON.stringify(record.scope)}`,
+    `relations: ${JSON.stringify(record.relations)}`,
   ];
   if (record.sourceStatus) yamlLines.push(`sourceStatus: ${JSON.stringify(record.sourceStatus)}`);
   if (record.caseId) yamlLines.push(`caseId: ${JSON.stringify(record.caseId)}`);
@@ -245,11 +253,16 @@ export function serializeKnowledgeCard(record: KnowledgeCardRecord): string {
   if (record.sourceHash) yamlLines.push(`sourceHash: ${JSON.stringify(record.sourceHash)}`);
   if (record.sourceMtimeMs != null) yamlLines.push(`sourceMtimeMs: ${record.sourceMtimeMs}`);
   if (record.sourceSize != null) yamlLines.push(`sourceSize: ${record.sourceSize}`);
+  if (record.shaderFingerprints?.length)
+    yamlLines.push(`shaderFingerprints: ${JSON.stringify(record.shaderFingerprints)}`);
+  if (record.passNames?.length) yamlLines.push(`passNames: ${JSON.stringify(record.passNames)}`);
   if (record.chapters) yamlLines.push(`chapters: ${JSON.stringify(record.chapters)}`);
   if (record.images?.length) yamlLines.push(`images: ${JSON.stringify(record.images)}`);
   if (record.missingAssets?.length) yamlLines.push(`missingAssets: ${JSON.stringify(record.missingAssets)}`);
   return `---\n${yamlLines.join('\n')}\n---\n\n${record.body.trim()}\n`;
-} /** `sourceStatus=fixed` is historical provenance, never verification. */
+}
+
+/** `sourceStatus=fixed` is historical provenance, never verification. */
 export function sourceStatusImpliesVerified(sourceStatus: string | undefined): boolean {
   return sourceStatus != null && sourceStatus !== 'fixed' && sourceStatus === 'verified';
 }

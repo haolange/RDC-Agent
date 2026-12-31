@@ -14,7 +14,7 @@ user-invocable: true
 access-ceiling: read-only
 completion-contract: investigation-report
 enabled: true
-tools: [present_ui, read, search, askUser, turn_complete, planArtifact, memory, runtimeContext, subagent, skill, investigation]
+tools: [present_ui, read, search, project_map, askUser, turn_complete, planArtifact, memory, runtimeContext, subagent, skill, investigation]
 skills:
   - investigation-planning
   - optimizer-coordinator

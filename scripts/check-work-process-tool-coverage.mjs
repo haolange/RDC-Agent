@@ -65,6 +65,10 @@ const FIXTURES = {
       truncated: false,
     }),
   },
+  project_map: {
+    argsPreview: JSON.stringify({ action: 'find', query: 'BasePass' }),
+    resultPreview: toolEnvelope('1 match(es)\nShaders/BasePass.hlsl:12\tentry PSMain', { action: 'find', files: 3 }),
+  },
   grep: {
     argsPreview: JSON.stringify({ pattern: 'export', path: 'src' }),
     resultPreview: toolEnvelope('src/index.ts:1: export const x = 1', {
@@ -580,5 +584,5 @@ for (const toolName of allTools) {
   }
 }
 
-// Coverage set is BUILTIN_AGENT_TOOL_IDS (currently 57) plus one MCP fixture.
+// Coverage set is BUILTIN_AGENT_TOOL_IDS (currently 60) plus one MCP fixture.
 console.log(`[work-process-tool-coverage] OK (${builtinIds.length} builtin + 1 MCP fixture)`);

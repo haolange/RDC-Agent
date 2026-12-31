@@ -57,6 +57,17 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
     approvalRequired: false,
   },
   {
+    id: 'project_map',
+    permission: 'readonly',
+    inputSchema: {
+      type: 'object',
+      required: ['action'],
+      properties: { action: { type: 'string', enum: ['overview', 'find', 'locate'] }, query: { type: 'string' } },
+    },
+    icon: 'search',
+    approvalRequired: false,
+  },
+  {
     id: 'web_fetch',
     permission: 'readonly',
     inputSchema: { type: 'object', required: ['url'], properties: { url: { type: 'string' } } },

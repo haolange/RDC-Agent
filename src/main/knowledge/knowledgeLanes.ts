@@ -34,6 +34,8 @@ export interface KnowledgeIndexEntry {
   contentHash: string;
   sourceStatus?: string;
   caseId?: string;
+  shaderFingerprints?: string[];
+  passNames?: string[];
   preview?: string;
 }
 

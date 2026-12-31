@@ -112,6 +112,10 @@ export interface KnowledgeCardRecord {
   caseId?: string;
   chapters?: KnowledgeCaseChapters;
   images?: KnowledgeImageRef[];
+  /** Shader hashes of the capture the card was verified on; the same shader finds it again. */
+  shaderFingerprints?: string[];
+  /** Pass and marker names around the investigated event. */
+  passNames?: string[];
   /** Sanitized IDs of declared import attachments that were absent at ingest. */
   missingAssets?: string[];
   /** Import path provenance. Never an absolute path or original filename. */
@@ -155,6 +159,8 @@ export interface KnowledgeCardDetail extends KnowledgeCardSummary {
   caseId?: string;
   chapters?: KnowledgeCaseChapters;
   images?: KnowledgeImageRef[];
+  shaderFingerprints?: string[];
+  passNames?: string[];
   /** Sanitized IDs preserved from an incomplete import. */
   missingAssets?: string[];
   /** Ingest provenance projected from the card record; absent for hand-written cards. */
@@ -166,6 +172,8 @@ export interface KnowledgeCardDetail extends KnowledgeCardSummary {
 export interface KnowledgeHumanConfirmation {
   explicitHumanConfirmation: true;
 }
+
+export const KNOWLEDGE_CAPTURE_KEY_LIMIT = 32;
 
 /** Six retrieval lanes. Order is the walk-pattern contract. */
 export const KNOWLEDGE_RETRIEVAL_LANES = [
@@ -215,6 +223,9 @@ export interface KnowledgeQueryRequest {
   lifecycle?: KnowledgeLifecycle[];
   scope?: KnowledgeScope;
   relationTargetCardId?: string;
+  /** A card matches when it carries any of these. */
+  shaderFingerprints?: string[];
+  passNames?: string[];
   asOf?: number;
   lanes?: KnowledgeRetrievalLane[];
   offset?: number;

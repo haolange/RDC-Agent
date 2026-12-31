@@ -11,6 +11,7 @@ export { writeFileTool } from './WriteFileTool';
 export { editFileTool } from './EditFileTool';
 export { globTool } from './GlobTool';
 export { grepTool } from './GrepTool';
+export { projectMapTool } from './ProjectMapTool';
 export { gitAddTool, gitCommitTool, gitDiffTool, gitLogTool, gitStatusTool, gitUnstageTool } from './GitTool';
 export { webFetchTool, webSearchTool } from './WebTools';
 export { assertTextReadable, truncateOutput } from '../../../runtime/toolFiles';
@@ -29,6 +30,7 @@ import { writeFileTool } from './WriteFileTool';
 import { editFileTool } from './EditFileTool';
 import { globTool } from './GlobTool';
 import { grepTool } from './GrepTool';
+import { projectMapTool } from './ProjectMapTool';
 import { gitAddTool, gitCommitTool, gitDiffTool, gitLogTool, gitStatusTool, gitUnstageTool } from './GitTool';
 import { webFetchTool, webSearchTool } from './WebTools';
 import type { AgentTool } from '../../agent/AgentTool';
@@ -44,6 +46,7 @@ export function getPrimitiveTools(): AgentTool[] {
     editFileTool as unknown as AgentTool,
     globTool as unknown as AgentTool,
     grepTool as unknown as AgentTool,
+    projectMapTool,
     gitStatusTool as unknown as AgentTool,
     gitDiffTool as unknown as AgentTool,
     gitLogTool as unknown as AgentTool,

@@ -294,7 +294,7 @@ Agent loop 终止与 Provider 失败互斥：`AGENT_NO_PROGRESS` → `CONVERSATI
 
 索引保留同操作的非法参数请求和错误返回，`request` 为原记录的结构化 GPU 请求，`argumentsShape` 仅说明 object/array/null/missing 等形状，不宣称参数或权限有效；无 args 不补 null/零值。请求指纹覆盖原记录请求（含 experimentId 与额外字段），相同 callId 的请求变化不会被去重掩盖。非法请求数量不等于执行数量。
 
-Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 59 ids，含 `shell` / `read_image` / `code_interpreter` / `tool_script` / `artifact_read` / `runtime_context` / `gpu`、五个 `knowledge_*`、四个 `investigation_*` 与 `present_ui`）。主、子 Agent 分别组合自己的终答。工具仍受 Profile、有效权限与路由工具能力限制。`agentRuntime.intelligentUi` 关闭时移除 `present_ui`，自动时由模型选择，必选时预激活工具并在终答门检查本轮成功生成、单独成段的链接。已存历史界面的读取不受开关影响。
+Builtin 目录以 `BUILTIN_AGENT_TOOL_IDS` 为准（当前 60 ids，含 `shell` / `project_map` / `read_image` / `code_interpreter` / `tool_script` / `artifact_read` / `runtime_context` / `gpu`、五个 `knowledge_*`、四个 `investigation_*` 与 `present_ui`）。主、子 Agent 分别组合自己的终答。工具仍受 Profile、有效权限与路由工具能力限制。`agentRuntime.intelligentUi` 关闭时移除 `present_ui`，自动时由模型选择，必选时预激活工具并在终答门检查本轮成功生成、单独成段的链接。已存历史界面的读取不受开关影响。
 
 - Manifest token 经 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 展开（`read` 含 `read_file`+`read_image`+`artifact_read`，`runtimeContext` 展开为 `runtime_context`，`knowledge` 含五个 Knowledge 工具，`investigation` 含四个 Investigation 工具，`interpreter`/`image`/`shell` 为专用 token）；每组工具只有一个 token，表外的名字既不是具体工具 id、`mcp__*` 也不是通配时诊断为未知 token，不静默 fallback。
 
@@ -355,7 +355,7 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 
 输入为 `{ code, description }`：`code` 是一个 async 函数体（ES2023），在专用 `worker_threads` 里的 QuickJS（WASM）中运行，一次脚本一个 worker，结束即终止。沙箱在标准内置对象之外只有 `tools.call(toolId, args)` 与 `print(...values)`，没有文件、网络、进程、模块、定时器。只有 General 与 Executor 持有它。
 
-- `tools.call` 返回 `{ text, data, evidence }`。`text` 是工具结果全文（未截断、未制品化）；`data` 是 `gpu` 原生操作的数据对象，其他工具为 `null`；`evidence` 是本次调用已留存结果的 `{ ref, hash }`，没有则为 `null`。失败、拒绝、取消以带 `code`、`message` 的 Error 拒绝。图像不交给脚本。
+- `tools.call` 返回 `{ text, data, evidence }`。`text` 是工具结果全文（未截断、未制品化）；`data` 是 `gpu` 原生操作的数据对象或 `project_map` 的结构化结果，其他工具为 `null`；`evidence` 是本次调用已留存结果的 `{ ref, hash }`，没有则为 `null`。失败、拒绝、取消以带 `code`、`message` 的 Error 拒绝。图像不交给脚本。
 - 嵌套调用经同一个执行器（`orchestration/NestedToolCalls.ts`）：准入、权限与审批、资源锁、回执与证据、观察、预算、Hook、事件与直接调用一致；调用 ID 为 `<脚本调用 ID>.<序号>`。`tool_script` 自身是 `orchestration-serial`，不持资源锁。
 - 不可在脚本中调用：声明 `interaction`、`dispatchesSubagent`、`activatesDeferredTools`、`category: task` 或任一 `orchestration-*` 并发类的工具（`TOOL_SCRIPT_TOOL_FORBIDDEN`）。本回合不可用的工具仍然不可用。
 - 宿主限额（`TOOL_SCRIPT_LIMITS`）：VM 内存 64 MiB；VM 实际执行时间 30 秒（等待工具不计）；每脚本 200 次调用、同时在途 8 个；单个嵌套结果进入 VM 不超过 16 MiB；打印与返回值合计不超过 4 MiB。各自对应 `TOOL_SCRIPT_MEMORY_LIMIT`、`TOOL_SCRIPT_CPU_LIMIT`、`TOOL_SCRIPT_CALL_LIMIT`、`TOOL_SCRIPT_RESULT_TOO_LARGE`、`TOOL_SCRIPT_OUTPUT_LIMIT`；脚本异常为 `TOOL_SCRIPT_ERROR`，沙箱故障为 `TOOL_SCRIPT_RUNTIME_FAILED`。中断处理器之外，宿主超时后终止 worker。

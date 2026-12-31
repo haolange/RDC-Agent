@@ -12,7 +12,7 @@ accent: "#33d1ff"
 disable-model-invocation: false
 user-invocable: true
 enabled: true
-tools: [read, search, web, shell, interpreter, tool_script, write, edit, git, file-manage, askUser, task, output, memory, memory-write, skill, mcp, subagent, runtimeContext, gpu, tool_search, knowledge, investigation, present_ui]
+tools: [read, search, project_map, web, shell, interpreter, tool_script, write, edit, git, file-manage, askUser, task, output, memory, memory-write, skill, mcp, subagent, runtimeContext, gpu, tool_search, knowledge, investigation, present_ui]
 skills:
   - execution-orchestrator
 mcp-servers: []

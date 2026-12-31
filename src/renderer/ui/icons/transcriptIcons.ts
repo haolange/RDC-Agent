@@ -22,6 +22,7 @@ export const TRANSCRIPT_ICONS = {
   'file-copy': [{ d: 'M9 8h9v12H9V8Z' }, { d: 'M6 4h9v3' }, { d: 'M6 4v12h2' }],
   'file-glob': [{ d: 'M4 7h6v6H4V7Zm10 0h6v6h-6V7ZM4 17h6v3H4v-3Zm10 0h6v3h-6v-3Z' }],
   'code-search': [{ d: 'M8 8 5 12l3 4M16 8l3 4-3 4' }, { d: 'M13 7l-2 10' }],
+  'project-map': [{ d: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2V6Z' }, { d: 'M9 4v14M15 6v14' }],
   'notebook-edit': [{ d: 'M6 4h12v16H6V4Z' }, { d: 'M9 4v16' }, { d: 'M12 9h4M12 13h4' }],
   'web-fetch': [
     { c: [12, 12, 8.5] },

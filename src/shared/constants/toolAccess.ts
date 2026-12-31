@@ -19,6 +19,7 @@ export const TOOL_ACCESS: Readonly<Record<BuiltinAgentToolId, ToolAccess | 'inst
   read_image: 'observe',
   glob: 'observe',
   grep: 'observe',
+  project_map: 'observe',
   git_status: 'observe',
   git_diff: 'observe',
   git_log: 'observe',

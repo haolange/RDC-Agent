@@ -3,7 +3,7 @@
  * Single source of truth for seed manifests, allowlist expansion, and Settings diagnostics.
  */
 
-/** All builtin AgentTool ids after Task-owned background execution tools (59). */
+/** All builtin AgentTool ids after Task-owned background execution tools (60). */
 export const BUILTIN_AGENT_TOOL_IDS = [
   'shell',
   'read_file',
@@ -13,6 +13,7 @@ export const BUILTIN_AGENT_TOOL_IDS = [
   'edit_file',
   'glob',
   'grep',
+  'project_map',
   'git_status',
   'git_diff',
   'git_log',

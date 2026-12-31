@@ -32,7 +32,7 @@
       "complexity": 51
     },
     "src/main/agent-runtime/orchestration/TurnPreparationService.ts": {
-      "lines": 249
+      "lines": 247
     },
     "src/main/agent-runtime/prompt/PromptPlanBuilder.ts": {
       "lines": 186
@@ -67,7 +67,7 @@
       "complexity": 57
     },
     "src/main/knowledge/KnowledgeQueryService.ts": {
-      "complexity": 43
+      "complexity": 42
     },
     "src/main/provider-catalog/catalogCompiler.ts": {
       "lines": 170,

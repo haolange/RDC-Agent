@@ -12,6 +12,7 @@ import {
   type KnowledgeImportStatus,
   type KnowledgeScope,
 } from '@shared/types/knowledge';
+import { captureKeysIn } from './knowledgeCardSchema';
 import { KNOWLEDGE_PACKAGE_SCHEMA } from './knowledgePackage';
 import { structuredText } from './knowledgeFs';
 import { readPackageImage, resolvePackageAsset } from './knowledgePackageAsset';
@@ -403,6 +404,7 @@ export function ingestKnowledgePackage(
       ...(caseId ? { caseId } : {}),
       ...(card.chapters ? { chapters: asRecord(card.chapters) as KnowledgeCaseChapters } : {}),
       ...(images.length > 0 ? { images } : {}),
+      ...captureKeysIn(card),
     };
     items.push({
       status: 'draft',

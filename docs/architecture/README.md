@@ -19,6 +19,7 @@
 - `data-flow.md`：Project、Session、Capture、Agent、Trace 与 GPU 工具与 Capture 生命周期 的端到端数据流。
 - `agent-runtime-kernel.md`：实现导览，从属于 `docs/contracts/runtime-kernel.md`。
 - `gpu-runtime.md`：GPU 操作契约：CLI 绑定、lease/隔离、回执、capture_select/restore/recover、Android 连接与回放观察。
+- `project-intelligence.md`：项目源码索引、`project_map`、捕获到源码的确定度与回合上下文。
 - `agentic-trace-protocol.md`：Trace、Tasks 与 right-panel projection。
 - `provider-architecture.md`：Catalog / EffectiveModel / RequestPlan / credential lease。
 - `browser-qa-surface.md`：Browser（debug-only）与 Desktop 的单轨 API、transport、安全及状态 parity。

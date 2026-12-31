@@ -59,6 +59,8 @@ export function detailToRecord(card: {
   sourceStatus?: string;
   caseId?: string;
   chapters?: KnowledgeCardRecord['chapters'];
+  shaderFingerprints?: string[];
+  passNames?: string[];
   images?: KnowledgeCardRecord['images'];
   missingAssets?: KnowledgeCardRecord['missingAssets'];
 }): KnowledgeCardRecord {
@@ -77,6 +79,8 @@ export function detailToRecord(card: {
     ...(card.sourceStatus ? { sourceStatus: card.sourceStatus } : {}),
     ...(card.caseId ? { caseId: card.caseId } : {}),
     ...(card.chapters ? { chapters: card.chapters } : {}),
+    ...(card.shaderFingerprints ? { shaderFingerprints: card.shaderFingerprints } : {}),
+    ...(card.passNames ? { passNames: card.passNames } : {}),
     ...(card.images?.length ? { images: card.images } : {}),
     ...(card.missingAssets?.length ? { missingAssets: card.missingAssets } : {}),
   };

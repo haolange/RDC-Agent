@@ -24,6 +24,7 @@ import { turnPreparationWorkerPool } from '../context/TurnPreparationWorkerPool'
 import { promptCacheCompiler } from '../prompt/PromptCacheCompiler';
 import { requestPlanHeaders } from '../providers/requestPlanWire';
 import { applyExecutionLimitFacts } from '../prompt/ExecutionLimitFacts';
+import { applyProjectContextFact } from '../prompt/ProjectContextFact';
 import { buildEffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import { compileEffectivePolicy } from '../permissions/PolicyCompiler';
 import { resolveKnowledgeReadRoots } from '../knowledgeReadRoots';
@@ -374,10 +375,8 @@ export class TurnPreparationService {
         approvedExecutionOffer?.requiredToolIds ?? [],
       );
       const activeToolDefinitions = input.routeCapability.toolCallingMode === 'native-structured' ? injected : [];
-      const promptPlan = applyEffectiveTools(
-        prompt,
-        activeToolDefinitions.map((definition) => definition.name),
-      );
+      const toolNames = activeToolDefinitions.map((definition) => definition.name);
+      const promptPlan = await applyProjectContextFact(applyEffectiveTools(prompt, toolNames), input, toolNames);
       const toolTokens = charsToTokens(JSON.stringify(activeToolDefinitions).length);
       const fixedTokens = promptPlan.totalTokenEstimate + toolTokens;
       const compactionThreshold = resolveCompactionThresholdTokens(
@@ -463,7 +462,7 @@ export class TurnPreparationService {
         policy: compiledPolicy,
         skillIntersection,
         attachmentManifestFingerprint: input.attachmentManifest ? JSON.stringify(input.attachmentManifest) : null,
-        visibleToolNames: activeToolDefinitions.map((definition) => definition.name),
+        visibleToolNames: toolNames,
         activatedDeferredTools,
         mcpDescriptorHash: aggregateMcpDescriptorHash(profile, input.projectRootPath),
         compactionThresholdPercent: turnSettings.agentRuntime.context.compactionThresholdPercent,

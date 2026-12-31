@@ -9,6 +9,7 @@ import {
   GREP_MAX_OUTPUT_BYTES,
   GREP_REGEX_TIMEOUT_MS,
 } from '../../../runtime/toolLimits';
+import { WORKSPACE_IGNORED_DIRS } from '../../../runtime/workspaceIgnore';
 import { searchLongLines } from './GrepLongLineSearch';
 import type { AgentTool } from '../../agent/AgentTool';
 
@@ -28,18 +29,6 @@ interface GrepDetails {
 }
 
 const DEFAULT_MAX_MATCHES = 200;
-const DEFAULT_IGNORED_DIRS = new Set([
-  'node_modules',
-  '.git',
-  'out',
-  'release',
-  'dist',
-  '.qoder',
-  '.tmp',
-  'test-results',
-  '.codex',
-]);
-
 export const grepTool: AgentTool<GrepParams, GrepDetails> = {
   name: 'grep',
   label: 'Search Text',
@@ -155,7 +144,7 @@ async function walkAndSearch(
     // Crash files and credential stores are never searched, even from a directory above them.
     if (output.readProtected(absolute)) continue;
     if (entry.isDirectory()) {
-      if (!DEFAULT_IGNORED_DIRS.has(entry.name))
+      if (!WORKSPACE_IGNORED_DIRS.has(entry.name))
         await walkAndSearch(absolute, workspaceRoot, regex, matches, matchedFiles, maxMatches, output, signal);
     } else if (entry.isFile()) {
       await searchFile(absolute, workspaceRoot, regex, matches, matchedFiles, maxMatches, output, signal);

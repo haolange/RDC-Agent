@@ -29,6 +29,8 @@ export interface KnowledgePackageCard {
   sourceStatus?: string;
   caseId?: string;
   chapters?: KnowledgeCardRecord['chapters'];
+  shaderFingerprints?: string[];
+  passNames?: string[];
   images?: KnowledgeCardRecord['images'];
 }
 

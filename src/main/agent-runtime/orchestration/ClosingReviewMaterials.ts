@@ -55,6 +55,7 @@ export const READ_EXISTING_TOOLS: ReadonlySet<string> = new Set([
   'read_image',
   'glob',
   'grep',
+  'project_map',
   'git_log',
   'knowledge_browse',
   'knowledge_search',

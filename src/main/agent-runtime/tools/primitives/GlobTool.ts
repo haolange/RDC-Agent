@@ -18,6 +18,7 @@ import { expandHomePath } from '../../../platform/paths';
 import { assertFileReadBoundary, fileReadProtection } from '../../../runtime/FileOperationBoundary';
 import { getWorkspaceRoot, safeResolvePath, truncateOutput } from '../../../runtime/toolFiles';
 import { GLOB_MAX_OUTPUT_BYTES } from '../../../runtime/toolLimits';
+import { WORKSPACE_IGNORED_DIRS } from '../../../runtime/workspaceIgnore';
 import type { AgentTool } from '../../agent/AgentTool';
 
 interface GlobParams {
@@ -33,18 +34,6 @@ interface GlobDetails {
 }
 
 const MAX_RESULTS = 1000;
-
-const DEFAULT_IGNORED_DIRS = new Set<string>([
-  'node_modules',
-  '.git',
-  'out',
-  'release',
-  'dist',
-  '.qoder',
-  '.tmp',
-  'test-results',
-  '.codex',
-]);
 
 export const globTool: AgentTool<GlobParams, GlobDetails> = {
   name: 'glob',
@@ -267,7 +256,7 @@ async function walk(
     // Crash files and credential stores are never listed, even from a directory above them.
     if (readProtected(abs)) continue;
     if (entry.isDirectory()) {
-      if (DEFAULT_IGNORED_DIRS.has(entry.name)) {
+      if (WORKSPACE_IGNORED_DIRS.has(entry.name)) {
         continue;
       }
       const cont = await walk(root, abs, visit, readProtected);

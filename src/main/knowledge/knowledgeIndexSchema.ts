@@ -18,6 +18,8 @@ export const KnowledgeIndexEntrySchema = z
     contentHash: z.string().min(1),
     sourceStatus: z.string().optional(),
     caseId: z.string().optional(),
+    shaderFingerprints: z.array(z.string()).optional(),
+    passNames: z.array(z.string()).optional(),
     preview: z.string().optional(),
   })
   .strict();

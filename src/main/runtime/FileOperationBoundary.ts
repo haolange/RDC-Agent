@@ -2,10 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '@shared/errors/appError';
 import { appPathService } from './AppPathService';
+import { normalizeForComparison as normalize, readProtectionFor, isWithinComparable as within } from './protectedRoots';
 import { assertGpuArtifactStoreContent, isInsideGpuArtifactStore } from './gpuArtifactStore';
-
-const normalize = (target: string) => path.resolve(target).replace(/\\/g, '/').toLowerCase();
-const within = (target: string, root: string) => target === root || target.startsWith(`${root}/`);
 
 /**
  * Files the application owns and no tool may write in any permission mode: credentials, the audit log, trust records,
@@ -95,16 +93,17 @@ function canonical(target: string): string {
  * that spelling (what `safeResolvePath` returns, or an entry a walk listed under such a path without following links).
  */
 export function fileReadProtection(): (resolvedTarget: string) => boolean {
+  return readProtectionFor(fileReadProtectedRoots());
+}
+
+/** The protected roots in their comparison spelling, for a reader that runs where the path service cannot. */
+export function fileReadProtectedRoots(): string[] {
   const state = appPathService.getAppStatePaths();
-  const roots = [
+  return [
     path.join(state.appStateRoot, 'crash'),
     state.secretsPath,
     path.join(appPathService.getUserResourcePaths().userResourceRoot, 'secrets'),
   ].map(canonical);
-  return (resolvedTarget) => {
-    const resolved = normalize(resolvedTarget);
-    return roots.some((root) => within(resolved, root));
-  };
 }
 
 /**

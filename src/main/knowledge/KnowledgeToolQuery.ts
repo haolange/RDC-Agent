@@ -34,6 +34,16 @@ export const knowledgeQueryProperties = {
   cardId: { type: 'string' },
   relativePath: { type: 'string' },
   relationTargetCardId: { type: 'string' },
+  shaderFingerprints: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Shader hashes from the capture (l0, l1 or pipeline shader hash); finds cards of the same shader.',
+  },
+  passNames: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Pass or marker names from the capture; finds cards of the same pass.',
+  },
   scope: {
     type: 'object',
     additionalProperties: false,
@@ -71,6 +81,10 @@ export function toKnowledgeQueryRequest(args: Record<string, unknown>, paginate 
   if (lanes?.length) request.lanes = lanes;
   for (const key of ['cardId', 'relativePath', 'relationTargetCardId'] as const) {
     if (typeof args[key] === 'string' && args[key].trim()) request[key] = args[key].trim();
+  }
+  for (const key of ['shaderFingerprints', 'passNames'] as const) {
+    const values = stringArray(args[key]);
+    if (values) request[key] = values;
   }
   if (args.scope && typeof args.scope === 'object' && !Array.isArray(args.scope))
     request.scope = args.scope as KnowledgeScope;

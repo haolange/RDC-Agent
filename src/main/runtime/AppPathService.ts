@@ -46,6 +46,8 @@ export interface AppStatePaths {
   logsPath: string;
   logPath: string;
   capturePreviewsPath: string;
+  /** One derived source index per opened project root; rebuilt from the project when unreadable. */
+  projectIndexPath: string;
   profileStatePath: string;
   attachmentStagingPath: string;
 }
@@ -146,6 +148,7 @@ export class AppPathService {
       logsPath,
       logPath: path.join(logsPath, LOG_FILE_NAME),
       capturePreviewsPath: path.join(userDataRoot, 'capture-previews'),
+      projectIndexPath: path.join(appStateRoot, 'project-index'),
       profileStatePath: path.join(appStateRoot, 'profile'),
       attachmentStagingPath: path.join(appStateRoot, 'staging', 'attachments'),
     };

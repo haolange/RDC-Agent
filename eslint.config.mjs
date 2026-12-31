@@ -227,7 +227,7 @@ export const MAIN_DOMAIN_LAYERS = [
   ['runtime'],
   ['hooks'],
   ['settings'],
-  ['window', 'tools', 'media'],
+  ['window', 'tools', 'media', 'project-intelligence'],
   ['sessions'],
   ['gpu-tool'],
   ['investigation'],

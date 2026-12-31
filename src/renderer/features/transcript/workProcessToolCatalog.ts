@@ -72,6 +72,16 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     completeVerb: 'chat.workProcessVerb.grepComplete',
     runningVerb: 'chat.workProcessVerb.grepRunning',
   },
+  project_map: {
+    family: 'search',
+    icon: 'project-map',
+    groupKind: 'search',
+    category: 'chat.toolDisplay.project_map.category',
+    groupTitle: 'chat.workProcessGroupSearch',
+    groupUnit: 'chat.toolDisplay.project_map.groupUnit',
+    completeVerb: 'chat.workProcessVerb.projectMapComplete',
+    runningVerb: 'chat.workProcessVerb.projectMapRunning',
+  },
   web_fetch: {
     family: 'web',
     icon: 'web-fetch',
