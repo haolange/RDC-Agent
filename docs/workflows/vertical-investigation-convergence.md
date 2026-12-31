@@ -213,6 +213,10 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 | UI 体系化精修与 Unslop（P3） | 待用户确认 | 左右栏、TitleBar、Settings、知识中心、Composer、Working、报告与上下文阅读面沿现有组件收敛。内置 Browser QA 已核对深浅主题、窄窗与宽窗、双语和报告真实投影。桌面专属动作由桌面环境验收。见[验收账本](../product/acceptance-ledger.md)。 |
 | 仓库安全与全门禁（P4） | 待用户确认 | `tar@8.1.5` 豁免与 overrides 保留、`pnpm audit --audit-level=high` 清零、全量单测、覆盖率底线、`check:gates` 与 `build` 通过 |
 | 工具脚本 `tool_script` | 待用户确认 | General 与 Executor 可用沙箱脚本批量调用工具，嵌套调用沿用原执行器与权限。合同见[运行时内核合同](../contracts/runtime-kernel.md)。真实 Provider 是否减少每次任务的输入 token 尚未测量 |
+| 工程索引与 `project_map` | 待用户确认 | 索引源码、shader、文档、Skill、知识与构建入口，capture 到源码的对应带证据等级。设计与测量见[工程智能](../architecture/project-intelligence.md) |
+| 三种 Mission 改用整帧分析 | 待用户确认 | 方法 Skill 以 Render Graph、资源版本、来源追溯、capture 对比和带条件的测量为主线。调查系统测试与指令预算通过 |
+| 会话数据集 | 待用户确认 | 授权、筛选、脱敏、去重与导出见[会话数据集](../product/session-datasets.md) |
+| 真实 capture 评测 | 待用户确认 | 六套 `multipass-*` 题集，脚本化回归进 CI，真实模型用 `scripts/eval-live.mjs`。用法见[浏览器界面](../architecture/browser-qa-surface.md) |
 
 | 工作项 | 实现状态 | 验证与证据 |
 |---|---|---|

@@ -304,7 +304,7 @@ Decision lattice 为 `allow < auto_review < ask_user < deny`。`approvalFloorByT
 
 ## 原生 GPU 执行证据
 
-模型直接向 `gpu` 提交互斥的 `{ operation, args }`、`{ discovery }` 或 `{ action, ... }`。实验标识仅在具备执行能力的原生操作中开放。模型定义、搜索和执行使用同一份能力声明。
+模型直接向 `gpu` 提交互斥的 `{ operation, args }`（没有参数时可省略 `args`）、`{ discovery }` 或 `{ action, ... }`。实验标识仅在具备执行能力的原生操作中开放。模型定义、搜索和执行使用同一份能力声明。
 
 - 目录与参数知识不扩大工具权限。审批针对本轮工具实例，操作名与参数摘要保留在相关错误、审计与回执中。
 - 原生执行要求 `full` 天花板、冻结配置、匹配当前项目和会话的有效 lease。普通 General 或持有执行委派的 Executor 按本轮操作范围调用。`capture_select`、`capture_compare`、`capture_restore` 和 `capture_recover` 只由有权控制回放的 General 调用。
