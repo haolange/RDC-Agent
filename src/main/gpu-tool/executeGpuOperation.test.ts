@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GPU_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
+import { CAPTURE_SHA256_FIXTURE, eventMetricResult } from '../testing/gpuMetricFixtures';
 import { createGpuTool } from '../agent-runtime/orchestration/GpuTool';
 import { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { artifactizeToolResult } from '../agent-runtime/tools/ToolResultArtifactizer';
@@ -75,7 +76,11 @@ const context: ToolExecutionContext = {
       contextId: 'owned-context',
       version: 7,
       ownerSessionId: 'session',
-      runtimeContext: { replaySessionId: 'native-replay', captureFileId: 'native-capture' },
+      runtimeContext: {
+        replaySessionId: 'native-replay',
+        captureFileId: 'native-capture',
+        captureSha256: CAPTURE_SHA256_FIXTURE,
+      },
     },
   ),
 };
@@ -84,7 +89,11 @@ const lease = {
   version: 7,
   ownerProjectId: 'project',
   ownerSessionId: 'session',
-  runtimeContext: { replaySessionId: 'native-replay', captureFileId: 'native-capture' },
+  runtimeContext: {
+    replaySessionId: 'native-replay',
+    captureFileId: 'native-capture',
+    captureSha256: CAPTURE_SHA256_FIXTURE,
+  },
 };
 const input = { operation: 'metric.get_event_durations', args: {}, experimentId: 'experiment' };
 const processIdentity = {
@@ -117,7 +126,7 @@ const defaultNativeAnswer = (_command: string, args: string[]) =>
             ok: true,
             result_kind: input.operation,
             meta: { process_identity: processIdentity },
-            data: { event_durations: [{ event_id: 11, duration_us: 2 }] },
+            data: eventMetricResult({ durations: [[11, 2e-6]] }),
           }),
         },
   );
@@ -508,7 +517,7 @@ describe('structured GPU operation', () => {
         ok: true,
         result_kind: input.operation,
         meta: { process_identity: { status: 'unavailable', reason: 'process_birth_unavailable' } },
-        data: { event_durations: [{ event_id: 11, duration_us: 2 }] },
+        data: eventMetricResult({ durations: [[11, 2e-6]] }),
       }),
     });
     await expect(executeGpuOperation(input, 'missing-process', undefined, context)).rejects.toThrow(
@@ -1414,7 +1423,7 @@ it('observes performance output only after native measurement and durable receip
         ok: true,
         result_kind: input.operation,
         meta: { process_identity: processIdentity },
-        data: { event_durations: [{ event_id: 11, duration_us: 2 }] },
+        data: eventMetricResult({ durations: [[11, 2e-6]] }),
       }),
     };
   });
