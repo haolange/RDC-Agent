@@ -34,7 +34,7 @@ import { flushPolicyBudgetObservers } from './DelegationBudget';
 import { executePlanArtifact, type PlanArtifactToolCall } from './PlanArtifactSubmission';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
 import { recoverQuarantinedCapture } from './RuntimeCaptureRecovery';
-import { runNestedToolCall } from './NestedToolCalls';
+import { attachNestedExchanges, runNestedToolCall } from './NestedToolCalls';
 import {
   admitToolCall,
   captureAccessDenial,
@@ -170,8 +170,12 @@ export class ToolExecutorFactory {
         }
         return reserved;
       },
-      execute: (toolCall, signal, onUpdate, onExecutionStart) =>
-        this.executeToolCall(scope, toolCall, signal, onUpdate, onExecutionStart),
+      execute: async (toolCall, signal, onUpdate, onExecutionStart) =>
+        attachNestedExchanges(
+          scope,
+          toolCall.id,
+          await this.executeToolCall(scope, toolCall, signal, onUpdate, onExecutionStart),
+        ),
     };
   }
 
@@ -215,6 +219,7 @@ export class ToolExecutorFactory {
       activeSkillAllowlist: plan?.skillIntersection ? new Set(plan.skillIntersection) : null,
       planActivatedDeferredTools: new Set(plan?.activatedDeferredTools ?? []),
       reservedCallIds: new Set<string>(),
+      nestedExchanges: new Map(),
     };
   }
 

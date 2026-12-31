@@ -46,7 +46,7 @@
 - `readProcessCommandLine(pid)`：Windows 经 CIM，Linux 读 `/proc/<pid>/cmdline`；读不到为 `null`，不作为退出证据。
 - `signalChildProcessTree` / `isolatedChildSpawnOptions`：`ProcessSupervisor` 的子进程树；POSIX 子进程自成进程组（detached），Windows 强制终止整棵树。
 
-持久记录中的身份：`owned-gpu-daemons.json` 的 `ownerBirth` / `daemonBirth` / `workerBirth` 来自 GPU Tool daemon 状态（`owner_birth`、`birth`、`worker.birth`），worker 未运行时为空串；`instance.lock` 为 `{ pid, birth, mode, startTs }`；`.memory.lock` 等目录锁为 `{ pid, birth, createdAt }`，owner 记录在独占创建前生成。
+持久记录中的身份：`owned-gpu-daemons.json` 的 `ownerBirth` / `daemonBirth` / `workerBirth` 来自 GPU Tool daemon 状态（`owner_birth`、`birth`、`workers.renderdoc.birth`），回放 worker 未运行时为空串；`instance.lock` 为 `{ pid, birth, mode, startTs }`；`.memory.lock` 等目录锁为 `{ pid, birth, createdAt }`，owner 记录在独占创建前生成。
 
 ### `shell.ts`
 

@@ -1,5 +1,6 @@
 import { toolResultToSharedResult } from '../agent-runtime/AgentEventBridge';
 import { upsertRuntimeToolCall } from '../agent-runtime/workTrace/ConversationWorkTrace';
+import { toolResultsOf } from '../runtime/nestedToolExchanges';
 import { buildConversationToolCompletion } from './ConversationToolCompletion';
 import type { Message } from '../agent-runtime/core/types';
 import type { ConversationWorkTrace } from '@shared/types/conversation';
@@ -12,9 +13,8 @@ export function reconcileTerminalToolReceipts(
 ): ConversationWorkTrace | null | undefined {
   if (!Number.isFinite(turnStartedAt)) return trace;
   let next = trace;
-  for (const message of messages) {
-    if (message.role !== 'toolResult' || !Number.isFinite(message.timestamp) || message.timestamp < turnStartedAt)
-      continue;
+  for (const message of messages.flatMap(toolResultsOf)) {
+    if (!Number.isFinite(message.timestamp) || message.timestamp < turnStartedAt) continue;
     const call = next?.blocks.flatMap((block) => block.toolCalls).find((entry) => entry.id === message.toolCallId);
     if (
       !call ||

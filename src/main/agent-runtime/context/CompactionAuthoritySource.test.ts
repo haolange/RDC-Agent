@@ -82,6 +82,37 @@ describe('authoritative compaction checkpoint', () => {
       await expect(verifyCompactionAuthoritySource('session', ref)).resolves.toBeUndefined();
     },
   );
+  it('keeps a script result nested calls in the archive and leaves them out of the message the model reads back', async () => {
+    const script: Message = {
+      role: 'toolResult',
+      toolCallId: 'script',
+      toolName: 'tool_script',
+      content: [{ type: 'text', text: 'printed' }],
+      isError: false,
+      timestamp: 2,
+      nestedExchanges: [
+        {
+          call: { type: 'toolCall', id: 'script.1', name: 'gpu', arguments: {} },
+          result: {
+            role: 'toolResult',
+            toolCallId: 'script.1',
+            toolName: 'gpu',
+            content: [{ type: 'text', text: 'unprinted native result' }],
+            isError: false,
+            timestamp: 1,
+          },
+        },
+      ],
+    };
+    const saved = await saveCompactionAuthoritySource('session', [script]);
+    const written = io.write.mock.calls.at(-1)![2] as string;
+    io.loadSync.mockReturnValue({ hash: saved.hash, bytes: Buffer.from(written) });
+    expect((await readCompactionAuthorityJournal('session', saved.uri, saved.hash))[0]).toEqual(script);
+    const read = await readArchivedJournalMessage('session', saved.uri, saved.hash, 0);
+    expect(JSON.stringify(read)).toContain('printed');
+    expect(JSON.stringify(read)).not.toContain('unprinted native result');
+  });
+
   it('archives competing synthetic cases and conditional negatives as recoverable source material', async () => {
     const source = { cases: investigationMethodCases, capsule: investigationMethodCapsule };
     const messages = [{ role: 'user' as const, content: JSON.stringify(source), timestamp: 1 }];

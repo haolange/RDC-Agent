@@ -96,9 +96,14 @@ describe.skipIf(!root || !capture)('explicit native read-only host acceptance', 
       const daemonState = structuredClone(daemonStatus.data.state as Record<string, unknown>);
       delete daemonState.token;
       receipt.daemonStatus = { ...daemonStatus, data: { ...daemonStatus.data, state: daemonState } };
-      const worker = daemonState.worker as Record<string, unknown>;
+      const worker = (daemonState.workers as Record<string, Record<string, unknown>>).renderdoc!;
       // The public daemon projection omits this existing worker-owned diagnostic sidecar.
-      const workerStatePath = path.join(directory, 'runtime', 'worker-state', `worker_state_${contextId}.json`);
+      const workerStatePath = path.join(
+        directory,
+        'runtime',
+        'worker-state',
+        `worker_state_renderdoc_${contextId}.json`,
+      );
       const workerState = JSON.parse(readFileSync(workerStatePath, 'utf8')) as Record<string, unknown>;
       receipt.workerDiagnostic = { path: workerStatePath, state: workerState };
       expect(workerState.context_id).toBe(contextId);

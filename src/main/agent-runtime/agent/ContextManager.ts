@@ -1,6 +1,7 @@
 import { AppError } from '@shared/errors/appError';
 /** Request budgeting and model-window conversion; canonical history is never truncated. */
 import { tokenizerService } from '../core/TokenizerService';
+import { withoutNestedExchanges } from '../../runtime/nestedToolExchanges';
 import type { AgentMessage, ImageContent, Message, TextContent, UserMessage } from '../core/types';
 
 export interface ContextManagerConfig {
@@ -123,16 +124,17 @@ export function convertAgentMessagesToLlm(messages: AgentMessage[]): Message[] {
       next.push(message);
       continue;
     }
-    const images = message.content.filter(
+    const result = withoutNestedExchanges(message);
+    const images = result.content.filter(
       (block): block is ImageContent => block.type === 'image' && Boolean(block.data),
     );
     if (images.length === 0) {
-      next.push(message);
+      next.push(result);
       continue;
     }
-    const textBlocks = message.content.filter((block): block is TextContent => block.type === 'text');
+    const textBlocks = result.content.filter((block): block is TextContent => block.type === 'text');
     next.push({
-      ...message,
+      ...result,
       content: [
         ...textBlocks,
         { type: 'text', text: `[${images.length} image(s) delivered as following user content]` },

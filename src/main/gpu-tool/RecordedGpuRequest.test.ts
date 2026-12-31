@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { asScriptCalls } from '../testing/asScriptCalls';
 import { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { resolveDelegatedArtifactRead } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { grantDelegatedArtifactAccess } from '../sessions/artifacts/DelegatedArtifactAccess';
@@ -337,6 +338,33 @@ describe('recorded GPU requests', () => {
     expect(write.mock.calls[0][1]).not.toBe(uri);
     expect(witness.warning).toContain('Not native execution');
   });
+  it('attests and indexes a request a script made exactly like a direct one', async () => {
+    const direct = entry();
+    direct.messages.push({
+      role: 'toolResult',
+      toolCallId: 'call',
+      toolName: 'gpu',
+      isError: false,
+      timestamp: 123,
+      content: [],
+      details: {
+        evidenceArtifact: { ref: uri, hash, owner: 'parent', source: { toolName: 'gpu', toolCallId: 'call' } },
+      },
+    });
+    const nested = { ...direct, messages: asScriptCalls(direct.messages) as SessionContextTurnEntry['messages'] };
+    const history = { readConversationHistory: vi.fn().mockReturnValue([]) };
+    const written = async (recorded: SessionContextTurnEntry, index: boolean) => {
+      readEntries.mockReturnValue([recorded]);
+      write.mockClear();
+      await materializeRecordedGpuRequest(context, uri, hash, { ...deps, history }, index);
+      return JSON.parse(write.mock.calls[0][2]);
+    };
+    expect(await written(nested, false)).toEqual(await written(direct, false));
+    const index = await written(nested, true);
+    expect(index).toEqual(await written(direct, true));
+    expect(index.requests[0].recordedReturns).toEqual([{ turnId: 'turn', isError: false, artifact: { uri, hash } }]);
+  });
+
   it('reads a chunked envelope once and deduplicates replayed identical requests without losing their sources', async () => {
     read.mockReturnValue(loaded({ encoding: 'json-chunks', chunks: [JSON.stringify(envelope())] }));
     readEntries.mockReturnValue([entry(), { ...entry(), turnId: 'later-turn' }]);

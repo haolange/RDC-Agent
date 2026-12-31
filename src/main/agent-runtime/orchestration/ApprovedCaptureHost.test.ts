@@ -213,7 +213,10 @@ it('checks quarantined process identity and reconnects the same device under unc
     classification: { decision: 'rebuild', reason: 'worker-exited', lost: { workers: [{ pid: 11 }] } },
   });
   const replaced = liveContextStatus();
-  mock.status.mockResolvedValueOnce({ ...replaced, worker: { ...replaced.worker, pid: 99 } });
+  mock.status.mockResolvedValueOnce({
+    ...replaced,
+    workers: { ...replaced.workers, renderdoc: { ...replaced.workers.renderdoc, pid: 99 } },
+  });
   expect(await host.inspectRecovery(point, binding)).toMatchObject({
     classification: { decision: 'quarantined', code: 'GPU_RECOVERY_PROCESS_UNEXPLAINED' },
   });

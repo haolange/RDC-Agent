@@ -1,3 +1,4 @@
+import { servedByToolsWorker } from './gpuWorkers';
 import { isGpuProcessFailure, GpuNativeFailure } from './GpuNativeProtocol';
 import type { GpuOperationDefinition } from './GpuOperationCatalog';
 import type { GpuCancellation } from './GpuOperationWatcher';
@@ -83,6 +84,22 @@ export function positionOnlyFailureAnswered(input: {
   );
 }
 
+/** Failures of the worker process itself; a lost or silent daemon is not one. */
+const WORKER_FAILURE_CODES: ReadonlySet<string> = new Set([
+  'worker_stuck',
+  'worker_lost',
+  'worker_request_failed',
+  'worker_unavailable',
+]);
+
+/** The `tools` worker loads no RenderDoc: losing it, or failing to start it, leaves the replay as it was. */
+function lostOnlyTheToolsWorker(input: Parameters<typeof gpuFailureQuarantines>[0]): boolean {
+  const { phase, definition, error, aborted, cancellation } = input;
+  if (phase !== 'native' || !servedByToolsWorker(definition.name)) return false;
+  if (aborted) return cancellation?.status === 'settled' && cancellation.workerExit?.name === 'tools';
+  return error instanceof GpuNativeFailure && WORKER_FAILURE_CODES.has(error.nativeError.code);
+}
+
 /**
  * Whether a failed native call leaves the owning replay uncertain, so its lease is quarantined (and then recovered).
  * The replay is uncertain only when the call could have changed it and no result proves what it became, or when its
@@ -98,6 +115,7 @@ export function gpuFailureQuarantines(input: {
   cancellation: GpuCancellation | undefined;
 }): boolean {
   const { phase, definition, error } = input;
+  if (lostOnlyTheToolsWorker(input)) return false;
   const pureRead = isPureGpuRead(definition);
   if (input.aborted && phase !== 'settled') {
     // GPU Tool settled the cancelled call and its worker kept running: a read that ran is all that happened.

@@ -34,9 +34,11 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.GPU_HOST_UNSUPPORTED': '此电脑不支持该功能。',
   'errors.GPU_DEVICE_IN_USE': '该设备正被其他会话使用。',
   'errors.GPU_OPEN_FAILED': '无法打开该 capture。',
-  'errors.GPU_OPERATION_STUCK': '{operation} 长时间没有进展，GPU Tool 已停止它的回放进程。请先恢复 capture 再继续。',
-  'errors.GPU_WORKER_LOST': '{operation} 运行时 GPU Tool 的回放进程退出了，结果未知。请先恢复 capture 再继续。',
-  'errors.GPU_WORKER_UNAVAILABLE': 'GPU Tool 无法启动回放进程，{operation} 没有执行。',
+  'errors.GPU_OPERATION_STUCK':
+    '{operation} 长时间没有进展，GPU Tool 已停止它的工作进程。如果 capture 已被隔离，请先恢复再继续。',
+  'errors.GPU_WORKER_LOST':
+    '{operation} 运行时 GPU Tool 的工作进程退出了，结果未知。如果 capture 已被隔离，请先恢复再继续。',
+  'errors.GPU_WORKER_UNAVAILABLE': 'GPU Tool 无法启动工作进程，{operation} 没有执行。',
   'errors.GPU_OPERATION_CANCELLED': '{operation} 已取消。',
   'errors.GPU_DAEMON_LOST': '{operation} 运行时 GPU Tool 停止了，结果未知。请先恢复 capture 再继续。',
   'errors.GPU_DAEMON_UNRESPONSIVE':

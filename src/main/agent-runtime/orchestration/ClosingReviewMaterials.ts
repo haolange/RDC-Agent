@@ -10,6 +10,7 @@ import {
   collectInvestigationClosingFacts,
   type InvestigationClosingFacts,
 } from '../../investigation/investigationClosingFacts';
+import { toolResultsOf } from '../../runtime/nestedToolExchanges';
 import { gpuExecutionReceipts } from '../../gpu-tool/GpuExecutionReceipts';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
@@ -39,6 +40,8 @@ export const NON_EVIDENTIAL_TOOLS: ReadonlySet<string> = new Set([
   'skills',
   'runtime_context',
   'output_register',
+  // A script's own result says nothing its calls did not; each of those is counted as its own result.
+  'tool_script',
 ]);
 const NON_EVIDENTIAL_PREFIXES = ['task_', 'investigation_'];
 /**
@@ -230,10 +233,8 @@ export async function readClosingWorkIndex(
 ): Promise<ClosingWorkIndex> {
   const results = subject
     .messages()
-    .filter(
-      (message): message is ToolResultMessage =>
-        message.role === 'toolResult' && message.timestamp >= subject.turnStartedAt,
-    );
+    .flatMap(toolResultsOf)
+    .filter((result) => result.timestamp >= subject.turnStartedAt);
   const { tasks, executions } = await sources.tasks(subject.sessionId).readConsistentSnapshot();
   const investigation = await sources.investigation.snapshot(subject.sessionId);
   return {

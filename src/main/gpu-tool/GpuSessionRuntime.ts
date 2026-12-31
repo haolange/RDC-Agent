@@ -691,8 +691,13 @@ export class GpuSessionRuntime {
     const ownerPid = Number(payload.data.owner_pid ?? state.owner_pid ?? 0);
     if (ownerPid !== process.pid)
       throw new AppError('GPU_CLOSE_FAILED', 'daemon start did not bind the application owner_pid.');
+    // Workers start on first use, so a new daemon records none; the registry keeps the replay worker.
+    const workers =
+      state.workers && typeof state.workers === 'object' ? (state.workers as { renderdoc?: unknown }) : {};
     const worker =
-      state.worker && typeof state.worker === 'object' ? (state.worker as { pid?: unknown; birth?: unknown }) : {};
+      workers.renderdoc && typeof workers.renderdoc === 'object'
+        ? (workers.renderdoc as { pid?: unknown; birth?: unknown })
+        : {};
     const birth = (value: unknown): string => (typeof value === 'string' ? value : '');
     rememberOwnedGpuDaemon({
       contextId,

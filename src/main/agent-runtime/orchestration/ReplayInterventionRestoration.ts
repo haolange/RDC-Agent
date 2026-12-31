@@ -8,8 +8,9 @@ import {
 import { GpuOperationInputSchema } from '../../gpu-tool/GpuToolInput';
 import { getGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
+import { toolCallsOf, toolResultsOf } from '../../runtime/nestedToolExchanges';
 import type { GpuOperationDefinition } from '../../gpu-tool/GpuOperationCatalog';
-import type { AgentMessage, AssistantMessage, ToolResultMessage } from '../core/types';
+import type { AgentMessage } from '../core/types';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { AgentTurnRun } from './AgentTurnRunner';
 
@@ -33,31 +34,24 @@ function failedRollback(
 ) {
   const results = new Set(
     messages
-      .filter(
-        (msg): msg is ToolResultMessage =>
-          msg.role === 'toolResult' &&
-          msg.toolName === 'gpu' &&
-          msg.isError === true &&
-          msg.timestamp >= change.completedAt,
-      )
-      .map((msg) => msg.toolCallId),
+      .flatMap(toolResultsOf)
+      .filter((result) => result.toolName === 'gpu' && result.isError && result.timestamp >= change.completedAt)
+      .map((result) => result.toolCallId),
   );
   if (!results.size) return undefined;
-  for (const msg of messages.filter((item): item is AssistantMessage => item.role === 'assistant')) {
-    for (const call of msg.content) {
-      if (call.type !== 'toolCall' || call.name !== 'gpu' || !results.has(call.id)) continue;
-      const parsed = GpuOperationInputSchema.safeParse(call.arguments);
-      if (!parsed.success || !('operation' in parsed.data)) continue;
-      const { operation, experimentId, args } = parsed.data;
-      const tool = rollbacks.find((entry) => entry.name === operation);
-      if (!tool || experimentId !== change.experimentId || args.replacement_id !== change.evidence.replacementId)
-        continue;
-      try {
-        validateGpuArguments({ ...args, session_id: change.replaySessionId }, tool.input_schema);
-        return call.id;
-      } catch (error) {
-        if (!(error instanceof AppError)) throw error;
-      }
+  for (const call of messages.flatMap(toolCallsOf)) {
+    if (call.name !== 'gpu' || !results.has(call.id)) continue;
+    const parsed = GpuOperationInputSchema.safeParse(call.arguments);
+    if (!parsed.success || !('operation' in parsed.data)) continue;
+    const { operation, experimentId, args } = parsed.data;
+    const tool = rollbacks.find((entry) => entry.name === operation);
+    if (!tool || experimentId !== change.experimentId || args.replacement_id !== change.evidence.replacementId)
+      continue;
+    try {
+      validateGpuArguments({ ...args, session_id: change.replaySessionId }, tool.input_schema);
+      return call.id;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
     }
   }
 }

@@ -48,6 +48,17 @@ type PreservationBasis = 'pure-read' | 'operation-not-run' | 'result-proven' | '
 type Preservation = { retained: boolean; basis?: PreservationBasis };
 type EntryState = 'entry' | 'moved' | 'changed';
 
+/**
+ * GPU Tool restores the event after these frame analyses but publishes no restoration claim for them, so main proves it
+ * by reading the event, process and replacements again.
+ */
+const UNCLAIMED_RESTORATIONS: ReadonlySet<string> = new Set([
+  'graph.get_render_graph',
+  'graph.get_resource_versions',
+  'graph.trace_provenance',
+  'graph.diff_captures',
+  'shader.get_fingerprint',
+]);
 const POSITION_EFFECTS: ReadonlySet<string> = new Set(['replay_position', 'replay_position_temporary']);
 
 /** A constant-buffer read whose contents can exceed the captured stdout while the replay stays verifiable. */
@@ -282,10 +293,11 @@ export class GpuCall {
   private async verifyTemporaryRestoration(payload: GpuNativeEnvelope): Promise<void> {
     const { definition } = this.call();
     if (!definition.effects.includes('replay_position_temporary') || this.originalEvent === undefined) return;
+    const claims = !UNCLAIMED_RESTORATIONS.has(definition.name);
     if (
-      payload.data.replay_state_restored !== true ||
-      payload.data.restored_event_id !== this.originalEvent ||
-      (await this.readReplayEvent()) !== this.originalEvent
+      (claims &&
+        (payload.data.replay_state_restored !== true || payload.data.restored_event_id !== this.originalEvent)) ||
+      (claims ? (await this.readReplayEvent()) !== this.originalEvent : (await this.entryState()) !== 'entry')
     ) {
       throw new AppError('GPU_CLI_PROTOCOL', 'temporary replay operation did not prove restoration.');
     }

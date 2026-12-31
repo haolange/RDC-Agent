@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { charsToTokens } from '@shared/utils/tokens';
 import { CLOSING_REVIEW_ACTION_KINDS, CLOSING_REVIEW_VERDICTS } from '@shared/types/closingReview';
 import { recordedFailureCode } from '../../runtime/toolFailure';
+import { toolResultsOf } from '../../runtime/nestedToolExchanges';
 import type { CaptureReadiness } from '@shared/types/captureReplay';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
 import type { TaskRecord } from '../tasks/TaskContracts';
@@ -85,27 +86,32 @@ function isToolResultMessage(message: AgentMessage): message is ToolResultMessag
   );
 }
 
+/** A nested result keeps the journal position of the message that records it. */
+function addToolFailure(map: Map<string, FailureAggregate>, message: ToolResultMessage, index: number): void {
+  const failure = extractToolFailure(message);
+  if (!failure) return;
+  const key = `${message.toolName}\u0000${failure.code}\u0000${failure.exit}`;
+  const existing = map.get(key);
+  if (existing) {
+    existing.count += 1;
+    existing.lastIndex = index;
+    return;
+  }
+  map.set(key, {
+    toolName: message.toolName,
+    code: failure.code,
+    exit: failure.exit,
+    count: 1,
+    firstIndex: index,
+    lastIndex: index,
+  });
+}
+
 function collectToolFailures(journalMessages: readonly AgentMessage[]): FailureAggregate[] {
   const map = new Map<string, FailureAggregate>();
   journalMessages.forEach((message, index) => {
     if (!isToolResultMessage(message)) return;
-    const failure = extractToolFailure(message);
-    if (!failure) return;
-    const key = `${message.toolName}\u0000${failure.code}\u0000${failure.exit}`;
-    const existing = map.get(key);
-    if (existing) {
-      existing.count += 1;
-      existing.lastIndex = index;
-      return;
-    }
-    map.set(key, {
-      toolName: message.toolName,
-      code: failure.code,
-      exit: failure.exit,
-      count: 1,
-      firstIndex: index,
-      lastIndex: index,
-    });
+    for (const result of toolResultsOf(message)) addToolFailure(map, result, index);
   });
   return [...map.values()].sort((a, b) => a.lastIndex - b.lastIndex).slice(-FAILURE_ENTRIES_LIMIT);
 }

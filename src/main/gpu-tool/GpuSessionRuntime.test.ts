@@ -65,7 +65,7 @@ beforeEach(() => {
               owner_birth: 'owner-birth',
               pid: 4242,
               birth: 'daemon-birth',
-              worker: { pid: 0, birth: '' },
+              workers: { renderdoc: { running: true, pid: 4243, birth: 'worker-birth' } },
             },
           },
         }),
@@ -154,8 +154,9 @@ describe('native owning runtime', () => {
         ownerBirth: 'owner-birth',
         daemonPid: 4242,
         daemonBirth: 'daemon-birth',
-        workerPid: 0,
-        workerBirth: '',
+        // The replay worker the daemon reports by name.
+        workerPid: 4243,
+        workerBirth: 'worker-birth',
       }),
     );
   });

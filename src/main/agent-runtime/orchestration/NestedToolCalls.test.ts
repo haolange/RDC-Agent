@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { toolScriptTool } from '../tools/primitives/ToolScriptTool';
 import { agentLoop } from '../agent/AgentLoop';
+import { convertAgentMessagesToLlm } from '../agent/ContextManager';
 import { EventStream } from '../core/EventStream';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import {
@@ -97,6 +98,7 @@ const tools = [
     return { ...text('probed'), structuredData: { eventId: 7 } };
   }),
   fake('big', {}, async () => text(BIG)),
+  fake('picture', {}, async () => ({ content: [{ type: 'image' as const, data: 'aGVsbG8=', mimeType: 'image/png' }] })),
   fake('guarded', {}, async () => {
     executed.push('guarded');
     return text('ran');
@@ -110,7 +112,7 @@ const tools = [
     return text('ran');
   }),
 ];
-const allowed = ['tool_script', 'probe', 'big', 'guarded', 'delegate'];
+const allowed = ['tool_script', 'probe', 'big', 'picture', 'guarded', 'delegate'];
 
 const events: AgentEvent[] = [];
 function createExecutor() {
@@ -198,7 +200,7 @@ async function runLoop(code: string) {
     },
     {
       model,
-      convertToLlm: (messages) => messages as Message[],
+      convertToLlm: convertAgentMessagesToLlm,
       maxTurns: 3,
       streamOptions: {
         requestPlan: createTestRequestPlan({
@@ -260,6 +262,34 @@ describe('nested tool calls of tool_script', () => {
     expect(results).toHaveLength(1);
     expect(JSON.stringify(results)).toContain('total 600000');
     expect(JSON.stringify(seen[1]).length).toBeLessThan(4_000);
+  });
+
+  it('records each nested call and its result on its own result, outside what the model reads', async () => {
+    const result = await runScript(
+      `await tools.call('probe', {});\nawait tools.call('unlisted', {}).catch(() => {});\nawait tools.call('picture', {});`,
+    );
+    expect(result.nestedExchanges).toMatchObject([
+      {
+        call: { id: 'script-1.1', name: 'probe' },
+        result: { toolCallId: 'script-1.1', toolName: 'probe', isError: false, content: [{ text: 'probed' }] },
+      },
+      {
+        call: { id: 'script-1.2', name: 'unlisted' },
+        result: { toolName: 'unlisted', isError: true, details: { code: expect.any(String) } },
+      },
+      {
+        call: { id: 'script-1.3' },
+        result: {
+          content: expect.arrayContaining([
+            { type: 'text', text: expect.stringMatching(/^\[image image\/png sha256:/) },
+          ]),
+        },
+      },
+    ]);
+    expect(JSON.stringify(result.nestedExchanges)).not.toContain('"type":"image"');
+    expect(modelText(result)).not.toContain('probed');
+    expect(JSON.stringify(result.details)).not.toContain('probed');
+    expect(JSON.stringify(convertAgentMessagesToLlm([result]))).not.toContain('probed');
   });
 
   it('records its calls under the script call in the work process', async () => {

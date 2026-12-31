@@ -43,10 +43,10 @@ export const enErrors = {
   'errors.GPU_DEVICE_IN_USE': 'The device is in use by another session.',
   'errors.GPU_OPEN_FAILED': "The capture couldn't be opened.",
   'errors.GPU_OPERATION_STUCK':
-    '{operation} stopped making progress, so GPU Tool stopped its replay worker. Recover the capture before continuing.',
+    '{operation} stopped making progress, so GPU Tool stopped its worker process. If the capture was isolated, recover it before continuing.',
   'errors.GPU_WORKER_LOST':
-    "GPU Tool's replay worker ended while {operation} was running; the result is unknown. Recover the capture before continuing.",
-  'errors.GPU_WORKER_UNAVAILABLE': "GPU Tool couldn't start a replay worker, so {operation} didn't run.",
+    "GPU Tool's worker process ended while {operation} was running; the result is unknown. If the capture was isolated, recover it before continuing.",
+  'errors.GPU_WORKER_UNAVAILABLE': "GPU Tool couldn't start a worker process, so {operation} didn't run.",
   'errors.GPU_OPERATION_CANCELLED': '{operation} was cancelled.',
   'errors.GPU_DAEMON_LOST':
     'GPU Tool stopped while {operation} was running; the result is unknown. Recover the capture before continuing.',

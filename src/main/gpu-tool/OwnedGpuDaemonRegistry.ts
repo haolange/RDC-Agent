@@ -293,7 +293,7 @@ function killVerifiedOwnedPids(
   const remaining: number[] = [];
   for (const [identity, expected] of [
     [identities.daemon, 'gpu_tool.daemon.server'],
-    [identities.worker, 'gpu_tool.runtime.worker_main'],
+    [identities.worker, 'gpu_tool.host.worker_main'],
   ] as const) {
     const liveness = probe(identity);
     if (liveness === 'exited') continue;

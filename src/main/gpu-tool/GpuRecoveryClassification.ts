@@ -44,11 +44,12 @@ const unexplained = (reason: string): GpuRecoveryClassification => ({
 });
 
 /**
- * The identity chain from the last verified daemon/worker to what the read-only context status reports now.
+ * The identity chain from the last verified daemon/worker to what the read-only context status reports now. The worker
+ * is the replay's `renderdoc` worker; the `tools` worker holds no replay, so its exits and restarts are not read.
  *
  * - keep: the verified daemon and worker are alive and the replay session is live without `requires_restart`.
  * - rebuild: the verified daemon is alive, and every worker change since the verified worker is explained by an exit
- *   receipt (a `worker_lifecycle` exit with `exit_confirmed`, or the session's `worker_exit`) of exactly that worker
+ *   receipt (a `renderdoc` `worker_lifecycle` exit with `exit_confirmed`, or the session's `worker_exit`) of exactly that worker
  *   (pid + start_generation); the replay session is waiting for a restart. A fatal controller on the same verified
  *   processes can also require a new replay without any worker exit.
  * - rebuild, daemon side: the verified daemon does not answer (or another one does) and both verified processes
@@ -127,18 +128,22 @@ export function classifyRecovery(input: {
   return { decision: 'rebuild', reason: 'worker-exited', lost: { workers: chain } };
 }
 
+const replayLifecycle = (status: GpuContextStatus) =>
+  status.worker_lifecycle.filter((entry) => entry.worker === 'renderdoc');
+
 /**
  * The exited workers from the verified one to the current one, or null when a change is not explained. An empty chain
  * means the verified worker is the live worker.
  */
 function workerChain(start: Birth, status: GpuContextStatus): ExitedWorker[] | null {
-  const lifecycle = status.worker_lifecycle;
+  const lifecycle = replayLifecycle(status);
+  const live = status.workers.renderdoc;
   const exit = status.sessions.map((value) => value.recovery.worker_exit).filter((value) => value !== null);
   const chain: ExitedWorker[] = [];
   let current = start;
   let from = 0;
   for (;;) {
-    if (status.worker.state === 'alive' && same(status.worker, current)) return chain;
+    if (live.state === 'alive' && same(live, current)) return chain;
     const exitedAt = lifecycle.findIndex(
       (entry, index) =>
         index >= from && entry.event === 'exited' && entry.exit_confirmed === true && same(entry, current),
@@ -149,10 +154,7 @@ function workerChain(start: Birth, status: GpuContextStatus): ExitedWorker[] | n
     // Only a lifecycle exit has a place in the history from which the next started worker can be read.
     const next =
       exitedAt < 0 ? -1 : lifecycle.findIndex((entry, index) => index > exitedAt && entry.event === 'started');
-    if (next < 0)
-      return status.worker.state !== 'alive' && (status.worker.pid === 0 || same(status.worker, current))
-        ? chain
-        : null;
+    if (next < 0) return live.state !== 'alive' && (live.pid === 0 || same(live, current)) ? chain : null;
     current = lifecycle[next]!;
     from = next + 1;
   }
@@ -163,7 +165,7 @@ function exitRecord(
   status: GpuContextStatus,
   sessionExit?: { reason: string; trace_id: string; request_id: string; stack_log: { path: string } },
 ): ExitedWorker {
-  const entry = status.worker_lifecycle.find((value) => value.event === 'exited' && same(value, worker));
+  const entry = replayLifecycle(status).find((value) => value.event === 'exited' && same(value, worker));
   return {
     pid: worker.pid,
     start_generation: worker.start_generation,

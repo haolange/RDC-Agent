@@ -95,9 +95,6 @@
       "complexity": 69,
       "params": 7
     },
-    "src/main/gpu-tool/RecordedGpuRequest.ts": {
-      "complexity": 41
-    },
     "src/main/runtime/ProcessSupervisor.ts": {
       "lines": 198
     },

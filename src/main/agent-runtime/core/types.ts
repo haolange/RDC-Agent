@@ -106,9 +106,20 @@ export interface AssistantMessage {
   timestamp: number;
 }
 
+/** One call a tool made through the executor while it ran, with what that call returned. */
+export interface NestedToolExchange {
+  call: ToolCallContent;
+  result: ToolResultMessage;
+}
+
 /** 工具调用结果消息。 */
 interface ToolResultMessageBase {
   role: 'toolResult';
+  /**
+   * The calls made inside this one (tool_script), for host checks (`src/main/runtime/nestedToolExchanges.ts`). Never part of what the
+   * model reads.
+   */
+  nestedExchanges?: NestedToolExchange[];
   /** 对应 `ToolCallContent.id`。 */
   toolCallId: string;
   /** 工具名（冗余存储，便于日志/追踪）。 */

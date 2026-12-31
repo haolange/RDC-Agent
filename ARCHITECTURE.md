@@ -181,7 +181,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - ref 承载 provider 侧 block 身份，已关闭的 block 不复用，多 part / 多 item 映射到不同 ref；普通 assistant text 永不合成 thinking。
   - Responses 适配器逐项确认 provider phase，仅在文本结束时向上游发布，确认结果在同源历史中回放。未确认阶段的文本以中性状态原位流式呈现，只有正常结束确认的 `final_answer` 进入 canonical 正文。
 - **外部解释器**：`code_interpreter` 只执行 Settings `tooling.codeInterpreter` 配置的本机解释器（默认探测系统 Python）；不内置运行时，不挂 `gpuCli`，未启用时 fail-closed。产物经 `GPU_INTERPRETER_ARTIFACTS_DIR` 扫描登记。
-- **工具脚本**：`tool_script` 让模型用一段沙箱内的 JavaScript 调用多个工具，只把需要的部分带回上下文。沙箱是 `worker_threads` 中的 QuickJS（`src/main/workers/toolScriptWorker.ts`），嵌套调用走与直接调用相同的执行器；合同见 runtime-kernel「工具脚本」。
+- **工具脚本**：`tool_script` 让模型用一段沙箱内的 JavaScript 调用多个工具，只把需要的部分带回上下文。沙箱是 `worker_threads` 中的 QuickJS（`src/main/workers/toolScriptWorker.ts`），嵌套调用走与直接调用相同的执行器，并记在脚本结果消息上供宿主检查读取（模型不可见）；合同见 runtime-kernel「工具脚本」。
 - **`read_image`**：`visionInputMode !== 'native'` 时 `VISION_INPUT_UNSUPPORTED` fail-closed，与附件 vision 输入一致。
 
 ### 安全与信任

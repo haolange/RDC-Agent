@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
+import { asScriptCalls } from '../../testing/asScriptCalls';
+import { toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import { formatSessionArtifactUri } from '../../sessions/artifacts/sessionArtifactContract';
 import { formatInvestigationContentHash } from '../../investigation/investigationHash';
 import {
@@ -373,6 +375,31 @@ describe('closing review materials', () => {
     expect(closingWorkKey(await readClosingWorkIndex(state.subject, 1, state.sources), 'partial')).not.toBe(
       afterPermission,
     );
+  });
+
+  it('reads the calls a script made exactly like direct ones', async () => {
+    const state = await scenario(true);
+    const timestamp = state.subject.turnStartedAt + 1;
+    const results: ToolResultMessage[] = [
+      {
+        ...toolResultMessage({ id: 'a', name: 'gpu' }, { content: [{ type: 'text', text: 'pixel: 0.4' }] }),
+        timestamp,
+      },
+      {
+        ...toolResultMessage({ id: 'b', name: 'gpu' }, toolFailure('GPU_NATIVE_FAILURE', 'replay event not restored')),
+        timestamp,
+      },
+    ];
+    const before = state.messages.length;
+    const read = async () => {
+      const index = await readClosingWorkIndex(state.subject, 0, state.sources);
+      return { evidentialResults: index.evidentialResults, failedThisTurn: index.failedThisTurn };
+    };
+    state.messages.push(...results);
+    const direct = await read();
+    state.messages.splice(before, results.length, ...asScriptCalls(results));
+    expect(await read()).toEqual(direct);
+    expect(direct.failedThisTurn).toContainEqual({ tool: 'gpu', error: 'replay event not restored' });
   });
 
   it('keeps the work key when a report-only delegate writes the report, and changes it for any other delegate', async () => {

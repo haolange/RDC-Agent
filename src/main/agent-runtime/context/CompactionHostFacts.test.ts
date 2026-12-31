@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ERROR_CODES, type ErrorCode } from '@shared/errors/errorCodes';
+import { asScriptCalls } from '../../testing/asScriptCalls';
 import { toolFailure, toolResultMessage } from '../../runtime/toolFailure';
 import { buildCompactionHostFacts, HOST_FACTS_MAX_TOKENS } from './CompactionHostFacts';
 import type { AgentMessage, ToolResultMessage } from '../core/types';
@@ -75,6 +76,21 @@ describe('CompactionHostFacts', () => {
     expect(facts).toContain('gpu | GPU_CAPTURE_OPEN_FAILED | exit=ask-user | count=1 | refs=#1..#1');
     expect(facts).toContain('shell | GPU_NATIVE_FAILURE | exit=- | count=2 | refs=#2..#3');
     expect(facts).toContain('read_file | UNCODED | exit=- | count=1 | refs=#4..#4');
+  });
+
+  it('lists a failure from a call a script made like a direct one, at the position of the script result', () => {
+    const journal: AgentMessage[] = [
+      { role: 'user', content: 'diagnose', timestamp: 1 },
+      toolError('gpu', 'GPU_NATIVE_FAILURE', 'Switch blocked on device', 2, {
+        runtimeRecovery: { status: 'blocked', code: 'GPU_CAPTURE_OPEN_FAILED', exit: 'ask-user' },
+      }),
+      toolError('shell', 'GPU_NATIVE_FAILURE', 'first', 3),
+      toolError('shell', 'GPU_NATIVE_FAILURE', 'second', 4),
+    ];
+    const facts = buildCompactionHostFacts({ tasks: [], capture: null, journalMessages: asScriptCalls(journal) });
+    expect(facts).toContain('gpu | GPU_CAPTURE_OPEN_FAILED | exit=ask-user | count=1 | refs=#1..#1');
+    expect(facts).toContain('shell | GPU_NATIVE_FAILURE | exit=- | count=2 | refs=#1..#1');
+    expect(facts).not.toContain('tool_script');
   });
 
   it('states the last closing review that left work owed and drops it once a later declaration is accepted', () => {

@@ -47,7 +47,7 @@ it('reads the context status through the read-only control command, never an ope
         reason: 'no_progress',
         traceId: 'trace',
         requestId: 'gpu-agent-1',
-        stackLogPath: '/state/worker.log',
+        stackLogPath: '/state/worker_renderdoc_ctx.log',
       },
     },
   });
@@ -57,7 +57,9 @@ it('rejects a status of another context or with fields outside the public contra
   executeCLI.mockResolvedValueOnce(envelope({ ...stuckContextStatus(), context_id: 'other' }));
   await expect(readGpuContextStatus({ contextId: 'ctx', settings: cli })).rejects.toThrow('GPU_CONTEXT_MISMATCH');
   const extra = stuckContextStatus();
-  executeCLI.mockResolvedValueOnce(envelope({ ...extra, worker: { ...extra.worker, birth: 'x' } }));
+  executeCLI.mockResolvedValueOnce(
+    envelope({ ...extra, workers: { ...extra.workers, tools: { ...extra.workers.tools, birth: 'x' } } }),
+  );
   await expect(readGpuContextStatus({ contextId: 'ctx', settings: cli })).rejects.toThrow('GPU_CLI_PROTOCOL');
 });
 
@@ -67,9 +69,9 @@ it('remembers the process identity each successful call reported for its daemon 
     daemon: { pid: 20, start_generation: 'windows-filetime:5' },
     worker: { pid: 21, start_generation: 'windows-filetime:6' },
   };
-  const result = (meta: unknown) => ({
+  const result = (meta: unknown, kind = 'event.list') => ({
     exitCode: 0,
-    stdout: JSON.stringify({ ok: true, result_kind: 'event.list', data: { context_id: 'ctx-observed' }, meta }),
+    stdout: JSON.stringify({ ok: true, result_kind: kind, data: { context_id: 'ctx-observed' }, meta }),
     stderr: '',
     duration_ms: 1,
   });
@@ -77,5 +79,9 @@ it('remembers the process identity each successful call reported for its daemon 
   expect(observedGpuProcessIdentity('ctx-observed')).toEqual(identity);
   parseGpuNativeResult(result({ process_identity: { ...identity, worker: { pid: 22, start_generation: 'x' } } }));
   parseGpuNativeResult(result({}));
+  expect(observedGpuProcessIdentity('ctx-observed')).toEqual(identity);
+  // A tools operation reports the tools worker, which must not replace the replay worker.
+  const tools = { ...identity, worker: { pid: 23, start_generation: 'windows-filetime:7' } };
+  parseGpuNativeResult(result({ process_identity: tools }, 'artifact.diff_images'));
   expect(observedGpuProcessIdentity('ctx-observed')).toEqual(identity);
 });

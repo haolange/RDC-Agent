@@ -31,12 +31,14 @@ GPU Tool 的 canonical JSON 对原生非有限浮点值使用字符串 `"NaN"`�
   - 只有位置类效果（`replay_position`、`replay_position_temporary`、`artifact_write`）的操作在原生阶段收到同一操作的 canonical 错误，且不带 GPU Tool 的还原声明：主进程重读现场，lease 归属、进程身份与替换集合不变，当前事件等于调用前（只读观察先切回入口事件并确认）。`session.observe` 与 `capture.set_frame` 改变的状态不在比对范围内，不适用；
   - 操作开始之前的位置预读收到 canonical 错误；
   - 调用被取消，GPU Tool 以未终止 worker 的回执结束，并且被取消的是预读或纯读；
-  - 结果已证明回放状态之后，主进程自身的校验、回执或观测失败。
+  - 结果已证明回放状态之后，主进程自身的校验、回执或观测失败；
+  - `tools` worker 执行的操作（`artifact.*` 与配置、日志、发现类 `system.*`，见 `src/main/gpu-tool/gpuWorkers.ts`）遇到自身 worker 卡住、丢失、无法启动，或取消回执指明终止的是 `tools`：该进程不加载 RenderDoc，不持有回放。
 - **隔离**：
-  - 进程类失败（worker 卡住或丢失、daemon 丢失或不应答、取消），以及基础设施错误码 `daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable`；
+  - 进程类失败（`renderdoc` worker 卡住或丢失、daemon 丢失或不应答、取消），以及基础设施错误码 `daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable`；
   - 会改变位置或 shader 的操作缺少结果或恢复证明；
   - 结果身份不符；
   - shader 替换成功，但主进程没能签成回执（这个替换无法经回执回滚）。
+- `replay_position_temporary` 操作须证明回到原事件。结果带 `replay_state_restored` 与 `restored_event_id` 的，主进程核对声明并重读事件；`graph.*` 与 `shader.get_fingerprint` 不带声明，主进程重读事件、进程身份与替换集合，三者与调用前一致才接受。
 - 保留 lease 的失败在 `mainValidation.basis` 写明依据：`pure-read`、`operation-not-run`、`result-proven` 或 `position-verified`。下文的无效果证明与恢复证明规则继续适用。
 - 隔离之后由宿主自动恢复，见「回放隔离与恢复投影」。
 
@@ -71,12 +73,14 @@ Mission 使用 `plan_artifact.captureScope` 冻结调查中允许切换的已登
 - 缺失、漂移和读取失败显式 unavailable，不补默认零值。
 - 结果不确定依旧隔离 owning context；没有 close/error 回执不能认定子进程退出。
 
+GPU Tool 的 daemon 按 backend 各有一个 worker：`renderdoc` 持有回放，`tools` 执行不加载厂商库的操作。本文与主进程里的“回放 worker”指 `renderdoc`；`context status` 的 `workers`、`worker_lifecycle` 的 `worker` 字段按名称读取，`tools` 的退出不解释也不否定回放的身份链。
+
 真实进程连续性使用同一受控 CLI 的 `session.get_context.data.process_identity` 和每次 canonical 结果的 `meta.process_identity`。
 
 - Tool 仅在实际 daemon child 中读取自身与父 daemon 的 OS 进程出生标识，分别返回 `pid + start_generation`；Windows 为进程创建 FILETIME，Linux 为 boot ID 与进程启动 tick。
 - 父身份不符、读取失败或平台不支持时明确 unavailable，不用持久逻辑 ID、缓存或零值替代。
 - 每个实验阶段须比较完整 daemon/worker 身份，PID 复用或任一世代变化使连续性失效；该字段进入既有主进程签名结果，不自动证明因果、恢复或设备呈现，不增加生命周期权限。
-- `parseGpuNativeResult` 是所有结果的唯一解析处：成功结果若能确定所属 daemon context（期望值或结果自报的 `context_id`），其 `meta.process_identity` 记为该 context 最近一次完成工作的进程（`observedGpuProcessIdentity`）；获批 capture 控制器的 `lastVerified` 在恢复时取这个最新身份，而不是回合开始时的快照。生命周期回执里的 `processIdentity` 按 `GpuProcessIdentitySchema` 严格校验。
+- `parseGpuNativeResult` 是所有结果的唯一解析处：成功结果若能确定所属 daemon context（期望值或结果自报的 `context_id`），其 `meta.process_identity` 记为该 context 最近一次完成工作的进程（`observedGpuProcessIdentity`；`tools` worker 的结果报告的是它自己，不记录）；获批 capture 控制器的 `lastVerified` 在恢复时取这个最新身份，而不是回合开始时的快照。生命周期回执里的 `processIdentity` 按 `GpuProcessIdentitySchema` 严格校验。
 - 恢复判断只读 `gpu-tool context status`（`readGpuContextStatus`，经控制命令路径而非 `call`，严格校验 `gpu_tool.context.status` 信封）：它从不启动 daemon 或 worker，也不写状态。已删除的 `readGpuRecoverySnapshot` 用 `session.get_context` 观察隔离 lease，会拉起新 worker 并改变要核对的身份。
 
 状态控制的实现语义随共享 CLI 方法分发，不能要求每次 capture 调查访问上游源码仓库。
@@ -412,7 +416,7 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 
 | 结论 | 条件 |
 | --- | --- |
-| keep | 核验过的 daemon 与 worker 都存活且身份（pid + start_generation）不变，replay session 存活且没有 `requires_restart` |
+| keep | 核验过的 daemon 与 `renderdoc` worker 都存活且身份（pid + start_generation）不变，replay session 存活且没有 `requires_restart` |
 | rebuild（controller） | 两个进程身份均未变，主进程已在该 lease 记录原生控制器的 `replay_fatal_error`，只读状态也确认当前 session 和 capture 对应的回放需要重启，且没有 worker 退出回执。正常关闭并重开相同回放，重新取基线，`lost.workers` 为空。仅健康探测失败不满足此条件。 |
 | rebuild（worker） | daemon 仍是核验过的那一个；从核验过的 worker 起，每一次 worker 变化都有该 worker 本身的退出回执（`worker_lifecycle` 中 `exit_confirmed` 的 exited 记录，或 session 的 `worker_exit`），replay session 等待重启；`lost` 列出这些已确认退出的 worker 及其原因、trace/request id 与栈日志 |
 | rebuild（daemon） | 核验过的 daemon 未回答状态读取或已被另一个取代：用 pid + 启动世代探测到它与 worker 都已退出为 `daemon-exited`；它未回答、仍在运行且由本应用进程启动（`OwnedGpuDaemonRegistry` 有记录）为 `daemon-stopped`，恢复先按命令行核对后终止它，再确认两者退出（`terminateOwnedGpuContext`） |
@@ -499,4 +503,4 @@ Android 启动沿唯一明确 Loader activity，正常系统授权等待使用�
 
 ### 退出登记回收
 
-OwnedGpuDaemonRegistry 回收前核验登记 owner：其他存活 owner 的资源保留，不 clear/stop 或抢占。只有登记 owner、daemon、worker 全部已退出且原生 endpoint 状态不存在时，才无需 CLI 注销死亡登记；进程核验失败不当作死亡。仍需原生释放时，由登记安装解析完整 Python、CLI 入口和工作目录，不拼接当前设置的另一安装入口；先释放 context，再确认 daemon stop，失败保留登记与具体原因。登记的 CLI 已不存在，或 `daemon stop` 报告没有存活 daemon 时，按登记的 pid、出生时间与命令行（`gpu_tool.daemon.server` / `gpu_tool.runtime.worker_main` 加 context id）核验后直接终止这两个进程。
+OwnedGpuDaemonRegistry 回收前核验登记 owner：其他存活 owner 的资源保留，不 clear/stop 或抢占。只有登记 owner、daemon、worker 全部已退出且原生 endpoint 状态不存在时，才无需 CLI 注销死亡登记；进程核验失败不当作死亡。仍需原生释放时，由登记安装解析完整 Python、CLI 入口和工作目录，不拼接当前设置的另一安装入口；先释放 context，再确认 daemon stop，失败保留登记与具体原因。登记的 CLI 已不存在，或 `daemon stop` 报告没有存活 daemon 时，按登记的 pid、出生时间与命令行（`gpu_tool.daemon.server` / `gpu_tool.host.worker_main` 加 context id）核验后直接终止这两个进程。

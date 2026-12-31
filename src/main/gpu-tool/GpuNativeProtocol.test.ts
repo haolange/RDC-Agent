@@ -626,7 +626,7 @@ describe('operation process failures', () => {
     failure_stage: 'worker_exec',
     reason: 'no_progress',
     outcome: 'unknown',
-    worker: { pid: 4243, start_generation: 'linux:boot:1' },
+    worker: { name: 'renderdoc', pid: 4243, start_generation: 'linux:boot:1' },
     worker_exit_confirmed: true,
     replay_requires_restart: true,
     stack_log: { path: '/intermediate/worker.log', tail: 'Thread 0x1 (most recent call first)' },

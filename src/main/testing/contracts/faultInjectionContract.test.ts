@@ -559,7 +559,7 @@ describe('faultInjectionContract: stuck GPU worker on an approved capture', () =
 
   it('reports an unexplained change with the restart exit and keeps the turn going', async () => {
     const replaced = liveContextStatus();
-    replaced.worker = { ...replaced.worker, pid: 99 };
+    replaced.workers.renderdoc = { ...replaced.workers.renderdoc, pid: 99 };
     replaced.sessions[0]!.is_live = false;
     replaced.sessions[0]!.recovery = { ...replaced.sessions[0]!.recovery, requires_restart: true };
     const blocked = approvedCapture(replaced);

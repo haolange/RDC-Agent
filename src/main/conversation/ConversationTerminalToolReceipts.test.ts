@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { asScriptCalls } from '../testing/asScriptCalls';
 import { finalizeTrace, upsertRuntimeToolCall } from '../agent-runtime/workTrace/ConversationWorkTrace';
 import { reconcileTerminalToolReceipts } from './ConversationTerminalToolReceipts';
 import type { ConversationWorkTrace } from '@shared/types/conversation';
@@ -54,6 +55,11 @@ describe('stopped turn canonical tool receipts', () => {
     expect(JSON.stringify(preview)).toContain('abort');
     expect(tool.resultPreview).toContain('working directory was not updated');
     expect(source.blocks[0].toolCalls[0].status).toBe('running');
+  });
+
+  it('settles the row of a call a script made from the record on the script result', () => {
+    const settled = reconcileTerminalToolReceipts(trace(), asScriptCalls([receipt()]) as ToolResultMessage[], 100);
+    expect(settled).toEqual(reconcileTerminalToolReceipts(trace(), [receipt()], 100));
   });
 
   it('preserves a completed tool result while the conversation itself stays stopped', () => {

@@ -1758,6 +1758,38 @@ it.each([11, 12])('verifies temporary replay restoration against context, after=
   expect(mock.write).not.toHaveBeenCalled();
 });
 
+it.each([11, 12])(
+  'proves the position of a frame analysis, which claims no restoration, by reading it back, after=%s',
+  async (afterEvent) => {
+    const analysis: GpuOperationDefinition = {
+      ...definition,
+      name: 'graph.get_render_graph',
+      namespace: 'graph',
+      effects: ['replay_position_temporary'],
+      evidence_kind: null,
+    };
+    const bound = { ...context, gpuBinding: freezeGpuTurnBinding(context.gpuBinding!.cli, [analysis], lease) };
+    const moved = JSON.parse(editEntrySnapshot.stdout) as { data: { runtime: { active_event_id: number } } };
+    moved.data.runtime.active_event_id = afterEvent;
+    mock.execute.mockReset();
+    mock.execute
+      .mockResolvedValueOnce(editEntrySnapshot)
+      .mockResolvedValueOnce({
+        exitCode: 0,
+        stdout: JSON.stringify({ ok: true, result_kind: analysis.name, data: { session_id: 'native-replay' } }),
+      })
+      .mockResolvedValue({ exitCode: 0, stdout: JSON.stringify(moved) });
+    const result = executeGpuOperation({ operation: analysis.name, args: {} }, 'graph', undefined, bound);
+    if (afterEvent === 11) {
+      await expect(result).resolves.toBeDefined();
+      expect(mock.quarantine).not.toHaveBeenCalled();
+    } else {
+      await expect(result).rejects.toThrow(/restoration/);
+      expect(mock.quarantine).toHaveBeenCalled();
+    }
+  },
+);
+
 it.each([
   { after: 11, proofEvent: 11, quarantined: false },
   { after: 12, proofEvent: 11, quarantined: true },

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
+import { GpuWorkerNameSchema } from './gpuWorkers';
 import { recordGpuOperationStarted, recordGpuOperationTerminal } from './gpuOperationLedger';
 import type { CLIResult, ShellInvocationRequest, ShellInvocationService } from '../tools/ShellInvocationService';
 
@@ -56,6 +57,7 @@ const CancelEnvelopeSchema = z.object({
     outcome: z.enum(['cancelled', 'completed', 'terminated', 'not_found']),
     worker_exit: z
       .object({
+        name: GpuWorkerNameSchema,
         pid: z.number().nullable(),
         start_generation: z.string().nullable(),
         reason: z.string().nullable(),
@@ -73,6 +75,7 @@ export type GpuCancellation =
       outcome: 'cancelled' | 'completed' | 'terminated' | 'not_found';
       traceId: string;
       workerExit?: {
+        name: z.infer<typeof GpuWorkerNameSchema>;
         pid: number | null;
         startGeneration: string | null;
         reason: string | null;
@@ -108,6 +111,7 @@ function readCancellation(result: CLIResult, requestId: string): GpuCancellation
     ...(receipt.worker_exit
       ? {
           workerExit: {
+            name: receipt.worker_exit.name,
             pid: receipt.worker_exit.pid,
             startGeneration: receipt.worker_exit.start_generation,
             reason: receipt.worker_exit.reason,

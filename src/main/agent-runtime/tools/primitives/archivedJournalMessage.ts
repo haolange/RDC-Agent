@@ -1,6 +1,7 @@
 import { SessionArtifactError, ARTIFACT_TOOL_PAGE_BYTES } from '../../../sessions/artifacts/sessionArtifactContract';
 import { readCompactionAuthorityJournal } from '../../context/CompactionAuthoritySource';
-import type { AgentMessage, Message } from '../../core/types';
+import { withoutNestedExchanges } from '../../../runtime/nestedToolExchanges';
+import type { AgentMessage, Message, ToolResultMessage } from '../../core/types';
 
 /** The URI a compaction checkpoint writes its verified original journal to. */
 const COMPACTION_AUTHORITY_URI = /^session:\/\/tool-outputs\/compaction-authority\/[a-z0-9]+\.json$/u;
@@ -57,5 +58,9 @@ export async function readArchivedJournalMessage(
       'ARTIFACT_REQUEST_UNAVAILABLE',
       `journalMessage ${index} is outside this checkpoint, which holds messages #0..#${journal.length - 1}.`,
     );
-  return { index, total: journal.length, ...fitToPage(message) };
+  return {
+    index,
+    total: journal.length,
+    ...fitToPage(message.role === 'toolResult' ? withoutNestedExchanges(message as ToolResultMessage) : message),
+  };
 }

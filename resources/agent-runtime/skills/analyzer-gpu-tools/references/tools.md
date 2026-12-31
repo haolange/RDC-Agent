@@ -2,7 +2,7 @@
 
 # Analyzer GPU 工具参考
 
-Current catalog fingerprint: `767c59d82c52105fdfc6ff78b7d8e7774c7d7f4d51c7499824924043977e8214`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
+Current catalog fingerprint: `4c62d971ce688f9efa3a4b06443989fea668800522a3e7a89d5c4ce859c27c17`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
 
 所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。
 
@@ -113,18 +113,19 @@ Current catalog fingerprint: `767c59d82c52105fdfc6ff78b7d8e7774c7d7f4d51c7499824
 
 ## `event.list_passes`
 
-根据 Marker 或 Region 归纳当前帧的 Pass 列表，类似于 RenderDoc Event Browser 的 Region 视图。
+按执行顺序列出当前帧的 Pass，附每个 Pass 的附件（load/store 行为）、依赖的帧内资源和写出的资源。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
 | `session_id` | 是 | string; session_id (str) |
-| `marker_policy` | 否 | string; marker_policy (str, 可选, 默认 'region'): 可选值 'region', 'markers_only', 'both' |
+| `offset` | 否 | integer; min=0; 起始 Pass index，默认 0 |
+| `limit` | 否 | integer; min=1; max=1000; 返回的 Pass 数量，默认 100 |
 
-**结果解释：** ok (bool); data (dict): {passes}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
+**结果解释：** ok (bool); data (dict): {passes, pagination}。每个 Pass 的 basis 说明划分依据：api_render_pass（API 的 render pass 或 subpass）、output_targets（输出目标相同的连续 draw）、dispatch_run、transfer_run、present；没有 API 边界时，连续的 dispatch 或传输在 marker 变化处、以及读取本组已写资源处断开。marker 只负责命名（name_source=marker\|generated），不改变 API 与输出目标给出的边界。attachments[].load 为 clear\|discard\|load\|unknown\|none（API 没有 load op）；inputs/outputs 只列帧内会被写入的资源，其余输入计入 static_input_count；certainty 含义见 graph.get_render_graph。结果只来自捕获记录，不移动回放位置，同一捕获的 Pass index 固定。; artifacts (list); error (dict\|null); meta (dict)
 
 **前置条件：** This tool operates on a live replay session.
 
-**影响：** `replay_position`。
+**影响：** `none`。
 
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
@@ -133,6 +134,114 @@ Current catalog fingerprint: `767c59d82c52105fdfc6ff78b7d8e7774c7d7f4d51c7499824
 
 ```json
 {"operation":"event.list_passes","args":{}}
+```
+
+## `graph.get_render_graph`
+
+返回 Pass 与资源版本之间的依赖图：谁产生、谁消费、哪些输出没有人读。
+
+| 参数 | 必需 | 约束 |
+|---|---:|---|
+| `session_id` | 是 | string; session_id (str) |
+| `offset` | 否 | integer; min=0; 分页起点，默认 0 |
+| `limit` | 否 | integer; min=1; max=1000; 返回的 Pass 数量，默认 100 |
+| `max_state_events` | 否 | integer; min=0; max=100000; 捕获记录不区分读写绑定的方向，也不说明深度目标是否被写入；最多在这么多个事件上读取管线状态和 shader 代码来判定，默认 256，0 表示只用记录。判定结果随 session 缓存，再次调用会继续处理剩余部分；尚未判定的数量见 unresolved_accesses |
+
+**结果解释：** ok (bool); data (dict): {granularity, passes, edges, inputs_from_before_frame, unread_outputs, resources, totals, pagination, unresolved_accesses}。edges[] 为 {from, to, resource_id, version, kind, usages, certainty}，from/to 是 event.list_passes 的 index；kind=read 是读取，load 是 load op 载入，persist 表示后一次写入可能只覆盖了一部分、旧内容可能仍在。inputs_from_before_frame 是帧开始前就有、帧内又会被改写的内容（例如 TAA history）。unread_outputs 是帧内无人读取的版本：overwritten_unread、discarded 或 frame_end（帧结束时仍在，可能供呈现、回读或下一帧使用，不能直接当作冗余）。依赖按整个资源计算，单个资源的 mip/slice 级依赖用 graph.get_resource_versions。certainty 从强到弱：exact（API 记录的操作，如 copy、index fetch、load op、深度写入关闭）、derived（由绑定状态或 shader 代码推出，但不保证实际生效）、inferred（记录允许的最大范围，实际可能更少，如未解析方向的读写绑定、部分覆盖后可能残留的旧内容）、unresolved。读取后恢复原事件。; artifacts (list); error (dict\|null); meta (dict)
+
+**前置条件：** This tool operates on a live replay session.
+
+**影响：** `replay_position_temporary`。
+
+**失败与限制：**
+- 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
+
+**`gpu` 示例：**
+
+```json
+{"operation":"graph.get_render_graph","args":{}}
+```
+
+## `graph.get_resource_versions`
+
+返回资源在帧内的写版本：每个版本由哪个 Pass 写出、被谁读取、旧内容是否保留。不给 resource_id 时列出所有被写资源的生命周期。
+
+| 参数 | 必需 | 约束 |
+|---|---:|---|
+| `session_id` | 是 | string; session_id (str) |
+| `resource_id` | 否 | string; 纹理或 buffer 的 resource_id |
+| `granularity` | 否 | string; enum=resource,subresource; resource（默认）或 subresource |
+| `offset` | 否 | integer; min=0; 分页起点，默认 0 |
+| `limit` | 否 | integer; min=1; max=1000; 返回数量，默认 100 |
+| `max_state_events` | 否 | integer; min=0; max=100000; 捕获记录不区分读写绑定的方向，也不说明深度目标是否被写入；最多在这么多个事件上读取管线状态和 shader 代码来判定，默认 256，0 表示只用记录。判定结果随 session 缓存，再次调用会继续处理剩余部分；尚未判定的数量见 unresolved_accesses |
+
+**结果解释：** ok (bool); data (dict): 无 resource_id：{lifetimes, pagination}，每项含 version_count、first_pass、last_pass、read_before_first_write、producers、last_outcome；有 resource_id：{resource, versions} 或 {resource, subresources, pagination, accesses_covering_all_subresources_by_default}。版本 0 是帧开始前的内容。previous_content 说明写入时旧内容的去向：replaced（先被清除或丢弃）、loaded（load op 载入）、may_persist（可能只覆盖了一部分）。outcome：consumed、carried（无人直接读取，但可能残留到下一版本）、overwritten_unread、discarded、frame_end。accesses_covering_all_subresources_by_default 是记录没有给出范围、按覆盖全部 mip/slice 处理的访问数。certainty 从强到弱：exact（API 记录的操作，如 copy、index fetch、load op、深度写入关闭）、derived（由绑定状态或 shader 代码推出，但不保证实际生效）、inferred（记录允许的最大范围，实际可能更少，如未解析方向的读写绑定、部分覆盖后可能残留的旧内容）、unresolved。读取后恢复原事件。; artifacts (list); error (dict\|null); meta (dict)
+
+**前置条件：** This tool operates on a live replay session.
+
+**影响：** `replay_position_temporary`。
+
+**失败与限制：**
+- 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
+
+**`gpu` 示例：**
+
+```json
+{"operation":"graph.get_resource_versions","args":{}}
+```
+
+## `graph.trace_provenance`
+
+从某个资源（可限定事件和像素）反向追踪它的内容依赖哪些资源版本、由哪些事件写出。
+
+| 参数 | 必需 | 约束 |
+|---|---:|---|
+| `session_id` | 是 | string; session_id (str) |
+| `resource_id` | 是 | string; 纹理或 buffer 的 resource_id |
+| `event_id` | 否 | integer; min=1; 追踪该事件执行后的内容，默认帧结束 |
+| `pixel` | 否 | object; 把第一步限定到写入该像素的事件 |
+| `max_depth` | 否 | integer; min=1; max=64; 追踪层数，默认 8 |
+| `max_nodes` | 否 | integer; min=1; max=2000; 节点上限，默认 200 |
+| `max_state_events` | 否 | integer; min=0; max=100000; 捕获记录不区分读写绑定的方向，也不说明深度目标是否被写入；最多在这么多个事件上读取管线状态和 shader 代码来判定，默认 256，0 表示只用记录。判定结果随 session 缓存，再次调用会继续处理剩余部分；尚未判定的数量见 unresolved_accesses |
+
+**结果解释：** ok (bool); data (dict): {root, nodes, edges, frontier, resources, pixel_writer_events, unresolved_accesses}。节点是资源版本（resource_id@version），边从来源指向结果。只计入写出该版本的事件自己的输入，同一 Pass 内无关的 draw 不会混入。frontier 列出追踪停止的位置：before_frame（帧开始前的内容，如静态贴图、上一帧结果）、cpu_write、untracked_inputs（加速结构构建）、max_depth、max_nodes。像素级限定只作用于起点，更早的来源仍按整个资源计算。certainty 从强到弱：exact（API 记录的操作，如 copy、index fetch、load op、深度写入关闭）、derived（由绑定状态或 shader 代码推出，但不保证实际生效）、inferred（记录允许的最大范围，实际可能更少，如未解析方向的读写绑定、部分覆盖后可能残留的旧内容）、unresolved。读取后恢复原事件。; artifacts (list); error (dict\|null); meta (dict)
+
+**前置条件：** This tool operates on a live replay session.
+
+**影响：** `replay_position_temporary`。
+
+**失败与限制：**
+- 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
+
+**`gpu` 示例：**
+
+```json
+{"operation":"graph.trace_provenance","args":{"resource_id":"ResourceId::1"}}
+```
+
+## `shader.get_fingerprint`
+
+计算某个 draw 或 dispatch 所用 shader 的三级指纹，用于跨捕获、跨版本判断代码是否相同。
+
+| 参数 | 必需 | 约束 |
+|---|---:|---|
+| `session_id` | 是 | string; session_id (str) |
+| `event_id` | 否 | integer; min=1; 默认当前事件 |
+| `stage` | 否 | string; enum=vs,hs,ds,gs,ps,cs,ms,as; Use canonical shader stage: vs, hs, ds, gs, ps, cs, ms, or as. Pixel shader is ps. |
+
+**结果解释：** ok (bool); data (dict): {session_id, event_id, shaders:{stage: {shader_id, entry_point, encoding, language, byte_size, l0, l1, l2, features, unavailable}}}。l0 是原始字节的 hash；l1 只看代码：名字、id 编号、源码与调试信息、反射和签名数据变化都不影响它；l2 只看控制流与指令构成，常量或操作数不同仍相等。低一级相等不代表高一级相等，l2 相等也不代表语义相同。features 给出 l2 所依据的循环、分支、指令分类等计数。不支持的级别为 null，原因在 unavailable。读取后恢复原事件。; artifacts (list); error (dict\|null): 该 action 不使用这个 stage 时返回 shader_not_bound; meta (dict)
+
+**前置条件：** This tool operates on a live replay session.
+
+**影响：** `replay_position_temporary`。
+
+**失败与限制：**
+- 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
+
+**`gpu` 示例：**
+
+```json
+{"operation":"shader.get_fingerprint","args":{}}
 ```
 
 ## `event.diff_pipeline_state`

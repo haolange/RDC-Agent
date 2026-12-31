@@ -1,16 +1,18 @@
 /**
  * A tool call one tool makes on behalf of the model (tool_script). It takes the same path as a call the model makes:
  * the executor's admission, permission, claims, budget, evidence and hooks, and the same events, marked with the
- * calling call so the work process shows it underneath. Only its result differs: the caller gets it whole.
+ * calling call so the work process shows it underneath. Only its result differs: the caller gets it whole, and the
+ * calling call's result message records it for host checks.
  */
 
+import { createHash } from 'node:crypto';
 import { buildSharedAgentEvent, translateCoreToSharedAgentEvent } from '../AgentEventBridge';
 import { toolFailure, toolFailureOf, toolResultMessage } from '../../runtime/toolFailure';
 import { normalizeToolName } from './RuntimeToolPolicy';
 import type { ToolExecutorScope } from './ToolCallAdmission';
 import type { ActiveTurnLookup } from './orchestratorTypes';
 import type { AgentTool, AgentToolResult, NestedToolOutcome, NestedToolRequest } from '../agent/AgentTool';
-import type { AgentLoopEvent, ToolCallContent, ToolResultMessage } from '../core/types';
+import type { AgentLoopEvent, NestedToolExchange, ToolCallContent, ToolResultMessage } from '../core/types';
 import type { ToolExecutor } from '../agent/AgentLoop';
 
 /**
@@ -91,6 +93,37 @@ function outcomeOf(message: ToolResultMessage, raw: AgentToolResult | undefined)
   };
 }
 
+/** The record keeps an image's identity, not its bytes: scripts are not passed images and no check reads them. */
+const withoutImageBytes = (result: ToolResultMessage): ToolResultMessage => ({
+  ...result,
+  content: result.content.map((block) =>
+    block.type === 'image'
+      ? {
+          type: 'text' as const,
+          text: `[image ${block.mimeType} sha256:${createHash('sha256').update(block.data).digest('hex')}]`,
+        }
+      : block,
+  ),
+});
+
+/** Put the calls made inside a tool call on its result message, where host checks read them. */
+export function attachNestedExchanges(
+  scope: ToolExecutorScope,
+  toolCallId: string,
+  result: ToolResultMessage,
+): ToolResultMessage {
+  const nestedExchanges = scope.nestedExchanges.get(toolCallId);
+  if (!nestedExchanges) return result;
+  scope.nestedExchanges.delete(toolCallId);
+  return { ...result, nestedExchanges };
+}
+
+function recordExchange(scope: ToolExecutorScope, parentToolCallId: string, exchange: NestedToolExchange): void {
+  const recorded = scope.nestedExchanges.get(parentToolCallId) ?? [];
+  recorded.push({ call: exchange.call, result: withoutImageBytes(exchange.result) });
+  scope.nestedExchanges.set(parentToolCallId, recorded);
+}
+
 export async function runNestedToolCall(input: {
   scope: ToolExecutorScope;
   activeTurns: ActiveTurnLookup;
@@ -153,5 +186,6 @@ export async function runNestedToolCall(input: {
     result: message,
     durationMs: startedAt === undefined ? 0 : Date.now() - startedAt,
   });
+  recordExchange(scope, request.parentToolCallId, { call: toolCall, result: message });
   return outcomeOf(message, raw);
 }

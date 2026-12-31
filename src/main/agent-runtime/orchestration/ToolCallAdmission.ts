@@ -12,6 +12,7 @@ import { toolErrorCode, toolFailure, toolResultMessage } from '../../runtime/too
 import { reserveDispatchBudget, type TurnHandle } from './TurnCoordinator';
 import { isSkillNarrowingExempt, normalizeToolName } from './RuntimeToolPolicy';
 import { isMcpPrefixedToolName } from './deferredTools';
+import type { NestedToolExchange } from '../core/types';
 import type { ActiveTurnLookup, ToolExecutorRuntimeContext } from './orchestratorTypes';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
@@ -52,6 +53,8 @@ export interface ToolExecutorScope {
   planActivatedDeferredTools: Set<string>;
   /** Calls whose dispatch budget was reserved with their group. */
   reservedCallIds: Set<string>;
+  /** Calls made inside a running tool call, keyed by that call, until its result takes them. */
+  nestedExchanges: Map<string, NestedToolExchange[]>;
 }
 
 /** One call that passed admission and argument validation. */

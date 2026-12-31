@@ -26,16 +26,33 @@ function replacedStatus(): GpuContextStatus {
   const status = stuckContextStatus();
   return {
     ...status,
-    worker: { ...status.worker, state: 'alive', pid: 12, start_generation: 'windows-filetime:3' },
+    workers: {
+      ...status.workers,
+      renderdoc: { ...status.workers.renderdoc, state: 'alive', pid: 12, start_generation: 'windows-filetime:3' },
+    },
     worker_lifecycle: [
       ...status.worker_lifecycle,
-      { event: 'started', pid: 12, start_generation: 'windows-filetime:3', at_ms: 3 },
+      { event: 'started', worker: 'renderdoc', pid: 12, start_generation: 'windows-filetime:3', at_ms: 3 },
     ],
   };
 }
 
 it('keeps a live replay on the verified daemon and worker', () => {
   expect(classify(liveContextStatus())).toEqual({ decision: 'keep', reason: 'verified-processes-live' });
+});
+
+it('reads only the replay worker: a tools worker exit neither loses nor explains a replay', () => {
+  const tools = { worker: 'tools' as const, pid: 30, start_generation: 'windows-filetime:9' };
+  const live = liveContextStatus();
+  live.worker_lifecycle.push(
+    { event: 'started', ...tools, at_ms: 3 },
+    { event: 'exited', ...tools, at_ms: 4, reason: 'worker_exited', code: 'worker_lost', exit_confirmed: true },
+  );
+  expect(classify(live)).toEqual({ decision: 'keep', reason: 'verified-processes-live' });
+  // A tools worker started after the replay worker exited is not the replay worker's successor.
+  const stuck = stuckContextStatus();
+  stuck.worker_lifecycle.push({ event: 'started', ...tools, at_ms: 3 });
+  expect(classify(stuck)).toMatchObject({ decision: 'rebuild', lost: { workers: [{ pid: 11 }] } });
 });
 
 it('rebuilds when every worker change is explained by a confirmed exit of the verified worker', () => {
@@ -47,7 +64,7 @@ it('rebuilds when every worker change is explained by a confirmed exit of the ve
         reason: 'no_progress',
         traceId: 'trace',
         requestId: 'gpu-agent-1',
-        stackLogPath: '/state/worker.log',
+        stackLogPath: '/state/worker_renderdoc_ctx.log',
       },
     ],
   };

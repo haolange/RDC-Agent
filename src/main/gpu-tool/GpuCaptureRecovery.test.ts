@@ -293,7 +293,7 @@ it('closes a quarantined replay only when the shared admission explains its proc
     runtimeContext: { captureFileId: 'file', replaySessionId: 'replay' },
   };
   const replaced = stuckContextStatus();
-  replaced.worker = { ...replaced.worker, state: 'alive', pid: 12 };
+  replaced.workers.renderdoc = { ...replaced.workers.renderdoc, state: 'alive', pid: 12 };
   replaced.worker_lifecycle = [];
   replaced.sessions[0]!.recovery.worker_exit = null;
   mock.status.mockResolvedValueOnce(replaced);

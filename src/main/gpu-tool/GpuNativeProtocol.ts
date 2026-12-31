@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import { redactCredentialLikeText } from '../runtime/secretRedaction';
+import { servedByToolsWorker } from './gpuWorkers';
 import { noteGpuProcessIdentity } from './GpuProcessIdentity';
 import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { CLIResult } from '../tools/ShellInvocationService';
@@ -315,7 +316,8 @@ export function parseGpuNativeResult(
 
 function noteServingProcess(envelope: GpuNativeEnvelope, expectedContext: string | undefined): void {
   const context = expectedContext ?? envelope.data.context_id;
-  if (typeof context === 'string' && context)
+  // A tools operation reports the tools worker, which is not the replay's.
+  if (typeof context === 'string' && context && !servedByToolsWorker(envelope.result_kind))
     noteGpuProcessIdentity(context, (envelope.meta as Record<string, unknown> | undefined)?.process_identity);
 }
 

@@ -103,6 +103,7 @@ describe('admitToolCall under a Skill allowed-tools list', () => {
     activeSkillAllowlist: new Set(['read_file']),
     planActivatedDeferredTools: new Set<string>(),
     reservedCallIds: new Set<string>(),
+    nestedExchanges: new Map(),
   };
   const deps = {
     slots: {} as never,

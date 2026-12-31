@@ -5,6 +5,7 @@ import { isSessionArtifactizedEnvelope } from '../sessions/artifacts/sessionArti
 import { delegatedArtifactOwner } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { conversationHistoryStore, sessionContextStore } from '../sessions/store/sessionStores';
+import { toolCallsOf, toolResultsOf } from '../runtime/nestedToolExchanges';
 import { canonicalJson } from './GpuOperationCatalog';
 import { containsSensitiveRequestKey } from './GpuInvocationRecord';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
@@ -122,9 +123,8 @@ export async function materializeRecordedGpuRequest(
     );
   const candidates = deps.journal.readEntries(sessionId).flatMap((entry) =>
     entry.messages.flatMap((message) => {
-      if (message.role !== 'assistant') return [];
-      return message.content.flatMap((block) => {
-        if (block.type !== 'toolCall' || block.id !== output.source.toolCallId) return [];
+      return toolCallsOf(message).flatMap((block) => {
+        if (block.id !== output.source.toolCallId) return [];
         const request = block.arguments;
         if (block.name !== output.source.toolName || request.operation !== operation || !object(request.args))
           fail('Recorded tool call does not match the native output operation.');
@@ -192,9 +192,8 @@ function materializeOperationIndex(
   >();
   for (const entry of entries)
     for (const message of entry.messages) {
-      if (message.role !== 'assistant') continue;
-      for (const block of message.content) {
-        if (block.type !== 'toolCall' || block.name !== 'gpu') continue;
+      for (const block of toolCallsOf(message)) {
+        if (block.name !== 'gpu') continue;
         const request = block.arguments;
         if (request.operation !== operation) continue;
         if (containsSensitiveRequestKey(request))
@@ -235,38 +234,36 @@ function materializeOperationIndex(
     }
   for (const entry of entries)
     for (const message of entry.messages) {
-      if (message.role === 'assistant') {
-        for (const block of message.content)
-          if (
-            block.type === 'toolCall' &&
-            rows.has(block.id) &&
-            toolFingerprints.get(block.id) !== digest({ name: block.name, arguments: block.arguments })
-          ) {
-            throw new SessionArtifactError(
-              'ARTIFACT_REQUEST_CONFLICT',
-              'A matching call id was reused for a different tool request; no index published.',
-            );
-          }
-        continue;
+      for (const block of toolCallsOf(message))
+        if (
+          rows.has(block.id) &&
+          toolFingerprints.get(block.id) !== digest({ name: block.name, arguments: block.arguments })
+        ) {
+          throw new SessionArtifactError(
+            'ARTIFACT_REQUEST_CONFLICT',
+            'A matching call id was reused for a different tool request; no index published.',
+          );
+        }
+      for (const result of toolResultsOf(message)) {
+        const row = rows.get(result.toolCallId);
+        if (!row || result.toolName !== 'gpu') continue;
+        const details = object(result.details);
+        const ref = object(details?.evidenceArtifact) ?? details;
+        const source = object(ref?.source);
+        const artifact =
+          ref?.owner === sessionId &&
+          source?.toolCallId === row.toolCallId &&
+          source.toolName === result.toolName &&
+          typeof ref.ref === 'string' &&
+          ref.ref.startsWith('session://tool-outputs/') &&
+          typeof ref.hash === 'string' &&
+          /^[a-f0-9]{64}$/i.test(ref.hash)
+            ? { uri: ref.ref, hash: ref.hash }
+            : undefined;
+        row.recordedReturns.push({ turnId: entry.turnId, isError: result.isError, ...(artifact ? { artifact } : {}) });
       }
-      if (message.role !== 'toolResult') continue;
-      const row = rows.get(message.toolCallId);
-      if (!row || message.toolName !== 'gpu') continue;
-      const details = object(message.details);
-      const ref = object(details?.evidenceArtifact) ?? details;
-      const source = object(ref?.source);
-      const artifact =
-        ref?.owner === sessionId &&
-        source?.toolCallId === row.toolCallId &&
-        source.toolName === message.toolName &&
-        typeof ref.ref === 'string' &&
-        ref.ref.startsWith('session://tool-outputs/') &&
-        typeof ref.hash === 'string' &&
-        /^[a-f0-9]{64}$/i.test(ref.hash)
-          ? { uri: ref.ref, hash: ref.hash }
-          : undefined;
-      row.recordedReturns.push({ turnId: entry.turnId, isError: message.isError, ...(artifact ? { artifact } : {}) });
     }
+
   const turns = new Set(entries.map((entry) => entry.turnId));
   const historyTurns = [
     ...new Set(

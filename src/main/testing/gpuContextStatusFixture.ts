@@ -12,12 +12,21 @@ export function stuckContextStatus(): GpuContextStatus {
       started_at: '2026-01-01T00:00:00Z',
       last_activity_at: '2026-01-01T00:00:00Z',
     },
-    worker: { state: 'exited', pid: 11, start_generation: 'windows-filetime:2', log_path: '/state/worker.log' },
+    workers: {
+      renderdoc: {
+        state: 'exited',
+        pid: 11,
+        start_generation: 'windows-filetime:2',
+        log_path: '/state/worker_renderdoc_ctx.log',
+      },
+      tools: { state: 'absent', pid: 0, start_generation: '', log_path: '/state/worker_tools_ctx.log' },
+    },
     active_operation: {},
     worker_lifecycle: [
-      { event: 'started', pid: 11, start_generation: 'windows-filetime:2', at_ms: 1 },
+      { event: 'started', worker: 'renderdoc', pid: 11, start_generation: 'windows-filetime:2', at_ms: 1 },
       {
         event: 'exited',
+        worker: 'renderdoc',
         pid: 11,
         start_generation: 'windows-filetime:2',
         at_ms: 2,
@@ -26,7 +35,7 @@ export function stuckContextStatus(): GpuContextStatus {
         exit_confirmed: true,
         trace_id: 'trace',
         request_id: 'gpu-agent-1',
-        stack_log: { path: '/state/worker.log' },
+        stack_log: { path: '/state/worker_renderdoc_ctx.log' },
       },
     ],
     backend: 'local',
@@ -53,7 +62,7 @@ export function stuckContextStatus(): GpuContextStatus {
             reason: 'no_progress',
             trace_id: 'trace',
             request_id: 'gpu-agent-1',
-            stack_log: { path: '/state/worker.log', tail: 'Thread 0x1' },
+            stack_log: { path: '/state/worker_renderdoc_ctx.log', tail: 'Thread 0x1' },
           },
         },
       },
@@ -71,7 +80,7 @@ export function liveContextStatus(): GpuContextStatus {
   const status = stuckContextStatus();
   return {
     ...status,
-    worker: { ...status.worker, state: 'alive' },
+    workers: { ...status.workers, renderdoc: { ...status.workers.renderdoc, state: 'alive' } },
     worker_lifecycle: status.worker_lifecycle.slice(0, 1),
     recovery: {},
     sessions: status.sessions.map((session) => ({

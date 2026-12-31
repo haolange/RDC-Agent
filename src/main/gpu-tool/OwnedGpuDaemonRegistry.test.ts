@@ -327,7 +327,7 @@ describe('OwnedGpuDaemonRegistry', () => {
       readCommandLine: (pid) =>
         pid === 91
           ? `python -m gpu_tool.daemon.server --daemon-context ${contextId}`
-          : `python -m gpu_tool.runtime.worker_main --context-id ${contextId}`,
+          : `python -m gpu_tool.host.worker_main --runtime gpu_tool.backends.renderdoc.worker --context-id ${contextId}`,
       terminateProcess: (identity) => {
         killed.push(identity);
         return 'terminated';
@@ -385,7 +385,9 @@ describe('OwnedGpuDaemonRegistry', () => {
       const intermediateRoot = path.join(root, 'gpu-tool-intermediate');
       const installation = process.env.GPU_NATIVE_TOOLS_ROOT!;
       const { python } = gpuInstallationFiles(installation);
-      const worker = spawn(python, ['-m', 'gpu_tool.runtime.worker_main', '--context-id', contextId], {
+      const runtime = 'gpu_tool.backends.renderdoc.worker';
+      const workerArgs = ['-m', 'gpu_tool.host.worker_main', '--runtime', runtime, '--context-id', contextId];
+      const worker = spawn(python, workerArgs, {
         cwd: installation,
         windowsHide: true,
         env: {

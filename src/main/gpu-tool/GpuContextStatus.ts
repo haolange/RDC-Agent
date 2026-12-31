@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppError } from '@shared/errors/appError';
 import { parseGpuNativeResult } from './GpuNativeProtocol';
 import { gpuCliInvokerService } from './GpuCliInvokerService';
+import { GpuWorkerNameSchema } from './gpuWorkers';
 import type { GpuCliInvokerSettings } from '@shared/types/settings';
 import type { CLIResult } from '../tools/ShellInvocationService';
 
@@ -15,6 +16,7 @@ const processView = {
 };
 const LifecycleEntrySchema = z.strictObject({
   event: z.enum(['started', 'exited']),
+  worker: GpuWorkerNameSchema,
   pid: z.number().int().nonnegative(),
   start_generation: z.string(),
   at_ms: z.number().int().nonnegative(),
@@ -25,7 +27,8 @@ const LifecycleEntrySchema = z.strictObject({
   request_id: z.string().optional(),
   stack_log: z.strictObject({ path: z.string() }).optional(),
 });
-/** A confirmed worker exit recorded on a quarantined replay session; GPU Tool writes it only once the exit is seen. */
+const WorkerSchema = z.strictObject({ ...processView, log_path: z.string() });
+/** A confirmed replay worker exit recorded on a quarantined replay session; GPU Tool writes it only once the exit is seen. */
 const WorkerExitSchema = z.strictObject({
   pid: z.number().int().positive(),
   birth: z.string().min(1),
@@ -52,8 +55,8 @@ const SessionSchema = z.strictObject({
 });
 
 /**
- * `gpu-tool context status` (result kind `gpu_tool.context.status`, GPU Tool public contract): the daemon and worker
- * identities as the OS reports them now, the bounded worker lifecycle and each replay session's recovery state. It is
+ * `gpu-tool context status` (result kind `gpu_tool.context.status`, GPU Tool public contract): the daemon and per-backend
+ * worker identities as the OS reports them now, the bounded worker lifecycle and each replay session's recovery state. It is
  * read-only: it never starts a daemon or a worker and never writes state, so recovery can read it before deciding.
  */
 export const GpuContextStatusSchema = z.strictObject({
@@ -64,7 +67,7 @@ export const GpuContextStatusSchema = z.strictObject({
     started_at: z.string().optional(),
     last_activity_at: z.string().optional(),
   }),
-  worker: z.strictObject({ ...processView, log_path: z.string() }),
+  workers: z.strictObject({ renderdoc: WorkerSchema, tools: WorkerSchema }),
   active_operation: z.record(z.string(), z.unknown()),
   worker_lifecycle: z.array(LifecycleEntrySchema),
   backend: z.string(),
@@ -110,7 +113,10 @@ const processSummary = z.strictObject({
   pid: z.number().int().nonnegative(),
   start_generation: z.string(),
 });
-/** The part of a status a recovery receipt keeps: identities, liveness and the replay session's exit receipt. */
+/**
+ * The part of a status a recovery receipt keeps: identities, liveness and the replay session's exit receipt. `worker`
+ * is the replay (`renderdoc`) worker.
+ */
 export const GpuRecoveryObservationSchema = z.strictObject({
   source: z.enum(['daemon', 'state_files']),
   daemon: processSummary,
@@ -137,10 +143,11 @@ export type GpuRecoveryObservation = z.infer<typeof GpuRecoveryObservationSchema
 export function gpuRecoveryObservation(status: GpuContextStatus, replaySessionId: string): GpuRecoveryObservation {
   const session = status.sessions.find((value) => value.session_id === replaySessionId);
   const exit = session?.recovery.worker_exit;
+  const worker = status.workers.renderdoc;
   return {
     source: status.source,
     daemon: { state: status.daemon.state, pid: status.daemon.pid, start_generation: status.daemon.start_generation },
-    worker: { state: status.worker.state, pid: status.worker.pid, start_generation: status.worker.start_generation },
+    worker: { state: worker.state, pid: worker.pid, start_generation: worker.start_generation },
     replaySession: session
       ? {
           isLive: session.is_live,
