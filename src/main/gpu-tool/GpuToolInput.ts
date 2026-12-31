@@ -29,13 +29,13 @@ export const GpuOperationInputSchema = z.union([
   z
     .object({
       operation: z.string().regex(/^[a-z_]+[.][a-z0-9_]+$/),
-      args: z.record(z.string(), z.unknown()),
+      args: z.record(z.string(), z.unknown()).default({}),
       experimentId: z.string().max(128).trim().min(1).optional(),
     })
     .strict(),
   z.object({ discovery: GpuDiscoverySchema }).strict(),
 ]);
-export type GpuOperationInput = z.infer<typeof GpuOperationInputSchema>;
+export type GpuOperationInput = z.output<typeof GpuOperationInputSchema>;
 
 const bareAction = <T extends string>(action: T) => z.object({ action: z.literal(action) }).strict();
 

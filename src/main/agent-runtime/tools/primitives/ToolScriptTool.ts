@@ -42,7 +42,10 @@ export function formatToolScriptResult(outcome: ToolScriptOutcome): string {
   return parts.join('\n');
 }
 
-/** A replay the host had to recover during the script: the model has to know, whatever the script made of it. */
+/**
+ * A replay the host rebuilt during the script: the model has to know, whatever the script made of it. One the host
+ * could not rebuild is still isolated when the script ends, and the executor reports that on the script's own result.
+ */
 function recoveryLines(recoveries: RecoveredCall[]): string[] {
   return recoveries.map(
     ({ toolCallId, recovery }) =>
@@ -54,7 +57,7 @@ export const toolScriptTool: AgentTool<ToolScriptParams> = {
   name: 'tool_script',
   label: '工具脚本',
   description:
-    'Run JavaScript (ES2023) that calls your tools. `code` is the body of an async function: use await and return. The only globals beyond standard built-ins are `tools.call(toolId, args)` and `print(...values)`; there is no filesystem, network, require, timers or fetch. `tools.call` resolves to { text, data, evidence }: `text` is the full tool result, `data` the structured native result for gpu and project_map (else null), `evidence` the { ref, hash } of the stored result when one was kept. A failed or denied call rejects with an Error carrying `code` and `message`. Every call is permissioned and recorded like a direct one. You see only what is printed and returned; images are not passed to the script. Limits: 200 calls, 8 at once, 30 s of script execution, 256 MiB.',
+    'Run JavaScript (ES2023) that calls your tools. `code` is the body of an async function: use await and return. The only globals beyond standard built-ins are `tools.call(toolId, args)` and `print(...values)`; there is no filesystem, network, require, timers or fetch. `tools.call` resolves to { text, data, evidence }: `text` is the full tool result, `data` the structured result: for gpu the `data` object that describe documents in returns_raw, also set for project_map, else null, `evidence` the { ref, hash } of the stored result when one was kept. A failed or denied call rejects with an Error carrying `code` and `message`. Describe a gpu operation whose result you have not seen before scripting it. Every call is permissioned and recorded like a direct one. You see only what is printed and returned; images are not passed to the script. Limits: 200 calls, 8 at once, 30 s of script execution, 256 MiB.',
   parameters: {
     type: 'object',
     additionalProperties: false,
@@ -85,7 +88,8 @@ export const toolScriptTool: AgentTool<ToolScriptParams> = {
       call: async (toolName, args, sequence) => {
         const nestedCallId = `${toolCallId}.${sequence}`;
         const reply = await nested({ parentToolCallId: toolCallId, toolCallId: nestedCallId, toolName, args }, signal);
-        if (reply.runtimeRecovery) recoveries.push({ toolCallId: nestedCallId, recovery: reply.runtimeRecovery });
+        if (reply.runtimeRecovery?.status === 'rebuilt')
+          recoveries.push({ toolCallId: nestedCallId, recovery: reply.runtimeRecovery });
         return reply;
       },
     });

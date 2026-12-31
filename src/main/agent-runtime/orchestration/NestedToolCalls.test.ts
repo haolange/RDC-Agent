@@ -326,7 +326,12 @@ describe('nested tool calls of tool_script', () => {
   });
 
   it('tells both the script and the model that the host had to recover the replay', async () => {
-    const runtimeRecovery = { status: 'blocked', code: 'GPU_RECOVERY_BLOCKED', reason: 'gone', exit: 'restart' };
+    const runtimeRecovery = {
+      status: 'rebuilt',
+      receipt: { uri: 'session://receipts/recovery.json', expectedHash: 'a'.repeat(64) },
+      current: { inputId: 'input_frame', deviceId: 'local', eventId: 46 },
+      newBaselineRequired: true,
+    };
     const outcome = await runNestedToolCall({
       scope: { tools: new Map(), nestedExchanges: new Map(), sessionId: 's' } as never,
       activeTurns: { getActiveTurn: () => null },
@@ -359,7 +364,7 @@ describe('nested tool calls of tool_script', () => {
       { nestedToolCall: async () => outcome } as never,
     );
     expect(JSON.stringify(result.content)).toContain('Call script-1.1 left the replay unusable');
-    expect(JSON.stringify(result.content)).toContain('GPU_RECOVERY_BLOCKED');
+    expect(modelText(result as never)).toContain('newBaselineRequired');
   });
 
   it('rejects a denied approval in the script without running the tool', async () => {

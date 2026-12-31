@@ -92,7 +92,6 @@
       "params": 7
     },
     "src/main/gpu-tool/GpuValidatedEvidence.ts": {
-      "complexity": 69,
       "params": 7
     },
     "src/main/runtime/ProcessSupervisor.ts": {

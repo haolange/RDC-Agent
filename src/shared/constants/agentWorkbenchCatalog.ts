@@ -498,7 +498,7 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
     permission: 'approval',
     inputSchema: {
       type: 'object',
-      oneOf: [{ required: ['action'] }, { required: ['operation', 'args'] }, { required: ['discovery'] }],
+      oneOf: [{ required: ['action'] }, { required: ['operation'] }, { required: ['discovery'] }],
       properties: {
         action: {
           type: 'string',

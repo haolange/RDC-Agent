@@ -37,7 +37,8 @@ import { resolveGpuToolCapabilities } from '../../gpu-tool/GpuToolCapabilities';
 import { freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import { GpuNativeFailure } from '../../gpu-tool/GpuNativeProtocol';
 import { searchTools } from '../tools/ToolSearch';
-import { createGpuTool } from './GpuTool';
+import { isReadOnlyGpuObservation } from '../../gpu-tool/gpuQuarantineDecision';
+import { createGpuTool, GPU_STARTING_POINTS } from './GpuTool';
 import type { GpuToolInput } from '../../gpu-tool/GpuToolInput';
 import type { GpuOperationDefinition } from '../../gpu-tool/GpuOperationCatalog';
 import type { ApprovedCaptureController } from './ApprovedCaptureController';
@@ -263,7 +264,11 @@ describe('gpu input', () => {
     { discovery: { kind: 'list', cursor: { offset: 0, fingerprint: 'a'.repeat(64), hidden: 1 } } },
   ];
   it.each([
-    { capabilities: observe, allowed: [direct, { action: 'preview_status' }], denied: [experiment, select] },
+    {
+      capabilities: observe,
+      allowed: [direct, { operation }, { action: 'preview_status' }],
+      denied: [experiment, select],
+    },
     { capabilities: execute, allowed: [direct, experiment], denied: [select, { action: 'doctor' }] },
     {
       capabilities: control,
@@ -297,6 +302,14 @@ describe('gpu input', () => {
       expect(native.executeCLI).not.toHaveBeenCalled();
     },
   );
+
+  it('names only starting points that the shipped catalog has and an observation may run', () => {
+    const { tools } = JSON.parse(fs.readFileSync('scripts/fidelity/gpu-tool-guide-catalog.json', 'utf8')) as {
+      tools: GpuOperationDefinition[];
+    };
+    const observable = tools.filter(isReadOnlyGpuObservation).map((definition) => definition.name);
+    expect(observable).toEqual(expect.arrayContaining(GPU_STARTING_POINTS));
+  });
 
   it('admits diagnostics alone on an offline tool', () => {
     const tool = createGpuTool('s', 'p', {

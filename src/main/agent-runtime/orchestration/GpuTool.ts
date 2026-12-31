@@ -27,7 +27,8 @@ function gpuParameters({ operations, discovery, actions }: GpuToolCapabilities):
     };
     properties.args = {
       type: 'object',
-      description: 'Native business arguments. Main injects host_supplied_identity and rejects overrides.',
+      description:
+        'Native business arguments; leave it out when there are none. Main injects host_supplied_identity and rejects overrides.',
     };
     const execution = operations === 'execute';
     if (execution)
@@ -40,7 +41,7 @@ function gpuParameters({ operations, discovery, actions }: GpuToolCapabilities):
       };
     variants.push({
       type: 'object',
-      required: ['operation', 'args'],
+      required: ['operation'],
       properties: { operation: {}, args: {}, ...(execution ? { experimentId: {} } : {}) },
       additionalProperties: false,
     });
@@ -91,16 +92,30 @@ function parseGpuInput(raw: unknown, capabilities: GpuToolCapabilities): GpuTool
   throw new AppError('GPU_EXECUTION_DENIED', 'This request is outside the GPU capabilities granted to this turn.');
 }
 
+/** Where most questions about a frame start; every one of them is a pure observation. */
+export const GPU_STARTING_POINTS = [
+  'event.list_passes',
+  'graph.get_render_graph',
+  'graph.trace_provenance',
+  'texture.compute_stats',
+  'pipeline.get_state',
+  'shader.get_disassembly',
+];
+
 function gpuDescription({ operations, discovery, actions }: GpuToolCapabilities): string {
-  const parts = ['Use one RenderDoc request per call.'];
+  const parts = ['Use one GPU Tool request per call.'];
   if (operations !== 'none')
     parts.push(
-      'Call a known operation directly with operation and args. Delegate the evidence URI and hash. Use artifact_read to page large results.',
+      'Call a known operation directly with operation and args. Delegate the evidence URI and hash. Use artifact_read to page large results. Usual starting points: ' +
+        GPU_STARTING_POINTS.join(', ') +
+        '.',
     );
   if (discovery !== 'none')
     parts.push(
       'Search only for unknown operations and describe only for missing contract details. List pages the frozen catalog.',
     );
+  if (actions.includes('doctor'))
+    parts.push('version, doctor and enumerate diagnose the installation. An open replay needs none of them.');
   if (operations === 'observe')
     parts.push(
       'Read-only observation restores the entry event and stages outputs privately. Images return on vision routes. Other exports are named but discarded. Search and list show observable operations. Describe reads any frozen definition without granting execution.',
