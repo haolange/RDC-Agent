@@ -11,6 +11,7 @@ import { writeFileAtomic } from '../runtime/atomicFile';
 import { extractProjectFacts } from './extractProjectFacts';
 import {
   ProjectIndexSchema,
+  sourceTextSha256,
   type ProjectFileEntry,
   type ProjectIndex,
   type ProjectIndexLimits,
@@ -101,7 +102,7 @@ async function indexFile(build: Build, candidate: ProjectFileCandidate): Promise
     return;
   }
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const entry = { ...candidate, size: bytes.length, sha256 };
+  const entry = { ...candidate, size: bytes.length, sha256, textSha256: sourceTextSha256(text) };
   if (previous?.sha256 === sha256 && previous.kind === candidate.kind) {
     build.changes.rehashed += 1;
     build.files.push({ ...entry, symbols: previous.symbols });

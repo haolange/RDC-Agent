@@ -6,6 +6,7 @@
 
 import {
   missingFromIndex,
+  sourceTextSha256,
   type ProjectFileEntry,
   type ProjectIndex,
   type ProjectIndexSkipped,
@@ -21,6 +22,8 @@ export interface LocateQuery {
   debugFiles?: string[];
   /** SHA-256 of each embedded source file. */
   sourceHashes?: string[];
+  /** Each embedded source file, verbatim. */
+  sourceTexts?: string[];
   resourceNames?: string[];
   passNames?: string[];
 }
@@ -65,7 +68,7 @@ function sharedSuffix(left: readonly string[], right: readonly string[]): number
   return count;
 }
 
-function matchFile(file: ProjectFileEntry, query: LocateQuery): Match {
+function matchFile(file: ProjectFileEntry, query: LocateQuery, textHashes: readonly string[]): Match {
   const resources = new Set(query.resourceNames ?? []);
   const passes = new Set((query.passNames ?? []).map((name) => name.toLowerCase()));
   const isShader = file.kind === 'shader';
@@ -75,7 +78,7 @@ function matchFile(file: ProjectFileEntry, query: LocateQuery): Match {
   const path = segments(file.path);
   return {
     file,
-    hash: query.sourceHashes?.includes(file.sha256) ?? false,
+    hash: query.sourceHashes?.includes(file.sha256) || textHashes.includes(file.textSha256),
     debugDepth: Math.max(0, ...(query.debugFiles ?? []).map((debug) => sharedSuffix(path, segments(debug)))),
     entry: entries.find((symbol) => symbol.type === 'entry') ?? entries[0],
     resources: isShader ? named(new Set(['resource']), (name) => resources.has(name)) : [],
@@ -124,7 +127,7 @@ function decide(found: readonly Match[]): Decision | null {
 
 function describe(match: Match): { evidence: string[]; line?: number } {
   const evidence: string[] = [];
-  if (match.hash) evidence.push('embedded source hash equals the file content');
+  if (match.hash) evidence.push('embedded source equals the file content');
   if (match.debugDepth > 0) evidence.push(`debug file name (${match.debugDepth} trailing path segment(s))`);
   if (match.entry) evidence.push(`entry point ${match.entry.name} (line ${match.entry.line})`);
   if (match.resources.length) evidence.push(`resources ${match.resources.map((symbol) => symbol.name).join(', ')}`);
@@ -146,9 +149,10 @@ function couldBeContested({ match, bySymbols }: Decision, skipped: ProjectIndexS
 }
 
 export function locateInProject(index: ProjectIndex, query: LocateQuery, limit = 10): LocateResult {
+  const textHashes = (query.sourceTexts ?? []).map(sourceTextSha256);
   const found = index.files
     .filter((file) => file.kind === 'shader' || file.kind === 'source' || file.kind === 'build')
-    .map((file) => matchFile(file, query))
+    .map((file) => matchFile(file, query, textHashes))
     .filter(matches)
     .sort((left, right) => score(right) - score(left) || (left.file.path < right.file.path ? -1 : 1));
   let decided = decide(found);

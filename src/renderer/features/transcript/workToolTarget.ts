@@ -69,6 +69,14 @@ const getToolTarget = (toolName: string, argsPreview?: string): string => {
   return fallback ? compactText(fallback, 180) : '';
 };
 
+/** What was looked up. An overview looks up nothing, and the action's own name is not a target. */
+function projectMapTarget(args: string | undefined): string {
+  const request = toRecord(parsePreview(args));
+  const first = (value: unknown) => (Array.isArray(value) ? value[0] : value);
+  const facts = [request?.query, request?.entryPoint, request?.passNames, request?.debugFiles, request?.resourceNames];
+  return compactText(facts.map((fact) => targetText(first(fact))).find(Boolean) ?? '', 180);
+}
+
 export function workToolTarget(toolName: string, args: string | undefined, t: Translator, result?: unknown): string {
   if (toolName === 'gpu') {
     const request = toRecord(parsePreview(args));
@@ -81,6 +89,7 @@ export function workToolTarget(toolName: string, args: string | undefined, t: Tr
   }
   if (toolName === 'tool_script')
     return compactText(targetText(toRecord(parsePreview(args))?.description), 180) || getToolTarget(toolName, args);
+  if (toolName === 'project_map') return projectMapTarget(args);
   if (toolName === 'present_ui') return surfaceTarget(args, t) || getToolTarget(toolName, args);
   if (toolName === 'artifact_read') return artifactObject(args, t) || getToolTarget(toolName, args);
   return getToolTarget(toolName, args);

@@ -1,6 +1,7 @@
 /** The persisted source index of one project and the facts it holds per file. */
 
 import { z } from 'zod';
+import { sha256Hex } from '../runtime/contentHash';
 
 export const PROJECT_FILE_KINDS = ['shader', 'source', 'doc', 'skill', 'build'] as const;
 export type ProjectFileKind = (typeof PROJECT_FILE_KINDS)[number];
@@ -27,6 +28,18 @@ export const PROJECT_SYMBOL_TYPES = [
 ] as const;
 export type ProjectSymbolType = (typeof PROJECT_SYMBOL_TYPES)[number];
 
+/**
+ * Identifies source text whatever its line endings: compilers embed a file with LF or one more newline at the end while
+ * the checkout has CRLF or a byte order mark.
+ */
+export const sourceTextSha256 = (text: string): string =>
+  sha256Hex(
+    text
+      .replace(/^\uFEFF/, '')
+      .replace(/\r\n?/g, '\n')
+      .trimEnd(),
+  );
+
 const count = z.number().int().nonnegative();
 
 const ProjectSymbolSchema = z
@@ -41,6 +54,8 @@ const ProjectFileEntrySchema = z
     size: count,
     mtimeMs: z.number().int(),
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    /** `sourceTextSha256` of the file, comparable with source a compiler embedded. */
+    textSha256: z.string().regex(/^[a-f0-9]{64}$/),
     symbols: z.array(ProjectSymbolSchema),
   })
   .strict();

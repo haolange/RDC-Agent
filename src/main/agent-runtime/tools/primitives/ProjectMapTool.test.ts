@@ -49,6 +49,12 @@ describe('project_map', () => {
     expect(text(located)).toContain('compiled bytecode');
   });
 
+  it('takes the empty lists of a stripped shader as facts that point nowhere', async () => {
+    const stripped = await call({ action: 'locate', debugFiles: [], sourceTexts: [], resourceNames: [] });
+    expect(stripped.structuredData).toMatchObject({ certainty: 'unresolved', candidates: [] });
+    expect(text(stripped)).toContain('every identifier in the request is empty');
+  });
+
   it('says in every answer over a partial index what it is missing', async () => {
     const cut = createSyntheticProject(undefined, { maxFiles: 2 });
     const tool = createProjectMapTool(cut.service);

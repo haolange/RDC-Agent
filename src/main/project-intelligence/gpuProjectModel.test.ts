@@ -39,6 +39,13 @@ describe('GPU project model', () => {
     expect(identical.paths).toEqual(['Shaders/CopyA.hlsl', 'Shaders/CopyB.hlsl']);
   });
 
+  it('compares embedded text without its line endings, byte order mark or final newline', () => {
+    const embedded = `\uFEFF${BASE_PASS_HLSL.trimEnd().replaceAll('\n', '\r\n')}\r\n\r\n`;
+    expect(locate({ sourceTexts: [embedded] })).toMatchObject({ certainty: 'exact', paths: ['Shaders/BasePass.hlsl'] });
+    expect(locate({ sourceTexts: [`${embedded}// edited`] }).certainty).toBe('unresolved');
+    expect(locate({ sourceHashes: [sha256Hex(embedded)] }).certainty).toBe('unresolved');
+  });
+
   it('is derived for a debug file name only one file matches, using as much of its path as the capture has', () => {
     expect(locate({ debugFiles: ['D:\\build\\BasePass.hlsl'] })).toMatchObject({ certainty: 'derived' });
     expect(locate({ debugFiles: ['/repo/Shaders/Mobile/Lighting.hlsl'] })).toMatchObject({

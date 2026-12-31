@@ -4,7 +4,6 @@
  */
 
 import { z } from 'zod';
-import { sha256Hex } from '../../../runtime/contentHash';
 import { toolErrorCode, toolFailure } from '../../../runtime/toolFailure';
 import { locateInProject, type LocateResult } from '../../../project-intelligence/gpuProjectModel';
 import { projectIndexService, type ProjectIndexService } from '../../../project-intelligence/ProjectIndexService';
@@ -18,7 +17,8 @@ import { PROJECT_FILE_KINDS, type ProjectIndex } from '../../../project-intellig
 import type { AgentTool, AgentToolResult } from '../../agent/AgentTool';
 
 const name = z.string().trim().min(1).max(512);
-const names = z.array(name).min(1).max(64);
+/** Capture facts are passed on as they were read: a stripped shader has no debug files, which is an empty list. */
+const names = z.array(name).max(64);
 const sha256 = z
   .string()
   .trim()
@@ -42,8 +42,8 @@ const ProjectMapArgsSchema = z.discriminatedUnion('action', [
       action: z.literal('locate'),
       entryPoint: name.optional(),
       debugFiles: names.optional(),
-      sourceHashes: z.array(sha256).min(1).max(64).optional(),
-      sourceTexts: z.array(z.string().min(1).max(500_000)).min(1).max(16).optional(),
+      sourceHashes: z.array(sha256).max(64).optional(),
+      sourceTexts: z.array(z.string().min(1).max(500_000)).max(16).optional(),
       resourceNames: names.optional(),
       passNames: names.optional(),
       shaderFingerprint: name.optional(),
@@ -81,9 +81,10 @@ function overviewText(overview: ProjectOverview): string {
 const findLine = (hit: ProjectFindHit) =>
   `${hit.path}${hit.line ? `:${hit.line}` : ''}\t${hit.type ? `${hit.type} ${hit.name}` : hit.kind}`;
 
-function locateText(result: LocateResult): string {
-  const head =
-    result.certainty === 'unresolved'
+function locateText(result: LocateResult, identified: boolean): string {
+  const head = !identified
+    ? 'unresolved: every identifier in the request is empty.'
+    : result.certainty === 'unresolved'
       ? `unresolved: nothing in the ${result.partial ? 'indexed files' : 'project'} matches these identifiers.`
       : `${result.certainty}: ${result.total} matching file(s)${result.total > result.candidates.length ? `, ${result.candidates.length} shown` : ''}`;
   return [
@@ -111,10 +112,11 @@ function answer(args: ProjectMapArgs, index: ProjectIndex): { text: string; data
       data: { ...found, ...(more !== undefined ? { nextOffset: more } : {}) },
     };
   }
-  const hashes = [...(args.sourceHashes ?? []), ...(args.sourceTexts ?? []).map((text) => sha256Hex(text))];
-  const result = locateInProject(index, { ...args, sourceHashes: hashes });
+  const result = locateInProject(index, args);
   if (args.shaderFingerprint) result.notes.push(FINGERPRINT_NOTE);
-  return { text: locateText(result), data: result };
+  const { action: _action, ...identifiers } = args;
+  const identified = Object.values(identifiers).some((value) => value.length > 0);
+  return { text: locateText(result, identified), data: result };
 }
 
 export function createProjectMapTool(service: ProjectIndexService = projectIndexService): AgentTool {
@@ -126,7 +128,9 @@ export function createProjectMapTool(service: ProjectIndexService = projectIndex
       'overview: what the project contains and what was left out. find: search paths, symbols, GPU debug labels and headings. ' +
       'locate: map capture facts (entry point, debug source file names, embedded source text or hash, resource and pass names) ' +
       'to source files with a certainty of exact, derived, inferred or unresolved. Facts are extracted by pattern matching; ' +
-      'read the file before relying on a candidate.',
+      'read the file before relying on a candidate. In a script `data` is, for find, ' +
+      '{ hits[{ path, kind, line, type, name }], total, nextOffset }, for locate, ' +
+      '{ certainty, candidates[{ path, line, certainty, evidence[] }], total, notes[] }; both add partial.',
     parameters: {
       type: 'object',
       properties: {
