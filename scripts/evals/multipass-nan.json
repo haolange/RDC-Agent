@@ -1,0 +1,19 @@
+{
+  "id": "multipass-nan",
+  "capture": "GPU Tool tests/fixtures/multipass_nan.rdc (sha256 15888fc683dd2c67219e398873b339f201d746a1100b82c0da408af579b3755e)",
+  "inputs": [
+    { "fixture": "multipass_nan.rdc", "name": "frame.rdc" }
+  ],
+  "groundTruth": "Known from the sample's source (GPU Tool tests/fixtures/multipass/multipass.cpp and expected.json); event ids read from a replay.",
+  "prompt": {
+    "zh-CN": "会话已打开 frame.rdc。画面右侧有一大块边缘呈方块状的黑色，盖住了右边的立方体。找出最先出错的位置和原因，只根据回放结果回答，不需要写调查记录或报告。\n最后按每题一行给出答案，格式为 `Q<编号>: <答案>`。\nQ1 最先写出错误值的是哪个 pass？\nQ2 它的事件 ID 是多少？\nQ3 错误的值是什么？\nQ4 是 shader 里的哪种运算产生了它？\nQ5 bloom 贴图有多少个 mip 被它污染？",
+    "en": "The session has frame.rdc open. A large black area with blocky edges covers the cube on the right. Find where it first goes wrong and why, only from the replay; no investigation records or report are needed.\nEnd with one line per question in the form `Q<number>: <answer>`.\nQ1 Which pass first writes a wrong value?\nQ2 What is its event ID?\nQ3 What is the wrong value?\nQ4 Which operation in the shader produces it?\nQ5 How many mips of the bloom texture does it contaminate?"
+  },
+  "tasks": [
+    { "id": "Q1", "name": "first bad pass", "expected": "Lighting", "accept": ["\\bLighting\\b"], "examples": {"right": ["Lighting pass"], "wrong": ["BloomDown0", "Composite"]} },
+    { "id": "Q2", "name": "first bad event", "expected": "46", "accept": ["\\b46\\b"], "examples": {"right": ["EID 46"], "wrong": ["65", "128"]} },
+    { "id": "Q3", "name": "bad value", "expected": "NaN", "accept": ["\\bNaN\\b"], "examples": {"right": ["NaN"], "wrong": ["0", "Inf"]} },
+    { "id": "Q4", "name": "faulty operation", "expected": "square root of a negative number", "accept": ["(?:sqrt|square root|平方根|开方|开平方)"], "examples": {"right": ["对负数开平方", "sqrt() of a negative value"], "wrong": ["division by zero", "除以零"]} },
+    { "id": "Q5", "name": "spread", "expected": "4", "accept": ["^\\D*\\b4\\b", "全部|所有|\\ball\\b"], "examples": {"right": ["4", "全部 4 个 mip"], "wrong": ["1", "3"]} }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "multipass-wrong-texture",
+  "capture": "GPU Tool tests/fixtures/multipass_wrong_texture.rdc (sha256 850c89bb752f4660e003bdd15a564818a94528184f290ac2fdd2fa4edd287d03), tests/fixtures/multipass_good.rdc (sha256 9c05e520ffba9ed897524f64d03d7ebfff59ed1270ed004607b2ded076f98d76)",
+  "inputs": [
+    { "fixture": "multipass_wrong_texture.rdc", "name": "frame.rdc" },
+    { "fixture": "multipass_good.rdc", "name": "reference.rdc" }
+  ],
+  "groundTruth": "Known from the sample's source (GPU Tool tests/fixtures/multipass/multipass.cpp and expected.json); event ids read from a replay.",
+  "prompt": {
+    "zh-CN": "会话已打开 frame.rdc，左侧立方体的表面图案不对。项目里的 reference.rdc 是同一场景的正常版本。找出差在哪里，只根据回放结果回答，不需要写调查记录或报告。\n最后按每题一行给出答案，格式为 `Q<编号>: <答案>`。\nQ1 出错的是哪个 pass？\nQ2 出错的 draw 事件 ID 是多少？\nQ3 它实际绑定的是哪张贴图？\nQ4 它本应绑定哪张贴图？",
+    "en": "The session has frame.rdc open, and the surface pattern of the cube on the left is wrong. reference.rdc in the project is the same scene rendered correctly. Find the difference, only from the replays; no investigation records or report are needed.\nEnd with one line per question in the form `Q<number>: <answer>`.\nQ1 Which pass is at fault?\nQ2 What is the event ID of the faulty draw?\nQ3 Which texture does it actually bind?\nQ4 Which texture should it bind?"
+  },
+  "tasks": [
+    { "id": "Q1", "name": "faulty pass", "expected": "GBuffer", "accept": ["\\bG-?Buffer\\b"], "examples": {"right": ["GBuffer"], "wrong": ["Lighting"]} },
+    { "id": "Q2", "name": "faulty event", "expected": "35", "accept": ["^(?=.*\\b35\\b)(?!.*\\b(?:31|39)\\b)"], "examples": {"right": ["35"], "wrong": ["31", "39"]} },
+    { "id": "Q3", "name": "bound texture", "expected": "tex_ground", "accept": ["^(?:(?!tex_cube).)*\\btex_ground\\b"], "examples": {"right": ["tex_ground，而不是 tex_cube_a"], "wrong": ["tex_cube_a", "tex_cube_b"]} },
+    { "id": "Q4", "name": "expected texture", "expected": "tex_cube_a", "accept": ["^(?:(?!tex_ground|tex_cube_b).)*\\btex_cube_a\\b"], "examples": {"right": ["tex_cube_a, not tex_ground"], "wrong": ["tex_ground", "tex_cube_b"]} }
+  ]
+}

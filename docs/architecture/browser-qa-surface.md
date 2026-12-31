@@ -83,13 +83,20 @@ Browser QA / Browser-dev 在未显式指定 `GPU_AGENT_USER_DATA` 且未设置 `
   - 任何一步失败即非零退出。
   - 设 `QA_VIDEO_DIR` 时整段走查录成视频，截图日志带相对时间，便于剪出动效片段。
   - 截图目录放在仓库外，只留验收需要的一组。
-- 结果评测：`node scripts/eval-investigation.mjs --print-prompt` 给出 `scripts/evals/vkcube-lavapipe.json` 的评测请求。该请求要求执行指定的回放查询、发布带原始证据引用的就绪报告，并逐题作答。默认用例基于 GPU Tool 的 `vkcube_lavapipe.rdc`，答案来自真实回放。
-  - 在应用里用任一模型完成这次调查后，`node scripts/eval-investigation.mjs <会话目录>` 从三方面判分，任一项不过即失败：
+- 结果评测：`scripts/evals/*.json` 是题集，每套绑定 GPU Tool 的一个或几个测试 capture（文件名加 SHA-256），题目与答案都来自真实回放。
+  - `vkcube-lavapipe` 要求执行指定的回放查询、发布带原始证据引用的就绪报告，并逐题作答。
+  - `multipass-*` 来自多 pass 样例的正常版与注入错误版：帧结构、NaN 来源、贴图接错、混合因子错误、过量 overdraw、多余的 pass。它们只看答案，不要求报告。`inputs` 给出 capture 在项目里使用的中性文件名，题面不泄露缺陷。
+  - 每题的 `accept` 是判分正则，`examples` 给出应当接受和应当拒绝的回答。
+  - `node scripts/eval-investigation.mjs --print-prompt [--tasks <文件>]` 给出题面，缺省为 `vkcube-lavapipe`。在应用里用任一模型完成后，`node scripts/eval-investigation.mjs <会话目录> [--tasks <文件>]` 从三方面判分，任一项不过即失败：
     - 答案：按会话最后的答复与 InvestigationReport 记录逐题判分。
-    - 工具调用：套件的 `requiredToolCalls`（工具名加必须包含的参数）都要在 `session-context.jsonl` 里出现，且结果不是错误。
-    - 证据：报告结论回指的每条 observed 源 Claim 都引用了会话里实际记录的 Evidence（与 `S-EVIDENCE-01` 一致），每条 Evidence 的 artifactRef 都能解析到会话制品且 hash 一致。
-  - `--faux` 用脚本化 provider 驱动一次真实的调查回合：agent loop、产品的 `gpu` 观察实例（原生结果来自套件 `faux.replay` 的录制回放，代替 GPU Tool CLI）、工具结果制品化与证据固定、调查工具写 Evidence / Claim / Report，最后经终态追加写出会话，再用同一套判分。脚本化模型只从收到的工具结果推出答案。它是受控 fixture，不代替真实模型或真实回放的证据。
-  - CI `build` 运行 `--self-test`（判分自检）与 `--faux`；真实模型的评测手动运行，需要模型与可回放的 capture。
+    - 工具调用：题集的 `requiredToolCalls`（工具名加必须包含的参数）都要在 `session-context.jsonl` 里出现，且结果不是错误；`tool_script` 内部的调用同样计入。
+    - 证据：报告结论回指的每条 observed 源 Claim 都引用了会话里实际记录的 Evidence（与 `S-EVIDENCE-01` 一致），每条 Evidence 的 artifactRef 都能解析到会话制品且 hash 一致。只有 `requiresReport` 的题集必须有报告。
+  - `--faux` 对每套带录制回放（`faux.replay`）的题集，用脚本化 provider 驱动一个真实回合：agent loop、产品的 `gpu` 观察实例（原生结果来自录制回放，代替 GPU Tool CLI）、工具结果制品化与证据固定，需要时写 Evidence / Claim / Report，最后经终态追加写出会话，再用同一套判分。脚本化模型只从收到的工具结果推出答案。它是受控 fixture，不代替真实模型或真实回放的证据。
+  - `--self-test` 检查判分器，以及每套题集：接受自己的正确示例，拒绝错误示例，引用的操作名都在 GPU Tool 的操作集合里。CI `build` 运行 `--self-test` 与 `--faux`。
+  - `node scripts/eval-live.mjs` 用真实模型回答全部 `multipass-*` 题集：启动一次性实例，按 `--gpu-tool` 绑定安装，逐套新建项目与 General 会话、打开 capture、发送题面、判分，把会话目录和 `results.json`（得分、请求数、输入与输出 token、工具与脚本内调用数、耗时）写到 `--out`。
+    - API Key 只从 `--api-key-env` 指定的环境变量读取，保存在一次性实例的加密存储里，结束时随实例删除。Linux 需要可用的系统密钥环，没有显示器时放在 `xvfb-run` 下运行。
+    - `--max-input-tokens` 是必填上限：用完后不再开始下一套，超过时取消正在进行的回合。
+    - 审批请求一律拒绝，因为没有人在场。`--without tool_script` 从 General 去掉一个工具，用来对比两次运行。样本很小，只报告测得的数字。
 - 裁决回放：`node scripts/replay-verdicts.mjs <会话目录> [--user-data <目录>] [--project-root <目录>] [--gpu-catalog <tool_catalog.json>] [--all-turns] [--json <文件>]` 不调模型，把会话里出错的工具调用交给当前代码重新判一遍，报告哪些结论变了。
   - 输入是会话目录的 `session-context.jsonl`，它保存了完整参数、结果文本与 `details`。每个回合按自己的 `agentId` 重新编译工具集、Skill 交集、Policy 和权限设置：来源是当前的内置 manifest、`--user-data` 指向的应用数据（缺省为一个空目录，即只有内置设置），以及 `--project-root`（缺省按会话的 `projectId` 在该应用数据里查）。默认只看最后一个回合。
   - 能重判的：工具是否存在、是否在冻结工具集内、Skill 收窄、Policy 拒绝、参数 schema、权限策略的静态判定，以及给出 `--gpu-catalog`（GPU Tool 的 `spec/tool_catalog.json`）时的 GPU 操作名与参数。

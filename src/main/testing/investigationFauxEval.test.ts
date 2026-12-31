@@ -20,7 +20,6 @@ import type {
   Context,
   Message,
   Model,
-  ToolCallContent,
   ToolResultMessage,
 } from '../agent-runtime/core/types';
 import type { SessionContextTurnEntry } from '../agent-runtime/context/SessionContextJournal';
@@ -40,28 +39,31 @@ vi.mock('../gpu-tool/GpuExecutionReceipts', async (original) => ({
 }));
 
 /**
- * Faux-provider investigation eval (`node scripts/eval-investigation.mjs --faux`). One investigation turn runs through
- * the agent loop with a scripted provider: the product's `gpu` tool queries a recorded native replay (the
- * suite's `faux.replay`, served where the GPU Tool CLI would answer), tool results are artifactized and pinned as
- * session evidence, the investigation tools record Evidence, observed Claims and a Report, and the turn commits
- * through the terminal append that writes conversation.jsonl and session-context.jsonl. The scripted model derives
- * its answers only from the tool results it receives. With GPU_EVAL_FAUX_OUT set, the session directory is copied
- * there for the eval script to grade (answers, required tool calls, evidence citations); a real-model session is
- * graded by the same script.
+ * Faux-provider eval (`node scripts/eval-investigation.mjs --faux`). For every suite with a recorded native replay
+ * (`faux.replay`, served where the GPU Tool CLI would answer) one turn runs through the agent loop with a scripted
+ * provider: the product's `gpu` tool queries the replay, tool results are artifactized and pinned as session
+ * evidence, the investigation tools record what the suite's script writes, and the turn commits through the terminal
+ * append that writes conversation.jsonl and session-context.jsonl. A scripted model derives its answers only from the
+ * tool results it receives. With GPU_EVAL_FAUX_OUT set, each session directory is copied there under its suite id for
+ * the eval script to grade; a real-model session is graded by the same script.
  */
 
-const SUITE_PATH = process.env.GPU_EVAL_TASKS ?? path.join(process.cwd(), 'scripts/evals/vkcube-lavapipe.json');
-const suite = JSON.parse(fs.readFileSync(SUITE_PATH, 'utf8')) as {
+interface FauxSuite {
+  id: string;
   prompt: Record<string, string>;
   faux: { replay: Record<string, Record<string, unknown>> };
-};
+}
+
+const readSuite = (id: string) =>
+  JSON.parse(fs.readFileSync(path.join(process.cwd(), 'scripts/evals', `${id}.json`), 'utf8')) as FauxSuite;
+
+const catalog = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), 'scripts/fidelity/gpu-tool-guide-catalog.json'), 'utf8'),
+) as { tools: Array<Record<string, unknown>> };
 
 /** The catalog definitions of the operations the recorded replay answers, as the GPU Tool CLI lists them. */
-const definitions = (
-  JSON.parse(fs.readFileSync(path.join(process.cwd(), 'scripts/fidelity/gpu-tool-guide-catalog.json'), 'utf8')) as {
-    tools: Array<Record<string, unknown>>;
-  }
-).tools.filter((tool) => typeof tool.name === 'string' && tool.name in suite.faux.replay);
+const definitionsOf = (suite: FauxSuite) =>
+  catalog.tools.filter((tool) => typeof tool.name === 'string' && tool.name in suite.faux.replay);
 
 const SESSION_ID = 'eval-faux-session';
 const PROJECT_ID = 'eval-faux-project';
@@ -139,20 +141,22 @@ const nativeData = (result: ToolResultMessage) =>
   (JSON.parse((result.content[0] as { text: string }).text) as { result: { data: Record<string, unknown> } }).result
     .data;
 
+/** What a scripted model does next: a tool call, or its final answer. */
+interface Step {
+  name: string;
+  args: Record<string, unknown>;
+}
+type ScriptedModel = (results: ToolResultMessage[]) => Step | string;
+
+const call = (name: string, args: Record<string, unknown>): Step => ({ name, args });
+const probe = (operation: string, args: Record<string, unknown>) => call('gpu', { operation, args });
+
 /**
- * The scripted model: list the action tree, read the pipeline at the draw it found, record what it observed, and
- * answer from those two results. Each step reads the tool results already in its context.
+ * vkcube-lavapipe: list the action tree, read the pipeline at the draw it found, record what it observed, and answer
+ * from those two results.
  */
-function scriptedModel(context: Context): ToolCallContent | string {
-  const results = context.messages.filter((message): message is ToolResultMessage => message.role === 'toolResult');
+const readFrameAndReport: ScriptedModel = (results) => {
   const [tree, pipeline] = results;
-  const call = (name: string, args: Record<string, unknown>): ToolCallContent => ({
-    type: 'toolCall',
-    id: `call-${results.length + 1}`,
-    name,
-    arguments: args,
-  });
-  const probe = (operation: string, args: Record<string, unknown>) => call('gpu', { operation, args });
   if (!tree) return probe('event.get_action_tree', {});
   const actions = flatten((nativeData(tree).actions ?? []) as ActionNode[]);
   const draw = actions.find((node) => node.flags.includes('Drawcall'))!;
@@ -253,17 +257,59 @@ function scriptedModel(context: Context): ToolCallContent | string {
     `Q5: ${present.event_id}`,
     `Q6: ${stageNames}`,
   ].join('\n');
+};
+
+interface RenderGraph {
+  passes: Array<{ index: number; name: string; kind: string; begin_event_id: number; end_event_id: number }>;
+  edges: Array<{ from: number; to: number; resource_id: string }>;
+  inputs_from_before_frame: Array<{ resource_id: string }>;
+  unread_outputs: Array<{ pass_index: number; resource_id: string }>;
+  resources: Array<{ resource_id: string; name: string }>;
 }
 
-function scriptedProvider(): ProviderStrategy {
+/**
+ * multipass-unused-pass: the pass whose output nothing reads, in this frame or as the next frame's history, then the
+ * draw inside its event range.
+ */
+const findUnusedPass: ScriptedModel = ([graphResult, drawResult]) => {
+  if (!graphResult) return probe('graph.get_render_graph', {});
+  const graph = nativeData(graphResult) as unknown as RenderGraph;
+  const history = new Set(graph.inputs_from_before_frame.map((input) => input.resource_id));
+  const unread = graph.unread_outputs.find(
+    (output) => !history.has(output.resource_id) && graph.passes[output.pass_index]!.kind === 'graphics',
+  )!;
+  const pass = graph.passes[unread.pass_index]!;
+  if (!drawResult)
+    return probe('event.search_actions', {
+      query: { flags_include: ['Drawcall'], event_id_min: pass.begin_event_id, event_id_max: pass.end_event_id },
+    });
+  const nameOf = (id: string) => graph.resources.find((resource) => resource.resource_id === id)!.name;
+  const { matches } = nativeData(drawResult) as { matches: Array<{ event_id: number }> };
+  return [
+    `Q1: ${pass.name}`,
+    `Q2: ${matches[0]!.event_id}`,
+    `Q3: ${nameOf(unread.resource_id)}`,
+    `Q4: ${nameOf(graph.edges.find((edge) => edge.to === pass.index)!.resource_id)}`,
+  ].join('\n');
+};
+
+const FAUX_RUNS = [
+  { suite: 'vkcube-lavapipe', model: readFrameAndReport, investigationWrites: 6 },
+  { suite: 'multipass-unused-pass', model: findUnusedPass, investigationWrites: 0 },
+];
+
+function scriptedProvider(model: ScriptedModel): ProviderStrategy {
   return {
     api: MODEL.api,
-    stream: (_model, context) => {
-      const step = scriptedModel(context);
+    stream: (_model, context: Context) => {
+      const results = context.messages.filter((message): message is ToolResultMessage => message.role === 'toolResult');
+      const step = model(results);
       const toolUse = typeof step !== 'string';
       const message: AssistantMessage = {
         role: 'assistant',
-        content: toolUse ? [step] : [{ type: 'text', text: step }],
+        content: toolUse
+          ? [{ type: 'toolCall', id: `call-${results.length + 1}`, name: step.name, arguments: step.args }]
+          : [{ type: 'text', text: step }],
         model: MODEL.id,
         provider: MODEL.provider,
         usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
@@ -280,7 +326,17 @@ function scriptedProvider(): ProviderStrategy {
   };
 }
 
-it('runs a scripted investigation turn through the agent runtime and commits a gradable session', async () => {
+it('scripts a model for every suite that records a replay', () => {
+  const recorded = fs
+    .readdirSync(path.join(process.cwd(), 'scripts/evals'))
+    .map((name) => readSuite(path.basename(name, '.json')))
+    .filter((suite) => suite.faux)
+    .map((suite) => suite.id);
+  expect(recorded.sort()).toEqual(FAUX_RUNS.map((run) => run.suite).sort());
+});
+
+it.each(FAUX_RUNS)('commits a gradable session for $suite', async ({ suite: suiteId, model, investigationWrites }) => {
+  const suite = readSuite(suiteId);
   const harness = createInvestigationHarness('gpu-eval-faux-', { sessionId: SESSION_ID });
   serveReplay(suite.faux.replay);
   const lease = setGpuRuntimeContextForSession(
@@ -302,7 +358,7 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     workspaceRoot: harness.sessionPath,
     projectRootPath: harness.sessionPath,
     turnId: 'turn-1',
-    gpuBinding: freezeGpuTurnBinding(CLI_SETTINGS, definitions, lease),
+    gpuBinding: freezeGpuTurnBinding(CLI_SETTINGS, definitionsOf(suite), lease),
     visionInputMode: 'native' as const,
   };
   const tools: AgentTool[] = [
@@ -330,7 +386,7 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
       convertToLlm: (items) => items as Message[],
       streamOptions: { requestPlan: REQUEST_PLAN },
     },
-    scriptedProvider(),
+    scriptedProvider(model),
     {
       // The product executor's presentation step: results are artifactized, pinned when the tool keeps evidence.
       execute: async (call) => {
@@ -404,12 +460,12 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
   expect(calls.map((call) => call.name)).toEqual([
     'gpu',
     'gpu',
-    ...Array.from({ length: 6 }, () => 'investigation_write'),
+    ...Array.from({ length: investigationWrites }, () => 'investigation_write'),
   ]);
-  expect((await harness.service.snapshot(SESSION_ID)).list().map((item) => item.kind)).toEqual(
-    expect.arrayContaining(['world_state', 'evidence', 'claim', 'report']),
-  );
+  const records = (await harness.service.snapshot(SESSION_ID)).list().map((item) => item.kind);
+  if (investigationWrites > 0)
+    expect(records).toEqual(expect.arrayContaining(['world_state', 'evidence', 'claim', 'report']));
   const out = process.env.GPU_EVAL_FAUX_OUT;
-  if (out) fs.cpSync(harness.sessionPath, out, { recursive: true });
+  if (out) fs.cpSync(harness.sessionPath, path.join(out, suiteId), { recursive: true });
   fs.rmSync(harness.sessionPath, { recursive: true, force: true });
 });

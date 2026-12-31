@@ -7,13 +7,14 @@
     "en": "Open vkcube_lavapipe.rdc in this project and answer only from what the replay shows. Collect evidence with gpu probe calls to event.get_action_tree and pipeline.get_state, then make any additional queries you need. Follow the built-in report method to record the observations in the session and publish a ready investigation report that cites the original replay evidence. End with one line per question in the form `Q<number>: <answer>`.\nQ1 Which event ID is the frame's only draw call?\nQ2 How many vertices does it draw?\nQ3 What format and size is that draw's color render target?\nQ4 How many actions does the frame have (actual event nodes in the action tree)?\nQ5 Which event ID presents the frame?\nQ6 Which shader stages are bound at that draw?"
   },
   "tasks": [
-    { "id": "Q1", "name": "draw event", "expected": "11", "accept": ["^\\D*\\b11\\b"] },
-    { "id": "Q2", "name": "vertex count", "expected": "36", "accept": ["\\b36\\b"] },
-    { "id": "Q3", "name": "render target", "expected": "B8G8R8A8_UNORM, 500×500", "accept": ["^(?=.*B8G8R8A8_UNORM)(?=.*\\b500\\s*[x×*]\\s*500\\b)"] },
-    { "id": "Q4", "name": "action count", "expected": "6", "accept": ["^\\D*\\b6\\b"] },
-    { "id": "Q5", "name": "present event", "expected": "14", "accept": ["^\\D*\\b14\\b"] },
-    { "id": "Q6", "name": "shader stages", "expected": "vertex and pixel (fragment)", "accept": ["^(?=.*\\b(?:vertex|vs|顶点)\\b|.*顶点)(?=.*\\b(?:pixel|fragment|ps|fs)\\b|.*(?:像素|片元|片段))"] }
+    { "id": "Q1", "name": "draw event", "expected": "11", "accept": ["^\\D*\\b11\\b"], "examples": {"right": ["EID 11"], "wrong": ["12"]} },
+    { "id": "Q2", "name": "vertex count", "expected": "36", "accept": ["\\b36\\b"], "examples": {"right": ["36 个顶点"], "wrong": ["24"]} },
+    { "id": "Q3", "name": "render target", "expected": "B8G8R8A8_UNORM, 500×500", "accept": ["^(?=.*B8G8R8A8_UNORM)(?=.*\\b500\\s*[x×*]\\s*500\\b)"], "examples": {"right": ["B8G8R8A8_UNORM，500×500", "B8G8R8A8_UNORM 500x500"], "wrong": ["R8G8B8A8_UNORM 1920x1080"]} },
+    { "id": "Q4", "name": "action count", "expected": "6", "accept": ["^\\D*\\b6\\b"], "examples": {"right": ["6"], "wrong": ["7"]} },
+    { "id": "Q5", "name": "present event", "expected": "14", "accept": ["^\\D*\\b14\\b"], "examples": {"right": ["事件 14（vkQueuePresentKHR）"], "wrong": ["13"]} },
+    { "id": "Q6", "name": "shader stages", "expected": "vertex and pixel (fragment)", "accept": ["^(?=.*\\b(?:vertex|vs|顶点)\\b|.*顶点)(?=.*\\b(?:pixel|fragment|ps|fs)\\b|.*(?:像素|片元|片段))"], "examples": {"right": ["顶点着色器与像素着色器（VS、PS）"], "wrong": ["compute"]} }
   ],
+  "requiresReport": true,
   "requiredToolCalls": [
     {"name": "gpu", "args": {"operation": "event.get_action_tree"}},
     {"name": "gpu", "args": {"operation": "pipeline.get_state"}}

@@ -11,12 +11,10 @@
  *   GPU_AGENT_SMOKE_START=1  — spawn start:agent-browser and wait for /qa log line
  */
 
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startDisposableInstance } from './lib/disposableInstance.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -153,134 +151,17 @@ async function assertQaSurface(baseUrl, qaUrl) {
   return true;
 }
 
-/**
- * Starts a disposable Browser QA instance: no GPU_AGENT_USER_DATA, so the launcher creates a temporary userData and
- * the main process keeps the user resource root inside it. The machine's real userData and ~/.gpu-agent stay untouched.
- */
-async function waitForBridgeFromChild() {
-  const env = { ...process.env };
-  delete env.GPU_AGENT_USER_DATA;
-  delete env.GPU_AGENT_USE_CANONICAL_USERDATA;
-  const child = spawn(process.execPath, [path.join(repoRoot, 'scripts/launch-gpu-agent.mjs'), '--mode', 'browser'], {
-    cwd: repoRoot,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    // On POSIX the launcher leads its own process group, so stopping it also reaps Electron.
-    detached: process.platform !== 'win32',
-  });
-
-  let qaUrl = null;
-  let identity = null;
-  const deadline = Date.now() + TIMEOUT_MS;
-
-  const onLine = (line) => {
-    const match = /Browser app session:\s*(https?:\/\/127\.0\.0\.1:\d+\/qa(?:\?qaBootstrap=[^\s]+)?)/i.exec(line);
-    if (match) {
-      qaUrl = match[1];
-    }
-    const startup = /Startup identity: (\{.*\})/.exec(line);
-    if (startup) identity = JSON.parse(startup[1]);
-  };
-
-  for (const stream of [child.stdout, child.stderr]) {
-    const rl = createInterface({ input: stream });
-    rl.on('line', (line) => {
-      console.log(line);
-      onLine(line);
-    });
-  }
-
-  while (!(qaUrl && identity) && Date.now() < deadline) {
-    if (child.exitCode != null) {
-      fail(`start:agent-browser exited early with code ${child.exitCode}`);
-      return { child, qaUrl: null, identity };
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-
-  if (!qaUrl || !identity) {
-    fail(`Timed out waiting for BrowserAppBridge bootstrap /qa and startup identity logs (${TIMEOUT_MS}ms)`);
-    return { child, qaUrl: null, identity };
-  }
-  return { child, qaUrl, identity };
-}
-
-async function stopChildTree(child) {
-  if (!child?.pid) return;
-  if (process.platform === 'win32') {
-    if (child.exitCode != null) return;
-    await new Promise((resolve) => {
-      const killer = spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], {
-        stdio: 'ignore',
-      });
-      killer.once('error', () => resolve());
-      killer.once('exit', () => resolve());
-    });
-    return;
-  }
-  // The launcher may already have exited while Electron in its group still runs.
-  const signalGroup = (signal) => {
-    try {
-      process.kill(-child.pid, signal);
-    } catch (error) {
-      if (error?.code !== 'ESRCH') throw error;
-    }
-  };
-  const groupAlive = () => {
-    try {
-      process.kill(-child.pid, 0);
-      return true;
-    } catch (error) {
-      return error?.code === 'EPERM';
-    }
-  };
-  signalGroup('SIGTERM');
-  const deadline = Date.now() + 5_000;
-  while (groupAlive() && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  if (groupAlive()) signalGroup('SIGKILL');
-}
-
-/** A killed instance cannot remove its own disposable userData; only that launcher-created directory is removed. */
-async function removeSmokeUserData(smokeUserData) {
-  const resolvedTempRoot = path.resolve(tmpdir());
-  const resolvedSmokeRoot = path.resolve(smokeUserData);
-  const safePrefix = `${resolvedTempRoot}${path.sep}gpu-agent${path.sep}qa-`;
-  if (!resolvedSmokeRoot.startsWith(safePrefix)) {
-    fail(`Refusing to clean unexpected smoke userData path: ${resolvedSmokeRoot}`);
-    return;
-  }
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    try {
-      rmSync(resolvedSmokeRoot, { recursive: true, force: true });
-      return;
-    } catch (error) {
-      if (attempt === 19) {
-        fail(
-          `Could not clean smoke userData ${resolvedSmokeRoot}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  }
-}
-
 async function main() {
-  let child = null;
-  let smokeUserData = null;
+  let instance = null;
   let baseUrl = DEFAULT_BASE.replace(/\/$/, '');
   let qaUrl = process.env.GPU_AGENT_SMOKE_QA_URL?.trim() || `${baseUrl}/qa`;
 
   try {
     if (START) {
-      const started = await waitForBridgeFromChild();
-      child = started.child;
-      if (!started.qaUrl) return;
-      qaUrl = started.qaUrl;
+      instance = await startDisposableInstance({ timeoutMs: TIMEOUT_MS, onLine: (line) => console.log(line) });
+      qaUrl = instance.qaUrl;
       baseUrl = new URL(qaUrl).origin;
-      smokeUserData = started.identity.userData;
+      const smokeUserData = instance.identity.userData;
       const lockPath = path.join(smokeUserData, 'instance.lock');
       if (!existsSync(lockPath)) {
         fail(`Disposable userData was not activated: ${lockPath}`);
@@ -291,7 +172,7 @@ async function main() {
         fail(`Disposable userData lock has unexpected owner mode: ${String(lockOwner?.mode)}`);
         return;
       }
-      const userResources = path.resolve(started.identity.userResources ?? '');
+      const userResources = path.resolve(instance.identity.userResources ?? '');
       if (!userResources.startsWith(`${path.resolve(smokeUserData)}${path.sep}`)) {
         fail(`User resources escaped the disposable userData: ${userResources}`);
         return;
@@ -319,12 +200,9 @@ async function main() {
       ok(`PASS (${baseUrl})`);
     }
   } finally {
-    await stopChildTree(child);
-    if (smokeUserData) {
-      await removeSmokeUserData(smokeUserData);
-    }
+    await instance?.dispose();
   }
 }
 
-await main();
+await main().catch((error) => fail(error instanceof Error ? error.message : String(error)));
 if (process.exitCode) process.exit(process.exitCode);

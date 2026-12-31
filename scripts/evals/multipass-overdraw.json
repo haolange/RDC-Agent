@@ -1,0 +1,18 @@
+{
+  "id": "multipass-overdraw",
+  "capture": "GPU Tool tests/fixtures/multipass_overdraw.rdc (sha256 f10bdaa62cefa6b1d5b3840921ecfdf68c29adcbe7755781c41f501b1bfa2907)",
+  "inputs": [
+    { "fixture": "multipass_overdraw.rdc", "name": "frame.rdc" }
+  ],
+  "groundTruth": "Known from the sample's source (GPU Tool tests/fixtures/multipass/multipass.cpp and expected.json); event ids read from a replay.",
+  "prompt": {
+    "zh-CN": "会话已打开 frame.rdc。这一帧里有一个 pass 做了大量重复的像素工作。找出它和工作量的来源，只根据回放结果回答，不需要写调查记录或报告。\n最后按每题一行给出答案，格式为 `Q<编号>: <答案>`。\nQ1 是哪个 pass？\nQ2 它的 draw 绘制了多少个实例？\nQ3 实例数由哪个 pass 写出？\nQ4 写出它的事件 ID 是多少？",
+    "en": "The session has frame.rdc open. One pass of this frame does a lot of repeated pixel work. Find it and where the amount of work comes from, only from the replay; no investigation records or report are needed.\nEnd with one line per question in the form `Q<number>: <answer>`.\nQ1 Which pass is it?\nQ2 How many instances does its draw render?\nQ3 Which pass writes the instance count?\nQ4 Which event ID writes it?"
+  },
+  "tasks": [
+    { "id": "Q1", "name": "wasteful pass", "expected": "Transparent", "accept": ["\\bTransparent\\b"], "examples": {"right": ["Transparent"], "wrong": ["Lighting"]} },
+    { "id": "Q2", "name": "instances", "expected": "32", "accept": ["\\b32\\b"], "examples": {"right": ["32 个实例"], "wrong": ["1", "6"]} },
+    { "id": "Q3", "name": "argument source", "expected": "LightCull", "accept": ["\\bLightCull\\b"], "examples": {"right": ["LightCull"], "wrong": ["Transparent"]} },
+    { "id": "Q4", "name": "argument event", "expected": "7", "accept": ["^\\D*\\b7\\b"], "examples": {"right": ["EID 7"], "wrong": ["56", "17"]} }
+  ]
+}

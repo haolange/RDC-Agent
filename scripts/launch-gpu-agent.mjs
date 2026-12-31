@@ -104,12 +104,12 @@ function runPnpm(pnpm, args, options = {}) {
 
 function resolvePnpmStore(pnpm) {
   const output = runPnpm(pnpm, ['store', 'path'], { capture: true });
+  // Node may print warnings around the answer, for example the one NODE_USE_ENV_PROXY causes.
   const storePath = output
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter(Boolean)
-    .at(-1);
-  if (!storePath || !path.isAbsolute(storePath)) {
+    .findLast((line) => path.isAbsolute(line));
+  if (!storePath) {
     fail(`pnpm returned an invalid store path: ${output || '(empty)'}.`);
   }
   const resolved = path.resolve(storePath);
