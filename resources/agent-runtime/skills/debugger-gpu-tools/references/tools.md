@@ -2,7 +2,7 @@
 
 # Debugger GPU 工具参考
 
-Current catalog fingerprint: `3ae0e0ebcfeb3f3f4dcc3c7688f26461d60cde73b6a6668d7fdc8958aac4ad7f`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
+Current catalog fingerprint: `d5aefb89b13d3c8a53bac50cc5be4cef08ad9b342c266de17adf59aadd059f1c`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
 
 所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。`session_id` 与 `device_id`、`application` 之类互斥的操作，不给后者时由主进程补当前回放。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。
 
