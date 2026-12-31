@@ -7,6 +7,12 @@
 import { runToolScript, type ToolScriptOutcome } from '../script/runToolScript';
 import { toolFailure } from '../../../runtime/toolFailure';
 import type { AgentTool } from '../../agent/AgentTool';
+import type { RuntimeCaptureRecovery } from '../../orchestration/RuntimeCaptureRecovery';
+
+interface RecoveredCall {
+  toolCallId: string;
+  recovery: RuntimeCaptureRecovery;
+}
 
 interface ToolScriptParams {
   code: string;
@@ -36,11 +42,19 @@ export function formatToolScriptResult(outcome: ToolScriptOutcome): string {
   return parts.join('\n');
 }
 
+/** A replay the host had to recover during the script: the model has to know, whatever the script made of it. */
+function recoveryLines(recoveries: RecoveredCall[]): string[] {
+  return recoveries.map(
+    ({ toolCallId, recovery }) =>
+      `Call ${toolCallId} left the replay unusable: ${JSON.stringify({ runtimeRecovery: recovery })}`,
+  );
+}
+
 export const toolScriptTool: AgentTool<ToolScriptParams> = {
   name: 'tool_script',
   label: '工具脚本',
   description:
-    'Run JavaScript (ES2023) that calls your tools. `code` is the body of an async function: use await and return. The only globals beyond standard built-ins are `tools.call(toolId, args)` and `print(...values)`; there is no filesystem, network, require, timers or fetch. `tools.call` resolves to { text, data, evidence }: `text` is the full tool result, `data` the structured native result for gpu and project_map (else null), `evidence` the { ref, hash } of the stored result when one was kept. A failed or denied call rejects with an Error carrying `code` and `message`. Every call is permissioned and recorded like a direct one. You see only what is printed and returned; images are not passed to the script. Limits: 200 calls, 8 at once, 30 s of script execution, 64 MiB.',
+    'Run JavaScript (ES2023) that calls your tools. `code` is the body of an async function: use await and return. The only globals beyond standard built-ins are `tools.call(toolId, args)` and `print(...values)`; there is no filesystem, network, require, timers or fetch. `tools.call` resolves to { text, data, evidence }: `text` is the full tool result, `data` the structured native result for gpu and project_map (else null), `evidence` the { ref, hash } of the stored result when one was kept. A failed or denied call rejects with an Error carrying `code` and `message`. Every call is permissioned and recorded like a direct one. You see only what is printed and returned; images are not passed to the script. Limits: 200 calls, 8 at once, 30 s of script execution, 256 MiB.',
   parameters: {
     type: 'object',
     additionalProperties: false,
@@ -64,13 +78,19 @@ export const toolScriptTool: AgentTool<ToolScriptParams> = {
   async execute(toolCallId, params, signal, _onUpdate, context) {
     const nested = context?.nestedToolCall;
     if (!nested) return toolFailure('TOOL_CONTEXT_MISSING', 'tool_script requires the turn tool executor.');
+    const recoveries: RecoveredCall[] = [];
     const outcome = await runToolScript({
       code: params.code,
       signal,
-      call: (toolName, args, sequence) =>
-        nested({ parentToolCallId: toolCallId, toolCallId: `${toolCallId}.${sequence}`, toolName, args }, signal),
+      call: async (toolName, args, sequence) => {
+        const nestedCallId = `${toolCallId}.${sequence}`;
+        const reply = await nested({ parentToolCallId: toolCallId, toolCallId: nestedCallId, toolName, args }, signal);
+        if (reply.runtimeRecovery) recoveries.push({ toolCallId: nestedCallId, recovery: reply.runtimeRecovery });
+        return reply;
+      },
     });
-    const content = [{ type: 'text' as const, text: formatToolScriptResult(outcome) }];
+    const text = [formatToolScriptResult(outcome), ...recoveryLines(recoveries)].join('\n');
+    const content = [{ type: 'text' as const, text }];
     const details = {
       calls: outcome.calls,
       failedCalls: outcome.failedCalls,

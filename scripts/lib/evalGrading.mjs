@@ -25,11 +25,14 @@ export function suiteNamed(id) {
   return readSuite(file);
 }
 
-/** `Q<n>: answer` lines; the last one per question wins, so a model may draft and then settle. */
+/** Emphasis and code marks, but not a lone asterisk: `500*500` is an answer. */
+const withoutEmphasis = (line) => line.replace(/`/g, '').replace(/(?<!\w)(\*{1,2})(?=\S)(.+?)(?<=\S)\1(?!\w)/g, '$2');
+
+/** `Q<n>: answer` lines, also as list items; the last one per question wins, so a model may draft and then settle. */
 function answerLines(text) {
   const answers = new Map();
   for (const line of text.split(/\r?\n/)) {
-    const match = line.replace(/[*`]/g, '').match(/^\s*(Q\d+)\s*[:：]\s*(.+)$/i);
+    const match = withoutEmphasis(line).match(/^\s*(?:[-*+]\s+|\d+[.)]\s+)?(Q\d+)\s*[:：]\s*(.+)$/i);
     if (match) answers.set(match[1].toUpperCase(), match[2].trim());
   }
   return answers;

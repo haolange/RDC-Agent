@@ -5,7 +5,7 @@
 
 import { parentPort } from 'node:worker_threads';
 import releaseVariant from '@jitl/quickjs-singlefile-cjs-release-sync';
-import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
+import { newQuickJSWASMModuleFromVariant, newVariant } from 'quickjs-emscripten-core';
 import type { QuickJSContext, QuickJSDeferredPromise, QuickJSHandle } from 'quickjs-emscripten-core';
 import type {
   HostMessage,
@@ -15,6 +15,9 @@ import type {
 
 const SCRIPT_FILE = 'script.js';
 const STACK_BYTES = 512 * 1024;
+const WASM_PAGE_BYTES = 64 * 1024;
+/** What the module's static data and stack need before the first script value; the build declares this minimum. */
+const INITIAL_PAGES = 256;
 
 /** Runs inside the VM. Returns the serializer of the script's return value. */
 const BOOTSTRAP = `(function (emit, send) {
@@ -72,19 +75,25 @@ class Sandbox {
 
   // Spelled out: parameter properties do not survive type stripping.
   private readonly vm: QuickJSContext;
+  private readonly memory: WebAssembly.Memory;
   private readonly limits: RunMessage;
 
-  private constructor(vm: QuickJSContext, limits: RunMessage) {
+  private constructor(vm: QuickJSContext, memory: WebAssembly.Memory, limits: RunMessage) {
     this.vm = vm;
+    this.memory = memory;
     this.limits = limits;
   }
 
   static async create(limits: RunMessage): Promise<Sandbox> {
-    const quickjs = await newQuickJSWASMModuleFromVariant(variant);
+    // QuickJS's own memory limit does not add up allocations in this build; the module's memory cannot grow past its own.
+    const memory = new WebAssembly.Memory({
+      initial: INITIAL_PAGES,
+      maximum: Math.floor(limits.memoryBytes / WASM_PAGE_BYTES),
+    });
+    const quickjs = await newQuickJSWASMModuleFromVariant(newVariant(variant, { wasmMemory: memory }));
     const runtime = quickjs.newRuntime();
-    runtime.setMemoryLimit(limits.memoryBytes);
     runtime.setMaxStackSize(STACK_BYTES);
-    const sandbox = new Sandbox(runtime.newContext(), limits);
+    const sandbox = new Sandbox(runtime.newContext(), memory, limits);
     runtime.setInterruptHandler(() => sandbox.overBudget());
     return sandbox;
   }
@@ -138,11 +147,12 @@ class Sandbox {
     const { vm } = this;
     const emit = vm.newFunction('emit', (textHandle) => {
       const text = vm.getString(textHandle);
-      this.outputBytes += Buffer.byteLength(text, 'utf8') + 1;
-      if (this.outputBytes > this.limits.maxOutputBytes) {
+      const bytes = Buffer.byteLength(text, 'utf8') + 1;
+      if (this.outputBytes + bytes > this.limits.maxOutputBytes) {
         this.outputExceeded = true;
         return { error: vm.newError(`printed output exceeds ${this.limits.maxOutputBytes} bytes`) };
       }
+      this.outputBytes += bytes;
       post({ type: 'print', text });
       return undefined;
     });
@@ -209,9 +219,11 @@ class Sandbox {
   private failWith(errorHandle: QuickJSHandle): void {
     if (this.overBudget()) return this.failCpu();
     const dumped: unknown = this.vm.dump(errorHandle);
-    // Out of memory can leave no error object to read.
-    if (dumped === null) return this.fail({ code: 'TOOL_SCRIPT_MEMORY_LIMIT', message: 'out of memory' });
-    const record = (typeof dumped === 'object' ? dumped : { message: String(dumped) }) as Record<string, unknown>;
+    // With no memory left for an error object, QuickJS throws null; a script may throw it too.
+    if (dumped === null && this.memoryExhausted())
+      return this.fail({ code: 'TOOL_SCRIPT_MEMORY_LIMIT', message: 'out of memory' });
+    const thrown = typeof dumped === 'object' && dumped !== null ? dumped : { message: String(dumped) };
+    const record = thrown as Record<string, unknown>;
     const message = typeof record.message === 'string' ? record.message : JSON.stringify(dumped);
     const stackLine = /script\.js:(\d+)/.exec(typeof record.stack === 'string' ? record.stack : '')?.[1];
     // The wrapper puts one line above the model's code.
@@ -220,6 +232,11 @@ class Sandbox {
     const name = typeof record.name === 'string' && record.name !== 'Error' ? `${record.name}: ` : '';
     const nested = code === 'TOOL_SCRIPT_ERROR' && typeof record.code === 'string' ? `${record.code}: ` : '';
     this.fail({ code, message: `${nested}${name}${message}`, line });
+  }
+
+  /** The memory grows in steps of at least a twentieth, so growth is refused somewhat below the limit. */
+  private memoryExhausted(): boolean {
+    return this.memory.buffer.byteLength > this.limits.memoryBytes * 0.9;
   }
 
   private failureCode(thrown: unknown, message: string): ToolScriptFailureCode {

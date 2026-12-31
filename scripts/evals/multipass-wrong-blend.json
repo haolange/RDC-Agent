@@ -10,9 +10,9 @@
     "en": "The session has frame.rdc open. The translucent quad is too bright: it glows instead of covering what is behind it. Find the cause, only from the replay; no investigation records or report are needed.\nEnd with one line per question in the form `Q<number>: <answer>`.\nQ1 Which pass is at fault?\nQ2 What is the event ID of the faulty draw?\nQ3 Which source and destination factors does its color blending use?\nQ4 Which destination factor would cover the background correctly?"
   },
   "tasks": [
-    { "id": "Q1", "name": "faulty pass", "expected": "Transparent", "accept": ["\\bTransparent\\b"], "examples": {"right": ["Transparent"], "wrong": ["Composite"]} },
-    { "id": "Q2", "name": "faulty event", "expected": "56", "accept": ["\\b56\\b"], "examples": {"right": ["56"], "wrong": ["46"]} },
-    { "id": "Q3", "name": "actual factors", "expected": "One, One", "accept": ["(?<![a-z])one(?![a-z]|[\\s_-]*minus).*(?<![a-z])one(?![a-z]|[\\s_-]*minus)"], "examples": {"right": ["源 One，目标 One", "VK_BLEND_FACTOR_ONE / VK_BLEND_FACTOR_ONE"], "wrong": ["SrcAlpha, InvSrcAlpha", "ONE, ONE_MINUS_SRC_ALPHA"]} },
+    { "id": "Q1", "name": "faulty pass", "expected": "Transparent", "accept": ["^(?:(?!LightCull|Shadow|G-?Buffer|Lighting|DebugBlur|BloomDown|BloomUp|Composite|HistoryCopy|Readback).)*\\bTransparent\\b"], "examples": {"right": ["Transparent"], "wrong": ["Composite"]} },
+    { "id": "Q2", "name": "faulty event", "expected": "56", "accept": ["^\\D*\\b56\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)"], "examples": {"right": ["56"], "wrong": ["46"]} },
+    { "id": "Q3", "name": "actual factors", "expected": "One, One", "accept": ["^(?:(?!alpha|zero|minus|both).)*(?<![a-z])one(?![a-z]|[\\s_-]*minus)(?:(?!alpha|zero|minus).)*(?<![a-z])one(?![a-z]|[\\s_-]*minus)", "^(?:(?!alpha|zero|minus).)*(?:both|都|均|皆)(?:(?!alpha|zero|minus).)*(?<![a-z])one(?![a-z]|[\\s_-]*minus)"], "examples": {"right": ["源 One，目标 One", "VK_BLEND_FACTOR_ONE / VK_BLEND_FACTOR_ONE", "both ONE", "源与目标均为 One", "One + One，而不是 SrcAlpha / InvSrcAlpha"], "wrong": ["SrcAlpha, InvSrcAlpha", "ONE, ONE_MINUS_SRC_ALPHA", "SrcAlpha for source, one for destination, not one/one"]} },
     { "id": "Q4", "name": "expected destination", "expected": "One minus source alpha", "accept": ["(?:InvSrcAlpha|One\\s*[-_ ]?\\s*Minus\\s*[-_ ]?\\s*S(?:ou)?rc(?:e)?[-_ ]?\\s*Alpha|1\\s*[-−–]\\s*(?:src|source|源)[\\s._]*(?:a\\b|alpha))"], "examples": {"right": ["InvSrcAlpha", "ONE_MINUS_SRC_ALPHA", "1 - src.a", "One minus source alpha"], "wrong": ["Zero", "SrcAlpha"]} }
   ]
 }

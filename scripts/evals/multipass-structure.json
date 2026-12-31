@@ -10,11 +10,11 @@
     "en": "The session has frame.rdc open. Answer these questions about the frame's structure only from the replay; no investigation records or report are needed.\nEnd with one line per question in the form `Q<number>: <answer>`.\nQ1 How many passes does the frame have, divided by API and output targets?\nQ2 Which pass last wrote the bloom texture's mip 0 that Composite reads?\nQ3 One resource Composite reads holds content from the previous frame. Which pass writes it for the next frame?\nQ4 How many draws in the frame have blending enabled on color target 0?\nQ5 How many indices (vertices) do the draws of the Shadow and GBuffer passes submit in total?\nQ6 How many mips of the bloom texture are written twice in the frame?"
   },
   "tasks": [
-    { "id": "Q1", "name": "pass count", "expected": "15", "accept": ["^\\D*\\b15\\b"], "examples": {"right": ["15 个"], "wrong": ["16", "14"]} },
-    { "id": "Q2", "name": "last bloom writer", "expected": "BloomUp0", "accept": ["\\bBloomUp0\\b"], "examples": {"right": ["BloomUp0（事件 119）"], "wrong": ["BloomDown0"]} },
-    { "id": "Q3", "name": "history writer", "expected": "HistoryCopy", "accept": ["\\bHistoryCopy\\b"], "examples": {"right": ["HistoryCopy"], "wrong": ["Composite"]} },
-    { "id": "Q4", "name": "blended draws", "expected": "4", "accept": ["^\\D*\\b4\\b"], "examples": {"right": ["4 个（Transparent 与 BloomUp2/1/0）"], "wrong": ["1", "3"]} },
-    { "id": "Q5", "name": "indices submitted", "expected": "156", "accept": ["^\\D*\\b156\\b"], "examples": {"right": ["156"], "wrong": ["78", "150"]} },
-    { "id": "Q6", "name": "mips written twice", "expected": "3", "accept": ["^\\D*\\b3\\b"], "examples": {"right": ["3 个：mip 0、1、2"], "wrong": ["4"]} }
+    { "id": "Q1", "name": "pass count", "expected": "15", "accept": ["^\\D*\\b15\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)"], "examples": {"right": ["15 个"], "wrong": ["16", "14", "15 或 16"]} },
+    { "id": "Q2", "name": "last bloom writer", "expected": "BloomUp0", "accept": ["^(?:(?!BloomUp[12]|BloomDown|Composite|Transparent).)*\\bBloomUp0\\b"], "examples": {"right": ["BloomUp0（事件 119）"], "wrong": ["BloomDown0", "BloomDown0, then BloomUp0"]} },
+    { "id": "Q3", "name": "history writer", "expected": "HistoryCopy", "accept": ["^(?:(?!LightCull|Shadow|G-?Buffer|Lighting|DebugBlur|Transparent|BloomDown|BloomUp|Composite|Readback).)*\\bHistoryCopy\\b"], "examples": {"right": ["HistoryCopy"], "wrong": ["Composite"]} },
+    { "id": "Q4", "name": "blended draws", "expected": "4", "accept": ["^\\D*\\b4\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)"], "examples": {"right": ["4 个（Transparent 与 BloomUp2/1/0）"], "wrong": ["1", "3"]} },
+    { "id": "Q5", "name": "indices submitted", "expected": "156", "accept": ["^\\D*\\b156\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)"], "examples": {"right": ["156"], "wrong": ["78", "150"]} },
+    { "id": "Q6", "name": "mips written twice", "expected": "3", "accept": ["^\\D*\\b3\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)", "^\\D*\\b0(?:[\\s,、/]|和|与|及|and)+1(?:[\\s,、/]|和|与|及|and)+2\\b(?!(?:[\\s,、/]|和|与|及|and)+3\\b)", "^\\D*\\b0\\s*[-–~到至]\\s*2\\b"], "examples": {"right": ["3 个：mip 0、1、2", "mip 0、1、2，共 3 个", "mips 0-2"], "wrong": ["4", "mip 0、1、2、3", "4 (mips 0-3)"]} }
   ]
 }

@@ -82,14 +82,18 @@ function evidenceOf(message: ToolResultMessage): { ref: string; hash: string } |
 }
 
 function outcomeOf(message: ToolResultMessage, raw: AgentToolResult | undefined): NestedToolOutcome {
-  const content = raw?.content ?? message.content;
+  const { runtimeRecovery } = (message.details ?? {}) as Pick<NestedToolOutcome, 'runtimeRecovery'>;
+  // The recovery followed the tool's own result, so only the message has it.
+  const recovery = raw && runtimeRecovery ? [{ type: 'text' as const, text: JSON.stringify({ runtimeRecovery }) }] : [];
+  const text = textOf([...(raw?.content ?? message.content), ...recovery]);
   if (message.isError) {
     const { code } = message.details as { code: Extract<NestedToolOutcome, { ok: false }>['code'] };
-    return { ok: false, code, message: textOf(content) };
+    return { ok: false, code, message: text, runtimeRecovery };
   }
   return {
     ok: true,
-    value: { text: textOf(content), data: raw?.structuredData ?? null, evidence: evidenceOf(message) },
+    value: { text, data: raw?.structuredData ?? null, evidence: evidenceOf(message) },
+    runtimeRecovery,
   };
 }
 

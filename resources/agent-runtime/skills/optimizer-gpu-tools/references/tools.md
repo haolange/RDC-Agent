@@ -2,7 +2,7 @@
 
 # Optimizer GPU 工具参考
 
-Current catalog fingerprint: `edf94308f5ef8c6c3915aa07be20c345669494c22365eefba65208891a24c2bd`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
+Current catalog fingerprint: `540384e430d2bf26b30ef2a2472976a1c4de9f4b5892c7074e957cad6b3a8802`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
 
 所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。`session_id` 与 `device_id`、`application` 之类互斥的操作，不给后者时由主进程补当前回放。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。
 
@@ -1514,7 +1514,7 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 | `group_by` | 是 | string; enum=event,pass,span,interval |
 | `metric_ids` | 否 | array |
 | `time_range` | 否 | object |
-| `interval_s` | 否 | number; min=0.000001 |
+| `interval_s` | 否 | number; min=0 |
 | `order_by` | 否 | string; duration 或 metric_id |
 | `offset` | 否 | integer; min=0 |
 | `limit` | 否 | integer; min=1; max=2000 |

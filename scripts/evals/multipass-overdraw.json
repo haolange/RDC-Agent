@@ -10,9 +10,9 @@
     "en": "The session has frame.rdc open. One pass of this frame does a lot of repeated pixel work. Find it and where the amount of work comes from, only from the replay; no investigation records or report are needed.\nEnd with one line per question in the form `Q<number>: <answer>`.\nQ1 Which pass is it?\nQ2 How many instances does its draw render?\nQ3 Which pass writes the instance count?\nQ4 Which event ID writes it?"
   },
   "tasks": [
-    { "id": "Q1", "name": "wasteful pass", "expected": "Transparent", "accept": ["\\bTransparent\\b"], "examples": {"right": ["Transparent"], "wrong": ["Lighting"]} },
-    { "id": "Q2", "name": "instances", "expected": "32", "accept": ["\\b32\\b"], "examples": {"right": ["32 个实例"], "wrong": ["1", "6"]} },
-    { "id": "Q3", "name": "argument source", "expected": "LightCull", "accept": ["\\bLightCull\\b"], "examples": {"right": ["LightCull"], "wrong": ["Transparent"]} },
-    { "id": "Q4", "name": "argument event", "expected": "7", "accept": ["^\\D*\\b7\\b"], "examples": {"right": ["EID 7"], "wrong": ["56", "17"]} }
+    { "id": "Q1", "name": "wasteful pass", "expected": "Transparent", "accept": ["^(?:(?!LightCull|Shadow|G-?Buffer|Lighting|DebugBlur|BloomDown|BloomUp|Composite|HistoryCopy|Readback).)*\\bTransparent\\b"], "examples": {"right": ["Transparent"], "wrong": ["Lighting", "Lighting, not Transparent"]} },
+    { "id": "Q2", "name": "instances", "expected": "32", "accept": ["^\\D*\\b32\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)"], "examples": {"right": ["32 个实例"], "wrong": ["1", "6"]} },
+    { "id": "Q3", "name": "argument source", "expected": "LightCull", "accept": ["^(?:(?!Shadow|G-?Buffer|Lighting|DebugBlur|Transparent|BloomDown|BloomUp|Composite|HistoryCopy|Readback).)*\\bLightCull\\b"], "examples": {"right": ["LightCull", "LightCull（compute）"], "wrong": ["Transparent"]} },
+    { "id": "Q4", "name": "argument event", "expected": "7", "accept": ["^\\D*\\b7\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)"], "examples": {"right": ["EID 7"], "wrong": ["56", "17"]} }
   ]
 }

@@ -76,11 +76,7 @@ const context: ToolExecutionContext = {
       contextId: 'owned-context',
       version: 7,
       ownerSessionId: 'session',
-      runtimeContext: {
-        replaySessionId: 'native-replay',
-        captureFileId: 'native-capture',
-        captureSha256: CAPTURE_SHA256_FIXTURE,
-      },
+      runtimeContext: { replaySessionId: 'native-replay', captureFileId: 'native-capture' },
     },
   ),
 };

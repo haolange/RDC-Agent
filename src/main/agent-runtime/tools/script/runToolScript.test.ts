@@ -56,6 +56,69 @@ return [typeof require, typeof process, typeof fetch, typeof setTimeout, typeof 
     expect(outcome.failure?.code).toBe('TOOL_SCRIPT_MEMORY_LIMIT');
   });
 
+  it('counts typed arrays against the VM memory, and lets a script catch the failure', async () => {
+    const outcome = await runToolScript({
+      code: `const kept = [];
+let count = 0;
+try {
+  for (;; count++) kept.push(new Uint8Array(1 << 20).fill(1));
+} catch {
+  kept.length = 0;
+}
+return count;`,
+      call: echo,
+      limits: { memoryBytes: 64 << 20 },
+    });
+    expect(outcome.failure).toBeUndefined();
+    expect(Number(outcome.returnJson)).toBeGreaterThan(30);
+    expect(Number(outcome.returnJson)).toBeLessThan(64);
+  });
+
+  it('takes a thrown null for what it is', async () => {
+    const outcome = await runToolScript({ code: `throw null;`, call: echo });
+    expect(outcome.failure).toMatchObject({ code: 'TOOL_SCRIPT_ERROR', message: 'null' });
+  });
+
+  it('does not count output it refused', async () => {
+    const outcome = await runToolScript({
+      code: `try { print('x'.repeat(2000)) } catch { print('too long') }\nreturn 'done';`,
+      call: echo,
+      limits: { maxOutputBytes: 1_000 },
+    });
+    expect(outcome).toMatchObject({ printed: ['too long'], returnJson: '"done"' });
+    expect(outcome.failure).toBeUndefined();
+  });
+
+  it('stops the sandbox at the CPU limit while a call is still running', async () => {
+    const gate = deferred();
+    const before = process.cpuUsage();
+    const running = runToolScript({
+      code: `tools.call('slow', {});\n/^(a+)+$/.test('a'.repeat(40) + '!');`,
+      call: () => gate.promise,
+      limits: { cpuMs: 200 },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+    const busyMs = process.cpuUsage(before).user / 1000;
+    gate.resolve(ok('done'));
+    const outcome = await running;
+    expect(outcome.failure?.code).toBe('TOOL_SCRIPT_CPU_LIMIT');
+    // The limit plus the host's grace, not the whole five seconds the call took.
+    expect(busyMs).toBeLessThan(4_000);
+  });
+
+  it('starts none of the queued calls once the script has failed', async () => {
+    const call = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return ok('');
+    });
+    const outcome = await runToolScript({
+      code: `for (let i = 0; i < 20; i++) tools.call('t', { i });\nthrow new Error('stop');`,
+      call,
+    });
+    expect(outcome.failure?.message).toBe('stop');
+    expect(call).toHaveBeenCalledTimes(8);
+  });
+
   it('refuses calls past the cap with its own code, which the script may catch', async () => {
     const call = vi.fn(echo);
     const code = `for (let i = 0; i < 5; i++) await tools.call('echo', { i });`;

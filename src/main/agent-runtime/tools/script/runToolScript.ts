@@ -1,6 +1,6 @@
 /**
  * The host side of one tool_script run: a fresh sandbox worker, the script's tool calls run with a bounded number in
- * flight, and the outcome once the script and every call it started have settled. The worker is terminated at the end.
+ * flight, and the outcome once the script has ended and every call it started has settled.
  */
 
 import fs from 'node:fs';
@@ -60,6 +60,8 @@ class ScriptHost {
   private failedCalls = 0;
   private usedMs = 0;
   private ended = false;
+  /** A script that failed or was cancelled starts none of the calls it still has queued. */
+  private failed = false;
   private backstop: NodeJS.Timeout | undefined;
   private startup: NodeJS.Timeout | undefined;
   private readonly abort = () => void this.end({ failure: cancelled() });
@@ -139,8 +141,7 @@ class ScriptHost {
   }
 
   private async invoke(sequence: number, toolId: string, argsJson: string): Promise<Reply> {
-    // A call still queued when the turn is cancelled never starts.
-    if (this.run.signal?.aborted)
+    if (this.failed || this.run.signal?.aborted)
       return { ok: false, code: 'TOOL_CANCELLED', message: 'Tool call cancelled before execution.' };
     try {
       const args = ScriptArgumentsSchema.safeParse(JSON.parse(argsJson));
@@ -200,16 +201,17 @@ class ScriptHost {
     });
   }
 
-  /** Nested calls are never abandoned: they restore what they changed before the outcome and the worker's end. */
+  /** The sandbox stops at once. Running calls are never abandoned: they restore what they changed before the outcome. */
   private async end(result: Pick<ToolScriptOutcome, 'returnJson' | 'failure'>): Promise<void> {
     if (this.ended) return;
     this.ended = true;
+    this.failed = result.failure !== undefined;
     clearTimeout(this.startup);
     clearTimeout(this.backstop);
-    const pendingAtEnd = [...this.inFlight.values()].map((entry) => entry.toolId);
-    while (this.inFlight.size > 0) await Promise.all([...this.inFlight.values()].map((entry) => entry.done));
     this.run.signal?.removeEventListener('abort', this.abort);
     await this.worker.terminate();
+    const pendingAtEnd = [...this.inFlight.values()].map((entry) => entry.toolId);
+    while (this.inFlight.size > 0) await Promise.all([...this.inFlight.values()].map((entry) => entry.done));
     this.resolve({
       printed: this.printed,
       ...(this.run.signal?.aborted ? { failure: cancelled() } : result),

@@ -51,8 +51,8 @@ export const WEB_MAX_REDIRECTS = 5;
 
 /** tool_script: one QuickJS run. */
 export const TOOL_SCRIPT_LIMITS = {
-  /** Heap of the script's VM. */
-  memoryBytes: 64 * 1024 * 1024,
+  /** All memory of the script's VM: room for one result of the largest size, as text, parsed and worked on. */
+  memoryBytes: 256 * 1024 * 1024,
   /** Time the VM itself executes; waiting for tools does not count. */
   cpuMs: 30_000,
   maxCalls: 200,

@@ -10,10 +10,10 @@
     "en": "The session has frame.rdc open. Check whether the frame has a pass that can be removed without changing the image, only from the replay; no investigation records or report are needed.\nEnd with one line per question in the form `Q<number>: <answer>`.\nQ1 Which pass is it?\nQ2 What is the event ID of its draw?\nQ3 What is the texture it writes called?\nQ4 Which texture does it read?"
   },
   "tasks": [
-    { "id": "Q1", "name": "unused pass", "expected": "DebugBlur", "accept": ["\\bDebugBlur\\b"], "examples": {"right": ["DebugBlur"], "wrong": ["HistoryCopy", "Shadow"]} },
-    { "id": "Q2", "name": "unused event", "expected": "55", "accept": ["\\b55\\b"], "examples": {"right": ["55"], "wrong": ["65", "133"]} },
-    { "id": "Q3", "name": "unused resource", "expected": "debug_blur", "accept": ["\\bdebug_blur\\b"], "examples": {"right": ["debug_blur"], "wrong": ["bloom"]} },
-    { "id": "Q4", "name": "source it reads", "expected": "hdr_color", "accept": ["\\bhdr_color\\b"], "examples": {"right": ["hdr_color"], "wrong": ["ldr_color"]} }
+    { "id": "Q1", "name": "unused pass", "expected": "DebugBlur", "accept": ["^(?:(?!LightCull|Shadow|G-?Buffer|Lighting|Transparent|BloomDown|BloomUp|Composite|HistoryCopy|Readback).)*\\bDebugBlur\\b"], "examples": {"right": ["DebugBlur"], "wrong": ["HistoryCopy", "Shadow", "HistoryCopy or DebugBlur"]} },
+    { "id": "Q2", "name": "unused event", "expected": "55", "accept": ["^\\D*\\b55\\b(?!\\s*(?:[,、/]|或|or\\b)\\s*\\d)"], "examples": {"right": ["55"], "wrong": ["65", "133", "55 或 65"]} },
+    { "id": "Q3", "name": "unused resource", "expected": "debug_blur", "accept": ["^(?:(?!bloom|ldr_color|hdr_color).)*\\bdebug_blur\\b"], "examples": {"right": ["debug_blur"], "wrong": ["bloom"]} },
+    { "id": "Q4", "name": "source it reads", "expected": "hdr_color", "accept": ["^(?:(?!bloom|ldr_color|debug_blur).)*\\bhdr_color\\b"], "examples": {"right": ["hdr_color"], "wrong": ["ldr_color"]} }
   ],
   "faux": {
     "about": "Answers recorded from GPU Tool replaying the capture (session id and process identity replaced); they stand in for the CLI in the faux-provider eval. Never evidence of a real replay.",

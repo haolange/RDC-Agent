@@ -5,9 +5,9 @@
 //     [--suites a,b] [--without tool_script] [--lang en] [--reasoning low] [--minutes 15]
 // Every suite that names its captures (`inputs`) becomes one General session: the captures are copied into a new project
 // under the neutral names the suite gives them, the first one is opened on the local device and the suite's prompt is
-// sent. Nobody is there to approve anything, so every approval request is declined. --without removes a tool from
-// General, which makes a second run comparable with a first. The run stops before the next suite once
-// --max-input-tokens is spent, and a turn that crosses it is cancelled.
+// sent. Permissions stay at their default: the runner approves `gpu` calls that only work on the replay and declines
+// every other request. --without removes a tool from General, which makes a second run comparable with a first. The run
+// stops before the next suite once --max-input-tokens is spent, and a turn that crosses it is cancelled.
 // <out>/<suite>/ keeps the session as the app wrote it; <out>/results.json has the scores and measured token use.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +16,7 @@ import { connectBridge, startDisposableInstance } from './lib/disposableInstance
 import { allSuites, gradeSession, printGrade, readJsonl } from './lib/evalGrading.mjs';
 import { nestedExchangesOf } from './lib/nestedCalls.mjs';
 
-const POLL_MS = 2_000;
+const POLL_MS = 500;
 const { values: options } = parseArgs({
   options: {
     'gpu-tool': { type: 'string' },
@@ -101,10 +101,15 @@ async function openSession(invoke, suite, projectRoot) {
   return { ...scope, sessionPath: session.record.sessionPath };
 }
 
-const pendingApprovals = (message) =>
-  [...JSON.stringify(message.workProcess ?? {}).matchAll(/"approvalId":"([^"]+)","status":"pending"/gu)].map(
-    (match) => match[1],
-  );
+/** Every tool call shown in a reply's work trace that waits for an approval, calls made by scripts included. */
+function pendingCalls(node) {
+  if (node === null || typeof node !== 'object') return [];
+  if (node.approval?.status === 'pending' && node.toolName) return [node];
+  return Object.values(node).flatMap(pendingCalls);
+}
+
+/** Replay work is what the suites are about; starting a program, a protected path or an overwrite is `high`. */
+const mayRun = (call) => call.toolName === 'gpu' && call.approval.risk !== 'high';
 
 /** Sends the prompt and waits for the turn to end; `spare` input tokens are left for it. */
 async function runTurn(invoke, { projectId, sessionId }, prompt, spare) {
@@ -121,17 +126,21 @@ async function runTurn(invoke, { projectId, sessionId }, prompt, spare) {
   if (accepted.status !== 'accepted') throw new Error(`the message was not accepted: ${JSON.stringify(accepted)}`);
   const { turnId } = accepted.turn.userMessage;
   const deadline = Date.now() + turnLimitMs;
-  const declined = new Set();
+  const answered = new Set();
+  let declined = 0;
   let stopped = null;
   for (;;) {
     await sleep(POLL_MS);
     const { messages } = await invoke('conversation:getHistory', sessionId);
     const reply = messages.findLast((message) => message.role === 'assistant' && message.turnId === turnId);
-    if (reply && reply.status !== 'streaming') return { status: reply.status, declined: declined.size, stopped };
-    for (const approvalId of reply ? pendingApprovals(reply) : []) {
-      if (declined.has(approvalId)) continue;
-      declined.add(approvalId);
-      await invoke('conversation:answerToolApproval', { sessionId, turnId, approvalId, approved: false });
+    if (reply && reply.status !== 'streaming') return { status: reply.status, declined, stopped };
+    for (const call of pendingCalls(reply?.workTrace)) {
+      const { approvalId } = call.approval;
+      if (answered.has(approvalId)) continue;
+      answered.add(approvalId);
+      const approved = mayRun(call);
+      if (!approved) declined += 1;
+      await invoke('conversation:answerToolApproval', { sessionId, turnId, approvalId, approved });
     }
     if (stopped) continue;
     const { usage } = await invoke('workflow:getRunUsage', { sessionId });

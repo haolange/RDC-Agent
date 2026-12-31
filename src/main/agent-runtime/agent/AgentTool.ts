@@ -4,6 +4,7 @@ import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { GpuOutputIdentity } from '../../gpu-tool/gpuOutputIdentity';
 import type { GpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import type { ImageContent, JsonSchema, TextContent, ToolDefinition } from '../core/types';
+import type { RuntimeCaptureRecovery } from '../orchestration/RuntimeCaptureRecovery';
 
 export type AgentToolPermissionHint = 'readonly' | 'session_mutation' | 'mutation' | 'destructive';
 
@@ -68,9 +69,13 @@ export interface NestedToolRequest {
 }
 
 /** A nested call as the calling program reads it: the complete result, not the model-facing presentation of it. */
-export type NestedToolOutcome =
+export type NestedToolOutcome = {
+  /** Set when the call left the replay quarantined and the host acted on it; `text` or `message` ends with it too. */
+  runtimeRecovery?: RuntimeCaptureRecovery;
+} & (
   | { ok: true; value: { text: string; data: unknown; evidence: { ref: string; hash: string } | null } }
-  | { ok: false; code: ErrorCode; message: string };
+  | { ok: false; code: ErrorCode; message: string }
+);
 
 /**
  * How a call is scheduled within one model round and which project resource claim its effect takes.

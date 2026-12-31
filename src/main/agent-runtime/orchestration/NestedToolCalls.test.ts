@@ -14,6 +14,7 @@ import {
   projectDelegatedEvent,
   type TracedEvent,
 } from '../workTrace/DelegatedWorkProjection';
+import { runNestedToolCall } from './NestedToolCalls';
 import { ToolExecutorFactory } from './ToolExecutorFactory';
 import type { AgentTool, AgentToolSpec } from '../agent/AgentTool';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
@@ -322,6 +323,43 @@ describe('nested tool calls of tool_script', () => {
     );
     expect(modelText(result)).toContain('[4 tool calls · 0 failed');
     expect(peak).toBe(1);
+  });
+
+  it('tells both the script and the model that the host had to recover the replay', async () => {
+    const runtimeRecovery = { status: 'blocked', code: 'GPU_RECOVERY_BLOCKED', reason: 'gone', exit: 'restart' };
+    const outcome = await runNestedToolCall({
+      scope: { tools: new Map(), nestedExchanges: new Map(), sessionId: 's' } as never,
+      activeTurns: { getActiveTurn: () => null },
+      request: { parentToolCallId: 'script-1', toolCallId: 'script-1.1', toolName: 'gpu', args: {} },
+      signal: undefined,
+      execute: async (toolCall, _signal, _update, _start, onRawResult) => {
+        onRawResult(text('native result'));
+        const content = [...text('presented').content, ...text(JSON.stringify({ runtimeRecovery })).content];
+        return {
+          role: 'toolResult',
+          toolCallId: toolCall.id,
+          toolName: toolCall.name,
+          content,
+          details: { runtimeRecovery },
+          isError: false,
+          timestamp: 1,
+        };
+      },
+    });
+    expect(outcome).toMatchObject({
+      ok: true,
+      runtimeRecovery,
+      value: { text: `native result\n${JSON.stringify({ runtimeRecovery })}` },
+    });
+    const result = await toolScriptTool.execute(
+      'script-1',
+      { code: `await tools.call('gpu', {});`, description: 'test' },
+      undefined,
+      undefined,
+      { nestedToolCall: async () => outcome } as never,
+    );
+    expect(JSON.stringify(result.content)).toContain('Call script-1.1 left the replay unusable');
+    expect(JSON.stringify(result.content)).toContain('GPU_RECOVERY_BLOCKED');
   });
 
   it('rejects a denied approval in the script without running the tool', async () => {
