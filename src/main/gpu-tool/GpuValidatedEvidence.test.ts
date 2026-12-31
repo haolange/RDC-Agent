@@ -1,39 +1,65 @@
 import { expect, it } from 'vitest';
+import { CAPTURE_SHA256_FIXTURE, eventMetricResult, frameMetricResult } from '../testing/gpuMetricFixtures';
 import { assertMeasurementInputs, validateExecutionEvidence, verifyRollbackIdentity } from './GpuValidatedEvidence';
 import type { GpuOperationDefinition } from './GpuOperationCatalog';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
-const definition = { evidence_kind: 'measurement' } as GpuOperationDefinition;
-const context = {} as ToolExecutionContext;
+const operation = (name: string) => ({ name, evidence_kind: 'measurement' }) as GpuOperationDefinition;
+const durations = operation('metric.get_event_durations');
+const context = { captureSha256: CAPTURE_SHA256_FIXTURE } as ToolExecutionContext & { captureSha256: string };
+const sign = (name: string, result: Record<string, unknown>, args: Record<string, unknown> = {}) =>
+  validateExecutionEvidence(operation(name), args, result, context, 'owned', 'experiment');
+
 it.each([
-  { event_durations: [] },
-  { event_durations: [{ event_id: 1, duration_us: -1 }] },
-  { event_durations: [{ event_id: 1, duration_us: Infinity }] },
-  { perf: { samples: [] } },
+  eventMetricResult({ durations: [] }),
+  eventMetricResult({ durations: [[1, -1]] }),
+  eventMetricResult({ durations: [[1, Infinity]] }),
+  eventMetricResult({ durations: [[1, 3]], warmup: 2 }),
+  eventMetricResult({
+    durations: [
+      [1, 3],
+      [1, 4],
+    ],
+  }),
+  eventMetricResult({ durations: [[1, 3]], replacementIds: ['unverified'] }),
+  eventMetricResult({ counters: { 'renderdoc:9': [[1, 3]] } }),
   { duration_ms: 0 },
 ])('rejects unusable measurement %j', async (result) => {
-  await expect(validateExecutionEvidence(definition, {}, result, context, 'owned', 'experiment')).rejects.toThrow(
-    /EVIDENCE_INVALID/,
-  );
+  await expect(sign('metric.get_event_durations', result)).rejects.toThrow(/EVIDENCE_INVALID/);
+});
+it('refuses a measurement of another capture, or when the owning capture hash is unknown', async () => {
+  for (const captureSha256 of ['d'.repeat(64), undefined]) {
+    await expect(
+      validateExecutionEvidence(
+        durations,
+        {},
+        eventMetricResult({ durations: [[1, 3]] }),
+        { captureSha256 } as ToolExecutionContext & { captureSha256?: string },
+        'owned',
+        'experiment',
+      ),
+    ).rejects.toThrow(/EVIDENCE_INVALID/);
+  }
 });
 it('records sampling identity separately from measured values', async () => {
-  const first = await validateExecutionEvidence(
-    definition,
-    {},
-    { event_durations: [{ event_id: 1, duration_us: 3 }] },
-    context,
-    'owned',
-    'experiment',
-  );
-  const changed = await validateExecutionEvidence(
-    definition,
-    {},
-    { event_durations: [{ event_id: 2, duration_us: 3 }] },
-    context,
-    'owned',
-    'experiment',
-  );
-  expect(first.kind).toBe('measurement');
+  const first = await sign('metric.get_event_durations', eventMetricResult({ durations: [[1, 3]] }));
+  const changed = await sign('metric.get_event_durations', eventMetricResult({ durations: [[2, 3]] }));
+  expect(first).toMatchObject({ kind: 'measurement', method: 'event_durations', values: [3] });
   expect(first).not.toEqual(changed);
+});
+it('signs one value per draw and metric for sampled counters', async () => {
+  const signed = await sign(
+    'metric.sample',
+    eventMetricResult({
+      counters: {
+        'renderdoc:9': [
+          [2, 20],
+          [1, 10],
+        ],
+        'renderdoc:8': [[1, 7]],
+      },
+    }),
+  );
+  expect(signed).toMatchObject({ method: 'counters', values: [7, 10, 20] });
 });
 it('requires a host-verified active replacement matching context and experiment before signing rollback', async () => {
   const intervention = { evidence_kind: 'intervention' } as GpuOperationDefinition;
@@ -86,66 +112,27 @@ it('requires a host-verified active replacement matching context and experiment 
   expect(() => verifyRollbackIdentity(rollback, { replacement_id: 'r' }, 'owned', 'e', [])).toThrow();
 });
 
-const frameContext = {
-  gpuBinding: { identity: { runtimeContext: { captureFileId: 'capture-owned' } } },
-} as ToolExecutionContext;
-const frameResult = {
-  capture_file_id: 'capture-owned',
-  replacement_ids: [],
-  frame_timing: {
-    method: 'gpu_timestamp_full_replay',
-    unit: 'seconds',
-    valid: true,
-    scope: 'single_queue_complete_replay',
-    range: { first_event_id: 1, last_event_id: 21 },
-    samples: [0.001, 0.002],
-    sampling: { samples: 2, warmup: 1 },
-    includes_initial_contents: false,
-    includes_replay_scheduling_gaps: true,
-    original_application_frame_time: false,
-  },
-};
+const frameResult = frameMetricResult([0.001, 0.002]);
+const frame = frameResult.measurements[0]!;
 it('accepts full replay samples and binds method, capture, range and sampling conditions', async () => {
-  const first = await validateExecutionEvidence(
-    definition,
-    { samples: 2 },
-    frameResult,
-    frameContext,
-    'frame-context',
-    'e',
-  );
-  const changed = await validateExecutionEvidence(
-    definition,
-    { samples: 2, warmup: 0 },
-    {
-      ...frameResult,
-      frame_timing: { ...frameResult.frame_timing, sampling: { samples: 2, warmup: 0 } },
-    },
-    frameContext,
-    'frame-context',
-    'e',
-  );
+  const first = await sign('metric.get_frame_timing', frameResult, { samples: 2 });
+  const changed = await sign('metric.get_frame_timing', frameMetricResult([0.001, 0.002], { warmup: 0 }), {
+    samples: 2,
+    warmup: 0,
+  });
   expect(first).toMatchObject({ kind: 'measurement', method: 'frame_timing', values: [0.001, 0.002] });
   expect(first).not.toEqual(changed);
 });
 it.each([
-  { capture_file_id: 'foreign' },
-  { replacement_ids: ['unverified'] },
-  { frame_timing: { ...frameResult.frame_timing, unit: 'milliseconds' } },
-  { frame_timing: { ...frameResult.frame_timing, method: 'sum_event_durations' } },
-  { frame_timing: { ...frameResult.frame_timing, samples: [0, 0.1] } },
-  { frame_timing: { ...frameResult.frame_timing, samples: [0.1] } },
-  { frame_timing: { ...frameResult.frame_timing, sampling: { samples: 2, warmup: 0 } } },
-])('rejects invalid frame evidence %j', async (override) => {
+  { ...frame, metric: { ...frame.metric, unit: 'milliseconds' } },
+  { ...frame, metric: { ...frame.metric, unified: 'gpu_duration' } },
+  { ...frame, method: 'sum_event_durations' },
+  { ...frame, samples: [0, 0.1] },
+  { ...frame, samples: [0.1] },
+  { ...frame, range: { first_event_id: 2, last_event_id: 21 } },
+])('rejects invalid frame evidence %j', async (measurement) => {
   await expect(
-    validateExecutionEvidence(
-      definition,
-      { samples: 2 },
-      { ...frameResult, ...override },
-      frameContext,
-      'frame-context',
-      'e',
-    ),
+    sign('metric.get_frame_timing', { ...frameResult, measurements: [measurement] }, { samples: 2 }),
   ).rejects.toThrow(/EVIDENCE_INVALID/);
 });
 it('refuses an image measurement whose output path or format cannot be signed before the native call', () => {
@@ -159,5 +146,5 @@ it('refuses an image measurement whose output path or format cannot be signed be
     /args\.file_format "dds" cannot be signed.*png, jpg, jpeg, exr, hdr/,
   );
   expect(() => assertMeasurementInputs(image, { output_path: 'a.exr', file_format: 'EXR' })).not.toThrow();
-  expect(() => assertMeasurementInputs({ ...definition, path_inputs: [] }, {})).not.toThrow();
+  expect(() => assertMeasurementInputs({ ...durations, path_inputs: [] }, {})).not.toThrow();
 });

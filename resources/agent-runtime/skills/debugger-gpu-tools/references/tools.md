@@ -2,9 +2,9 @@
 
 # Debugger GPU 工具参考
 
-Current catalog fingerprint: `4c62d971ce688f9efa3a4b06443989fea668800522a3e7a89d5c4ce859c27c17`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
+Current catalog fingerprint: `edf94308f5ef8c6c3915aa07be20c345669494c22365eefba65208891a24c2bd`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
 
-所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。
+所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。`session_id` 与 `device_id`、`application` 之类互斥的操作，不给后者时由主进程补当前回放。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。
 
 ## `event.get_action_tree`
 
@@ -221,7 +221,7 @@ Current catalog fingerprint: `4c62d971ce688f9efa3a4b06443989fea668800522a3e7a89d
 
 ## `shader.get_fingerprint`
 
-计算某个 draw 或 dispatch 所用 shader 的三级指纹，用于跨捕获、跨版本判断代码是否相同。
+计算某个 draw 或 dispatch 所用 shader 的三级指纹，用于跨捕获、跨版本判断代码是否相同。其他 action 不运行 shader，shaders 为空。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
@@ -1715,19 +1715,21 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 
 ## `metric.get_event_durations`
 
-获取每个 event 的 GPU duration（若支持 timing queries；可用于定位慢 draw）。
+测量每个事件的 GPU 耗时，最慢的在前。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
-| `session_id` | 是 | string; session_id (str) |
+| `session_id` | 是 | string; 已打开的回放 |
 | `event_range` | 否 | object |
-| `max_events` | 否 | integer; max_events (int, 可选, 默认 20000) |
+| `samples` | 否 | integer; min=1; max=16; 保留的采样次数；每次采样都完整回放一遍 |
+| `warmup` | 否 | integer; min=0; max=4; 采样前丢弃的回放次数 |
+| `max_events` | 否 | integer; min=1; max=100000 |
 
-**结果解释：** ok (bool); data (dict): {durations}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
+**结果解释：** ok (bool); data (dict): 与 metric.sample 相同，只含 gpu_duration 一项指标（单位秒），events 按耗时降序并截到 max_events，summary 仍覆盖全部事件。事件在 GPU 上会重叠执行，耗时之和不是整帧耗时；整帧用 metric.get_frame_timing。; artifacts (list); error (dict\|null): 驱动没有 GPU timestamp 时返回 event_timing_unavailable; meta (dict)
 
 **前置条件：** This tool operates on a live replay session.
 
-**影响：** `replay_position`。
+**影响：** `replay_position_temporary`。
 
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。

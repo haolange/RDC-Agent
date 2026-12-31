@@ -20,6 +20,7 @@ import { auditLog } from '../runtime/AuditLog';
 import { runtimePermissionStateService } from '../runtime/RuntimePermissionStateService';
 import { sessionRecordStore } from '../sessions/store/sessionStores';
 import { secretStorageService } from '../settings/settings-core/SecretStorageService';
+import { CAPTURE_SHA256_FIXTURE, eventMetricResult } from '../testing/gpuMetricFixtures';
 import { gpuCliInvokerService } from './GpuCliInvokerService';
 import { gpuExecutionReceipts } from './GpuExecutionReceipts';
 import { setGpuInteractionLock } from './GpuOperationCoordinator';
@@ -130,6 +131,7 @@ function definition(operation: string, evidence_kind: GpuOperationDefinition['ev
       properties: { session_id: { type: 'string' }, ...properties },
       additionalProperties: false,
     },
+    backends: ['renderdoc'],
     execution_budget: {
       rule: 'no_progress',
       default_no_progress_ms: 60_000,
@@ -139,7 +141,7 @@ function definition(operation: string, evidence_kind: GpuOperationDefinition['ev
   } satisfies GpuOperationDefinition;
 }
 
-const measure = definition('fixture.measure', 'measurement');
+const measure = definition('metric.get_event_durations', 'measurement');
 const change = definition('fixture.change', 'intervention', {
   event_id: { type: 'integer' },
   source_text: { type: 'string' },
@@ -164,6 +166,7 @@ it.each(['auto-review', 'default'] as const)(
         ownerLeaseId: 'lease',
         replaySessionId: 'replay',
         captureFileId: 'capture',
+        captureSha256: CAPTURE_SHA256_FIXTURE,
         updatedAt: Date.now(),
       },
       { projectId },
@@ -219,7 +222,7 @@ it.each(['auto-review', 'default'] as const)(
           input = JSON.parse(args![2]!) as Record<string, unknown>;
         let data: Record<string, unknown>;
         if (operation === measure.name) {
-          data = { event_durations: [{ event_id: 42, duration_us: active ? 3 : 1 }] };
+          data = eventMetricResult({ durations: [[42, active ? 3 : 1]], replacementIds: active ? [active] : [] });
         } else if (operation === change.name) {
           expect(active).toBeNull();
           active = 'replacement-' + ++applied;

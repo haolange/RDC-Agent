@@ -2,9 +2,9 @@
 
 # Analyzer GPU 工具参考
 
-Current catalog fingerprint: `4c62d971ce688f9efa3a4b06443989fea668800522a3e7a89d5c4ce859c27c17`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
+Current catalog fingerprint: `edf94308f5ef8c6c3915aa07be20c345669494c22365eefba65208891a24c2bd`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。
 
-所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。
+所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。`session_id` 与 `device_id`、`application` 之类互斥的操作，不给后者时由主进程补当前回放。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。
 
 ## `event.get_action_tree`
 
@@ -221,7 +221,7 @@ Current catalog fingerprint: `4c62d971ce688f9efa3a4b06443989fea668800522a3e7a89d
 
 ## `shader.get_fingerprint`
 
-计算某个 draw 或 dispatch 所用 shader 的三级指纹，用于跨捕获、跨版本判断代码是否相同。
+计算某个 draw 或 dispatch 所用 shader 的三级指纹，用于跨捕获、跨版本判断代码是否相同。其他 action 不运行 shader，shaders 为空。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
@@ -1201,17 +1201,43 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 {"operation":"shader.extract_binary","args":{}}
 ```
 
-## `metric.list`
+## `device.get_capabilities`
 
-枚举可用的 GPU counters。
+列出一个 GPU 能提供的观测能力、缺失原因和解锁步骤。优化前先查它，再决定用哪类度量。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
-| `session_id` | 是 | string; session_id (str) |
+| `device_id` | 否 | string; device.list 返回的 GPU |
+| `session_id` | 否 | string; 已打开的回放 |
 
-**结果解释：** ok (bool); data (dict): {counters}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
+**结果解释：** ok (bool); data (dict): {device, capabilities}；每项能力为 {name, state, backend, source, operations, reason, unlock}。name 为 event_timing、frame_timing、pipeline_statistics、hardware_counters、hardware_trace、shader_debug、pixel_history、native_isa。state 为 available（现在可用）、locked（做完 unlock 里的步骤后可用）、unverified（须在设备上打开捕获才能判断）、unsupported（这个设备、驱动或 API 不提供）。同一能力可以由多个 backend 提供，各占一项。同厂商有多个 GPU 且未指定 device_id 时，device.name 为 unknown。; artifacts (list); error (dict\|null); meta (dict)
 
-**前置条件：** This tool operates on a live replay session.
+**影响：** `none`。
+
+**失败与限制：**
+- 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
+
+**`gpu` 示例：**
+
+```json
+{"operation":"device.get_capabilities","args":{"device_id":"value"}}
+```
+
+## `metric.list`
+
+列出一次回放或一台 Android 设备能测量的指标，可按分类、来源或关键字筛选。
+
+| 参数 | 必需 | 约束 |
+|---|---:|---|
+| `session_id` | 否 | string; 已打开的回放 |
+| `device_id` | 否 | string; device.list 返回的 Android 设备 |
+| `category` | 否 | string; enum=compute,memory,occupancy,latency,bandwidth,rasterization |
+| `source` | 否 | string; 数据来源 |
+| `query` | 否 | string; 匹配名称、原生类别与说明的关键字 |
+| `offset` | 否 | integer; min=0 |
+| `limit` | 否 | integer; min=1; max=2000 |
+
+**结果解释：** ok (bool); data (dict): {metrics, pagination, unusable_sources}；每项指标为 {metric_id, name, unified, category, unit, source, native_category, mapping}。unified 是跨厂商统一名称；mapping 为 equivalent（各家定义相同）、approximate（只在类别上可比）、native_only（只对该厂商有意义）。unusable_sources 列出识别到 GPU 但没能启用的厂商计数库及原因，解锁步骤见 device.get_capabilities。; artifacts (list); error (dict\|null): 本机 GPU 的指标只有打开捕获后才知道，此时返回 metrics_need_replay; meta (dict)
 
 **影响：** `none`。
 
@@ -1227,16 +1253,15 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 
 ## `metric.describe`
 
-获取单个 counter 的详细描述。
+返回一个指标的完整说明：原生 id、原生类别、单位、来源和跨厂商映射。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
-| `session_id` | 是 | string; session_id (str) |
-| `counter_id` | 是 | integer; counter_id (int) |
+| `session_id` | 否 | string; 已打开的回放 |
+| `device_id` | 否 | string; device.list 返回的 Android 设备 |
+| `metric_id` | 是 | string; metric_id 或 unified 名称 |
 
-**结果解释：** ok (bool); data (dict): {counter}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
-
-**前置条件：** This tool operates on a live replay session.
+**结果解释：** ok (bool); data (dict): {metric}; artifacts (list); error (dict\|null): 没有这个指标时返回 metric_not_found; meta (dict)
 
 **影响：** `none`。
 
@@ -1247,25 +1272,26 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **`gpu` 示例：**
 
 ```json
-{"operation":"metric.describe","args":{"counter_id":0}}
+{"operation":"metric.describe","args":{"metric_id":"value"}}
 ```
 
 ## `metric.sample`
 
-对当前帧/指定 event 范围采样 counters（可能较慢）。
+在回放中逐事件测量一组指标。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
-| `session_id` | 是 | string; session_id (str) |
-| `counter_ids` | 是 | array; counter_ids (list[int]) |
+| `session_id` | 是 | string; 已打开的回放 |
+| `metric_ids` | 是 | array |
 | `event_range` | 否 | object |
-| `stride` | 否 | integer; stride (int, 可选, 默认 1): 每隔多少个 event 采样一次（降低成本） |
+| `samples` | 否 | integer; min=1; max=16; 保留的采样次数；每次采样都完整回放一遍 |
+| `warmup` | 否 | integer; min=0; max=4; 采样前丢弃的回放次数 |
 
-**结果解释：** ok (bool); data (dict): {samples}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
+**结果解释：** ok (bool); data (dict): {conditions, measurements, restored_event_id, replay_state_restored}；conditions 为 {backend, device, api, workload, warmup, clock_state}，读不到的条件写 unknown；workload 含捕获的 sha256 与当时生效的 shader 替换。每项 measurement 为 {metric, scope: event, method, passes, summary, events:[{event_id, samples}]}，数值用原生单位；百分比或比率在该事件上无定义时为 null。passes 是采集所需的回放遍数，厂商库不报告时为 unknown。整个 measurements 与 conditions 可直接交给 metric.compare。; artifacts (list); error (dict\|null): metric_not_found；metric_sample_failed（读取失败或两次采样测到的事件不同）; meta (dict)
 
 **前置条件：** This tool operates on a live replay session.
 
-**影响：** `replay_position`。
+**影响：** `replay_position_temporary`。
 
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
@@ -1274,24 +1300,26 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 **`gpu` 示例：**
 
 ```json
-{"operation":"metric.sample","args":{"counter_ids":[]}}
+{"operation":"metric.sample","args":{"metric_ids":["value"]}}
 ```
 
 ## `metric.get_event_durations`
 
-获取每个 event 的 GPU duration（若支持 timing queries；可用于定位慢 draw）。
+测量每个事件的 GPU 耗时，最慢的在前。
 
 | 参数 | 必需 | 约束 |
 |---|---:|---|
-| `session_id` | 是 | string; session_id (str) |
+| `session_id` | 是 | string; 已打开的回放 |
 | `event_range` | 否 | object |
-| `max_events` | 否 | integer; max_events (int, 可选, 默认 20000) |
+| `samples` | 否 | integer; min=1; max=16; 保留的采样次数；每次采样都完整回放一遍 |
+| `warmup` | 否 | integer; min=0; max=4; 采样前丢弃的回放次数 |
+| `max_events` | 否 | integer; min=1; max=100000 |
 
-**结果解释：** ok (bool); data (dict): {durations}; artifacts (list); error (dict\|null); meta (dict); projections (dict, 可选)
+**结果解释：** ok (bool); data (dict): 与 metric.sample 相同，只含 gpu_duration 一项指标（单位秒），events 按耗时降序并截到 max_events，summary 仍覆盖全部事件。事件在 GPU 上会重叠执行，耗时之和不是整帧耗时；整帧用 metric.get_frame_timing。; artifacts (list); error (dict\|null): 驱动没有 GPU timestamp 时返回 event_timing_unavailable; meta (dict)
 
 **前置条件：** This tool operates on a live replay session.
 
-**影响：** `replay_position`。
+**影响：** `replay_position_temporary`。
 
 **失败与限制：**
 - 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
@@ -1301,6 +1329,62 @@ Read post-transform vertex data from VS or GS at a replay event. view_index sele
 
 ```json
 {"operation":"metric.get_event_durations","args":{}}
+```
+
+## `trace.collect`
+
+记录一段 GPU 工作的耗时与硬件指标。回放按事件归因；直接记录设备只看时间线。
+
+| 参数 | 必需 | 约束 |
+|---|---:|---|
+| `session_id` | 否 | string; 已打开的回放 |
+| `device_id` | 否 | string; device.list 返回的 Android 设备 |
+| `source` | 否 | string; enum=renderdoc,perfetto,nsight |
+| `metric_ids` | 否 | array |
+| `duration_s` | 否 | number; min=0.1; max=60; 记录时长，秒 |
+| `sampling_period_us` | 否 | integer; min=50; max=1000000; counter 采样间隔，微秒 |
+| `per_draw` | 否 | boolean; 让 Android 驱动逐 draw 记录 |
+
+**结果解释：** ok (bool); data (dict): {trace_id, source, conditions, groupings, duration_s, span_count, labelled_events, metrics, gaps, raw_files, trace_path, saved_paths}；groupings 是 trace.query 对它可用的 group_by；labelled_events 是能对应到捕获事件的数量；conditions 与 metric.sample 相同，读不到的写 unknown。gaps 列出这次记录缺了什么，每项为 {code, message}：no_render_stages、no_counters、no_event_labels、no_durations、undated_events、data_lost、processes_not_distinguished、driver_message。session_id 方式还返回 restored_event_id 与 replay_state_restored。; artifacts (list); error (dict\|null): gpu_tracing_unavailable（驱动没有注册 GPU 数据源）；metric_not_found；native_tool_unavailable；replacements_not_traced（nsight 回放的是原始捕获，不含当前 shader 替换）；replay_workload_failed；unrecognized_format（厂商导出不含可用内容，原始文件保留）; meta (dict)
+
+**影响：** `replay_position_temporary`, `artifact_write`。
+
+**失败与限制：**
+- 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
+- 写文件需要已批准的输出路径；写入失败或取消不能当作证据已保存。
+
+**`gpu` 示例：**
+
+```json
+{"operation":"trace.collect","args":{}}
+```
+
+## `trace.query`
+
+按事件、pass、时间片段或固定时间间隔汇总一份 trace；各来源的返回结构相同。
+
+| 参数 | 必需 | 约束 |
+|---|---:|---|
+| `trace_id` | 是 | string |
+| `group_by` | 是 | string; enum=event,pass,span,interval |
+| `metric_ids` | 否 | array |
+| `time_range` | 否 | object |
+| `interval_s` | 否 | number; min=0.000001 |
+| `order_by` | 否 | string; duration 或 metric_id |
+| `offset` | 否 | integer; min=0 |
+| `limit` | 否 | integer; min=1; max=2000 |
+
+**结果解释：** ok (bool); data (dict): {trace_id, source, group_by, rows, metrics, gaps, pagination}；每行为 {group, start_s, duration_s, occupied_s, occurrences, duration_per_occurrence_s, metrics}。duration_s 是片段时长之和，occupied_s 是去掉重叠后的时间；interval 的 duration_s 是这段的长度，occupied_s 是其中 GPU 有工作的时间。来源没有时间线时 start_s 与 occupied_s 为 null。metrics 按 metric_id 给出 {value, aggregate, samples, coverage, undersampled}：aggregate 为 sum 或 mean；coverage 是有采样覆盖的时间比例；undersampled 表示这组工作短于采样间隔，数值只能当估计。; artifacts (list); error (dict\|null): trace_grouping_unavailable（details.groupings 列出可用的分组）；not_found；metric_not_found; meta (dict)
+
+**影响：** `none`。
+
+**失败与限制：**
+- 参数、身份或前置条件不满足时会返回 canonical error；合法空结果与读取失败不能互换。
+
+**`gpu` 示例：**
+
+```json
+{"operation":"trace.query","args":{"trace_id":"value","group_by":"event"}}
 ```
 
 ## `capture.scan_common_issues`

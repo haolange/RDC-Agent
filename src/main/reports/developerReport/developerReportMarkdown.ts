@@ -48,12 +48,11 @@ function decimal(value: number, digits: number): string {
   return String(Number(value.toFixed(digits)));
 }
 
-/** A measured value in the unit people read for its method: frame times in ms, draw durations in µs. */
+/** A measured value in the unit people read: a time of a millisecond or more in ms, a shorter one in µs. */
 export function measured(value: number | null, unit: MeasurementUnit): string {
   if (value === null) return '—';
-  if (unit === 'seconds') return `${decimal(value * 1000, 3)} ms`;
-  if (unit === 'microseconds') return `${decimal(value, 2)} µs`;
-  return decimal(value, 2);
+  if (unit === 'count') return decimal(value, 2);
+  return Math.abs(value) < 1e-3 ? `${decimal(value * 1e6, 2)} µs` : `${decimal(value * 1000, 3)} ms`;
 }
 
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'] as const;

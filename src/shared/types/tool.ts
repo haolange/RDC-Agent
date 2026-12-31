@@ -56,6 +56,8 @@ export interface ToolRuntimeSummary {
     available: boolean;
     unavailableReason?: string;
   };
+  /** False on a host GPU Tool ships no RenderDoc for: captures cannot be opened there. */
+  captureReplay: boolean;
   namespaces: Array<{
     namespace: string;
     toolCount: number;

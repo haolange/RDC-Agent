@@ -108,7 +108,7 @@ export class GpuSessionService extends GpuDevicePreparation {
     if (!request.sessionId) return Promise.reject(new AppError('GPU_SCOPE_REQUIRED'));
     const scope = { projectId: request.projectId, sessionId: request.sessionId };
     return this.serial(scope, async () => {
-      const binding = this.binding(scope);
+      const binding = this.openableBinding(scope);
       this.assertInteraction(binding, options);
       this.assertGeneration(binding, options.expectedGeneration);
       if (binding.state.preparation.issue?.deviceAction) throw new AppError('GPU_DEVICE_ACTION_UNCONFIRMED');

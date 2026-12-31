@@ -35,6 +35,27 @@ function restoresOwnChange(
   return !!change && revertsIntervention(definition, change as GpuOperationDefinition);
 }
 
+/**
+ * What an `external_tool` operation asks to start: the command line the shell deny rules read, and the lines of the
+ * approval card. Values are JSON so that none of them can add a line of its own.
+ */
+function externalCommand(operation: string, args: Record<string, unknown>): { command: string; lines: string[] } {
+  const application = args.application as Record<string, unknown> | undefined;
+  const program = args.tool ?? application?.executable ?? args.package ?? operation;
+  const argv = args.arguments ?? application?.arguments ?? [args.activity, args.activity_arguments];
+  const given: unknown[] = ([argv].flat() as unknown[]).filter((value) => value !== undefined);
+  const directory = args.working_dir ?? application?.working_dir;
+  return {
+    command: [program, ...given].map(String).join(' '),
+    lines: [
+      'Program: ' + JSON.stringify(program),
+      'Arguments: ' + JSON.stringify(given),
+      directory === undefined ? 'Working directory: default' : 'Working directory: ' + JSON.stringify(directory),
+      ...(application?.environment === undefined ? [] : ['Environment: ' + JSON.stringify(application.environment)]),
+    ],
+  };
+}
+
 function denied(code: ErrorCode, reason: string): AgentPermissionDecision {
   return { action: 'deny', code, reason, risk: 'high', temporaryPathRoots: [] };
 }
@@ -108,11 +129,16 @@ export function evaluateGpuToolPreflight(
     const intervention = admitted.definition.evidence_kind === 'intervention';
     const event = admitted.args.event_id;
     const requiresPathGrant = protectedPaths.length > 0 || overwriteFiles.length > 0;
+    const external = admitted.definition.effects.includes('external_tool')
+      ? externalCommand(completed.operation, admitted.args)
+      : null;
     return {
       ...baseline,
+      ...(external ? { risk: 'high' as const, hostCommand: external.command } : {}),
       ...(requiresPathGrant ? { action: 'ask_user' as const, risk: 'high' as const } : {}),
       reason: [
         decision.reason,
+        ...(external?.lines ?? []),
         ...(typeof event === 'number' ? ['Event: ' + event] : []),
         ...protectedPaths.map((file) => 'Access protected path: ' + file),
         ...overwriteFiles.map((file) => 'Replace existing file: ' + file.path),

@@ -11,15 +11,15 @@ import { AppError } from '@shared/errors/appError';
 import { currentHost, type HostDescriptor } from './host';
 
 export interface GpuHostLayout {
-  readonly target: 'windows-x64' | 'linux-x64';
+  readonly target: 'windows-x64' | 'linux-x64' | 'darwin-arm64';
   /** Runtime directory below the installation root. */
   readonly runtimeDir: string;
   /** Bundled Python executable below runtimeDir. */
   readonly pythonExecutable: string;
-  /** RenderDoc native library below runtimeDir. */
-  readonly nativeLibrary: string;
-  /** RenderDoc Python binding below runtimeDir. */
-  readonly bindingModule: string;
+  /** RenderDoc native library below runtimeDir; null on a host GPU Tool ships no RenderDoc for. */
+  readonly nativeLibrary: string | null;
+  /** RenderDoc Python binding below runtimeDir; null together with the native library. */
+  readonly bindingModule: string | null;
   /** Windows path syntax, compared case-insensitively. */
   readonly windowsPaths: boolean;
 }
@@ -41,6 +41,14 @@ export const GPU_HOST_LAYOUTS: Readonly<Record<GpuHostLayout['target'], GpuHostL
     bindingModule: 'pymodules/renderdoc.so',
     windowsPaths: false,
   }),
+  'darwin-arm64': Object.freeze({
+    target: 'darwin-arm64',
+    runtimeDir: 'binaries/darwin/arm64',
+    pythonExecutable: 'python/bin/python3.14',
+    nativeLibrary: null,
+    bindingModule: null,
+    windowsPaths: false,
+  }),
 });
 
 export const GPU_CLI_ENTRY = 'cli/run_cli.py';
@@ -54,6 +62,19 @@ export function gpuHostLayout(host: HostDescriptor = currentHost()): GpuHostLayo
     );
   }
   return layout;
+}
+
+/** Whether captures can be replayed on the host at all: it needs GPU Tool's RenderDoc library. */
+export function gpuHostCanReplay(host: HostDescriptor = currentHost()): boolean {
+  return gpuHostLayout(host).nativeLibrary !== null;
+}
+
+export function assertGpuHostCanReplay(host: HostDescriptor = currentHost()): void {
+  if (!gpuHostCanReplay(host))
+    throw new AppError(
+      'GPU_REPLAY_UNSUPPORTED_ON_HOST',
+      `GPU Tool ships no RenderDoc for ${host.target}, so captures cannot be opened on this computer.`,
+    );
 }
 
 function pathApi(layout: GpuHostLayout): path.PlatformPath {
@@ -93,11 +114,12 @@ export function gpuRootFromPython(command: string, layout: GpuHostLayout): strin
 export function gpuInstallationFiles(root: string, layout: GpuHostLayout = gpuHostLayout()) {
   const api = pathApi(layout);
   const runtimeDir = api.join(root, ...layout.runtimeDir.split('/'));
+  const inRuntime = (file: string) => api.join(runtimeDir, ...file.split('/'));
   return {
     runtimeDir,
-    python: api.join(runtimeDir, ...layout.pythonExecutable.split('/')),
-    nativeLibrary: api.join(runtimeDir, ...layout.nativeLibrary.split('/')),
-    bindingModule: api.join(runtimeDir, ...layout.bindingModule.split('/')),
+    python: inRuntime(layout.pythonExecutable),
+    nativeLibrary: layout.nativeLibrary === null ? null : inRuntime(layout.nativeLibrary),
+    bindingModule: layout.bindingModule === null ? null : inRuntime(layout.bindingModule),
     entry: api.join(root, ...GPU_CLI_ENTRY.split('/')),
   };
 }

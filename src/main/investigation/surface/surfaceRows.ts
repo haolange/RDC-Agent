@@ -112,18 +112,19 @@ function rowsChart(
 const phaseSeries = (values: (phase: MeasuredPhase) => Array<number | null>): SeriesView[] =>
   MEASURED_PHASES.map((phase) => ({ id: phase, label: '', role: phase, values: values(phase) }));
 
-/** The draws a keyed measurement charts: one counter at most, the named draws in order, else every draw that fits. */
+/** The draws a keyed measurement charts: one metric at most, the named draws in order, else every draw that fits. */
 function chartedRows(rows: readonly MeasurementRow[], source: MeasurementChartSource, counters: boolean) {
-  if (counters && source.counterId === undefined)
-    throw new BindingError('counter measurements chart one counter: name counterId');
-  if (!counters && source.counterId !== undefined) throw new BindingError('event durations have no counters');
-  const scoped = rows.filter((row) => source.counterId === undefined || row.counterId === source.counterId);
+  if (counters && source.metricId === undefined)
+    throw new BindingError('counter measurements chart one metric: name metricId');
+  if (!counters && source.metricId !== undefined)
+    throw new BindingError('event durations have one metric: leave metricId out');
+  const scoped = rows.filter((row) => source.metricId === undefined || row.metricId === source.metricId);
   if (!source.eventIds) {
     if (scoped.length > LIMITS.chartCategories)
       throw new BindingError(
         `the experiment measured ${scoped.length} draws; name at most ${LIMITS.chartCategories} in eventIds`,
       );
-    if (!scoped.length) throw new BindingError(`the measurement has no counter ${source.counterId}`);
+    if (!scoped.length) throw new BindingError(`the measurement has no metric ${source.metricId}`);
     return scoped;
   }
   return source.eventIds.map((eventId) => {
@@ -143,8 +144,8 @@ function measurementChart(
   const measurement = closedMeasurement(closure, source.experimentId);
   const unit = UNIT_FORMATS[measurement.unit];
   if (measurement.method === 'frame_timing') {
-    if (source.eventIds || source.counterId !== undefined)
-      throw new BindingError('frame timing is measured per frame, not per draw or counter');
+    if (source.eventIds || source.metricId !== undefined)
+      throw new BindingError('frame timing is measured per frame, not per draw or metric');
     if (kind === 'bar')
       return {
         kind,

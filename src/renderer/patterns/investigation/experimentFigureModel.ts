@@ -60,7 +60,7 @@ export interface MeasurementChartLabels {
   phase: (phase: MeasuredPhase) => string;
   frameTiming: string;
   event: (eventId: number) => string;
-  counter: (eventId: number, counterId: number) => string;
+  metric: (eventId: number, metricId: string) => string;
 }
 
 export interface MeasurementChart {
@@ -86,7 +86,7 @@ const rowPeak = (row: MeasurementRow) =>
 
 /**
  * The bars of a measurement: frame timing as one group, each step's median with its fastest-to-slowest whisker;
- * keyed measurements as one group per draw (and counter), largest first, a value a step did not sample left empty.
+ * keyed measurements as one group per draw (and metric), largest first, a value a step did not sample left empty.
  */
 export function measurementChart(measurement: ExperimentMeasurement, labels: MeasurementChartLabels): MeasurementChart {
   if (measurement.method === 'frame_timing') {
@@ -106,7 +106,7 @@ export function measurementChart(measurement: ExperimentMeasurement, labels: Mea
   const rows = [...measurement.rows].sort((a, b) => rowPeak(b) - rowPeak(a));
   return {
     categories: rows.map((row) =>
-      row.counterId === undefined ? labels.event(row.eventId) : labels.counter(row.eventId, row.counterId),
+      row.metricId === undefined ? labels.event(row.eventId) : labels.metric(row.eventId, row.metricId),
     ),
     series: PHASE_ORDER.map((phase) => ({
       id: phase,

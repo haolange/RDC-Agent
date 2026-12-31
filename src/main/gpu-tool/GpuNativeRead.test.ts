@@ -117,8 +117,8 @@ describe.skipIf(!root || !capture)('explicit native read-only host acceptance', 
         ['binding', installed.bindingModule],
       ] as const) {
         const component = loaded[key] as { path: string; on_disk: { sha256: string } };
-        expect(samePath(component.path, expectedPath)).toBe(true);
-        expect(component.on_disk.sha256).toBe(createHash('sha256').update(readFileSync(expectedPath)).digest('hex'));
+        expect(samePath(component.path, expectedPath!)).toBe(true);
+        expect(component.on_disk.sha256).toBe(createHash('sha256').update(readFileSync(expectedPath!)).digest('hex'));
       }
       expect(original.replaySessionId).toBe(opened.data.session_id);
       expect(original.captureFileId).toBe(opened.data.capture_file_id);

@@ -32,6 +32,7 @@ export const zhErrors: Record<keyof typeof enErrors, string> = {
   'errors.GPU_CATALOG_MISMATCH': '已安装的 GPU Tool 与当前 GPU Agent 不配套，请安装对应版本的 GPU Tool。',
   'errors.GPU_UPGRADE_REQUIRED': 'GPU Tool 需要更新。',
   'errors.GPU_HOST_UNSUPPORTED': '此电脑不支持该功能。',
+  'errors.GPU_REPLAY_UNSUPPORTED_ON_HOST': '此电脑无法打开 capture：GPU Tool 没有适用于它的 RenderDoc。',
   'errors.GPU_DEVICE_IN_USE': '该设备正被其他会话使用。',
   'errors.GPU_OPEN_FAILED': '无法打开该 capture。',
   'errors.GPU_OPERATION_STUCK':

@@ -12,8 +12,11 @@ import type { GpuCancellation } from './GpuOperationWatcher';
  */
 export type GpuCallPhase = 'preflight' | 'native' | 'verifying' | 'settled';
 
-/** The effects a pure read may have: it can write an artifact, and never moves or changes the replay. */
-const PURE_READ_EFFECTS: ReadonlySet<string> = new Set(['artifact_write']);
+/**
+ * The effects a pure read may have: it can write an artifact or start a program of its own, and never moves or changes
+ * the replay.
+ */
+const PURE_READ_EFFECTS: ReadonlySet<string> = new Set(['artifact_write', 'external_tool']);
 
 /** By its frozen catalog contract the operation cannot change the replay, whatever its outcome. */
 export function isPureGpuRead(definition: Pick<GpuOperationDefinition, 'effects'>): boolean {
@@ -95,7 +98,7 @@ const WORKER_FAILURE_CODES: ReadonlySet<string> = new Set([
 /** The `tools` worker loads no RenderDoc: losing it, or failing to start it, leaves the replay as it was. */
 function lostOnlyTheToolsWorker(input: Parameters<typeof gpuFailureQuarantines>[0]): boolean {
   const { phase, definition, error, aborted, cancellation } = input;
-  if (phase !== 'native' || !servedByToolsWorker(definition.name)) return false;
+  if (phase !== 'native' || !servedByToolsWorker(definition)) return false;
   if (aborted) return cancellation?.status === 'settled' && cancellation.workerExit?.name === 'tools';
   return error instanceof GpuNativeFailure && WORKER_FAILURE_CODES.has(error.nativeError.code);
 }
@@ -109,7 +112,7 @@ function lostOnlyTheToolsWorker(input: Parameters<typeof gpuFailureQuarantines>[
  */
 export function gpuFailureQuarantines(input: {
   phase: GpuCallPhase;
-  definition: Pick<GpuOperationDefinition, 'name' | 'effects'>;
+  definition: Pick<GpuOperationDefinition, 'name' | 'effects' | 'backends'>;
   error: unknown;
   aborted: boolean;
   cancellation: GpuCancellation | undefined;

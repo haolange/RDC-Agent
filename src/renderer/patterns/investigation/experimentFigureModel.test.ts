@@ -14,7 +14,7 @@ const labels = {
   phase: (phase: string) => phase,
   frameTiming: 'Frame time',
   event: (eventId: number) => `Draw ${eventId}`,
-  counter: (eventId: number, counterId: number) => `Draw ${eventId} · ${counterId}`,
+  metric: (eventId: number, metricId: string) => `Draw ${eventId} · ${metricId}`,
 };
 
 it('pairs the named before and after, falls back to signed phases, and leaves an unpaired set to the gallery', () => {
@@ -54,7 +54,7 @@ it('charts keyed rows largest first and leaves a draw a step did not sample empt
   const chart = measurementChart(
     {
       method: 'event_durations',
-      unit: 'microseconds',
+      unit: 'seconds',
       rows: [
         { eventId: 12, values: { baseline: 4, variant: 2, restored: 4 } },
         { eventId: 18, values: { baseline: null, variant: 9, restored: null } },

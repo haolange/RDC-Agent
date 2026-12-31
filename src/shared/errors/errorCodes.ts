@@ -590,6 +590,7 @@ const ERROR_REGISTRY = {
   GPU_DEVICE_IN_USE: availability(),
   GPU_DEVICE_PREPARATION_CANCELLED: availability(),
   GPU_HOST_UNSUPPORTED: availability(),
+  GPU_REPLAY_UNSUPPORTED_ON_HOST: availability(),
   GPU_INTERACTION_LOCKED: availability(),
   GPU_NO_PROGRESS_TIMEOUT_UNSUPPORTED: availability(
     z.strictObject({ seconds: z.number(), minSeconds: z.number(), maxSeconds: z.number() }),

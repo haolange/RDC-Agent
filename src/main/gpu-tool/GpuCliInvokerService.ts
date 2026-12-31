@@ -7,7 +7,7 @@ import { AppError } from '@shared/errors/appError';
 import { settingsService } from '../settings/settings-core/SettingsService';
 import { shellInvocationService, type ShellInvocationService } from '../tools/ShellInvocationService';
 import { samePath } from '../platform/paths';
-import { gpuInstallationFiles } from '../platform/gpuLayout';
+import { gpuHostCanReplay, gpuInstallationFiles } from '../platform/gpuLayout';
 import { assertGpuCliBinding } from '../runtime/gpuCliBinding';
 import { canonicalJson, deepFreeze, validateDefinitions, validateApplicationOperations } from './GpuOperationCatalog';
 import { parseGpuNativeResult } from './GpuNativeProtocol';
@@ -217,6 +217,7 @@ export class GpuCliInvokerService {
       return {
         runtime: this.createRuntimeMetadata(settings, catalog),
         cli: { available: true },
+        captureReplay: gpuHostCanReplay(),
         namespaces: [...counts].map(([namespace, toolCount]) => ({
           namespace: `${namespace}.*`,
           toolCount,
@@ -227,6 +228,7 @@ export class GpuCliInvokerService {
       return {
         runtime: this.createRuntimeMetadata(settings),
         cli: { available: false, unavailableReason: error instanceof Error ? error.message : String(error) },
+        captureReplay: gpuHostCanReplay(),
         namespaces: [],
       };
     }

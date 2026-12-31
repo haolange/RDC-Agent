@@ -17,7 +17,6 @@ const SECONDS_PER: Readonly<Record<string, number>> = { seconds: 1, milliseconds
 
 export const UNIT_FORMATS: Readonly<Record<MeasurementUnit, ValueFormat>> = {
   seconds: 'seconds',
-  microseconds: 'microseconds',
   count: 'count',
 };
 
@@ -93,21 +92,21 @@ export function closedMeasurement(closure: BindingClosure, experimentId: string)
 
 function measurementSamples(measurement: ExperimentMeasurement, source: MeasurementValueSource): number[] {
   if (measurement.method === 'frame_timing') {
-    if (source.eventId !== undefined || source.counterId !== undefined)
-      throw new BindingError('frame timing is measured per frame, not per draw or counter');
+    if (source.eventId !== undefined || source.metricId !== undefined)
+      throw new BindingError('frame timing is measured per frame, not per draw or metric');
     return measurement.samples[source.phase];
   }
-  if (measurement.method === 'counters' && source.counterId === undefined)
-    throw new BindingError('counter measurements need counterId: different counters do not add up');
-  if (measurement.method === 'event_durations' && source.counterId !== undefined)
-    throw new BindingError('event durations have no counters');
+  if (measurement.method === 'counters' && source.metricId === undefined)
+    throw new BindingError('counter measurements need metricId: different metrics do not add up');
+  if (measurement.method === 'event_durations' && source.metricId !== undefined)
+    throw new BindingError('event durations have one metric: leave metricId out');
   const rows = measurement.rows.filter(
     (row) =>
       (source.eventId === undefined || row.eventId === source.eventId) &&
-      (source.counterId === undefined || row.counterId === source.counterId),
+      (source.metricId === undefined || row.metricId === source.metricId),
   );
   if (!rows.length)
-    throw new BindingError(`the measurement has no draw ${source.eventId ?? ''} ${source.counterId ?? ''}`.trim());
+    throw new BindingError(`the measurement has no draw ${source.eventId ?? ''} ${source.metricId ?? ''}`.trim());
   return rows.flatMap((row) => (row.values[source.phase] === null ? [] : [row.values[source.phase]!]));
 }
 
@@ -144,7 +143,7 @@ export function describeSource(expr: ValueExpr): string {
   if (expr.from !== 'measurement') return describePointer(expr);
   const scope = [
     expr.eventId === undefined ? '' : ` draw ${expr.eventId}`,
-    expr.counterId === undefined ? '' : ` counter ${expr.counterId}`,
+    expr.metricId === undefined ? '' : ` metric ${expr.metricId}`,
   ].join('');
   return `${expr.experimentId} ${expr.phase} ${expr.stat}${scope}`;
 }

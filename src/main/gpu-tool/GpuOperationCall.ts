@@ -14,6 +14,7 @@ import { gpuDigest, type GpuOperationDefinition } from './GpuOperationCatalog';
 import { gpuInvocationRecord } from './GpuInvocationRecord';
 import { parseGpuProcessIdentity } from './GpuProcessIdentity';
 import { positionOnlyFailureAnswered, gpuFailureQuarantines, type GpuCallPhase } from './gpuQuarantineDecision';
+import { servedByToolsWorker } from './gpuWorkers';
 import type { GpuOutputFiles } from './gpuOutputFiles';
 import type { AgentToolResult } from '../agent-runtime/agent/AgentTool';
 import type { GpuCliInvokerSettings } from '@shared/types/settings';
@@ -265,7 +266,8 @@ export class GpuCall {
     this.truncatedBufferRead =
       isTruncatedBufferCandidate(admitted) && result.exitCode === 0 && result.stdoutTruncated === true;
     this.scope.signal?.throwIfAborted();
-    const payload = parseGpuNativeResult(result, undefined, admitted.operation);
+    const toolsWorker = servedByToolsWorker(admitted.definition);
+    const payload = parseGpuNativeResult(result, undefined, admitted.operation, toolsWorker);
     this.phase = 'verifying';
     this.verifyIdentity(payload);
     await this.verifyTemporaryRestoration(payload);

@@ -107,7 +107,7 @@ export const enInvestigationReader = {
   'investigationReader.measurement.median':
     'Frame time: median of each step, the thin line spans its fastest to slowest sample',
   'investigationReader.measurement.event': 'Draw {eventId}',
-  'investigationReader.measurement.counter': 'Draw {eventId} · counter {counterId}',
+  'investigationReader.measurement.metric': 'Draw {eventId} · {metricId}',
   'investigationReader.measurement.category': 'Draw',
   'investigationReader.measurement.topRows': 'The {shown} largest of {total} draws; show data lists all of them.',
   'investigationReader.card.openReport': 'Open report',

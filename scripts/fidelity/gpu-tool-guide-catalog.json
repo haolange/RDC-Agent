@@ -1,10 +1,10 @@
 {
   "schema_version": "1",
   "source_path": "gpu_tool/core/definitions/",
-  "fingerprint": "4c62d971ce688f9efa3a4b06443989fea668800522a3e7a89d5c4ce859c27c17",
-  "tool_count": 134,
+  "fingerprint": "edf94308f5ef8c6c3915aa07be20c345669494c22365eefba65208891a24c2bd",
+  "tool_count": 149,
   "groups": {
-    "捕获与回放 (Capture & Replay)": 11,
+    "捕获与回放 (Capture & Replay)": 10,
     "会话与上下文 (Session & Context)": 12,
     "事件与命令 (Events & Commands)": 11,
     "依赖与对比 (Dependencies & Comparison)": 4,
@@ -15,12 +15,19 @@
     "纹理数据 (Texture Data)": 8,
     "Buffer 数据 (Buffer Data)": 3,
     "几何数据 (Mesh Data)": 3,
-    "性能度量 (Metrics)": 5,
+    "性能度量 (Metrics)": 6,
+    "硬件 Trace (GPU Traces)": 3,
+    "设备与能力 (Devices & Capabilities)": 2,
     "导出 (Export)": 6,
-    "产物 (Artifacts)": 3,
+    "产物 (Artifacts)": 4,
     "VFS 导航 (VFS Navigation)": 4,
     "运行时与 Discovery (Runtime & Discovery)": 13,
-    "RenderDoc 远端与抓帧 (RenderDoc Remote & Capture)": 12
+    "RenderDoc 远端与抓帧 (RenderDoc Remote & Capture)": 12,
+    "NVIDIA Nsight Graphics": 1,
+    "Android Perfetto": 2,
+    "Arm Streamline": 2,
+    "Apple Metal 命令行工具 (Metal Command Line Tools)": 2,
+    "厂商命令行程序 (Vendor Programs)": 2
   },
   "tools": [
     {
@@ -66,7 +73,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.close_replay",
@@ -110,7 +120,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.get_info",
@@ -155,7 +168,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.open_file",
@@ -202,13 +218,16 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.open_replay",
       "description": "基于 capture_file_id 创建一个可回放的 Replay Session；若提供 options.remote_id，则必须严格走该 live remote handle 对应的 remote backend，不允许 silent local fallback。",
-      "parameter_raw": "capture_file_id (string): capture_file_id (str)<br>options (object, optional): options (dict, 可选): 回放选项，例如 {force_api?, gpu_id?, software_replay?, enable_debug?, replay_cache_mb?}",
-      "returns_raw": "ok (bool)<br>data (dict): {session_id, capture_file_id, frame_count, active_event_id, api_properties, recovery_status, reused_session?}<br>artifacts (list)<br>error (dict|null): remote handle errors remain explicit; same-context live sessions for the same capture are reused with reused_session=true. Stale same-capture sessions are cleaned before reopen; cleanup failure returns stale_session_requires_restart with recovery steps. A local replay whose capture API this host's runtime cannot replay returns `local_replay_unsupported` (category runtime when no preservation proof is available; details capture_api, host_target, recovery_hint) before any replay is created.<br>meta (dict)<br>projections (dict, 可选)",
+      "parameter_raw": "capture_file_id (string): capture_file_id (str)<br>options (object, optional): {remote_id} 在该远端回放；{device_id} 在本机指定的 GPU 上回放（见 device.list）。两者只能给一个；都不给时由 RenderDoc 选择与捕获最接近的本机 GPU",
+      "returns_raw": "ok (bool)<br>data (dict): {session_id, capture_file_id, frame_count, active_event_id, recovery_status, reused_session?}<br>artifacts (list)<br>error (dict|null): remote handle errors remain explicit; same-context live sessions for the same capture are reused with reused_session=true, unless device_id asks for another GPU than theirs: that returns replay_device_conflict, and the capture must be opened again with capture.open_file for a second replay. device_id together with remote_id returns validation_error, an unknown device_id returns device_not_found. Stale same-capture sessions are cleaned before reopen; cleanup failure returns stale_session_requires_restart with recovery steps. A local replay whose capture API this host's runtime cannot replay returns `local_replay_unsupported` (category runtime when no preservation proof is available; details capture_api, host_target, recovery_hint) before any replay is created.<br>meta (dict)<br>projections (dict, 可选)",
       "param_names": [
         "capture_file_id",
         "options"
@@ -238,8 +257,24 @@
             "type": "string"
           },
           "options": {
-            "description": "options (dict, 可选): 回放选项，例如 {force_api?, gpu_id?, software_replay?, enable_debug?, replay_cache_mb?}",
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "remote_id": {
+                "description": "renderdoc.connect 返回的远端",
+                "type": "string"
+              },
+              "device_id": {
+                "description": "device.list 返回的本机 GPU",
+                "type": "string"
+              }
+            },
+            "not": {
+              "required": [
+                "remote_id",
+                "device_id"
+              ]
+            },
+            "additionalProperties": false
           }
         },
         "required": [
@@ -260,7 +295,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.scan_common_issues",
@@ -316,7 +354,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.get_api_properties",
@@ -362,53 +403,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
-    },
-    {
-      "name": "capture.get_driver_info",
-      "description": "获取回放 driver 信息（版本、vendor、device、driver 字符串等）。",
-      "parameter_raw": "session_id (string): session_id (str)",
-      "returns_raw": "ok (bool)<br>data (dict): {driver_info}<br>artifacts (list)<br>error (dict|null)<br>meta (dict)<br>projections (dict, 可选)",
-      "param_names": [
-        "session_id"
-      ],
-      "prerequisites": [
-        {
-          "requires": "session_id",
-          "via_tools": [
-            "capture.open_file",
-            "capture.open_replay"
-          ],
-          "reason": "This tool operates on a live replay session."
-        }
-      ],
-      "input_schema": {
-        "type": "object",
-        "properties": {
-          "session_id": {
-            "description": "session_id (str)",
-            "type": "string"
-          }
-        },
-        "required": [
-          "session_id"
-        ],
-        "additionalProperties": false
       },
-      "scope": "replay",
-      "effects": [
-        "replay_position"
-      ],
-      "evidence_kind": null,
-      "path_inputs": [],
-      "namespace": "capture",
-      "group": "捕获与回放 (Capture & Replay)",
-      "execution_budget": {
-        "rule": "no_progress",
-        "default_no_progress_ms": 300000,
-        "min_no_progress_ms": 30000,
-        "max_no_progress_ms": 3600000
-      }
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.get_frame_info",
@@ -459,7 +457,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.set_frame",
@@ -511,7 +512,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "capture.get_thumbnail",
@@ -581,7 +585,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "session.clear_context",
@@ -609,6 +616,7 @@
         "additionalProperties": false
       },
       "scope": "context",
+      "backends": [],
       "effects": [
         "lifecycle"
       ],
@@ -656,7 +664,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "session.create_context",
@@ -686,6 +697,7 @@
         "additionalProperties": false
       },
       "scope": "context",
+      "backends": [],
       "effects": [
         "lifecycle"
       ],
@@ -721,6 +733,7 @@
         "additionalProperties": false
       },
       "scope": "context",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -777,7 +790,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "session.list_contexts",
@@ -800,6 +816,7 @@
         "additionalProperties": false
       },
       "scope": "context",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -833,6 +850,7 @@
         "additionalProperties": false
       },
       "scope": "context",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -924,7 +942,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "session.open_preview",
@@ -964,7 +985,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "session.resume",
@@ -1004,7 +1028,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "session.select_session",
@@ -1046,7 +1073,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "session.update_context",
@@ -1080,6 +1110,7 @@
         "additionalProperties": false
       },
       "scope": "context",
+      "backends": [],
       "effects": [
         "context_metadata"
       ],
@@ -1160,7 +1191,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.get_action_details",
@@ -1209,7 +1243,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.get_action_tree",
@@ -1327,7 +1364,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.get_active",
@@ -1371,7 +1411,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.get_callstack",
@@ -1429,7 +1472,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.get_parent_chain",
@@ -1482,7 +1528,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.get_resource_usage",
@@ -1535,7 +1584,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.list_passes",
@@ -1592,7 +1644,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.search_actions",
@@ -1649,7 +1704,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.set_active",
@@ -1702,7 +1760,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "event.get_api_calls",
@@ -1824,7 +1885,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "graph.get_render_graph",
@@ -1890,7 +1954,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "graph.get_resource_versions",
@@ -1970,7 +2037,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "graph.trace_provenance",
@@ -2081,13 +2151,16 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "graph.diff_captures",
       "description": "对齐两个已打开的捕获并列出结构差异：Pass、action、资源、绑定、shader 和管线状态。",
       "parameter_raw": "session_id (string): 基准捕获<br>other_session_id (string): 对比捕获，须在同一 context 中打开<br>offset / limit (integer, optional): 对 differences 分页，默认 0 / 100<br>max_state_events (integer, optional): 两个捕获合计最多在这么多个事件上读取管线状态，默认 256；每个 Pass 的第一个 action 优先",
-      "returns_raw": "ok (bool)<br>data (dict): {identical, passes:{aligned, only_left, only_right}, unmatched_actions, resources:{aligned_by, changed, only_left, only_right}, differences, pagination, coverage}；left 是 session_id，right 是 other_session_id。每个对齐都给出 basis：Pass 为 marker、structure、attachments、order；资源为 name、name_only（同名但规格不同）、output、usage、binding。differences 按基准捕获的执行顺序排列，kind 为 count（顶点、实例或 group 数）、access（资源使用）、shader（equal_at 给出仍相同的指纹级别，见 shader.get_fingerprint）、state（绑定、push constant 和固定管线状态）；同一差异出现在多个事件时合并，events 最多列 16 个。coverage 给出需要比较状态的 draw/dispatch 数与实际比较数，全部比较过后 identical 才可能为 true，且不比较资源内容：buffer 或贴图数据不同不会出现在这里。最先出现的差异不一定是根因。两个 session 都在读取后恢复原事件。<br>artifacts (list)<br>error (dict|null)<br>meta (dict)",
+      "returns_raw": "ok (bool)<br>data (dict): {identical, passes:{aligned, only_left, only_right}, unmatched_actions, resources:{aligned_by, changed, only_left, only_right}, differences, pagination, coverage}；left 是 session_id，right 是 other_session_id。每个对齐都给出 basis：Pass 为 marker、structure、attachments、order；资源为 name、name_only（同名但规格不同）、output、usage、binding、first_use（名字与规格相同、数量也相同的资源按首次使用的顺序配对）。differences 按基准捕获的执行顺序排列，kind 为 count（顶点、实例或 group 数）、start（依次为起始 index、base vertex、起始 vertex、起始 instance）、access（资源使用）、shader（equal_at 给出仍相同的指纹级别，见 shader.get_fingerprint）、state（绑定、push constant、顶点输入和固定管线状态）；同一差异出现在多个事件时合并，events 最多列 16 个。coverage 给出需要比较状态的 draw/dispatch 数与实际比较数，全部比较过后 identical 才可能为 true，且不比较资源内容：buffer 或贴图数据不同不会出现在这里。最先出现的差异不一定是根因。两个 session 都在读取后恢复原事件。<br>artifacts (list)<br>error (dict|null)<br>meta (dict)",
       "param_names": [
         "session_id",
         "other_session_id",
@@ -2153,7 +2226,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.scan_state",
@@ -2287,7 +2363,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.get_constant_buffers",
@@ -2370,7 +2449,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.get_index_buffer",
@@ -2422,7 +2504,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.get_resource_bindings",
@@ -2490,7 +2575,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.get_shader",
@@ -2548,7 +2636,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.get_stage_state",
@@ -2611,7 +2702,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.get_state",
@@ -2702,7 +2796,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "pipeline.get_vertex_buffers",
@@ -2754,7 +2851,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.compile",
@@ -2900,7 +3000,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.edit_and_replace",
@@ -3070,7 +3173,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.extract_binary",
@@ -3161,11 +3267,14 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_fingerprint",
-      "description": "计算某个 draw 或 dispatch 所用 shader 的三级指纹，用于跨捕获、跨版本判断代码是否相同。",
+      "description": "计算某个 draw 或 dispatch 所用 shader 的三级指纹，用于跨捕获、跨版本判断代码是否相同。其他 action 不运行 shader，shaders 为空。",
       "parameter_raw": "session_id (string)<br>event_id (integer, optional): 默认当前事件<br>stage (string, optional): 只返回该 stage",
       "returns_raw": "ok (bool)<br>data (dict): {session_id, event_id, shaders:{stage: {shader_id, entry_point, encoding, language, byte_size, l0, l1, l2, features, unavailable}}}。l0 是原始字节的 hash；l1 只看代码：名字、id 编号、源码与调试信息、反射和签名数据变化都不影响它；l2 只看控制流与指令构成，常量或操作数不同仍相等。低一级相等不代表高一级相等，l2 相等也不代表语义相同。features 给出 l2 所依据的循环、分支、指令分类等计数。不支持的级别为 null，原因在 unavailable。读取后恢复原事件。<br>artifacts (list)<br>error (dict|null): 该 action 不使用这个 stage 时返回 shader_not_bound<br>meta (dict)",
       "param_names": [
@@ -3228,7 +3337,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_bindpoint_mapping",
@@ -3299,7 +3411,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_constant_block_layout",
@@ -3378,7 +3493,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_constant_buffer_contents",
@@ -3474,7 +3592,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_disassembly",
@@ -3556,7 +3677,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_messages",
@@ -3613,7 +3737,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_reflection",
@@ -3700,7 +3827,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.get_source",
@@ -3777,7 +3907,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.list_entry_points",
@@ -3848,7 +3981,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.list_replacements",
@@ -3900,7 +4036,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader.revert_replacement",
@@ -3959,7 +4098,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.clear_breakpoints",
@@ -4012,7 +4154,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.continue",
@@ -4070,7 +4215,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.evaluate_expression",
@@ -4129,7 +4277,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.finish",
@@ -4182,7 +4333,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.get_callstack",
@@ -4235,7 +4389,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.get_variables",
@@ -4303,7 +4460,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.run_to",
@@ -4376,7 +4536,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.set_breakpoints",
@@ -4448,7 +4611,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.step",
@@ -4509,7 +4675,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.start",
@@ -4578,7 +4747,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "shader_debug.get_state",
@@ -4645,7 +4817,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "resource.estimate_memory",
@@ -4697,7 +4872,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "resource.get_details",
@@ -4753,7 +4931,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "resource.get_usage",
@@ -4810,7 +4991,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "resource.list_all",
@@ -4880,7 +5064,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "resource.set_alias",
@@ -4938,7 +5125,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "resource.get_descriptors",
@@ -5017,7 +5207,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.compute_stats",
@@ -5098,7 +5291,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.diff",
@@ -5229,7 +5425,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.get_data",
@@ -5360,7 +5559,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.get_histogram",
@@ -5450,7 +5652,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.get_pixel_history",
@@ -5558,7 +5763,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.get_pixel_value",
@@ -5653,7 +5861,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.get_region_values",
@@ -5746,7 +5957,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "texture.render_overlay",
@@ -5842,7 +6056,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "buffer.get_data",
@@ -5951,7 +6168,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "buffer.get_structured_data",
@@ -6077,7 +6297,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "buffer.search_pattern",
@@ -6152,7 +6375,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "mesh.decode_index_data",
@@ -6229,7 +6455,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "mesh.get_drawcall_mesh_config",
@@ -6293,7 +6522,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "mesh.get_post_transform_data",
@@ -6387,16 +6619,176 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
+      },
+      "backends": [
+        "renderdoc"
+      ]
+    },
+    {
+      "name": "metric.list",
+      "description": "列出一次回放或一台 Android 设备能测量的指标，可按分类、来源或关键字筛选。",
+      "parameter_raw": "session_id (string, optional): 已打开的回放<br>device_id (string, optional): device.list 返回的 Android 设备；列出它的驱动注册的 counter，供 trace.collect 使用。两者给且只给一个<br>category (string, optional): compute、memory、occupancy、latency、bandwidth、rasterization<br>source (string, optional): 数据来源，例如 gpu_timestamp、pipeline_statistics、nvperf、gpuperfapi、vk_khr_performance_query、perfetto<br>query (string, optional): 匹配名称、原生类别与说明<br>offset / limit (integer, optional): 分页，默认 0 / 200",
+      "returns_raw": "ok (bool)<br>data (dict): {metrics, pagination, unusable_sources}；每项指标为 {metric_id, name, unified, category, unit, source, native_category, mapping}。unified 是跨厂商统一名称；mapping 为 equivalent（各家定义相同）、approximate（只在类别上可比）、native_only（只对该厂商有意义）。unusable_sources 列出识别到 GPU 但没能启用的厂商计数库及原因，解锁步骤见 device.get_capabilities。<br>artifacts (list)<br>error (dict|null): 本机 GPU 的指标只有打开捕获后才知道，此时返回 metrics_need_replay<br>meta (dict)",
+      "param_names": [
+        "session_id",
+        "device_id",
+        "category",
+        "source",
+        "query",
+        "offset",
+        "limit"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "description": "已打开的回放",
+            "type": "string",
+            "minLength": 1
+          },
+          "device_id": {
+            "description": "device.list 返回的 Android 设备",
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "compute",
+              "memory",
+              "occupancy",
+              "latency",
+              "bandwidth",
+              "rasterization"
+            ]
+          },
+          "source": {
+            "description": "数据来源",
+            "type": "string",
+            "minLength": 1
+          },
+          "query": {
+            "description": "匹配名称、原生类别与说明的关键字",
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000
+          }
+        },
+        "required": [],
+        "oneOf": [
+          {
+            "required": [
+              "session_id"
+            ]
+          },
+          {
+            "required": [
+              "device_id"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "renderdoc",
+        "android"
+      ],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [],
+      "namespace": "metric",
+      "group": "性能度量 (Metrics)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
       }
     },
     {
       "name": "metric.describe",
-      "description": "获取单个 counter 的详细描述。",
-      "parameter_raw": "session_id (string): session_id (str)<br>counter_id (integer): counter_id (int)",
-      "returns_raw": "ok (bool)<br>data (dict): {counter}<br>artifacts (list)<br>error (dict|null)<br>meta (dict)<br>projections (dict, 可选)",
+      "description": "返回一个指标的完整说明：原生 id、原生类别、单位、来源和跨厂商映射。",
+      "parameter_raw": "session_id (string, optional): 已打开的回放<br>device_id (string, optional): device.list 返回的 Android 设备。两者给且只给一个<br>metric_id (string): metric.list 返回的 metric_id，回放中也可用 unified 名称",
+      "returns_raw": "ok (bool)<br>data (dict): {metric}<br>artifacts (list)<br>error (dict|null): 没有这个指标时返回 metric_not_found<br>meta (dict)",
       "param_names": [
         "session_id",
-        "counter_id"
+        "device_id",
+        "metric_id"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "description": "已打开的回放",
+            "type": "string",
+            "minLength": 1
+          },
+          "device_id": {
+            "description": "device.list 返回的 Android 设备",
+            "type": "string",
+            "minLength": 1
+          },
+          "metric_id": {
+            "description": "metric_id 或 unified 名称",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "metric_id"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "session_id"
+            ]
+          },
+          {
+            "required": [
+              "device_id"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "renderdoc",
+        "android"
+      ],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [],
+      "namespace": "metric",
+      "group": "性能度量 (Metrics)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "metric.sample",
+      "description": "在回放中逐事件测量一组指标。",
+      "parameter_raw": "session_id (string): 已打开的回放<br>metric_ids (array): metric_id 或 unified 名称<br>event_range (object, optional): {start_event_id, end_event_id}，默认整帧<br>samples (integer, optional): 默认 1；要比较两次测量时至少 2<br>warmup (integer, optional): 默认 0",
+      "returns_raw": "ok (bool)<br>data (dict): {conditions, measurements, restored_event_id, replay_state_restored}；conditions 为 {backend, device, api, workload, warmup, clock_state}，读不到的条件写 unknown；workload 含捕获的 sha256 与当时生效的 shader 替换。每项 measurement 为 {metric, scope: event, method, passes, summary, events:[{event_id, samples}]}，数值用原生单位；百分比或比率在该事件上无定义时为 null。passes 是采集所需的回放遍数，厂商库不报告时为 unknown。整个 measurements 与 conditions 可直接交给 metric.compare。<br>artifacts (list)<br>error (dict|null): metric_not_found；metric_sample_failed（读取失败或两次采样测到的事件不同）<br>meta (dict)",
+      "param_names": [
+        "session_id",
+        "metric_ids",
+        "event_range",
+        "samples",
+        "warmup"
       ],
       "prerequisites": [
         {
@@ -6412,23 +6804,61 @@
         "type": "object",
         "properties": {
           "session_id": {
-            "description": "session_id (str)",
-            "type": "string"
+            "description": "已打开的回放",
+            "type": "string",
+            "minLength": 1
           },
-          "counter_id": {
-            "description": "counter_id (int)",
-            "type": "integer"
+          "metric_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "event_range": {
+            "type": "object",
+            "properties": {
+              "start_event_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end_event_id": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "start_event_id",
+              "end_event_id"
+            ],
+            "additionalProperties": false
+          },
+          "samples": {
+            "description": "保留的采样次数；每次采样都完整回放一遍",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "warmup": {
+            "description": "采样前丢弃的回放次数",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
           }
         },
         "required": [
           "session_id",
-          "counter_id"
+          "metric_ids"
         ],
         "additionalProperties": false
       },
       "scope": "replay",
-      "effects": [],
-      "evidence_kind": null,
+      "effects": [
+        "replay_position_temporary"
+      ],
+      "evidence_kind": "measurement",
       "path_inputs": [],
       "namespace": "metric",
       "group": "性能度量 (Metrics)",
@@ -6437,60 +6867,21 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
-    },
-    {
-      "name": "metric.list",
-      "description": "枚举可用的 GPU counters。",
-      "parameter_raw": "session_id (string): session_id (str)",
-      "returns_raw": "ok (bool)<br>data (dict): {counters}<br>artifacts (list)<br>error (dict|null)<br>meta (dict)<br>projections (dict, 可选)",
-      "param_names": [
-        "session_id"
-      ],
-      "prerequisites": [
-        {
-          "requires": "session_id",
-          "via_tools": [
-            "capture.open_file",
-            "capture.open_replay"
-          ],
-          "reason": "This tool operates on a live replay session."
-        }
-      ],
-      "input_schema": {
-        "type": "object",
-        "properties": {
-          "session_id": {
-            "description": "session_id (str)",
-            "type": "string"
-          }
-        },
-        "required": [
-          "session_id"
-        ],
-        "additionalProperties": false
       },
-      "scope": "replay",
-      "effects": [],
-      "evidence_kind": null,
-      "path_inputs": [],
-      "namespace": "metric",
-      "group": "性能度量 (Metrics)",
-      "execution_budget": {
-        "rule": "no_progress",
-        "default_no_progress_ms": 300000,
-        "min_no_progress_ms": 30000,
-        "max_no_progress_ms": 3600000
-      }
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "metric.get_event_durations",
-      "description": "获取每个 event 的 GPU duration（若支持 timing queries；可用于定位慢 draw）。",
-      "parameter_raw": "session_id (string): session_id (str)<br>event_range (object, optional): See input_schema for constraints.<br>max_events (integer, optional): max_events (int, 可选, 默认 20000)",
-      "returns_raw": "ok (bool)<br>data (dict): {durations}<br>artifacts (list)<br>error (dict|null)<br>meta (dict)<br>projections (dict, 可选)",
+      "description": "测量每个事件的 GPU 耗时，最慢的在前。",
+      "parameter_raw": "session_id (string): 已打开的回放<br>event_range (object, optional): {start_event_id, end_event_id}，默认整帧<br>samples (integer, optional): 默认 1；要比较两次测量时至少 2<br>warmup (integer, optional): 默认 0<br>max_events (integer, optional): 默认 200；结果要交给 metric.compare 时不能少于实际测量的事件数",
+      "returns_raw": "ok (bool)<br>data (dict): 与 metric.sample 相同，只含 gpu_duration 一项指标（单位秒），events 按耗时降序并截到 max_events，summary 仍覆盖全部事件。事件在 GPU 上会重叠执行，耗时之和不是整帧耗时；整帧用 metric.get_frame_timing。<br>artifacts (list)<br>error (dict|null): 驱动没有 GPU timestamp 时返回 event_timing_unavailable<br>meta (dict)",
       "param_names": [
         "session_id",
         "event_range",
+        "samples",
+        "warmup",
         "max_events"
       ],
       "prerequisites": [
@@ -6507,166 +6898,44 @@
         "type": "object",
         "properties": {
           "session_id": {
-            "description": "session_id (str)",
-            "type": "string"
-          },
-          "event_range": {
-            "type": "object",
-            "properties": {
-              "start_event_id": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "end_event_id": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "start_event_id",
-              "end_event_id"
-            ],
-            "additionalProperties": false
-          },
-          "max_events": {
-            "description": "max_events (int, 可选, 默认 20000)",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "session_id"
-        ],
-        "additionalProperties": false
-      },
-      "scope": "replay",
-      "effects": [
-        "replay_position"
-      ],
-      "evidence_kind": "measurement",
-      "path_inputs": [],
-      "namespace": "metric",
-      "group": "性能度量 (Metrics)",
-      "execution_budget": {
-        "rule": "no_progress",
-        "default_no_progress_ms": 300000,
-        "min_no_progress_ms": 30000,
-        "max_no_progress_ms": 3600000
-      }
-    },
-    {
-      "name": "metric.sample",
-      "description": "对当前帧/指定 event 范围采样 counters（可能较慢）。",
-      "parameter_raw": "session_id (string): session_id (str)<br>counter_ids (array): counter_ids (list[int])<br>event_range (object, optional): See input_schema for constraints.<br>stride (integer, optional): stride (int, 可选, 默认 1): 每隔多少个 event 采样一次（降低成本）",
-      "returns_raw": "ok (bool)<br>data (dict): {samples}<br>artifacts (list)<br>error (dict|null)<br>meta (dict)<br>projections (dict, 可选)",
-      "param_names": [
-        "session_id",
-        "counter_ids",
-        "event_range",
-        "stride"
-      ],
-      "prerequisites": [
-        {
-          "requires": "session_id",
-          "via_tools": [
-            "capture.open_file",
-            "capture.open_replay"
-          ],
-          "reason": "This tool operates on a live replay session."
-        }
-      ],
-      "input_schema": {
-        "type": "object",
-        "properties": {
-          "session_id": {
-            "description": "session_id (str)",
-            "type": "string"
-          },
-          "counter_ids": {
-            "description": "counter_ids (list[int])",
-            "type": "array",
-            "items": {}
-          },
-          "event_range": {
-            "type": "object",
-            "properties": {
-              "start_event_id": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "end_event_id": {
-                "type": "integer",
-                "minimum": 0
-              }
-            },
-            "required": [
-              "start_event_id",
-              "end_event_id"
-            ],
-            "additionalProperties": false
-          },
-          "stride": {
-            "description": "stride (int, 可选, 默认 1): 每隔多少个 event 采样一次（降低成本）",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "session_id",
-          "counter_ids"
-        ],
-        "additionalProperties": false
-      },
-      "scope": "replay",
-      "effects": [
-        "replay_position"
-      ],
-      "evidence_kind": "measurement",
-      "path_inputs": [],
-      "namespace": "metric",
-      "group": "性能度量 (Metrics)",
-      "execution_budget": {
-        "rule": "no_progress",
-        "default_no_progress_ms": 300000,
-        "min_no_progress_ms": 30000,
-        "max_no_progress_ms": 3600000
-      }
-    },
-    {
-      "name": "metric.get_frame_timing",
-      "description": "Measure the full single-queue replay with native GPU timestamps, restoring the original event.",
-      "parameter_raw": "session_id (string): owning replay<br>samples (integer): retained samples, 1..16<br>warmup (integer): discarded warmup replays, 0..4",
-      "returns_raw": "data: frame_timing method, unit, range, scope, sampling conditions and individual positive samples; restored_event_id and replay_state_restored. Excludes initial-content restoration, includes replay scheduling gaps, never original application time. When FrameGPUDuration is missing from the runtime enum or is not enumerated for the active replay, fail with frame_timing_unavailable/category=runtime and details identifying the counter and reason. Failed or incomplete native samples use frame_timing_sample_failed/category=runtime. Unsupported capability and failed timestamps are errors, not zero samples; no event-duration or CPU-time fallback is used.",
-      "param_names": [
-        "session_id",
-        "samples",
-        "warmup"
-      ],
-      "prerequisites": [
-        {
-          "requires": "session_id",
-          "via_tools": [
-            "capture.open_replay"
-          ],
-          "reason": "Requires an owning live replay."
-        }
-      ],
-      "input_schema": {
-        "type": "object",
-        "properties": {
-          "session_id": {
+            "description": "已打开的回放",
             "type": "string",
             "minLength": 1
           },
+          "event_range": {
+            "type": "object",
+            "properties": {
+              "start_event_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end_event_id": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "start_event_id",
+              "end_event_id"
+            ],
+            "additionalProperties": false
+          },
           "samples": {
+            "description": "保留的采样次数；每次采样都完整回放一遍",
             "type": "integer",
             "minimum": 1,
-            "maximum": 16,
-            "default": 3
+            "maximum": 16
           },
           "warmup": {
+            "description": "采样前丢弃的回放次数",
             "type": "integer",
             "minimum": 0,
-            "maximum": 4,
-            "default": 1
+            "maximum": 4
+          },
+          "max_events": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
           }
         },
         "required": [
@@ -6682,6 +6951,562 @@
       "path_inputs": [],
       "namespace": "metric",
       "group": "性能度量 (Metrics)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      },
+      "backends": [
+        "renderdoc"
+      ]
+    },
+    {
+      "name": "metric.get_frame_timing",
+      "description": "用原生 GPU timestamp 测量整帧回放的耗时。",
+      "parameter_raw": "session_id (string): 已打开的回放<br>samples (integer, optional): 默认 3<br>warmup (integer, optional): 默认 1",
+      "returns_raw": "ok (bool)<br>data (dict): {conditions, measurements, restored_event_id, replay_state_restored}；conditions 为 {backend, device, api, workload, warmup, clock_state}，读不到的条件写 unknown；workload 含捕获的 sha256 与当时生效的 shader 替换。measurements 只有一项 {metric: frame_gpu_duration, scope: frame, method: whole_replay_timestamps, range, samples}，单位秒。范围是单队列完整回放：不含初始内容恢复，含回放自身的调度间隙，不是原应用的帧时间。<br>artifacts (list)<br>error (dict|null): 运行时没有 FrameGPUDuration 或当前回放未枚举它时返回 frame_timing_unavailable；采样失败、不完整或时间戳无效返回 frame_timing_sample_failed。从不用事件耗时之和或 CPU 时间代替。<br>meta (dict)",
+      "param_names": [
+        "session_id",
+        "samples",
+        "warmup"
+      ],
+      "prerequisites": [
+        {
+          "requires": "session_id",
+          "via_tools": [
+            "capture.open_file",
+            "capture.open_replay"
+          ],
+          "reason": "This tool operates on a live replay session."
+        }
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "description": "已打开的回放",
+            "type": "string",
+            "minLength": 1
+          },
+          "samples": {
+            "description": "保留的采样次数；每次采样都完整回放一遍",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "warmup": {
+            "description": "采样前丢弃的回放次数",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "replay",
+      "effects": [
+        "replay_position_temporary"
+      ],
+      "evidence_kind": "measurement",
+      "path_inputs": [],
+      "namespace": "metric",
+      "group": "性能度量 (Metrics)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      },
+      "backends": [
+        "renderdoc"
+      ]
+    },
+    {
+      "name": "metric.compare",
+      "description": "判断两次测量的差异是否超过噪声。测量条件不一致时拒绝比较。",
+      "parameter_raw": "baseline (object): metric.sample、metric.get_event_durations 或 metric.get_frame_timing 的 {conditions, measurements}<br>candidate (object): 改动后的同类结果<br>restored (object, optional): 撤销改动后再测的结果，用来估计机器自身的漂移<br>event_pairs (array, optional): [{baseline_event_id, candidate_event_id}]；比较两个捕获的逐事件指标时必填<br>limit (integer, optional): 逐事件差异最多返回多少条，默认 50",
+      "returns_raw": "ok (bool)<br>data (dict): {confidence, comparisons, metrics_not_in_every_set, unverified_conditions, workloads}；每项比较为 {metric, scope, baseline, candidate, restored?, difference, relative, interval, drift?, verdict}，difference 是 candidate 减 baseline，interval 是它的 Welch 置信区间，verdict 为 lower、higher、within_noise 或 undetermined（每侧至少要 2 次采样）；区间必须整个超出 drift 才判定有变化。逐事件指标给出变化最大的 events，可相加的单位另给 total。unverified_conditions 列出两侧都读不到的条件（例如时钟状态），结论在这些条件不变的前提下成立。<br>artifacts (list)<br>error (dict|null): measurement_conditions_differ（details.differences 列出不同的条件）；event_pairs_required<br>meta (dict)",
+      "param_names": [
+        "baseline",
+        "candidate",
+        "restored",
+        "event_pairs",
+        "limit"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "baseline": {
+            "type": "object",
+            "properties": {
+              "conditions": {
+                "type": "object",
+                "required": [
+                  "backend",
+                  "device",
+                  "workload"
+                ]
+              },
+              "measurements": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "metric",
+                    "scope",
+                    "method"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "conditions",
+              "measurements"
+            ]
+          },
+          "candidate": {
+            "type": "object",
+            "properties": {
+              "conditions": {
+                "type": "object",
+                "required": [
+                  "backend",
+                  "device",
+                  "workload"
+                ]
+              },
+              "measurements": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "metric",
+                    "scope",
+                    "method"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "conditions",
+              "measurements"
+            ]
+          },
+          "restored": {
+            "type": "object",
+            "properties": {
+              "conditions": {
+                "type": "object",
+                "required": [
+                  "backend",
+                  "device",
+                  "workload"
+                ]
+              },
+              "measurements": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "metric",
+                    "scope",
+                    "method"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "conditions",
+              "measurements"
+            ]
+          },
+          "event_pairs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "baseline_event_id": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "candidate_event_id": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "baseline_event_id",
+                "candidate_event_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "baseline",
+          "candidate"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [],
+      "namespace": "metric",
+      "group": "性能度量 (Metrics)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "trace.collect",
+      "description": "记录一段 GPU 工作的耗时与硬件指标。回放按事件归因；直接记录设备只看时间线。",
+      "parameter_raw": "session_id (string, optional): 已打开的回放；记录期间由 GPU Tool 反复回放它<br>device_id (string, optional): device.list 返回的 Android 设备；记录设备当时正在做的事。两者给且只给一个<br>source (string, optional): renderdoc（RenderDoc 逐事件测量）、perfetto（Android 驱动的 counter 与 render stage）、nsight（NVIDIA GPU Trace，需已装 Nsight Graphics）。默认：Android 上的回放和设备用 perfetto，其余用 renderdoc<br>metric_ids (array, optional): metric.list 返回的 metric_id；nsight 不支持逐个选择<br>duration_s (number, optional): 记录多久，perfetto 默认 2，nsight 默认 1；renderdoc 不使用<br>sampling_period_us (integer, optional): perfetto 的 counter 采样间隔，默认 1000<br>per_draw (boolean, optional): 让 Android 驱动逐 draw 记录；只有较新的系统和驱动支持，开销更大，默认 false",
+      "returns_raw": "ok (bool)<br>data (dict): {trace_id, source, conditions, groupings, duration_s, span_count, labelled_events, metrics, gaps, raw_files, trace_path, saved_paths}；groupings 是 trace.query 对它可用的 group_by；labelled_events 是能对应到捕获事件的数量；conditions 与 metric.sample 相同，读不到的写 unknown。gaps 列出这次记录缺了什么，每项为 {code, message}：no_render_stages、no_counters、no_event_labels、no_durations、undated_events、data_lost、processes_not_distinguished、driver_message。session_id 方式还返回 restored_event_id 与 replay_state_restored。<br>artifacts (list)<br>error (dict|null): gpu_tracing_unavailable（驱动没有注册 GPU 数据源）；metric_not_found；native_tool_unavailable；replacements_not_traced（nsight 回放的是原始捕获，不含当前 shader 替换）；replay_workload_failed；unrecognized_format（厂商导出不含可用内容，原始文件保留）<br>meta (dict)",
+      "param_names": [
+        "session_id",
+        "device_id",
+        "source",
+        "metric_ids",
+        "duration_s",
+        "sampling_period_us",
+        "per_draw"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "description": "已打开的回放",
+            "type": "string",
+            "minLength": 1
+          },
+          "device_id": {
+            "description": "device.list 返回的 Android 设备",
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "renderdoc",
+              "perfetto",
+              "nsight"
+            ]
+          },
+          "metric_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "duration_s": {
+            "description": "记录时长，秒",
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 60
+          },
+          "sampling_period_us": {
+            "description": "counter 采样间隔，微秒",
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 1000000
+          },
+          "per_draw": {
+            "description": "让 Android 驱动逐 draw 记录",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "oneOf": [
+          {
+            "required": [
+              "session_id"
+            ]
+          },
+          {
+            "required": [
+              "device_id"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "renderdoc",
+        "android",
+        "nvidia"
+      ],
+      "effects": [
+        "replay_position_temporary",
+        "artifact_write"
+      ],
+      "evidence_kind": "measurement",
+      "path_inputs": [],
+      "namespace": "trace",
+      "group": "硬件 Trace (GPU Traces)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "trace.load",
+      "description": "读入在别处录制的 Perfetto trace 或 Nsight GPU Trace 导出，使其可用 trace.query 查询。原文件不移动。",
+      "parameter_raw": "path (string): Perfetto trace 文件，或 Nsight auto-export 的目录或其中一个表格；绝对路径<br>session_id (string, optional): 这段记录对应的捕获的回放；给出后，带 EID 标签的工作可以按 pass 归并",
+      "returns_raw": "ok (bool)<br>data (dict): {trace_id, source, conditions, groupings, duration_s, span_count, labelled_events, metrics, gaps, raw_files, trace_path, saved_paths}；groupings 是 trace.query 对它可用的 group_by；labelled_events 是能对应到捕获事件的数量；conditions 与 metric.sample 相同，读不到的写 unknown。gaps 列出这次记录缺了什么，每项为 {code, message}：no_render_stages、no_counters、no_event_labels、no_durations、undated_events、data_lost、processes_not_distinguished、driver_message。<br>artifacts (list)<br>error (dict|null): 内容不是已知格式时返回 unrecognized_format 与原始文件路径<br>meta (dict)",
+      "param_names": [
+        "path",
+        "session_id"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "trace 文件或导出目录的绝对路径",
+            "type": "string",
+            "minLength": 1
+          },
+          "session_id": {
+            "description": "对应捕获的回放",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "renderdoc",
+        "android",
+        "nvidia"
+      ],
+      "effects": [
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "path",
+          "access": "read"
+        }
+      ],
+      "namespace": "trace",
+      "group": "硬件 Trace (GPU Traces)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "trace.query",
+      "description": "按事件、pass、时间片段或固定时间间隔汇总一份 trace；各来源的返回结构相同。",
+      "parameter_raw": "trace_id (string): trace.collect 或 trace.load 返回的 trace_id<br>group_by (string): event（捕获事件）、pass（捕获的 pass，没有对应关系时为驱动自己的 render pass）、span（来源中同一队列上的同名工作，例如一种渲染阶段）、interval（等长时间段）<br>metric_ids (array, optional): 默认全部<br>time_range (object, optional): {start_s, end_s}，只统计这段时间，片段按重叠比例计入<br>interval_s (number, optional): group_by=interval 时每段多长，默认把整段分成 100 份<br>order_by (string, optional): duration 或某个 metric_id，从大到小；默认按事件或时间顺序<br>offset / limit (integer, optional): 分页，默认 0 / 100",
+      "returns_raw": "ok (bool)<br>data (dict): {trace_id, source, group_by, rows, metrics, gaps, pagination}；每行为 {group, start_s, duration_s, occupied_s, occurrences, duration_per_occurrence_s, metrics}。duration_s 是片段时长之和，occupied_s 是去掉重叠后的时间；interval 的 duration_s 是这段的长度，occupied_s 是其中 GPU 有工作的时间。来源没有时间线时 start_s 与 occupied_s 为 null。metrics 按 metric_id 给出 {value, aggregate, samples, coverage, undersampled}：aggregate 为 sum 或 mean；coverage 是有采样覆盖的时间比例；undersampled 表示这组工作短于采样间隔，数值只能当估计。<br>artifacts (list)<br>error (dict|null): trace_grouping_unavailable（details.groupings 列出可用的分组）；not_found；metric_not_found<br>meta (dict)",
+      "param_names": [
+        "trace_id",
+        "group_by",
+        "metric_ids",
+        "time_range",
+        "interval_s",
+        "order_by",
+        "offset",
+        "limit"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "trace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_by": {
+            "type": "string",
+            "enum": [
+              "event",
+              "pass",
+              "span",
+              "interval"
+            ]
+          },
+          "metric_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "time_range": {
+            "type": "object",
+            "properties": {
+              "start_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "end_s": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "start_s",
+              "end_s"
+            ],
+            "additionalProperties": false
+          },
+          "interval_s": {
+            "type": "number",
+            "minimum": 0.000001
+          },
+          "order_by": {
+            "description": "duration 或 metric_id",
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000
+          }
+        },
+        "required": [
+          "trace_id",
+          "group_by"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [],
+      "effects": [],
+      "evidence_kind": "measurement",
+      "path_inputs": [],
+      "namespace": "trace",
+      "group": "硬件 Trace (GPU Traces)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "device.list",
+      "description": "列出可以在其上回放或测量的 GPU：本机的，以及 adb 已连接的 Android 设备。",
+      "parameter_raw": "无",
+      "returns_raw": "ok (bool)<br>data (dict): {devices, unusable_backends}；devices 的每一项是 {device_id, vendor, name, driver, backend, location, apis, pci_device_id, architecture}，读不到的字段写 unknown。本机 GPU 的 device_id 可用于 capture.open_replay 的 options.device_id，Android 设备的可用于 trace.collect。unusable_backends 说明哪个 backend 没能参与枚举及原因，因此空列表不等于没有 GPU。<br>artifacts (list)<br>error (dict|null)<br>meta (dict)",
+      "param_names": [],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "renderdoc",
+        "android",
+        "apple"
+      ],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [],
+      "namespace": "device",
+      "group": "设备与能力 (Devices & Capabilities)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "device.get_capabilities",
+      "description": "列出一个 GPU 能提供的观测能力、缺失原因和解锁步骤。优化前先查它，再决定用哪类度量。",
+      "parameter_raw": "device_id (string, optional): device.list 返回的 GPU<br>session_id (string, optional): 已打开的回放；能力从这次回放实际读取。两者给且只给一个",
+      "returns_raw": "ok (bool)<br>data (dict): {device, capabilities}；每项能力为 {name, state, backend, source, operations, reason, unlock}。name 为 event_timing、frame_timing、pipeline_statistics、hardware_counters、hardware_trace、shader_debug、pixel_history、native_isa。state 为 available（现在可用）、locked（做完 unlock 里的步骤后可用）、unverified（须在设备上打开捕获才能判断）、unsupported（这个设备、驱动或 API 不提供）。同一能力可以由多个 backend 提供，各占一项。同厂商有多个 GPU 且未指定 device_id 时，device.name 为 unknown。<br>artifacts (list)<br>error (dict|null)<br>meta (dict)",
+      "param_names": [
+        "device_id",
+        "session_id"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "description": "device.list 返回的 GPU",
+            "type": "string",
+            "minLength": 1
+          },
+          "session_id": {
+            "description": "已打开的回放",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [],
+        "oneOf": [
+          {
+            "required": [
+              "device_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "renderdoc",
+        "android",
+        "apple"
+      ],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [],
+      "namespace": "device",
+      "group": "设备与能力 (Devices & Capabilities)",
       "execution_budget": {
         "rule": "no_progress",
         "default_no_progress_ms": 300000,
@@ -6763,7 +7588,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "export.cbuffer_dump",
@@ -6851,7 +7679,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "export.mesh",
@@ -6937,7 +7768,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "export.screenshot",
@@ -7030,7 +7864,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "export.shader_bundle",
@@ -7114,7 +7951,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "export.texture",
@@ -7222,7 +8062,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "artifact.cleanup",
@@ -7269,6 +8112,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [
         "artifact_delete"
       ],
@@ -7362,6 +8206,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [
         "artifact_write"
       ],
@@ -7424,9 +8269,63 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
+      "namespace": "artifact",
+      "group": "产物 (Artifacts)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "artifact.read_table",
+      "description": "读取厂商工具导出的分隔文本表格（.xls、.csv、.tsv），列名和单元格原样返回，不作解释。",
+      "parameter_raw": "path (string): 表格文件的绝对路径<br>offset / limit (integer, optional): 按行分页，默认 0 / 200",
+      "returns_raw": "ok (bool)<br>data (dict): {table, path, columns, row_count, rows, pagination}；第一行作为 columns，rows 的单元格都是字符串。<br>artifacts (list)<br>error (dict|null): 不是分隔文本或超过 64 MiB 时返回 unrecognized_format<br>meta (dict)",
+      "param_names": [
+        "path",
+        "offset",
+        "limit"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "表格文件的绝对路径",
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "path",
+          "access": "read"
+        }
+      ],
       "namespace": "artifact",
       "group": "产物 (Artifacts)",
       "execution_budget": {
@@ -7477,7 +8376,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "vfs.ls",
@@ -7540,7 +8442,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "vfs.resolve",
@@ -7583,7 +8488,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "vfs.tree",
@@ -7634,7 +8542,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "system.get_capabilities",
@@ -7667,7 +8578,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "system.get_config",
@@ -7683,6 +8597,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -7726,6 +8641,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -7774,6 +8690,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -7800,6 +8717,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -7853,6 +8771,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -7889,7 +8808,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "system.healthcheck",
@@ -7917,6 +8839,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -7967,7 +8890,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "system.list_tools",
@@ -8025,6 +8951,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [],
       "evidence_kind": null,
       "path_inputs": [],
@@ -8060,6 +8987,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [
         "global_config"
       ],
@@ -8097,6 +9025,7 @@
         "additionalProperties": false
       },
       "scope": "global",
+      "backends": [],
       "effects": [
         "global_config"
       ],
@@ -8137,7 +9066,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.inspect_installation",
@@ -8181,7 +9113,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.connect",
@@ -8255,7 +9190,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.copy_capture",
@@ -8319,7 +9257,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.delete_capture",
@@ -8377,7 +9318,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.disconnect",
@@ -8429,7 +9373,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.launch_app",
@@ -8507,7 +9454,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.list_captures",
@@ -8559,7 +9509,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.list_targets",
@@ -8611,7 +9564,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.ping",
@@ -8663,7 +9619,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.queue_capture",
@@ -8725,7 +9684,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.set_capture_options",
@@ -8783,7 +9745,10 @@
         "default_no_progress_ms": 300000,
         "min_no_progress_ms": 30000,
         "max_no_progress_ms": 3600000
-      }
+      },
+      "backends": [
+        "renderdoc"
+      ]
     },
     {
       "name": "renderdoc.trigger_capture",
@@ -8845,6 +9810,656 @@
       "path_inputs": [],
       "namespace": "renderdoc",
       "group": "RenderDoc 远端与抓帧 (RenderDoc Remote & Capture)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      },
+      "backends": [
+        "renderdoc"
+      ]
+    },
+    {
+      "name": "nvidia.collect_gpu_trace",
+      "description": "用 Nsight GPU Trace 记录一个应用或一次回放，返回原始 trace 与导出的表格。统一采集用 trace.collect；需要指定 metric set、shader profiler 或直接记录原应用时用这个。",
+      "parameter_raw": "session_id (string, optional): 已打开的回放；由独立进程按原始捕获循环回放并被记录<br>application (object, optional): {executable, arguments?, working_dir, environment?}，直接启动并记录这个应用。两者给且只给一个<br>frames (integer, optional): 记录几帧，默认 1<br>max_duration_ms (integer, optional): 最长记录多久，默认 1000<br>start_after_ms (integer, optional): 应用启动后多久开始记录，默认 5000<br>gpu_clocks (string, optional): base（锁基准频率，默认）、boost、unaltered<br>architecture / metric_set_name (string, optional): Nsight 列出的名称<br>multi_pass_metrics (boolean, optional): 多遍采集更多指标，要求每遍画面相同<br>real_time_shader_profiler (boolean, optional)<br>timeout_s (number, optional): 默认 240<br>output_dir (string, optional): 产物目录，绝对路径，默认新建一个",
+      "returns_raw": "ok (bool)<br>data (dict): {tables, output_dir, saved_paths, saved_file_count}，session_id 方式还有 {session_id, replay}；tables 每项为 {table, path, columns, row_count}，内容用 artifact.read_table 读取；output_dir 可交给 trace.load 按事件归因。<br>artifacts (list)<br>error (dict|null): native_tool_unavailable；external_tool_failed；external_tool_timeout；replacements_not_traced；replay_workload_failed<br>meta (dict)",
+      "param_names": [
+        "session_id",
+        "application",
+        "frames",
+        "max_duration_ms",
+        "start_after_ms",
+        "gpu_clocks",
+        "architecture",
+        "metric_set_name",
+        "multi_pass_metrics",
+        "real_time_shader_profiler",
+        "timeout_s",
+        "output_dir"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "description": "已打开的回放",
+            "type": "string",
+            "minLength": 1
+          },
+          "application": {
+            "type": "object",
+            "properties": {
+              "executable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "arguments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 1000
+              },
+              "working_dir": {
+                "type": "string",
+                "minLength": 1
+              },
+              "environment": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "executable",
+              "working_dir"
+            ],
+            "additionalProperties": false
+          },
+          "frames": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15
+          },
+          "max_duration_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000
+          },
+          "start_after_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600000
+          },
+          "gpu_clocks": {
+            "type": "string",
+            "enum": [
+              "base",
+              "boost",
+              "unaltered"
+            ]
+          },
+          "architecture": {
+            "type": "string",
+            "minLength": 1
+          },
+          "metric_set_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "multi_pass_metrics": {
+            "type": "boolean"
+          },
+          "real_time_shader_profiler": {
+            "type": "boolean"
+          },
+          "timeout_s": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "output_dir": {
+            "description": "产物目录，绝对路径",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [],
+        "oneOf": [
+          {
+            "required": [
+              "session_id"
+            ]
+          },
+          {
+            "required": [
+              "application"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "renderdoc",
+        "nvidia"
+      ],
+      "effects": [
+        "external_tool",
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "output_dir",
+          "access": "write"
+        }
+      ],
+      "namespace": "nvidia",
+      "group": "NVIDIA Nsight Graphics",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "android.list_gpu_data_sources",
+      "description": "列出设备的 GPU 驱动向 Perfetto 注册的数据源及其 counter。用来判断这台设备能不能采集，不需要 root。",
+      "parameter_raw": "device_id (string): device.list 返回的 Android 设备",
+      "returns_raw": "ok (bool)<br>data (dict): {device_id, counters, render_stages, others}；counters 每项为 {data_source, metrics}，render_stages 与 others 是数据源名称。三者都为空说明驱动没有注册任何 GPU 数据源。<br>artifacts (list)<br>error (dict|null): adb_command_failed<br>meta (dict)",
+      "param_names": [
+        "device_id"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "description": "device.list 返回的 Android 设备",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "device_id"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "android"
+      ],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [],
+      "namespace": "android",
+      "group": "Android Perfetto",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "android.collect_perfetto",
+      "description": "用你自己的 Perfetto 配置在设备上录制，返回原始 trace。统一采集用 trace.collect；需要 ftrace、功耗等其他数据源时用这个。",
+      "parameter_raw": "device_id (string): device.list 返回的 Android 设备<br>config (string): protobuf 文本格式的 TraceConfig，必须自带 duration_ms<br>timeout_s (number, optional): 最长等待多久，默认 120<br>output_dir (string, optional): 产物目录，绝对路径，默认新建一个",
+      "returns_raw": "ok (bool)<br>data (dict): {device_id, trace_path, output_dir, saved_paths, saved_file_count}；trace_path 可交给 trace.load，或在 https://ui.perfetto.dev 打开。<br>artifacts (list)<br>error (dict|null): perfetto_failed；external_tool_timeout<br>meta (dict)",
+      "param_names": [
+        "device_id",
+        "config",
+        "timeout_s",
+        "output_dir"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "description": "device.list 返回的 Android 设备",
+            "type": "string",
+            "minLength": 1
+          },
+          "config": {
+            "description": "protobuf 文本格式的 TraceConfig",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 262144
+          },
+          "timeout_s": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "output_dir": {
+            "description": "产物目录，绝对路径",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "device_id",
+          "config"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "android"
+      ],
+      "effects": [
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "output_dir",
+          "access": "write"
+        }
+      ],
+      "namespace": "android",
+      "group": "Android Perfetto",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "arm.collect_streamline",
+      "description": "用 Streamline 的 headless 模式采集一个 Android 应用，直到该应用退出。应用须为 debuggable，否则需要 root。",
+      "parameter_raw": "device_id (string): device.list 返回的 Android 设备<br>package (string): 应用包名<br>configuration_path (string): 从 Streamline 导出的 configuration.xml，决定采集哪些 counter；绝对路径<br>activity (string, optional): 由脚本启动的 activity，不给则须自己启动应用<br>activity_arguments (string, optional): 传给 am start 的参数<br>timeout_s (number, optional): 默认 300<br>output_dir (string, optional): 产物目录，默认新建一个",
+      "returns_raw": "ok (bool)<br>data (dict): {device_id, capture_path, output_dir, saved_paths, saved_file_count}；capture_path 可交给 arm.report_streamline。<br>artifacts (list)<br>error (dict|null): native_tool_unavailable；external_tool_failed；external_tool_timeout<br>meta (dict)",
+      "param_names": [
+        "device_id",
+        "package",
+        "configuration_path",
+        "activity",
+        "activity_arguments",
+        "timeout_s",
+        "output_dir"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "description": "device.list 返回的 Android 设备",
+            "type": "string",
+            "minLength": 1
+          },
+          "package": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+$"
+          },
+          "configuration_path": {
+            "description": "configuration.xml 的绝对路径",
+            "type": "string",
+            "minLength": 1
+          },
+          "activity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "activity_arguments": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timeout_s": {
+            "description": "最长运行时间，秒",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 14400
+          },
+          "output_dir": {
+            "description": "产物目录，绝对路径",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "device_id",
+          "package",
+          "configuration_path"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "arm"
+      ],
+      "effects": [
+        "external_tool",
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "configuration_path",
+          "access": "read"
+        },
+        {
+          "name": "output_dir",
+          "access": "write"
+        }
+      ],
+      "namespace": "arm",
+      "group": "Arm Streamline",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "arm.report_streamline",
+      "description": "把 Streamline 的 .apc 采集导出为 CSV 表格，列名保持 Streamline 原样。",
+      "parameter_raw": "capture_path (string): .apc 采集或 headless 模式产生的 .apc.zip；绝对路径<br>reports (array, optional): timeline、callpath、function、log、opencl、bookmarks，默认 timeline<br>timeout_s (number, optional): 默认 300<br>output_dir (string, optional): 产物目录，默认新建一个",
+      "returns_raw": "ok (bool)<br>data (dict): {capture_path, tables, output_dir, saved_paths, saved_file_count}；tables 每项为 {table, path, columns, row_count}，内容用 artifact.read_table 读取。<br>artifacts (list)<br>error (dict|null): native_tool_unavailable；external_tool_failed；unrecognized_format<br>meta (dict)",
+      "param_names": [
+        "capture_path",
+        "reports",
+        "timeout_s",
+        "output_dir"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "capture_path": {
+            "description": "采集的绝对路径",
+            "type": "string",
+            "minLength": 1
+          },
+          "reports": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "enum": [
+                "timeline",
+                "callpath",
+                "function",
+                "log",
+                "opencl",
+                "bookmarks"
+              ]
+            }
+          },
+          "timeout_s": {
+            "description": "最长运行时间，秒",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 14400
+          },
+          "output_dir": {
+            "description": "产物目录，绝对路径",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "capture_path"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "arm"
+      ],
+      "effects": [
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "capture_path",
+          "access": "read"
+        },
+        {
+          "name": "output_dir",
+          "access": "write"
+        }
+      ],
+      "namespace": "arm",
+      "group": "Arm Streamline",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "apple.inspect_gputrace",
+      "description": "用 gpudebug 查看 .gputrace：命令、资源、性能数据。trace 只能在同型号、同系统的 Mac 上回放。",
+      "parameter_raw": "trace_path (string): .gputrace 的绝对路径<br>commands (array): 依次交给 gpudebug 的命令，例如 list、go performance、info、fetch；先用 list 看当前层级<br>timeout_s (number, optional): 默认 300",
+      "returns_raw": "ok (bool)<br>data (dict): {trace_path, commands, output, output_truncated, output_dir, saved_paths, saved_file_count}；output 是 gpudebug 的原文，最多末尾 256 KiB，完整内容在 saved_paths 里。<br>artifacts (list)<br>error (dict|null): native_tool_unavailable；external_tool_failed<br>meta (dict)",
+      "param_names": [
+        "trace_path",
+        "commands",
+        "timeout_s"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "trace_path": {
+            "description": ".gputrace 的绝对路径",
+            "type": "string",
+            "minLength": 1
+          },
+          "commands": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "timeout_s": {
+            "description": "最长运行时间，秒",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 14400
+          }
+        },
+        "required": [
+          "trace_path",
+          "commands"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "apple"
+      ],
+      "effects": [
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "trace_path",
+          "access": "read"
+        }
+      ],
+      "namespace": "apple",
+      "group": "Apple Metal 命令行工具 (Metal Command Line Tools)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "apple.collect_performance",
+      "description": "用 metalperftrace 取回 macOS 最近一段时间保存的 Metal 性能记录，并给出它自己的汇总。",
+      "parameter_raw": "last (string): 多久以内，例如 5m、2h<br>timeout_s (number, optional): 默认 300<br>output_dir (string, optional): 产物目录，绝对路径，默认新建一个",
+      "returns_raw": "ok (bool)<br>data (dict): {last, records, output_dir, saved_paths, saved_file_count}；records 每项为 {record_path, overview}，overview 是 metalperftrace overview --json 的原样内容。没有记录时 records 为空。<br>artifacts (list)<br>error (dict|null): native_tool_unavailable；external_tool_failed；unrecognized_format<br>meta (dict)",
+      "param_names": [
+        "last",
+        "timeout_s",
+        "output_dir"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "last": {
+            "description": "例如 5m、2h",
+            "type": "string",
+            "pattern": "^[1-9][0-9]*[smhd]$"
+          },
+          "timeout_s": {
+            "description": "最长运行时间，秒",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 14400
+          },
+          "output_dir": {
+            "description": "产物目录，绝对路径",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "last"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [
+        "apple"
+      ],
+      "effects": [
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "output_dir",
+          "access": "write"
+        }
+      ],
+      "namespace": "apple",
+      "group": "Apple Metal 命令行工具 (Metal Command Line Tools)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "native.list_tools",
+      "description": "列出 GPU Tool 认识的厂商命令行程序，以及它们在本机上的位置、版本和缺失原因。",
+      "parameter_raw": "无",
+      "returns_raw": "ok (bool)<br>data (dict): {tools}；每项为 {tool, vendor, purpose, available, path, source, version, reason, override, documentation, mcp?}。source 为 explicit（由 override 环境变量指定）、path（在 PATH 中）、installed（厂商默认安装目录）、bundled（随 GPU Tool 安装）。厂商没有公开版本参数时 version 为空。带 mcp 的是厂商自己的 MCP 服务，应在 MCP 客户端里连接，不能用 native.run 运行。<br>artifacts (list)<br>error (dict|null)<br>meta (dict)",
+      "param_names": [],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [],
+      "effects": [],
+      "evidence_kind": null,
+      "path_inputs": [],
+      "namespace": "native",
+      "group": "厂商命令行程序 (Vendor Programs)",
+      "execution_budget": {
+        "rule": "no_progress",
+        "default_no_progress_ms": 300000,
+        "min_no_progress_ms": 30000,
+        "max_no_progress_ms": 3600000
+      }
+    },
+    {
+      "name": "native.run",
+      "description": "用厂商自己的参数运行它的命令行程序，直到它结束。没有对应统一操作的能力从这里使用。",
+      "parameter_raw": "tool (string): native.list_tools 列出的 tool<br>arguments (array): 原样传给程序的参数，不经过 shell<br>output_dir (string, optional): 程序的产物目录，默认新建一个；目录必须是绝对路径<br>working_dir (string, optional): 程序的工作目录，默认 output_dir，因此相对路径的产物会落在产物目录里<br>timeout_s (number, optional): 程序最长运行多久，超时即终止，默认 300",
+      "returns_raw": "ok (bool)<br>data (dict): {tool, command, exit_code, duration_s, stdout, stdout_truncated, stderr, stderr_truncated, stdout_path, stderr_path, output_dir, saved_paths, saved_file_count}。stdout 与 stderr 只含末尾 32 KiB，完整内容在对应文件里。saved_paths 是程序在产物目录里新建或改写的文件，最多列 500 个。<br>artifacts (list)<br>error (dict|null): native_tool_unknown；native_tool_unavailable；native_tool_is_server（厂商的 MCP 服务）；external_tool_failed（退出码非 0，details 含退出码与输出）；external_tool_timeout<br>meta (dict)",
+      "param_names": [
+        "tool",
+        "arguments",
+        "output_dir",
+        "working_dir",
+        "timeout_s"
+      ],
+      "prerequisites": [],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "description": "native.list_tools 列出的 tool",
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "description": "原样传给程序的参数，不经过 shell",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000
+          },
+          "output_dir": {
+            "description": "产物目录，绝对路径",
+            "type": "string",
+            "minLength": 1
+          },
+          "working_dir": {
+            "description": "工作目录，绝对路径",
+            "type": "string",
+            "minLength": 1
+          },
+          "timeout_s": {
+            "description": "最长运行时间，秒",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 14400
+          }
+        },
+        "required": [
+          "tool",
+          "arguments"
+        ],
+        "additionalProperties": false
+      },
+      "scope": "global",
+      "backends": [],
+      "effects": [
+        "external_tool",
+        "artifact_write"
+      ],
+      "evidence_kind": null,
+      "path_inputs": [
+        {
+          "name": "output_dir",
+          "access": "write"
+        },
+        {
+          "name": "working_dir",
+          "access": "read"
+        }
+      ],
+      "namespace": "native",
+      "group": "厂商命令行程序 (Vendor Programs)",
       "execution_budget": {
         "rule": "no_progress",
         "default_no_progress_ms": 300000,

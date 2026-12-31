@@ -82,6 +82,6 @@ it('remembers the process identity each successful call reported for its daemon 
   expect(observedGpuProcessIdentity('ctx-observed')).toEqual(identity);
   // A tools operation reports the tools worker, which must not replace the replay worker.
   const tools = { ...identity, worker: { pid: 23, start_generation: 'windows-filetime:7' } };
-  parseGpuNativeResult(result({ process_identity: tools }, 'artifact.diff_images'));
+  parseGpuNativeResult(result({ process_identity: tools }, 'artifact.diff_images'), undefined, undefined, true);
   expect(observedGpuProcessIdentity('ctx-observed')).toEqual(identity);
 });

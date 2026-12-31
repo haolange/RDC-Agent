@@ -139,7 +139,9 @@ function authorizeExecutionCall(execution: ExecutionCall): {
       'GPU_EXECUTION_DENIED',
       'Protected GPU input requires specific authorization for the resolved path.',
     );
-  if (input.experimentId && !definition.evidence_kind) {
+  // Traces are observations of their own, not the replay measurement an experiment receipt states.
+  const signs = definition.evidence_kind && definition.namespace !== 'trace';
+  if (input.experimentId && !signs) {
     // An ordinary read signs no phase, so the experiment id would only mislabel it; it is dropped and reported.
     execution.input = { ...input, experimentId: undefined };
     execution.notes.push(
@@ -181,14 +183,18 @@ async function signExecutionEvidence(
   const needsActiveReplacements =
     Boolean(input.experimentId) &&
     !unchangedShader &&
-    (definition.evidence_kind === 'rollback' || Boolean(payload.data.frame_timing));
+    (definition.evidence_kind === 'rollback' || Boolean(payload.data.conditions));
   const evidence =
     input.experimentId && !unchangedShader
       ? await validateExecutionEvidence(
           definition,
           args,
           payload.data,
-          { ...context, publishedImage: outputs.evidenceImage(args, payload.data) },
+          {
+            ...context,
+            publishedImage: outputs.evidenceImage(args, payload.data),
+            captureSha256: scope.lease.runtimeContext.captureSha256,
+          },
           scope.lease.contextId,
           input.experimentId,
           needsActiveReplacements ? activeReplacementsForLease(identity) : [],

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { eventMetricResult } from '../../testing/gpuMetricFixtures';
 import { GpuExecutionReceipts } from '../../gpu-tool/GpuExecutionReceipts';
 import { gpuDigest } from '../../gpu-tool/GpuOperationCatalog';
 import { createInvestigationHarness, recordedExperiment, SESSION_ID } from '../../testing/investigationTestFixtures';
@@ -73,9 +74,7 @@ describe('investigation figures', () => {
       ];
       for (const [index, row] of [rows[0]!, rows[2]!, rows[4]!].entries()) {
         const { draws, durations } = phases[index]!;
-        row.result = {
-          event_durations: [...draws].reverse().map((eventId) => ({ event_id: eventId, duration_us: 0 })),
-        };
+        row.result = eventMetricResult({ durations: [...draws].reverse().map((eventId) => [eventId, 0] as const) });
         row.resultHash = gpuDigest(row.result);
         row.evidence = {
           kind: 'measurement',
@@ -88,7 +87,7 @@ describe('investigation figures', () => {
     const { measurement } = figures(experiment);
     expect(measurement).toEqual({
       method: 'event_durations',
-      unit: 'microseconds',
+      unit: 'seconds',
       rows: [
         { eventId: 12, values: { baseline: 4, variant: 2, restored: 4 } },
         { eventId: 18, values: { baseline: null, variant: 1, restored: null } },

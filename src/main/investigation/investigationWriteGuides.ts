@@ -61,14 +61,14 @@ export const VISUAL_REPORT_EXAMPLE: VisualReportRecord = {
       {
         id: 'draws',
         type: 'table',
-        title: 'Slowest draws',
+        title: 'Where the GPU time goes',
         source: {
           evidenceId: '<evidenceId>',
           artifact: '<one of its artifactRefs URIs>',
-          pointer: '/result/events',
+          pointer: '/result/data/rows',
           columns: [
-            { key: 'eventId', label: 'Event' },
-            { key: 'duration', label: 'GPU time', format: 'microseconds' },
+            { key: 'group', label: 'Pass' },
+            { key: 'duration_s', label: 'GPU time', format: 'seconds' },
           ],
         },
       },

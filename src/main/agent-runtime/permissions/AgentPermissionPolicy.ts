@@ -51,6 +51,8 @@ export interface AgentPermissionDecision {
   gpuAuthorized?: ToolExecutionContext['gpuAuthorized'];
   /** The host a user approval of this call lets the session reach from then on. */
   sessionHost?: string;
+  /** The command line a capture operation asks to start on this host; shell deny rules apply to it. */
+  hostCommand?: string;
   /** A refusal about what the call says, not about authority: it reaches the model as this error, not a denial. */
   argumentError?: Error;
 }
@@ -318,6 +320,19 @@ function classifyShellCommand(
   return request(mode, `Shell command is not in the routine command set: ${command}`, 'medium');
 }
 
+/** A program an operation starts is refused by the same command rules as a shell command. */
+function applyCommandRules(
+  decision: AgentPermissionDecision,
+  permissions: AgentPermissionSettings,
+): AgentPermissionDecision {
+  if (decision.action === 'deny' || decision.hostCommand === undefined) return decision;
+  const hardDeny = matchShellHardDeny(decision.hostCommand, resolveShellKind());
+  if (hardDeny) return denied('TOOL_PERMISSION_DENIED', `Shell command hard-denied (matched "${hardDeny}").`);
+  if (permissions.mode === 'custom' && isCommandDeniedByRule(decision.hostCommand, permissions))
+    return denied('POLICY_DENIED', 'Custom policy denied this command prefix (word-boundary match).');
+  return decision;
+}
+
 /** A refusal: the registered code that names it, and the sentence that says what to do instead. */
 function denied(code: ErrorCode, reason: string): AgentPermissionDecision {
   return { action: 'deny', code, reason, risk: 'high', temporaryPathRoots: [] };
@@ -440,7 +455,7 @@ export class AgentPermissionPolicyService {
       if (!gpuGuards) return denied('GPU_PERMISSION_UNREGISTERED', 'GPU execution guards are unavailable.');
       const baseline = captureBaseline(input, ceiling);
       if (baseline.action === 'deny') return baseline;
-      return gpuGuards.preflight(input, baseline);
+      return applyCommandRules(gpuGuards.preflight(input, baseline), permissions);
     }
 
     // Catastrophic shell patterns are hard-denied in every mode, including full-access.

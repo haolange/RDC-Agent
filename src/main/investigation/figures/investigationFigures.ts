@@ -105,21 +105,21 @@ function experimentFigure(
 
 type NumericMeasurement = Exclude<NonNullable<ReturnType<typeof parseMeasurement>>, { method: 'image' }>;
 
-const keyOf = (eventId: number, counterId: number | undefined) => `${eventId}:${counterId ?? ''}`;
+const keyOf = (eventId: number, metricId: string | undefined) => `${eventId}:${metricId ?? ''}`;
 
-/** The keyed samples of the three phases aligned by draw (and counter), in draw order; a key a phase lacks is null. */
+/** The keyed samples of the three phases aligned by draw (and metric), in draw order; a key a phase lacks is null. */
 function alignedRows(phases: Record<MeasuredPhase, NumericMeasurement>): MeasurementRow[] {
   const rows = new Map<string, MeasurementRow>();
   for (const phase of MEASURED_PHASES) {
     const { keys = [], values } = phases[phase];
     keys.forEach((key, index) => {
-      const id = keyOf(key.eventId, key.counterId);
+      const id = keyOf(key.eventId, key.metricId);
       const row = rows.get(id) ?? { ...key, values: { baseline: null, variant: null, restored: null } };
       row.values[phase] = values[index] ?? null;
       rows.set(id, row);
     });
   }
-  return [...rows.values()].sort((a, b) => a.eventId - b.eventId || (a.counterId ?? 0) - (b.counterId ?? 0));
+  return [...rows.values()].sort((a, b) => a.eventId - b.eventId || (a.metricId ?? '').localeCompare(b.metricId ?? ''));
 }
 
 /** Baseline, variant and restore as one measurement, when all three are verified samples of one numeric method. */

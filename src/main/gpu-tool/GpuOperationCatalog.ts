@@ -39,6 +39,7 @@ const effects = new Set([
   'shader_debug',
   'shader_replacement',
   'artifact_delete',
+  'external_tool',
 ]);
 /**
  * How long an operation may run without reporting progress before GPU Tool judges it stuck. Every catalog entry
@@ -80,6 +81,8 @@ export function validateDefinitions(value: unknown, count: unknown, fingerprint:
       names.has(raw.name) ||
       raw.namespace !== raw.name.split('.')[0] ||
       !['global', 'context', 'replay', 'capture'].includes(raw.scope) ||
+      !Array.isArray(raw.backends) ||
+      raw.backends.some((backend: unknown) => typeof backend !== 'string') ||
       !Array.isArray(raw.effects) ||
       raw.effects.some((effect: unknown) => typeof effect !== 'string' || !effects.has(effect)) ||
       ![null, 'measurement', 'intervention', 'rollback'].includes(raw.evidence_kind) ||
@@ -169,6 +172,8 @@ export interface GpuOperationDefinition extends Record<string, unknown> {
   input_schema: Record<string, unknown>;
   scope: 'global' | 'context' | 'replay' | 'capture';
   effects: string[];
+  /** Vendor libraries the operation loads; empty when it needs none. */
+  backends: string[];
   evidence_kind: 'measurement' | 'intervention' | 'rollback' | null;
   path_inputs: Array<{ name: string; access: 'read' | 'write' | 'read_directory' }>;
   execution_budget: GpuExecutionBudget;

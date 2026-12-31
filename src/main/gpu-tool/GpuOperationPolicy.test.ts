@@ -21,6 +21,7 @@ function definition(patch: Partial<GpuOperationDefinition> = {}): GpuOperationDe
     evidence_kind: null,
     path_inputs: [],
     prerequisites: [],
+    backends: ['renderdoc'],
     execution_budget: {
       rule: 'no_progress',
       default_no_progress_ms: 300_000,

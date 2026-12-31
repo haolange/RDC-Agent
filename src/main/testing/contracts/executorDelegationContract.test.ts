@@ -36,12 +36,14 @@ import {
   getGpuContextLease,
   setGpuRuntimeContextForSession,
 } from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { CAPTURE_SHA256_FIXTURE, eventMetricResult } from '../gpuMetricFixtures';
 import type { ToolExecutionContext } from '../../agent-runtime/agent/AgentTool';
 import type { DelegationCapsule } from '../../agent-runtime/orchestration/delegationCapsule';
 import type { GpuOperationDefinition } from '../../gpu-tool/GpuOperationCatalog';
 
 const native = vi.hoisted(() => ({
   activeEvent: 11,
+  replacements: [] as string[],
   execute: vi.fn(),
   observe: vi.fn(async () => undefined),
   receipts: null as import('../../gpu-tool/GpuExecutionReceipts').GpuExecutionReceipts | null,
@@ -137,6 +139,7 @@ const replayOperation = (
   evidence_kind: evidenceKind,
   path_inputs: [],
   prerequisites: [{ requires: 'session_id' }],
+  backends: ['renderdoc'],
   execution_budget: budget,
 });
 const catalog = [
@@ -196,15 +199,19 @@ function answer(operation: string, args: Record<string, unknown>) {
           sessions: [{ session_id: REPLAY, capture_file_id: CAPTURE, shader_replacements: [] }],
         }
       : operation === 'metric.get_event_durations'
-        ? { event_durations: [{ event_id: 11, duration_us: 2 }] }
+        ? eventMetricResult({
+            durations: [[11, 2]],
+            replacementIds: native.replacements,
+          })
         : operation === 'shader.replace_constant'
-          ? {
+          ? ((native.replacements = ['replacement-1']),
+            {
               replacement_id: 'replacement-1',
               status: 'applied',
               resolved_event_id: 11,
               replacement: { replacement_id: 'replacement-1', status: 'applied' },
-            }
-          : { replacement_id: args.replacement_id, reverted: true });
+            })
+          : ((native.replacements = []), { replacement_id: args.replacement_id, reverted: true }));
   return {
     exitCode: 0,
     stdout: JSON.stringify({ ok: true, result_kind: operation, meta: { process_identity: processIdentity }, data }),
@@ -285,6 +292,7 @@ beforeEach(() => {
   const resolver = new SessionArtifactResolver({ resolveSessionPath: (id) => (id === ROOT ? directory : null) });
   native.receipts = new GpuExecutionReceipts(resolver, () => 'controlled-signing-key');
   native.activeEvent = 11;
+  native.replacements = [];
   native.execute.mockReset();
   native.execute.mockImplementation(async (_command: string, args: string[]) =>
     answer(args[0]!, JSON.parse(args[2]!) as Record<string, unknown>),
@@ -299,6 +307,7 @@ beforeEach(() => {
       backend: 'local',
       replaySessionId: REPLAY,
       captureFileId: CAPTURE,
+      captureSha256: CAPTURE_SHA256_FIXTURE,
       updatedAt: Date.now(),
     },
     { projectId: PROJECT },

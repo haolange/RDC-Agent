@@ -34,6 +34,7 @@ const definition: GpuOperationDefinition = {
   evidence_kind: null,
   path_inputs: [],
   prerequisites: [{ requires: 'session_id' }],
+  backends: ['renderdoc'],
   execution_budget: {
     rule: 'no_progress',
     default_no_progress_ms: 300_000,

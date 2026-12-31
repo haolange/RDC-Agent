@@ -49,6 +49,7 @@ export const enSettings = {
   'settings.gpuAppliedSummary': 'Verified and applied: {version} · {count} operations',
   'settings.gpuApplyFailed': 'Could not verify this GPU Tool folder',
   'settings.gpuNotFound': 'GPU Tool not found. Download and extract it, then select its folder.',
+  'settings.gpuNoCaptureReplay': "Captures can't be opened on this computer: GPU Tool has no RenderDoc for it.",
   'settings.gpuAdvanced': 'Advanced settings',
   'settings.providerDiscoveryMatched':
     'Connection succeeded. Discovered {discoveredModelCount}; matched {matchedModelCount}; filtered {filteredModelCount}.',

@@ -77,10 +77,10 @@ const input: DeveloperReportInput = {
         ],
         measurement: {
           method: 'event_durations',
-          unit: 'microseconds',
+          unit: 'seconds',
           rows: [
-            { eventId: 12, values: { baseline: 4, variant: 2, restored: 4 } },
-            { eventId: 18, values: { baseline: null, variant: 1, restored: null } },
+            { eventId: 12, values: { baseline: 4e-6, variant: 2e-6, restored: 4e-6 } },
+            { eventId: 18, values: { baseline: null, variant: 1e-6, restored: null } },
           ],
         },
         unreadableReceipts: 0,

@@ -372,7 +372,7 @@ describe('visual report surfaces', () => {
       expect.objectContaining({
         code: 'INVESTIGATION_REF_UNRESOLVED',
         message: expect.stringMatching(
-          /components\/missing: \/result\/frame\/cpu_ms does not exist[\s\S]*components\/elsewhere: evidence ev-elsewhere is not part of the report[\s\S]*components\/shot: [\s\S]*is cited with sha256:[\s\S]*components\/bytes: a value in microseconds cannot read as bytes[\s\S]*components\/chain: claim claim-elsewhere[\s\S]*components\/colour: \/result\/frame is not an \[r, g, b\][\s\S]*components\/usage: only a chat interface opens the usage report/,
+          /components\/missing: \/result\/frame\/cpu_ms does not exist[\s\S]*components\/elsewhere: evidence ev-elsewhere is not part of the report[\s\S]*components\/shot: [\s\S]*is cited with sha256:[\s\S]*components\/bytes: a value in seconds cannot read as bytes[\s\S]*components\/chain: claim claim-elsewhere[\s\S]*components\/colour: \/result\/frame is not an \[r, g, b\][\s\S]*components\/usage: only a chat interface opens the usage report/,
         ),
       }),
     );
@@ -405,7 +405,7 @@ describe('visual report surfaces', () => {
         root: 'page',
         nodes: {
           page: { type: 'stack', children: ['shadow', 'gpu', 'chain'] },
-          shadow: { type: 'stat', value: { value: 2, format: 'microseconds' } },
+          shadow: { type: 'stat', value: { value: 2e-6, format: 'seconds' } },
           chain: {
             type: 'evidenceChain',
             items: [

@@ -66,7 +66,7 @@ const measurementSource = z
     phase: z.enum(MEASURED_PHASES),
     stat: z.enum(SAMPLE_STATS),
     eventId: z.number().int().nonnegative().optional().describe('Narrows event durations or counters to one draw.'),
-    counterId: z.number().int().optional().describe('Required for counter measurements.'),
+    metricId: text(128).optional().describe('Required for counter measurements: a metric_id of metric.sample.'),
   })
   .strict()
   .describe('One statistic of one phase of a closed experiment whose five receipts verify; the unit is the method’s.');
@@ -245,7 +245,7 @@ const CONTENT = [
             .max(LIMITS.chartCategories)
             .optional()
             .describe('The draws to chart, in this order; required when the experiment measured more draws than fit.'),
-          counterId: z.number().int().optional().describe('The counter to chart; required for counter measurements.'),
+          metricId: text(128).optional().describe('The metric_id to chart; required for counter measurements.'),
         })
         .strict()
         .describe('The experiment’s measured phases as series (bar or line).'),

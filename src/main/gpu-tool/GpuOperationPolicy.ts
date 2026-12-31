@@ -21,6 +21,7 @@ const allowedEffects = new Set([
   'context_metadata',
   'shader_debug',
   'shader_replacement',
+  'external_tool',
 ]);
 const scopes = new Set(['global', 'context', 'replay', 'capture']);
 const routineReplayEffects = new Set(['replay_position', 'replay_position_temporary', 'artifact_write']);
@@ -91,6 +92,47 @@ export function assertGpuLeaseBinding(context?: GpuBindingScope) {
   }
   if (operationFingerprint(binding.definitions) !== binding.definitionsFingerprint) denied('invalid frozen catalog.');
   return lease;
+}
+
+/**
+ * Put the owning replay into an operation that acts on it. A schema that offers `session_id` as one alternative (beside
+ * a device or an application) gets the replay when the call names none of the others; a call that names another one
+ * never touches the replay, so it has no position to move or restore.
+ */
+function bindReplayTarget(
+  definition: GpuOperationDefinition,
+  args: Record<string, unknown>,
+  replaySessionId: string,
+): GpuOperationDefinition {
+  if (definition.scope === 'replay') {
+    args.session_id = replaySessionId;
+    return definition;
+  }
+  const alternatives = definition.input_schema.oneOf as Array<{ required?: string[] }> | undefined;
+  const keys = alternatives?.flatMap((alternative) => alternative.required ?? []) ?? [];
+  if (!keys.includes('session_id')) return definition;
+  if (args.session_id === undefined && !keys.some((key) => args[key] !== undefined)) args.session_id = replaySessionId;
+  if (args.session_id !== undefined) return definition;
+  return { ...definition, effects: definition.effects.filter((effect) => !effect.startsWith('replay_position')) };
+}
+
+/** A declared path input: inside the file boundary, and a file or directory when the operation reads it. */
+function resolvePathInput(
+  item: unknown,
+  access: GpuOperationDefinition['path_inputs'][number]['access'],
+  context: ToolExecutionContext,
+): string {
+  if (typeof item !== 'string') denied('invalid filesystem input');
+  const resolved = safeResolvePath(item, undefined, context);
+  if (access === 'write') {
+    assertFileWriteBoundary(resolved);
+    return resolved;
+  }
+  assertFileReadBoundary(resolved);
+  const stat = fs.statSync(resolved);
+  if (access === 'read_directory' ? !stat.isDirectory() : !stat.isFile() && !stat.isDirectory())
+    denied('filesystem input has the wrong kind');
+  return resolved;
 }
 
 /** A conservative capability boundary, not argument/path/approval authorization. */
@@ -327,17 +369,17 @@ export function authorizeGpuOperation(
   const binding = context.gpuBinding;
   if (!binding || operationFingerprint(binding.definitions) !== binding.definitionsFingerprint)
     denied('frozen catalog fingerprint is invalid');
-  const definition = binding.definitions.find((item) => item.name === operation) as GpuOperationDefinition | undefined;
-  if (!definition)
+  const frozen = binding.definitions.find((item) => item.name === operation) as GpuOperationDefinition | undefined;
+  if (!frozen)
     throw unknownGpuOperationError(
       operation,
       (binding.definitions as readonly GpuOperationDefinition[]).map((item) => item.name),
     );
-  const capability = gpuOperationCapability(definition);
+  const capability = gpuOperationCapability(frozen);
   if (!capability.available) denied(capability.reason!);
   checkIdentityKeys(input, identityValues(context, replaySessionId, captureFileId));
   const args = structuredClone(input);
-  if (definition.scope === 'replay') args.session_id = replaySessionId;
+  const definition = bindReplayTarget(frozen, args, replaySessionId);
   if (definition.scope === 'capture') {
     if (!captureFileId) denied('owning capture identity is missing');
     args.capture_file_id = captureFileId;
@@ -379,16 +421,8 @@ export function authorizeGpuOperation(
     const value = args[entry.name];
     if (value === undefined || value === null) continue;
     const check = (item: unknown): string => {
-      if (typeof item !== 'string') denied('invalid filesystem input');
-      const resolved = safeResolvePath(item, undefined, context);
+      const resolved = resolvePathInput(item, entry.access, context);
       checkProtected(resolved);
-      if (entry.access === 'write') assertFileWriteBoundary(resolved);
-      if (entry.access !== 'write') {
-        assertFileReadBoundary(resolved);
-        const stat = fs.statSync(resolved);
-        if (entry.access === 'read_directory' ? !stat.isDirectory() : !stat.isFile())
-          denied('filesystem input has the wrong kind');
-      }
       return resolved;
     };
     args[entry.name] = Array.isArray(value) ? value.map(check) : check(value);

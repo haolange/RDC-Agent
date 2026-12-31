@@ -1,5 +1,6 @@
 import { GpuExecutionReceipts, type GpuExecutionReceipt } from '../gpu-tool/GpuExecutionReceipts';
 import { gpuDigest } from '../gpu-tool/GpuOperationCatalog';
+import { eventMetricResult } from './gpuMetricFixtures';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 
 /** Signed fixture results model a successful native A-B-A; never a production evidence source. */
@@ -20,7 +21,7 @@ export function executionReceiptFixtures(sessionId: string, experimentId: string
         ? { replacement_id: 'replacement-fixture' }
         : phase === 'rollback'
           ? { replacement_id: 'replacement-fixture', reverted: true }
-          : { event_durations: [{ event_id: 11, duration_us: 2 }] };
+          : eventMetricResult({ durations: [[11, 2e-6]] });
     return {
       sessionId,
       projectId: 'project-fixture',
@@ -41,7 +42,7 @@ export function executionReceiptFixtures(sessionId: string, experimentId: string
           ? { kind: 'intervention', replacementId: 'replacement-fixture' }
           : phase === 'rollback'
             ? { kind: 'rollback', replacementId: 'replacement-fixture' }
-            : { kind: 'measurement', method: 'event_durations', conditionsFingerprint: 'b'.repeat(64), values: [2] },
+            : { kind: 'measurement', method: 'event_durations', conditionsFingerprint: 'b'.repeat(64), values: [2e-6] },
       operation,
       args,
       argsFingerprint: gpuDigest(args),

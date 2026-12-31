@@ -40,6 +40,8 @@ export const enErrors = {
     'The installed GPU Tool does not match this GPU Agent. Install the matching GPU Tool release.',
   'errors.GPU_UPGRADE_REQUIRED': 'GPU Tool needs to be updated.',
   'errors.GPU_HOST_UNSUPPORTED': "This isn't supported on this computer.",
+  'errors.GPU_REPLAY_UNSUPPORTED_ON_HOST':
+    "Captures can't be opened on this computer: GPU Tool has no RenderDoc for it.",
   'errors.GPU_DEVICE_IN_USE': 'The device is in use by another session.',
   'errors.GPU_OPEN_FAILED': "The capture couldn't be opened.",
   'errors.GPU_OPERATION_STUCK':

@@ -107,6 +107,7 @@ const operation = {
   description: 'Read events',
   input_schema: { type: 'object', additionalProperties: false, properties: {} },
   scope: 'replay',
+  backends: ['renderdoc'],
   effects: [],
   evidence_kind: null,
   path_inputs: [],

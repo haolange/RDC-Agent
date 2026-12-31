@@ -1,5 +1,6 @@
 import { AppError } from '@shared/errors/appError';
 import { ipcApprovalTokenService } from '../runtime/IpcApprovalTokenService';
+import { assertGpuHostCanReplay } from '../platform/gpuLayout';
 import { shellInvocationService } from '../tools/ShellInvocationService';
 import { GpuSessionRuntime, type GpuLifecycleOptions } from './GpuSessionRuntime';
 import { getDelegatedChildSessionId, getGpuContextLease } from './GpuRuntimeContextRegistry';
@@ -84,6 +85,11 @@ export class GpuSessionBindings {
       this.bindings.set(key, binding);
     }
     return binding;
+  }
+  /** The binding a capture or a device replay is opened on: only a host with RenderDoc has one. */
+  protected openableBinding(scope: SessionScope): GpuReplayBinding {
+    assertGpuHostCanReplay();
+    return this.binding(scope);
   }
   protected lock(binding: GpuReplayBinding): string | null {
     const contextId = binding.runtime.getContextId();

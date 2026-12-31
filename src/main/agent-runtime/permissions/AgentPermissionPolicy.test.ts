@@ -1104,6 +1104,7 @@ describe('file routing across permission modes', () => {
         additionalProperties: false,
       },
       path_inputs: [{ name: 'out', access: 'write' }],
+      backends: ['renderdoc'],
       execution_budget: {
         rule: 'no_progress',
         min_no_progress_ms: 30_000,
@@ -1197,6 +1198,7 @@ describe('file routing across permission modes', () => {
         { name: 'source', access: 'read' },
         { name: 'out', access: 'write' },
       ],
+      backends: ['renderdoc'],
       execution_budget: {
         rule: 'no_progress',
         min_no_progress_ms: 30_000,
@@ -1294,6 +1296,7 @@ describe('file routing across permission modes', () => {
       evidence_kind: null,
       path_inputs: [],
       prerequisites: [{ requires: 'session_id' }],
+      backends: ['renderdoc'],
       execution_budget: {
         rule: 'no_progress',
         default_no_progress_ms: 300_000,

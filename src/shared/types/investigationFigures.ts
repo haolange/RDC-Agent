@@ -12,12 +12,12 @@ export type MeasuredPhase = (typeof MEASURED_PHASES)[number];
 export type ExperimentPhaseState = 'verified' | 'missing' | 'invalid';
 
 export type MeasurementMethod = 'frame_timing' | 'event_durations' | 'counters';
-/** The unit a measurement method fixes: frame timing in seconds, event durations in microseconds, counters unitless. */
-export type MeasurementUnit = 'seconds' | 'microseconds' | 'count';
+/** The unit a measurement method fixes: frame timing and event durations in seconds, counters as plain numbers. */
+export type MeasurementUnit = 'seconds' | 'count';
 
 export const MEASUREMENT_UNITS: Readonly<Record<MeasurementMethod, MeasurementUnit>> = {
   frame_timing: 'seconds',
-  event_durations: 'microseconds',
+  event_durations: 'seconds',
   counters: 'count',
 };
 
@@ -30,10 +30,10 @@ export interface FigureImage {
   visualRole: 'before' | 'after' | 'diff' | null;
 }
 
-/** The draw (and counter) a keyed sample belongs to. */
+/** The draw (and metric) a keyed sample belongs to. */
 export interface MeasurementKey {
   eventId: number;
-  counterId?: number;
+  metricId?: string;
 }
 
 /** One key's value in each measured phase; null where that phase's receipt has no sample for the key. */
@@ -43,7 +43,7 @@ export interface MeasurementRow extends MeasurementKey {
 
 /**
  * The three measured phases of one method. Frame timing is a sample set per phase; event durations and counters are
- * keyed per draw (and counter) and aligned by key across the phases, since a variant may add or skip draws.
+ * keyed per draw (and metric) and aligned by key across the phases, since a variant may add or skip draws.
  */
 export type ExperimentMeasurement =
   | { method: 'frame_timing'; unit: MeasurementUnit; samples: Record<MeasuredPhase, number[]> }

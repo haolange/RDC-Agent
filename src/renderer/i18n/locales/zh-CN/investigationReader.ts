@@ -103,7 +103,7 @@ export const zhInvestigationReader = {
   'investigationReader.measurement.counters': '计数器值',
   'investigationReader.measurement.median': '帧耗时：每步采样的中位数，细线为最快到最慢的一次',
   'investigationReader.measurement.event': 'Draw {eventId}',
-  'investigationReader.measurement.counter': 'Draw {eventId} · 计数器 {counterId}',
+  'investigationReader.measurement.metric': 'Draw {eventId} · {metricId}',
   'investigationReader.measurement.category': 'Draw',
   'investigationReader.measurement.topRows': '只画出 {total} 个 Draw 中最大的 {shown} 个；查看数据里列出全部。',
   'investigationReader.card.openReport': '打开报告',

@@ -23,15 +23,15 @@ export interface EvidencePointer {
   pointer: string;
 }
 
-/** One statistic of one measured phase of a closed experiment, narrowed to a draw (and counter) when given. */
+/** One statistic of one measured phase of a closed experiment, narrowed to a draw (and metric) when given. */
 export interface MeasurementValueSource {
   from: 'measurement';
   experimentId: string;
   phase: MeasuredPhase;
   stat: SampleStat;
   eventId?: number;
-  /** Required for counter measurements: different counters do not add up. */
-  counterId?: number;
+  /** Required for counter measurements: different metrics do not add up. */
+  metricId?: string;
 }
 
 /**
@@ -68,7 +68,7 @@ export type RowsBinding = ResultPointer & {
 
 export type ChartSource =
   /** The measured phases as series; `eventIds` picks the draws when there are more than a chart holds. */
-  | { from: 'measurement'; experimentId: string; eventIds?: number[]; counterId?: number }
+  | { from: 'measurement'; experimentId: string; eventIds?: number[]; metricId?: string }
   /** `category` names the column that labels each row; every other column is a series (bar, line) or start then end. */
   | { from: 'rows'; rows: RowsBinding; category: string };
 

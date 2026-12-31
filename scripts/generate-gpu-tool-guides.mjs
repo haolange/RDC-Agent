@@ -119,6 +119,10 @@ function failureNotes(tool) {
     notes.push(
       '后端不支持、缺调试信息、编译或替换失败时必须保留 unavailable/error；变更只有主进程签名回执能进入实验验收。',
     );
+  if ((tool.effects ?? []).includes('external_tool'))
+    notes.push(
+      '启动你指定的外部程序：默认与自动审查权限模式下须经批准（审批卡片显示程序、参数与工作目录），命令拒绝规则同样适用。',
+    );
   if (tool.name.startsWith('metric.')) notes.push('计数器可用性由当前驱动决定；空采样、读取失败和整帧时间是不同语义。');
   if (tool.name === 'texture.get_pixel_history')
     notes.push('默认用当前输出。`texture_id`、`target.texture_id`、`target.rt_index`（颜色附件索引）最多选一项。');
@@ -137,7 +141,7 @@ function renderGuide(guide, toolsByName, catalog) {
     '',
     `Current catalog fingerprint: \`${catalog.fingerprint}\`. 本参考只覆盖该专业需要的操作；它提供知识，不授予权限。执行时仍以 prepareTurn 冻结的同一 CLI catalog 和主进程审批为准。`,
     '',
-    '所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。',
+    '所有 `gpu` 示例都省略由主进程注入的 `session_id` / `capture_file_id` / context 身份。不要把示例补成可覆盖其它会话的身份。`session_id` 与 `device_id`、`application` 之类互斥的操作，不给后者时由主进程补当前回放。共享发现、错误恢复、输出与副作用规则见 `$gpu-operations`。',
     '',
   ];
   for (const name of guide.operations) {
@@ -150,8 +154,8 @@ function renderGuide(guide, toolsByName, catalog) {
         exampleArgs[required] = sample(schema.properties?.[required] ?? {}, required);
     }
     const validationArgs = { ...exampleArgs };
-    if ((schema.required ?? []).includes('session_id')) validationArgs.session_id = 'session-example';
     if ((schema.required ?? []).includes('context_id')) validationArgs.context_id = 'context-example';
+    if (requiredNames.includes('session_id')) validationArgs.session_id = 'session-example';
     if (requiredNames.includes('capture_file_id')) validationArgs.capture_file_id = 'capture-example';
     validate(validationArgs, schema, name);
     lines.push(`## \`${name}\``, '', md(tool.description), '', '| 参数 | 必需 | 约束 |', '|---|---:|---|');
@@ -214,6 +218,7 @@ for (const [profile, guideConfig] of Object.entries(members.guides ?? {})) {
             'context_metadata',
             'shader_debug',
             'shader_replacement',
+            'external_tool',
           ].includes(effect),
       )
     )

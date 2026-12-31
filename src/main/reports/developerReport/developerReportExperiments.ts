@@ -60,7 +60,7 @@ function measurementTable(t: DeveloperReportText, measurement: ExperimentMeasure
   const counters = measurement.method === 'counters';
   const rows = measurement.rows.map((row) => [
     String(row.eventId),
-    ...(counters ? [String(row.counterId ?? '—')] : []),
+    ...(counters ? [String(row.metricId ?? '—')] : []),
     measured(row.values.baseline, unit),
     measured(row.values.variant, unit),
     measured(row.values.restored, unit),
@@ -68,7 +68,7 @@ function measurementTable(t: DeveloperReportText, measurement: ExperimentMeasure
   ]);
   const headers = [
     t('draw'),
-    ...(counters ? [t('counter')] : []),
+    ...(counters ? [t('metric')] : []),
     t('phaseBaseline'),
     t('phaseVariant'),
     t('phaseRestored'),

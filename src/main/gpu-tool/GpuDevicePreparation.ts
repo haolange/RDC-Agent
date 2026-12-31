@@ -72,7 +72,7 @@ export class GpuDevicePreparation extends GpuSessionBindings {
     },
   ): Promise<DevicePreparationResult> {
     const scope = { projectId: request.projectId, sessionId: request.sessionId };
-    const binding = this.binding(scope);
+    const binding = this.openableBinding(scope);
     const assertAuthorized = () => {
       authority?.signal?.throwIfAborted();
       authority?.assertAuthorized();

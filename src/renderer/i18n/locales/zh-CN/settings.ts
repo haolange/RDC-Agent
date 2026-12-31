@@ -49,6 +49,7 @@ export const zhSettings = {
   'settings.gpuAppliedSummary': '已验证并应用：{version} · {count} 个操作',
   'settings.gpuApplyFailed': '没能验证这个 GPU Tool 目录',
   'settings.gpuNotFound': '未找到 GPU Tool。请下载解压后选择它的根目录。',
+  'settings.gpuNoCaptureReplay': '此电脑无法打开 capture：GPU Tool 没有适用于它的 RenderDoc。',
   'settings.gpuAdvanced': '高级设置',
   'settings.personalization': '个性化',
   'settings.personalizationSaved': '个性化设置已保存。',

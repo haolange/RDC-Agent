@@ -21,8 +21,8 @@ function failureOf(operation: string, code: string): unknown {
   }
   throw new Error('expected a native failure');
 }
-const diff = { name: 'artifact.diff_images', effects: ['artifact_write'] };
-const read = { name: 'texture.get_pixel_history', effects: [] as string[] };
+const diff = { name: 'artifact.diff_images', effects: ['artifact_write'], backends: [] as string[] };
+const read = { name: 'texture.get_pixel_history', effects: [] as string[], backends: ['renderdoc'] };
 const decide = (definition: typeof diff, code: string) =>
   gpuFailureQuarantines({
     phase: 'native',

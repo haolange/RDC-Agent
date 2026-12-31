@@ -96,6 +96,11 @@ export function GpuCliInvokerSettingsFields({ gpuCliDraft: draft, onGpuCliDraftC
             {t('settings.gpuNotFound')}
           </p>
         ) : null}
+        {installation.summary && !installation.summary.captureReplay ? (
+          <p className="settings-gpu-status" role="note">
+            {t('settings.gpuNoCaptureReplay')}
+          </p>
+        ) : null}
       </div>
       <Details className="settings-gpu-advanced" summary={t('settings.gpuAdvanced')}>
         <div className="settings-local-tool-grid">

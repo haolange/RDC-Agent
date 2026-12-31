@@ -44,7 +44,7 @@ function MeasurementFigure({ measurement }: { measurement: ExperimentMeasurement
     phase: (phase) => t(`investigationReader.phase.${phase}`),
     frameTiming: t('investigationReader.measurement.frame_timing'),
     event: (eventId) => t('investigationReader.measurement.event', { eventId }),
-    counter: (eventId, counterId) => t('investigationReader.measurement.counter', { eventId, counterId }),
+    metric: (eventId, metricId) => t('investigationReader.measurement.metric', { eventId, metricId }),
   });
   const scale = valueScale(measurement.unit, chart.values);
   const title =
