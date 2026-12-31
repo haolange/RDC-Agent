@@ -57,17 +57,12 @@ const FINGERPRINT_NOTE =
   'A shader fingerprint identifies compiled bytecode, which no source file carries; it was not used here. ' +
   'knowledge_search with shaderFingerprints finds earlier cases of the same shader.';
 
+const partialLine = (missing: readonly string[]) => `partial index: ${missing.join('; ')}`;
+
 function overviewText(overview: ProjectOverview): string {
-  const { counts, skipped, totals } = overview;
+  const { counts, skipped, totals, missing } = overview;
   const more = (total: number, shown: number) => (total > shown ? ` (${shown} of ${total})` : '');
-  const left = [
-    ...Object.entries(skipped.overFileLimit).map(([kind, count]) => `${count} ${kind} over the file limit`),
-    ...(['oversized', 'binary', 'unreadable', 'symlinks', 'protected'] as const)
-      .filter((key) => skipped[key] > 0)
-      .map((key) => `${skipped[key]} ${key}`),
-    ...(skipped.cappedFacts ? [`${skipped.cappedFacts} files with more facts than kept`] : []),
-    ...(skipped.walkLimitReached ? ['the walk stopped before the whole tree was listed'] : []),
-  ];
+  const excluded = (['symlinks', 'protected'] as const).filter((key) => skipped[key] > 0);
   const ignored = Object.entries(skipped.ignoredDirectories).map(([directory, count]) => `${directory} x${count}`);
   return [
     `files: ${PROJECT_FILE_KINDS.map((kind) => `${counts[kind]} ${kind}`).join(', ')}; ${overview.gpuLabels} GPU debug labels`,
@@ -77,7 +72,8 @@ function overviewText(overview: ProjectOverview): string {
     ...overview.documents.map((doc) => `  ${doc.path}${doc.title ? `\t${doc.title}` : ''}`),
     `shader directories${more(totals.shaderDirectories, overview.shaderDirectories.length)}:`,
     ...overview.shaderDirectories.map((directory) => `  ${directory.path}\t${directory.files}`),
-    `left out: ${left.length ? left.join('; ') : 'nothing'}`,
+    missing.length ? partialLine(missing) : 'left out: nothing',
+    ...(excluded.length ? [`not followed or read: ${excluded.map((key) => `${skipped[key]} ${key}`).join(', ')}`] : []),
     ...(ignored.length ? [`ignored directories: ${ignored.join(', ')}`] : []),
   ].join('\n');
 }
@@ -88,7 +84,7 @@ const findLine = (hit: ProjectFindHit) =>
 function locateText(result: LocateResult): string {
   const head =
     result.certainty === 'unresolved'
-      ? 'unresolved: nothing in the project matches these identifiers.'
+      ? `unresolved: nothing in the ${result.partial ? 'indexed files' : 'project'} matches these identifiers.`
       : `${result.certainty}: ${result.total} matching file(s)${result.total > result.candidates.length ? `, ${result.candidates.length} shown` : ''}`;
   return [
     head,
@@ -111,7 +107,7 @@ function answer(args: ProjectMapArgs, index: ProjectIndex): { text: string; data
     const more = nextOffset < found.total ? nextOffset : undefined;
     const head = `${found.total} match(es)${more !== undefined ? `, next offset ${more}` : ''}`;
     return {
-      text: [head, ...found.hits.map(findLine)].join('\n'),
+      text: [head, ...found.hits.map(findLine), ...(found.partial ? [partialLine(found.missing)] : [])].join('\n'),
       data: { ...found, ...(more !== undefined ? { nextOffset: more } : {}) },
     };
   }

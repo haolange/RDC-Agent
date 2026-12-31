@@ -20,8 +20,9 @@
 
 - 只读项目根内的文件，不跟随符号链接与 junction；应用自身的 crash 与凭据目录即使落在根内也跳过。
 - 跳过 `glob`/`grep` 同样忽略的依赖与输出目录（`src/main/runtime/workspaceIgnore.ts`），以及 `Binaries`、`Intermediate`、`Saved`、`DerivedDataCache`、`obj`、`.vs`、`.idea`、`__pycache__` 与含 `CMakeCache.txt` 的构建树。`.gpu-agent` 只读 `skills/`；含 `Assets` 的 Unity 项目里 `Library` 只读 `PackageCache`。
-- 上限（`PROJECT_INDEX_LIMITS`）：60000 个文件、单文件 1 MiB、遍历 600000 项、每文件 300 条事实。超过文件数时按 shader、build、skill、doc、source 的顺序保留。
+- 上限（`PROJECT_INDEX_LIMITS`）：60000 个文件、单文件 1 MiB、遍历 600000 项（目录里的每一项都计数，不论是否可索引）、每文件 300 条事实。超过文件数时按 shader、build、skill、doc、source 的顺序保留。
 - 被忽略的目录、超大、二进制、不可读、链接、超限文件与截断事实都计数，经 `project_map overview` 返回。
+- 索引不完整指下列任一项：超出文件数、有应收文件没读（超大、二进制、不可读、链接，按类别计数）、有目录没列出（不可读，或链接名看不出是哪类文件、可能是目录）、有文件的事实被截断、遍历截断。被忽略和受保护的目录不属于项目。此时 `overview`、`find`、`locate` 的每个回答都写明 `partial index` 和缺了什么，结构化数据带 `partial: true`。
 
 ## 增量与存放
 
@@ -42,7 +43,7 @@
 | `inferred` | 多个文件并列，或只有部分证据（仅入口、仅资源、pass 名） |
 | `unresolved` | 没有任何匹配，不返回候选 |
 
-索引没有收全 shader（遍历截断或 shader 超限）时不给出 `derived`。
+被漏掉的内容可能藏着第二个候选时不给出 `derived`：遍历截断、有目录没列出、有 shader 或与匹配文件同类的文件没收进来；只靠入口名加资源名的匹配在有 shader 事实被截断时同样不给出。`exact` 依据内容 hash 相等，不受此限。
 
 ## 回合上下文
 

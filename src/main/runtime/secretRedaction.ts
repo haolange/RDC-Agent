@@ -6,17 +6,47 @@
 import { hashScopedResource } from './ScopedResourceResolver';
 import { imageDimensionsFromBase64 } from './imageTokens';
 
-const SECRET_KEY =
-  /(?:api[-_]?key|authorization|password|passwd|secret|private[-_]?key|cookie|(?:access|refresh|id|session|auth|bearer|oauth|github)[-_]?token|^token$)/i;
+const TOKEN_KINDS = 'access|refresh|id|session|auth|bearer|oauth|github';
+/** Token names of package and code hosts. They must end the key, so `apiTokenCount` and `hfTokenizer` are kept. */
+const SERVICE_TOKEN_KINDS = 'api|npm|hf|gitlab';
+const SECRET_KEY = new RegExp(
+  `(?:api[-_]?key|authorization|password|passwd|secret|private[-_]?key|cookie|(?:${TOKEN_KINDS})[-_]?token|(?:${SERVICE_TOKEN_KINDS})[-_]?token$|^token$)`,
+  'i',
+);
+/** `NPM_TOKEN` and its kind: an upper-case environment variable that names a token. */
+const ENVIRONMENT_TOKEN_KEY = /^[A-Z][A-Z0-9_]*_TOKEN$/;
+const isSecretKey = (key: string) => SECRET_KEY.test(key) || ENVIRONMENT_TOKEN_KEY.test(key);
 const PROTECTED_KEY =
   /^(?:encryptedContent|signature|thoughtSignature|redactedContent|opaqueState|reasoningContent|raw)$/i;
-const SECRET_ASSIGNMENT =
-  /((?:api[-_ ]?key|authorization|password|passwd|secret|private[-_ ]?key|(?:access|refresh|id|session|auth|bearer|oauth|github)[-_ ]?token)\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\r\n,;]+)/gi;
+const SECRET_NAMES = `api[-_ ]?key|authorization|password|passwd|secret(?:[-_]?access)?(?:[-_]?key)?|private[-_ ]?key|(?:${TOKEN_KINDS}|${SERVICE_TOKEN_KINDS})[-_ ]?token`;
+const SECRET_ASSIGNMENT = new RegExp(
+  `((?:${SECRET_NAMES})\\s*[:=]\\s*)(?:"[^"\\r\\n]*"|'[^'\\r\\n]*'|[^\\r\\n,;]+)`,
+  'gi',
+);
+/**
+ * A quoted key with a quoted string value, as JSON writes it, also inside a JSON string (`\\"password\\":\\"x\\"`). The
+ * quotes stay, so what was JSON still parses.
+ */
+const QUOTED_SECRET = new RegExp(
+  `((\\\\*)(["'])(?:[\\w-]*?(?:${SECRET_NAMES}|cookie))\\2\\3\\s*[:=]\\s*\\2\\3)(?:(?!\\2\\3)(?:\\\\.|[^\\\\\\r\\n]))+(?=\\2\\3)`,
+  'gi',
+);
+/** A bare `"token"` key is also a parser's word, so only a value long enough to be a credential goes. */
+const QUOTED_TOKEN = /((\\*)(["'])token\2\3\s*:\s*\2\3)[A-Za-z0-9._~+/=-]{8,}(?=\2\3)/gi;
+/** Upper-case only: `next_token = readToken()` in source and a tokenizer's `"eos_token"` are not credentials. */
+const ENVIRONMENT_TOKEN = /(\b[A-Z][A-Z0-9_]*_TOKEN(?:\\*["'])?\s*[:=]\s*(?:\\*["'])?)[^\s"'\\,;]{8,}/g;
+/** `Pwd=` of a connection string; a `PWD=` that holds a directory is kept. */
+const PASSWORD_PWD = /(\bpwd\s*=\s*)(?![/\\~.$<]|[A-Za-z]:)[^\s;,"']+/gi;
+/** `curl -u user:password`, with the pair quoted or not. */
+const CURL_QUOTED_USER = /(\bcurl\b[^\r\n]*?\s(?:-[A-Za-z]*u|--user)[\s=]*(["'])[^\s:"']+:)(?:(?!\2)[^\r\n])+/g;
+const CURL_BARE_USER = /(\bcurl\b[^\r\n]*?\s(?:-[A-Za-z]*u|--user)[\s=]*[^\s:"'-][^\s:"']*:)[^\s"']+/g;
 const BEARER_TOKEN = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi;
 /** Provider keys with a dash after the prefix (OpenAI, Anthropic, xAI, Slack). */
 const DASH_PREFIXED_SECRET = /\b(?:sk-ant|sk|rk|xai|xox[abeoprs])-[A-Za-z0-9_-]{12,}/gi;
 /** GitHub tokens: classic `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_` and fine-grained `github_pat_`. */
 const GITHUB_TOKEN = /\b(?:gh[oprsu]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g;
+/** npm, Hugging Face and GitLab tokens. */
+const SERVICE_TOKEN = /\b(?:(?:npm|hf)_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{20,})/g;
 const AWS_ACCESS_KEY_ID = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
 const GOOGLE_API_KEY = /\bAIza[A-Za-z0-9_-]{20,}\b/g;
 const JWT_TOKEN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
@@ -31,10 +61,17 @@ export interface RedactionRecord {
 export function redactCredentialLikeText(value: string): string {
   return value
     .replace(PRIVATE_KEY_BLOCK, '[REDACTED PRIVATE KEY]')
+    .replace(QUOTED_SECRET, '$1[REDACTED]')
+    .replace(QUOTED_TOKEN, '$1[REDACTED]')
     .replace(SECRET_ASSIGNMENT, '$1[REDACTED]')
+    .replace(ENVIRONMENT_TOKEN, '$1[REDACTED]')
+    .replace(PASSWORD_PWD, '$1[REDACTED]')
+    .replace(CURL_QUOTED_USER, '$1[REDACTED]')
+    .replace(CURL_BARE_USER, '$1[REDACTED]')
     .replace(BEARER_TOKEN, 'Bearer [REDACTED]')
     .replace(DASH_PREFIXED_SECRET, '[REDACTED]')
     .replace(GITHUB_TOKEN, '[REDACTED]')
+    .replace(SERVICE_TOKEN, '[REDACTED]')
     .replace(AWS_ACCESS_KEY_ID, '[REDACTED]')
     .replace(GOOGLE_API_KEY, '[REDACTED]')
     .replace(JWT_TOKEN, '[REDACTED]');
@@ -43,7 +80,7 @@ export function redactCredentialLikeText(value: string): string {
 /** URL query keys are not provider object fields (e.g. raw=1 is a normal documentation link). */
 export function containsUrlCredentials(url: URL): boolean {
   if (url.username || url.password) return true;
-  for (const key of url.searchParams.keys()) if (SECRET_KEY.test(key)) return true;
+  for (const key of url.searchParams.keys()) if (isSecretKey(key)) return true;
   const decoded = decodeURIComponent(url.href.replaceAll('+', ' '));
   return redactCredentialLikeText(decoded) !== decoded;
 }
@@ -124,10 +161,10 @@ export function redactSecretsDeep(
   const output: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(record)) {
     const entryPath = `${currentPath}.${key}`;
-    if (SECRET_KEY.test(key) || PROTECTED_KEY.test(key)) {
+    if (isSecretKey(key) || PROTECTED_KEY.test(key)) {
       redactions.push({
         path: entryPath,
-        reason: SECRET_KEY.test(key) ? 'credential' : 'provider protected payload',
+        reason: isSecretKey(key) ? 'credential' : 'provider protected payload',
         hash: hashScopedResource(entry),
       });
       output[key] = '[REDACTED]';

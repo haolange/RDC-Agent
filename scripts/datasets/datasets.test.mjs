@@ -128,7 +128,7 @@ test('writes the three export shapes, redacted, with matching manifest hashes', 
   const [caseFile] = assertManifestMatches(benchmark).files;
   const entry = JSON.parse(read(benchmark, caseFile.name));
   assert.equal(entry.capture, `frame.rdc (sha256 ${CAPTURE_SHA})`);
-  assert.deepEqual(entry.allowedTools, ['gpu', 'tool_script', 'turn_complete']);
+  assert.deepEqual(entry.allowedTools, ['gpu', 'investigation_write', 'tool_script', 'turn_complete']);
   assert.equal(entry.tasks[0].expected, '11');
   assert.ok(new RegExp(entry.tasks[0].accept[0], 'u').test('event 11.'));
   assert.ok(!new RegExp(entry.tasks[0].accept[0], 'u').test('event 111'));
@@ -147,18 +147,18 @@ test('writes the three export shapes, redacted, with matching manifest hashes', 
   const sample = JSON.parse(lines[0]);
   assert.deepEqual(
     sample.tools.map((tool) => tool.name),
-    ['gpu', 'tool_script', 'turn_complete'],
+    ['gpu', 'investigation_write', 'tool_script', 'turn_complete'],
   );
   assert.deepEqual(
     sample.messages.map((message) => message.role),
-    ['user', 'assistant', 'tool', 'tool', 'assistant', 'tool', 'assistant'],
+    ['user', 'assistant', 'tool', 'tool', 'assistant', 'tool', 'assistant', 'tool', 'assistant'],
   );
   assert.deepEqual(sample.providers, ['acme/model-1']);
   assert.equal(sample.labels.problemClass, 'blending');
   assert.equal(sample.labels.graphicsApi, 'Vulkan');
   assert.equal(sample.labels.gpuVendor, 'software');
   assert.equal(sample.labels.usedToolScript, true);
-  assert.deepEqual(sample.labels.toolCalls, { model: 3, nested: 1, delegated: 0 });
+  assert.deepEqual(sample.labels.toolCalls, { model: 4, nested: 1, delegated: 0 });
   assert.deepEqual(sample.labels.tokens, { inputTokens: 100, outputTokens: 20 });
   assert.ok(!lines[0].includes('private reasoning'));
   assert.ok(!lines[0].includes('s1/1'));
@@ -277,4 +277,72 @@ test('the command line grants, lists and exports, and says what it left out', (t
   assert.equal(lines.at(-1), 'sess_a: not authorized');
   assert.throws(() => cli('authorize', '--session', 'sess_a', '--use', 'resale'), /Unknown use/u);
   assert.throws(() => cli('export', '--use', 'knowledge'), /--out is required/u);
+});
+
+const SECRET = 'Zq9x'.repeat(9);
+const SERIAL = 'R58M42ABCDE';
+
+test('removes credentials in every written form, or refuses the sample', () => {
+  for (const text of [
+    `export NPM_TOKEN=npm_${SECRET}`,
+    `HF_TOKEN=hf_${SECRET}`,
+    `GITLAB_TOKEN=glpat-${SECRET}`,
+    `API_TOKEN: ${SECRET}`,
+    `{"password":"${SECRET}!"}`,
+    `{"api_key": "${SECRET}"}`,
+    `{"Authorization":"Basic ${SECRET}"}`,
+    `{"token":"${SECRET}"}`,
+    `aws_secret_access_key = ${SECRET}`,
+    `Pwd=${SECRET}`,
+    `curl -u bob:${SECRET} host`,
+  ])
+    assert.ok(!redactSample({ text }, { names: NAMES }).text.includes(SECRET), text);
+});
+
+test('removes device serials written inside strings', () => {
+  for (const text of [
+    JSON.stringify({ replayDeviceId: SERIAL }),
+    JSON.stringify(JSON.stringify({ replayDeviceId: SERIAL })),
+    `List of devices attached\n${SERIAL}\tdevice\n\n`,
+    JSON.stringify({ stdout: `List of devices attached\n${SERIAL}\tunauthorized\n` }),
+    `${SERIAL}          device usb:1-1 product:x model:y`,
+    `adb -s ${SERIAL} shell getprop`,
+    `ANDROID_SERIAL=${SERIAL} adb shell`,
+  ]) {
+    const redacted = redactSample({ text, later: `opened ${SERIAL}` }, { names: NAMES });
+    assert.ok(!JSON.stringify(redacted).includes(SERIAL), text);
+  }
+  // A kept `PWD=` whose directory became a placeholder is not mistaken for a password afterwards.
+  assert.match(redactSample({ env: 'PWD=/home/janedoe/x' }, { names: NAMES }).env, /^PWD=<path-1>$/u);
+  const table = 'name\tdevice\nserial: string';
+  assert.equal(redactSample({ table }, { names: NAMES }).table, table);
+});
+
+test('removes forward-slash shares and paths glued to a compiler flag', () => {
+  for (const text of [
+    '//fileserver/share/bob/secret.txt',
+    'open "//fileserver/share/bob/secret.txt" now',
+    String.raw`link -LC:\acme\lib`,
+    'link -LC:/acme/lib',
+    'cc -I/opt/acme/include',
+  ])
+    assert.doesNotMatch(redactSample({ text }, { names: NAMES }).text, /acme|bob|fileserver/u, text);
+});
+
+test('redacts the provider and model ids of an export', (t) => {
+  const { sessionsRoot, outDir, root } = workspace(t);
+  const model = '/srv/janedoe/models/private.gguf';
+  const dir = writeSession(sessionsRoot, 'sess_a', { model });
+  authorize(dir, USES);
+  const llmCallDirs = [writeSnapshots(root, ['sess_a'])];
+  const result = exportDataset({ use: 'training', sessionsRoot, outDir, names: NAMES, llmCallDirs });
+  for (const name of fs.readdirSync(result.target)) assert.doesNotMatch(read(result, name), /janedoe|private\.gguf/u);
+  assert.match(result.manifest.samples[0].providers[0], /^acme\/<path-\d+>$/u);
+});
+
+test('takes the disposition of a report from the turn that wrote it', (t) => {
+  const { sessionsRoot, outDir } = workspace(t);
+  authorize(writeSession(sessionsRoot, 'sess_a', { verified: false, followUp: true }), USES);
+  const result = exportDataset({ use: 'knowledge', sessionsRoot, outDir });
+  assert.deepEqual(result.manifest.rejected, { 'outcome-unverified': 1 });
 });

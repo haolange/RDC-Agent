@@ -170,7 +170,16 @@ export const DEFAULT_STATEMENT = 'Event 11 draws the glass with blending disable
 export function writeSession(
   root,
   id,
-  { task = DEFAULT_TASK, statement = DEFAULT_STATEMENT, note = 'ok', verified = true, createdAt = 1, image } = {},
+  {
+    task = DEFAULT_TASK,
+    statement = DEFAULT_STATEMENT,
+    note = 'ok',
+    verified = true,
+    createdAt = 1,
+    image,
+    model = 'model-1',
+    followUp = false,
+  } = {},
 ) {
   const dir = path.join(root, 'proj_1', id);
   write(path.join(dir, 'session.json'), {
@@ -199,27 +208,36 @@ export function writeSession(
         },
       ],
     }),
+    assistant(call('w1', 'investigation_write', { kind: 'report' })),
+    toolResult('w1', 'investigation_write', 'r1', { ok: true, manifest: { artifactId: 'r1', kind: 'report' } }),
     assistant(call('c2', 'turn_complete', { disposition: 'completed' })),
     toolResult('c2', 'turn_complete', 'accepted', { disposition: verified ? 'completed' : 'blocked' }),
     assistant(text(`${statement} Q1: 11`)),
   ];
-  write(
-    path.join(dir, 'session-context.jsonl'),
-    `${JSON.stringify({
-      turnId: 'turn_1',
-      userMessageId: 'u1',
-      assistantMessageId: 'a1',
-      branchId: 'root',
-      agentId: 'gpu-debugger',
-      executionIdentity: { fingerprint: 'x', providerId: 'acme', effectiveModelId: 'model-1' },
-      controls: { reasoningLevel: 'off', maxContextMode: false, fastModel: false },
-      status: 'complete',
-      messages,
-      createdAt,
-      completedAt: createdAt + 1,
-      appVersion: '1.2.3',
-    })}\n`,
-  );
+  const turnEntry = (turnId, agentId, turnMessages) => ({
+    turnId,
+    userMessageId: `u_${turnId}`,
+    assistantMessageId: `a_${turnId}`,
+    branchId: 'root',
+    agentId,
+    executionIdentity: { fingerprint: 'x', providerId: 'acme', effectiveModelId: model },
+    controls: { reasoningLevel: 'off', maxContextMode: false, fastModel: false },
+    status: 'complete',
+    messages: turnMessages,
+    createdAt,
+    completedAt: createdAt + 1,
+    appVersion: '1.2.3',
+  });
+  const turns = [turnEntry('turn_1', 'gpu-debugger', messages)];
+  if (followUp)
+    turns.push(
+      turnEntry('turn_2', 'general', [
+        { role: 'user', content: 'Thanks.', timestamp: 3 },
+        assistant(call('c3', 'turn_complete', { disposition: 'completed' })),
+        toolResult('c3', 'turn_complete', 'accepted', { disposition: 'completed' }),
+      ]),
+    );
+  write(path.join(dir, 'session-context.jsonl'), turns.map((turn) => `${JSON.stringify(turn)}\n`).join(''));
   write(
     path.join(dir, 'usage-ledger.jsonl'),
     `${JSON.stringify({
@@ -230,7 +248,7 @@ export function writeSession(
       scopeId: 'turn_1',
       agentId: 'gpu-debugger',
       providerId: 'acme',
-      modelId: 'model-1',
+      modelId: model,
       inputTokens: 100,
       outputTokens: 20,
       promptBudgetTokens: null,
@@ -244,7 +262,11 @@ export function writeSession(
 }
 
 /** Request snapshots as far as the export reads them: the tool definitions each turn was sent. */
-export function writeSnapshots(root, sessionIds, names = ['gpu', 'tool_script', 'turn_complete']) {
+export function writeSnapshots(
+  root,
+  sessionIds,
+  names = ['gpu', 'investigation_write', 'tool_script', 'turn_complete'],
+) {
   const dir = path.join(root, 'llm-calls');
   for (const sessionId of sessionIds) {
     const scope = path.join(dir, sessionId);

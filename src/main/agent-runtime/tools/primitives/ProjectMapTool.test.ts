@@ -49,6 +49,22 @@ describe('project_map', () => {
     expect(text(located)).toContain('compiled bytecode');
   });
 
+  it('says in every answer over a partial index what it is missing', async () => {
+    const cut = createSyntheticProject(undefined, { maxFiles: 2 });
+    const tool = createProjectMapTool(cut.service);
+    for (const args of [
+      { action: 'overview' },
+      { action: 'find', query: 'gbuffer' },
+      { action: 'locate', passNames: ['ShadowPass'] },
+    ]) {
+      const result = await tool.execute('call', args, undefined, undefined, { ...context, projectRootPath: cut.root });
+      expect(text(result), args.action).toContain('partial index: ');
+      expect(text(result), args.action).toContain('1 source file(s) over the file limit');
+      expect(result.structuredData, args.action).toMatchObject({ partial: true });
+    }
+    cut.dispose();
+  });
+
   it('rejects unknown arguments, an empty locate and a turn without a project', async () => {
     expect(await call({ action: 'find' })).toMatchObject({ isError: true });
     expect(await call({ action: 'overview', path: '..' })).toMatchObject({ isError: true });

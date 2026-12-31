@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { appSource } from '../lib/appSource.mjs';
+import { nestedExchangesOf } from '../lib/nestedCalls.mjs';
 import { Rejection } from './reject.mjs';
 import { textOf } from './trace.mjs';
 
@@ -45,9 +46,27 @@ export function lastDisposition(turns) {
   return results.at(-1)?.details?.disposition ?? null;
 }
 
-/** Under a mission the host accepts `completed` only when the report and its evidence pass the completion gate. */
+/** The visible turn whose `investigation_write` wrote this version of the report. */
+function reportTurnOf(record, envelopes, artifactId) {
+  const wrote = (result) =>
+    result.role === 'toolResult' &&
+    result.toolName === 'investigation_write' &&
+    !result.isError &&
+    (envelopes.get(result.toolCallId)?.details ?? result.details)?.manifest?.artifactId === artifactId;
+  return record.visibleTurns.find((turn) =>
+    [...turn.messages, ...nestedExchangesOf(turn.messages).map((exchange) => exchange.result)].some(wrote),
+  );
+}
+
+/**
+ * Under a mission the host accepts `completed` only when the report and its evidence pass the completion gate, so the
+ * declaration must be that of the turn that wrote the report: a later turn's says nothing about it.
+ */
 function reportCompleted(record, trace) {
-  if (!trace.report || lastDisposition(record.visibleTurns) !== 'completed') return false;
+  if (!trace.report) return false;
+  const written = record.records.filter(({ entry }) => entry.recordType === 'InvestigationReport').at(-1);
+  const turn = reportTurnOf(record, record.artifacts.envelopes(), written.entry.artifactId);
+  if (!turn || lastDisposition([turn]) !== 'completed') return false;
   const linked = new Set(
     trace.evidence
       .filter((item) => item.artifacts.some((artifact) => artifact.status === 'linked'))

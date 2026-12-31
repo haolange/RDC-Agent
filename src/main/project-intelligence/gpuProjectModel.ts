@@ -4,7 +4,14 @@
  * entry point together with resource names; `inferred` several or partial matches; `unresolved` no match, no guess.
  */
 
-import type { ProjectFileEntry, ProjectIndex, ProjectSymbol, ProjectSymbolType } from './projectIndexSchema';
+import {
+  missingFromIndex,
+  type ProjectFileEntry,
+  type ProjectIndex,
+  type ProjectIndexSkipped,
+  type ProjectSymbol,
+  type ProjectSymbolType,
+} from './projectIndexSchema';
 
 export type LocateCertainty = 'exact' | 'derived' | 'inferred' | 'unresolved';
 
@@ -30,6 +37,8 @@ export interface LocateResult {
   candidates: LocateCandidate[];
   total: number;
   notes: string[];
+  /** The index left out files or facts, so a match may be missing from this answer. */
+  partial: boolean;
 }
 
 interface Match {
@@ -90,8 +99,15 @@ function only(list: readonly Match[], test: (match: Match) => boolean): Match | 
   return passing.length === 1 ? passing[0] : undefined;
 }
 
+interface Decision {
+  match: Match;
+  certainty: 'exact' | 'derived';
+  /** Decided by entry point and resources, which a file with truncated facts may also have. */
+  bySymbols?: boolean;
+}
+
 /** The one file the strongest evidence singles out. A tie at any level leaves it undecided. */
-function decide(found: readonly Match[]): { match: Match; certainty: 'exact' | 'derived' } | null {
+function decide(found: readonly Match[]): Decision | null {
   if (found.some((match) => match.hash)) {
     const exact = only(found, (match) => match.hash);
     return exact ? { match: exact, certainty: 'exact' } : null;
@@ -102,7 +118,7 @@ function decide(found: readonly Match[]): { match: Match; certainty: 'exact' | '
   // A debug name that several files share, or that disagrees with the symbols, decides nothing.
   if (byName && bySymbols && byName !== bySymbols) return null;
   if (byName) return { match: byName, certainty: 'derived' };
-  if (bySymbols && depth === 0) return { match: bySymbols, certainty: 'derived' };
+  if (bySymbols && depth === 0) return { match: bySymbols, certainty: 'derived', bySymbols: true };
   return null;
 }
 
@@ -117,22 +133,36 @@ function describe(match: Match): { evidence: string[]; line?: number } {
   return { evidence, ...(line ? { line } : {}) };
 }
 
+/** Whether a file left out of the index could be a second candidate for what decided a `derived` match. */
+function couldBeContested({ match, bySymbols }: Decision, skipped: ProjectIndexSkipped): boolean {
+  const left = (kind: ProjectFileEntry['kind']) => (skipped.overFileLimit[kind] ?? 0) + (skipped.unread[kind] ?? 0) > 0;
+  return (
+    skipped.walkLimitReached ||
+    skipped.unlisted > 0 ||
+    left('shader') ||
+    left(match.file.kind) ||
+    (!!bySymbols && (skipped.cappedFacts.shader ?? 0) > 0)
+  );
+}
+
 export function locateInProject(index: ProjectIndex, query: LocateQuery, limit = 10): LocateResult {
   const found = index.files
     .filter((file) => file.kind === 'shader' || file.kind === 'source' || file.kind === 'build')
     .map((file) => matchFile(file, query))
     .filter(matches)
     .sort((left, right) => score(right) - score(left) || (left.file.path < right.file.path ? -1 : 1));
-  const notes: string[] = [];
   let decided = decide(found);
-  const incomplete = index.skipped.walkLimitReached || (index.skipped.overFileLimit.shader ?? 0) > 0;
-  if (incomplete) notes.push('The index does not hold every shader of this project; uniqueness is not established.');
-  if (incomplete && decided?.certainty === 'derived') decided = null;
+  const missing = missingFromIndex(index.skipped);
+  const notes = missing.length
+    ? [`partial index: ${missing.join('; ')}. A match may be missing and uniqueness is not established.`]
+    : [];
+  if (decided?.certainty === 'derived' && couldBeContested(decided, index.skipped)) decided = null;
   const ordered = decided ? [decided.match, ...found.filter((match) => match !== decided.match)] : found;
   const candidates = ordered.slice(0, limit).map((match): LocateCandidate => {
     const { evidence, line } = describe(match);
     const certainty = match === decided?.match ? decided.certainty : 'inferred';
     return { path: match.file.path, ...(line ? { line } : {}), certainty, evidence };
   });
-  return { certainty: candidates[0]?.certainty ?? 'unresolved', candidates, total: found.length, notes };
+  const certainty = candidates[0]?.certainty ?? 'unresolved';
+  return { certainty, candidates, total: found.length, notes, partial: missing.length > 0 };
 }

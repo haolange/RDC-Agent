@@ -51,14 +51,14 @@ node scripts/datasets/cli.mjs export --use training --out <dir> --llm-calls <llm
 `knowledge` 与 `training` 只收已验证的会话，满足任一条件：
 
 - 一个 `recorded` 或 `rolled_back` 的实验结果被接受，五个执行证据引用都在且哈希一致；
-- 有就绪的 InvestigationReport，最后一次 `turn_complete` 是被宿主完成门接受的 `completed`，报告引用的 Evidence 都能追到调用；
+- 有就绪的 InvestigationReport，用 `investigation_write` 写出它当前版本的那个回合里，最后一次 `turn_complete` 是被宿主完成门接受的 `completed`，报告引用的 Evidence 都能追到调用（其他回合的处置不算；找不到写出回合的报告，例如由委派子执行写出的，不按此条算 `verified`）；
 - 会话提出的知识候选后来经人工写入知识空间，状态为 `verified` 或 `promoted`（用 `--knowledge <空间目录>` 给出）。
 
 其余记为 `failed`（最后回合出错或停止，或处置不是 `completed`）或 `unverified`。
 
 ### 脱敏
 
-凭据用应用的 `secretRedaction`；绝对路径、路径里的用户名、本机用户名与主机名、URL、邮箱、IP、设备序列号和会话 id 换成占位符，同一样本内同一个值得到同一个占位符。含图片、二进制或长编码串的样本以 `binary-content` 拒绝；替换后仍匹配凭据或绝对路径规则的样本以 `redaction-unproven` 拒绝。脱敏按形状识别：正文里单独出现的人名、项目名、公司名，以及不带常见后缀的主机名识别不出来，对外提供前仍需人工抽查。
+凭据用应用的 `secretRedaction`，它还认 JSON 及 JSON 字符串里带引号的键值、npm／Hugging Face／GitLab token、大写的 `*_TOKEN` 变量、AWS secret access key、连接串的 `Pwd=` 和 `curl -u 用户:密码`。绝对路径（含 `//server/share` 和紧贴 `-I`／`-L` 一类编译参数的路径）、路径里的用户名、本机用户名与主机名、URL、邮箱、IP、设备序列号和会话 id 换成占位符，同一样本内同一个值得到同一个占位符。设备序列号从同名字段、字符串里的 JSON 字段与 `ANDROID_SERIAL=` 一类赋值、`adb -s` 和 `adb devices` 输出里认出。provider id 与模型 id 分开随样本脱敏（本地模型 id 常是 `.gguf` 路径）。含图片、二进制或长编码串的样本以 `binary-content` 拒绝；替换后仍匹配凭据、设备序列号或绝对路径规则的样本以 `redaction-unproven` 拒绝。脱敏按形状识别：正文里单独出现的人名、项目名、公司名，以及不带常见后缀的主机名识别不出来，对外提供前仍需人工抽查。
 
 ### 去重
 

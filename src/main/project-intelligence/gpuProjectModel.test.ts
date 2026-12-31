@@ -1,3 +1,5 @@
+import { symlinkSync } from 'node:fs';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sha256Hex } from '../runtime/contentHash';
 import { BASE_PASS_HLSL, createSyntheticProject } from '../testing/syntheticProject';
@@ -71,5 +73,24 @@ describe('GPU project model', () => {
 
     expect(result.certainty).toBe('inferred');
     expect(result.notes).toHaveLength(1);
+  });
+
+  it.each(['over the size limit', 'a symlink'])('does not derive a match when another shader is %s', async (reason) => {
+    const big = reason === 'over the size limit';
+    const created = createSyntheticProject(
+      {
+        'Shaders/Small/Tone.hlsl': shader('TonePS', 'Exposure'),
+        ...(big ? { 'Shaders/Big/Tone.hlsl': `${shader('TonePS', 'Exposure')}${'/'.repeat(4096)}` } : {}),
+      },
+      { maxFileBytes: 2048 },
+    );
+    if (!big) symlinkSync(path.join(created.base, 'elsewhere.hlsl'), path.join(created.root, 'Shaders/Tone2.hlsl'));
+    const partial = await created.service.get(created.root);
+    for (const query of [{ debugFiles: ['Tone.hlsl'] }, { entryPoint: 'TonePS', resourceNames: ['Exposure'] }]) {
+      const result = locateInProject(partial, query);
+      expect(result.certainty).toBe('inferred');
+      expect(result.notes.join()).toContain('partial');
+    }
+    created.dispose();
   });
 });

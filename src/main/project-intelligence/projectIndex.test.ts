@@ -84,6 +84,7 @@ describe('project index', () => {
 
     expect(index.files.some((file) => /Huge|Blob|Secret/.test(file.path))).toBe(false);
     expect(index.skipped).toMatchObject({ oversized: 1, binary: 1, symlinks: 1, walkLimitReached: false });
+    expect(index.skipped).toMatchObject({ unread: { shader: 2 }, unlisted: 1 });
     expect(projectOverview(index).partial).toBe(true);
   });
 
@@ -93,6 +94,15 @@ describe('project index', () => {
 
     expect(index.files.map((file) => file.kind)).toEqual(['shader', 'shader']);
     expect(index.skipped.overFileLimit).toEqual({ build: 1, skill: 1, doc: 1, source: 1 });
+  });
+
+  it('counts every directory entry against the walk limit, indexable or not', async () => {
+    const assets = Object.fromEntries(Array.from({ length: 30 }, (_, n) => [`assets/t${n}.png`, 'x']));
+    const created = project({ 'A.hlsl': 'float a;\n', ...assets, 'zz/B.hlsl': 'float b;\n' }, { maxWalkEntries: 10 });
+    const index = await created.service.get(created.root);
+
+    expect(index.skipped.walkLimitReached).toBe(true);
+    expect(index.files.map((file) => file.path)).toEqual(['A.hlsl']);
   });
 
   it('rebuilds a corrupt index from the project and reports why', async () => {

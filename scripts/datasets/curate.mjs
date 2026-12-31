@@ -39,8 +39,13 @@ function prepare(dir, mark, context) {
   };
   // A supplied case was written as ground truth; redacting it would change its prompt and accept patterns.
   const { supplied, ...own } = value;
-  const redacted = redactSample({ ...own, labels, content: exporter.contentKey(source) }, identity);
-  const { labels: redactedLabels, content, ...redactedValue } = redacted;
+  // Provider and model apart: a local model id is often a path, which `provider/path` would hide from the patterns.
+  const models = trace.environment.models.map((model) => {
+    const slash = model.indexOf('/');
+    return [model.slice(0, slash), model.slice(slash + 1)];
+  });
+  const redacted = redactSample({ ...own, labels, models, content: exporter.contentKey(source) }, identity);
+  const { labels: redactedLabels, models: redactedModels, content, ...redactedValue } = redacted;
   return {
     id: sessionHash(dir).slice(0, 16),
     sessionHash: sessionHash(dir),
@@ -48,7 +53,7 @@ function prepare(dir, mark, context) {
     value: supplied ? { ...redactedValue, supplied } : redactedValue,
     labels: redactedLabels,
     content,
-    providers: trace.environment.models,
+    providers: redactedModels.map((model) => model.join('/')),
     fingerprints: trace.environment.definitionsFingerprints,
     appVersions: trace.environment.appVersions,
     authorization: { sessionHash: sessionHash(dir), uses: mark.uses, grantedAt: mark.grantedAt },

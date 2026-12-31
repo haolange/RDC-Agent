@@ -45,6 +45,8 @@ const ProjectFileEntrySchema = z
   })
   .strict();
 
+const countByKind = z.partialRecord(z.enum(PROJECT_FILE_KINDS), count);
+
 const ProjectIndexSkippedSchema = z
   .object({
     /** Ignored directory names that were present, with how many of each. */
@@ -55,9 +57,13 @@ const ProjectIndexSkippedSchema = z
     symlinks: count,
     protected: count,
     /** Recognized files past the file limit, by kind. */
-    overFileLimit: z.partialRecord(z.enum(PROJECT_FILE_KINDS), count),
-    /** Files whose facts reached the per-file limit. */
-    cappedFacts: count,
+    overFileLimit: countByKind,
+    /** Recognized files or links left unread (oversized, binary, unreadable, symlink), by kind. */
+    unread: countByKind,
+    /** Unreadable directories, and links that may be directories: what they hold is unknown. */
+    unlisted: count,
+    /** Files whose facts reached the per-file limit, by kind. */
+    cappedFacts: countByKind,
     /** The walk stopped before it had listed the whole tree. */
     walkLimitReached: z.boolean(),
   })
@@ -91,13 +97,18 @@ export const PROJECT_INDEX_LIMITS: ProjectIndexLimits = {
   maxSymbolsPerFile: 300,
 };
 
-/** Whether files or facts that belong in the index were left out; ignored directories are not part of the project. */
-export function isIndexPartial(skipped: ProjectIndexSkipped): boolean {
-  return (
-    skipped.walkLimitReached ||
-    skipped.oversized > 0 ||
-    skipped.unreadable > 0 ||
-    skipped.cappedFacts > 0 ||
-    Object.values(skipped.overFileLimit).some((value) => value > 0)
-  );
+/**
+ * What belongs in the index and was left out, in words; empty for a complete index. Ignored and protected directories
+ * are not part of the project.
+ */
+export function missingFromIndex(skipped: ProjectIndexSkipped): string[] {
+  const byKind = (counts: ProjectIndexSkipped['unread'], what: string) =>
+    Object.entries(counts).map(([kind, value]) => `${value} ${kind} file(s) ${what}`);
+  return [
+    ...byKind(skipped.overFileLimit, 'over the file limit'),
+    ...byKind(skipped.unread, 'not read (oversized, binary, unreadable or symlink)'),
+    ...(skipped.unlisted ? [`${skipped.unlisted} unreadable or linked directory(ies) not listed`] : []),
+    ...byKind(skipped.cappedFacts, 'with more facts than kept'),
+    ...(skipped.walkLimitReached ? ['the walk stopped before the whole tree was listed'] : []),
+  ];
 }

@@ -60,6 +60,47 @@ describe('secret redaction', () => {
     }
   });
 
+  const value = repeat('Zq9x', 9);
+  it.each([
+    ['an npm token export', `export NPM_TOKEN=npm_${value}`],
+    ['a Hugging Face token', `HF_TOKEN=hf_${value}`],
+    ['a GitLab token', `GITLAB_TOKEN=glpat-${value}`],
+    ['a bare npm token', `publish with npm_${value}`],
+    ['an API token field', `API_TOKEN: ${value}`],
+    ['a JSON password', `{"password":"${value}!"}`],
+    ['a JSON environment token', `{"DEPLOY_TOKEN":"${value}"}`],
+    ['a JSON api key', `{"api_key": "${value}"}`],
+    ['a JSON basic authorization', `{"Authorization":"Basic ${value}"}`],
+    ['a JSON password inside an encoded string', JSON.stringify(JSON.stringify({ password: value }))],
+    ['an AWS secret access key', `aws_secret_access_key = ${value}`],
+    ['a connection string password', `Server=db;Uid=bob;Pwd=${value};`],
+    ['curl user credentials', `curl -s -u bob:${value} https://example.com`],
+    ['quoted curl user credentials', `curl --user "bob:${value} tail" https://example.com`],
+  ])('removes %s from text', (_label, text) => {
+    const redacted = redactCredentialLikeText(text);
+    expect(redacted).not.toContain(value);
+    expect(redactCredentialLikeText(redacted)).toBe(redacted);
+  });
+
+  it('keeps encoded JSON parsable', () => {
+    const redacted = redactCredentialLikeText(JSON.stringify({ password: `a"b${value}`, user: 'bob' }));
+    expect(JSON.parse(redacted)).toEqual({ password: '[REDACTED]', user: 'bob' });
+  });
+
+  it.each([
+    'max_tokens: 4096',
+    'tokenCount = 123456789',
+    '{"max_tokens":"4096","tokenCount":"123456789","eos_token_id":"2"}',
+    'uint MAX_TOKENS = 4096; int next_token = readToken(stream);',
+    'PWD=/home/user/project',
+    'float4 hf_ComputeAmbient(float2 uv) // npm_config_cache',
+    'sort -u a:b',
+    '{"eos_token":"<|end_of_text|>","next_token":"identifier_name"}',
+    '"password_policy": "rotate yearly"',
+  ])('keeps ordinary text: %s', (text) => {
+    expect(redactCredentialLikeText(text)).toBe(text);
+  });
+
   it('redacts token-named fields without touching token counts', () => {
     const { value } = redactSecretsDeep({
       token: 'opaque',

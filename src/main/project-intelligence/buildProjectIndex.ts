@@ -15,7 +15,7 @@ import {
   type ProjectIndex,
   type ProjectIndexLimits,
 } from './projectIndexSchema';
-import { walkProject, type ProjectFileCandidate, type ProjectWalk } from './walkProject';
+import { skipFile, walkProject, type ProjectFileCandidate, type ProjectWalk } from './walkProject';
 
 const READ_BATCH = 16;
 
@@ -80,16 +80,16 @@ async function indexFile(build: Build, candidate: ProjectFileCandidate): Promise
   }
   const bytes = await fs.readFile(path.join(build.request.root, candidate.path)).catch(() => null);
   if (!bytes) {
-    build.walk.skipped.unreadable += 1;
+    skipFile(build.walk.skipped, 'unreadable', candidate.kind);
     return;
   }
   // The file may have grown since it was listed.
   if (bytes.length > build.request.limits.maxFileBytes) {
-    build.walk.skipped.oversized += 1;
+    skipFile(build.walk.skipped, 'oversized', candidate.kind);
     return;
   }
   if (bytes.includes(0)) {
-    build.walk.skipped.binary += 1;
+    skipFile(build.walk.skipped, 'binary', candidate.kind);
     return;
   }
   const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -132,9 +132,9 @@ export async function buildProjectIndex(
     await Promise.all(walk.candidates.slice(start, start + READ_BATCH).map((file) => indexFile(build, file)));
   }
   build.files.sort((left, right) => (left.path < right.path ? -1 : 1));
-  walk.skipped.cappedFacts = build.files.filter(
-    (file) => file.symbols.length >= request.limits.maxSymbolsPerFile,
-  ).length;
+  for (const file of build.files)
+    if (file.symbols.length >= request.limits.maxSymbolsPerFile)
+      walk.skipped.cappedFacts[file.kind] = (walk.skipped.cappedFacts[file.kind] ?? 0) + 1;
   const kept = new Set(build.files.map((file) => file.path));
   build.changes.removed = [...build.previous.keys()].filter((key) => !kept.has(key)).length;
   const index: ProjectIndex = { root: request.root, indexedAt: Date.now(), files: build.files, skipped: walk.skipped };

@@ -1,7 +1,7 @@
 /** What the index says the project contains, and search over its paths and facts. */
 
 import {
-  isIndexPartial,
+  missingFromIndex,
   PROJECT_FILE_KINDS,
   type ProjectFileKind,
   type ProjectIndex,
@@ -20,6 +20,8 @@ export interface ProjectOverview {
   totals: { builds: number; documents: number; shaderDirectories: number };
   skipped: ProjectIndex['skipped'];
   partial: boolean;
+  /** What a partial index left out; empty when it is complete. */
+  missing: string[];
 }
 
 const directoryOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/'))) || '.';
@@ -57,7 +59,8 @@ export function projectOverview(index: ProjectIndex): ProjectOverview {
     shaderDirectories: directories.slice(0, LIST_LIMIT),
     totals: { builds: builds.length, documents: documents.length, shaderDirectories: directories.length },
     skipped: index.skipped,
-    partial: isIndexPartial(index.skipped),
+    partial: missingFromIndex(index.skipped).length > 0,
+    missing: missingFromIndex(index.skipped),
   };
 }
 
@@ -73,7 +76,7 @@ export interface ProjectFindHit {
 export function findInProject(
   index: ProjectIndex,
   input: { query: string; kind?: ProjectFileKind; offset: number; limit: number },
-): { hits: ProjectFindHit[]; total: number } {
+): { hits: ProjectFindHit[]; total: number; partial: boolean; missing: string[] } {
   const terms = input.query.toLowerCase().split(/\s+/).filter(Boolean);
   const scored: { hit: ProjectFindHit; rank: number }[] = [];
   for (const file of index.files) {
@@ -92,7 +95,10 @@ export function findInProject(
     }
   }
   scored.sort((left, right) => left.rank - right.rank);
+  const missing = missingFromIndex(index.skipped);
   return {
+    partial: missing.length > 0,
+    missing,
     hits: scored.slice(input.offset, input.offset + input.limit).map((entry) => entry.hit),
     total: scored.length,
   };

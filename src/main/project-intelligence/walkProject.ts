@@ -59,13 +59,44 @@ function admit(directory: Directory, entry: import('node:fs').Dirent, siblings: 
   return { relative };
 }
 
+/** Counts a recognized file that the index will not hold. */
+function countUnread(skipped: ProjectIndexSkipped, kind: ProjectFileKind): void {
+  skipped.unread[kind] = (skipped.unread[kind] ?? 0) + 1;
+}
+
+export function skipFile(
+  skipped: ProjectIndexSkipped,
+  reason: 'oversized' | 'binary' | 'unreadable',
+  kind: ProjectFileKind,
+): void {
+  skipped[reason] += 1;
+  countUnread(skipped, kind);
+}
+
+/** A link is not followed, so one whose name is no indexed file's may stand for a directory. */
+function countLink(directory: Directory, name: string, skipped: ProjectIndexSkipped): void {
+  skipped.symlinks += 1;
+  if (directory.only && !directory.only.has(name)) return;
+  if (WORKSPACE_IGNORED_DIRS.has(name) || PROJECT_IGNORED_DIRS.has(name)) return;
+  const kind = classifyProjectFile(directory.relative ? `${directory.relative}/${name}` : name);
+  if (kind) countUnread(skipped, kind);
+  else skipped.unlisted += 1;
+}
+
+interface Level {
+  files: Listed[];
+  /** Directory entries counted against the walk limit, indexable or not. */
+  entries: number;
+}
+
 /** The files of one directory level, with its subdirectories appended to `pending`. */
 async function listDirectory(
   input: WalkInput,
   directory: Directory,
   pending: Directory[],
   walk: ProjectWalk,
-): Promise<Listed[]> {
+  budget: number,
+): Promise<Level> {
   const absolute = path.join(input.root, directory.relative);
   let entries: import('node:fs').Dirent[];
   try {
@@ -73,19 +104,22 @@ async function listDirectory(
   } catch (error) {
     if (!directory.relative) throw error;
     walk.skipped.unreadable += 1;
-    return [];
+    walk.skipped.unlisted += 1;
+    return { files: [], entries: 0 };
   }
   // A CMake build tree holds configured copies of sources.
   if (directory.relative && entries.some((entry) => entry.name === 'CMakeCache.txt')) {
     countIgnored(walk.skipped, 'CMake build tree');
-    return [];
+    return { files: [], entries: entries.length };
   }
   entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
   const siblings = new Set(entries.map((entry) => entry.name));
   const files: Listed[] = [];
-  for (const entry of entries) {
+  if (entries.length > budget) walk.skipped.walkLimitReached = true;
+  const within = entries.slice(0, budget);
+  for (const entry of within) {
     if (input.readProtected(path.join(absolute, entry.name))) walk.skipped.protected += 1;
-    else if (entry.isSymbolicLink()) walk.skipped.symlinks += 1;
+    else if (entry.isSymbolicLink()) countLink(directory, entry.name, walk.skipped);
     else if (entry.isDirectory()) {
       const child = admit(directory, entry, siblings);
       if (child) pending.push(child);
@@ -96,7 +130,7 @@ async function listDirectory(
       if (kind) files.push({ path: relative, kind });
     }
   }
-  return files;
+  return { files, entries: within.length };
 }
 
 function countIgnored(skipped: ProjectIndexSkipped, name: string): void {
@@ -127,7 +161,9 @@ export async function walkProject(input: WalkInput): Promise<ProjectWalk> {
       symlinks: 0,
       protected: 0,
       overFileLimit: {},
-      cappedFacts: 0,
+      unread: {},
+      unlisted: 0,
+      cappedFacts: {},
       walkLimitReached: false,
     },
   };
@@ -141,9 +177,9 @@ export async function walkProject(input: WalkInput): Promise<ProjectWalk> {
       walk.skipped.walkLimitReached = true;
       break;
     }
-    const files = await listDirectory(input, pending[next]!, pending, walk);
-    visited += files.length + 1;
-    for (const file of files) listed.push(file);
+    const level = await listDirectory(input, pending[next]!, pending, walk, input.limits.maxWalkEntries - visited);
+    visited += level.entries;
+    for (const file of level.files) listed.push(file);
   }
   const admitted = applyFileLimit(listed, input.limits.maxFiles, walk.skipped);
   for (let start = 0; start < admitted.length; start += STAT_BATCH) {
@@ -152,8 +188,8 @@ export async function walkProject(input: WalkInput): Promise<ProjectWalk> {
     const stats = await Promise.all(batch.map((file) => fs.lstat(path.join(input.root, file.path)).catch(() => null)));
     batch.forEach((file, index) => {
       const stat = stats[index];
-      if (!stat?.isFile()) walk.skipped.unreadable += 1;
-      else if (stat.size > input.limits.maxFileBytes) walk.skipped.oversized += 1;
+      if (!stat?.isFile()) skipFile(walk.skipped, 'unreadable', file.kind);
+      else if (stat.size > input.limits.maxFileBytes) skipFile(walk.skipped, 'oversized', file.kind);
       else walk.candidates.push({ ...file, size: stat.size, mtimeMs: Math.trunc(stat.mtimeMs) });
     });
   }
