@@ -1840,7 +1840,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "c3b806678a4eb3f4f309a200d210fc43028d6d1adf300a3b7780fb07686214e7",
+      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -1859,6 +1859,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "web_search",
       "shell",
       "code_interpreter",
+      "tool_script",
       "write_file",
       "edit_file",
       "git_status",
@@ -1932,6 +1933,7 @@ exports[`turn preparation characterization > general · approved-plan 1`] = `
       "copy_file",
       "notebook_edit",
       "code_interpreter",
+      "tool_script",
       "task_create",
       "task_update",
       "task_get",
@@ -2079,7 +2081,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "c3b806678a4eb3f4f309a200d210fc43028d6d1adf300a3b7780fb07686214e7",
+      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2098,6 +2100,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "web_search",
       "shell",
       "code_interpreter",
+      "tool_script",
       "write_file",
       "edit_file",
       "git_status",
@@ -2171,6 +2174,7 @@ exports[`turn preparation characterization > general · attachment 1`] = `
       "copy_file",
       "notebook_edit",
       "code_interpreter",
+      "tool_script",
       "task_create",
       "task_update",
       "task_get",
@@ -2317,7 +2321,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "c3b806678a4eb3f4f309a200d210fc43028d6d1adf300a3b7780fb07686214e7",
+      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2336,6 +2340,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "web_search",
       "shell",
       "code_interpreter",
+      "tool_script",
       "write_file",
       "edit_file",
       "git_status",
@@ -2409,6 +2414,7 @@ exports[`turn preparation characterization > general · no-session 1`] = `
       "copy_file",
       "notebook_edit",
       "code_interpreter",
+      "tool_script",
       "task_create",
       "task_update",
       "task_get",
@@ -2555,7 +2561,7 @@ exports[`turn preparation characterization > general · session 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "c3b806678a4eb3f4f309a200d210fc43028d6d1adf300a3b7780fb07686214e7",
+      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2574,6 +2580,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "web_search",
       "shell",
       "code_interpreter",
+      "tool_script",
       "write_file",
       "edit_file",
       "git_status",
@@ -2647,6 +2654,7 @@ exports[`turn preparation characterization > general · session 1`] = `
       "copy_file",
       "notebook_edit",
       "code_interpreter",
+      "tool_script",
       "task_create",
       "task_update",
       "task_get",
@@ -2788,7 +2796,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
     "profileMaxTurns": null,
     "profileProvenance": {
       "scope": "builtin",
-      "sourceHash": "c3b806678a4eb3f4f309a200d210fc43028d6d1adf300a3b7780fb07686214e7",
+      "sourceHash": "e38a399792439e5d90205f9c73a14cf6138878c42f1ce989b4576641bf9e0cf4",
     },
     "profileSkills": [
       "execution-orchestrator",
@@ -2807,6 +2815,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "web_search",
       "shell",
       "code_interpreter",
+      "tool_script",
       "write_file",
       "edit_file",
       "git_status",
@@ -2878,6 +2887,7 @@ exports[`turn preparation characterization > general · subagent 1`] = `
       "copy_file",
       "notebook_edit",
       "code_interpreter",
+      "tool_script",
       "task_create",
       "task_update",
       "task_get",

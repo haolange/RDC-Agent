@@ -49,6 +49,8 @@ export const TOOL_ACCESS: Readonly<Record<BuiltinAgentToolId, ToolAccess | 'inst
   turn_complete: 'record',
   subagent: 'record',
   subagent_report: 'record',
+  // Has no effect of its own; each call it makes is admitted by that tool's access.
+  tool_script: 'record',
   background_wait: 'record',
   background_message: 'record',
   background_cancel: 'record',

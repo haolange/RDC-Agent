@@ -17,7 +17,7 @@ import {
   upsertWorkBlock,
 } from './ConversationWorkTrace';
 import { normalizeTaskSnapshotItems, upsertTaskSnapshot } from './ConversationTaskSnapshot';
-import type { AgentEvent } from '@shared/types/agentRuntime';
+import type { AgentEvent, AgentEventOf } from '@shared/types/agentRuntime';
 import type { ConversationWorkTrace } from '@shared/types/conversation';
 import type { ProviderOutputRef, ThinkingArtifact } from '@shared/types/reasoning';
 
@@ -52,6 +52,38 @@ function safeThinking(value: ThinkingArtifact | undefined): ThinkingArtifact | u
 
 /** What a delegation's trace keeps: every event except a running call's ephemeral progress. */
 export type TracedEvent = Exclude<AgentEvent, { type: 'tool.progress' }>;
+
+/** A diagnostic the work process shows: a hook's on the call it concerned, any other as its own block. */
+function projectDiagnostic(
+  trace: DelegatedProjectionState['trace'],
+  event: AgentEventOf<'diagnostic'>,
+): DelegatedProjectionState['trace'] {
+  const { code, phase, severity, message, toolCallId } = event.payload;
+  if (!shouldProjectDiagnosticToWorkProcess(code)) return trace;
+  const status = phase === 'started' ? 'running' : severity === 'error' ? 'error' : 'complete';
+  const hookTrace =
+    code.startsWith('hook.') && toolCallId !== undefined
+      ? attachRuntimeHookDiagnostic(trace, toolCallId, {
+          id: event.id,
+          code,
+          severity,
+          message: safeText(message),
+          timestamp: event.timestamp,
+        })
+      : null;
+  return (
+    hookTrace ??
+    upsertWorkBlock(trace, `diagnostic-${code.startsWith('hook.') ? `hook.${event.id}` : code}`, {
+      kind: 'diagnostic',
+      title: 'Runtime diagnostic',
+      status,
+      diagnosticSeverity: severity,
+      summary: safeText(message),
+      startedAt: event.timestamp,
+      completedAt: status === 'running' ? undefined : event.timestamp,
+    })
+  );
+}
 
 /** Pure visible-process reducer. Main and child execution use the same canonical block/upsert semantics. */
 export function projectDelegatedEvent(state: DelegatedProjectionState, event: TracedEvent): DelegatedProjectionState {
@@ -144,6 +176,22 @@ export function projectDelegatedEvent(state: DelegatedProjectionState, event: Tr
         );
         if (loopText) trace = upsertLoopResult(trace, loopId(), { status: 'streaming', outputPhase: 'commentary' });
       }
+      break;
+    }
+    case 'tool.nested_requested': {
+      const { toolCallId, parentToolCallId, toolName, args } = event.payload;
+      trace = upsertRuntimeToolCall(
+        trace,
+        {
+          id: toolCallId,
+          parentToolCallId,
+          toolName,
+          status: 'pending',
+          argsPreview: safeText(args),
+          startedAt: event.timestamp,
+        },
+        loopOptions(),
+      );
       break;
     }
     case 'tool.started': {
@@ -253,36 +301,13 @@ export function projectDelegatedEvent(state: DelegatedProjectionState, event: Tr
       break;
     }
     case 'diagnostic': {
-      const { code, phase, severity, message, toolCallId } = event.payload;
+      const { code, phase } = event.payload;
       if (code.startsWith('error_recovery_') && phase === 'started') {
         trace = discardLoopAttempt(trace, loopId());
         loopText = '';
         hasTools = false;
       }
-      if (shouldProjectDiagnosticToWorkProcess(code)) {
-        const status = phase === 'started' ? 'running' : severity === 'error' ? 'error' : 'complete';
-        const hookTrace =
-          code.startsWith('hook.') && toolCallId !== undefined
-            ? attachRuntimeHookDiagnostic(trace, toolCallId, {
-                id: event.id,
-                code,
-                severity,
-                message: safeText(message),
-                timestamp: event.timestamp,
-              })
-            : null;
-        trace =
-          hookTrace ??
-          upsertWorkBlock(trace, `diagnostic-${code.startsWith('hook.') ? `hook.${event.id}` : code}`, {
-            kind: 'diagnostic',
-            title: 'Runtime diagnostic',
-            status,
-            diagnosticSeverity: severity,
-            summary: safeText(message),
-            startedAt: event.timestamp,
-            completedAt: status === 'running' ? undefined : event.timestamp,
-          });
-      }
+      trace = projectDiagnostic(trace, event);
       break;
     }
     case 'run.failed':

@@ -79,6 +79,8 @@ export function workToolTarget(toolName: string, args: string | undefined, t: Tr
     const operation = request?.operation ?? request?.action ?? details?.operation ?? details?.action;
     return typeof operation === 'string' ? gpuRequestLabel(operation, t) : t('chat.toolDisplay.gpu.category');
   }
+  if (toolName === 'tool_script')
+    return compactText(targetText(toRecord(parsePreview(args))?.description), 180) || getToolTarget(toolName, args);
   if (toolName === 'present_ui') return surfaceTarget(args, t) || getToolTarget(toolName, args);
   if (toolName === 'artifact_read') return artifactObject(args, t) || getToolTarget(toolName, args);
   return getToolTarget(toolName, args);

@@ -258,6 +258,7 @@ async function runExecutionCall(
   const receipt = signed.receipt;
   outputs.commit();
   return {
+    structuredData: payload.data,
     content: [
       {
         type: 'text',

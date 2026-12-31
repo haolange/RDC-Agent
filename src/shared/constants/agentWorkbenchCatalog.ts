@@ -518,6 +518,20 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
     approvalRequired: true,
   },
   {
+    id: 'tool_script',
+    permission: 'mutation',
+    inputSchema: {
+      type: 'object',
+      required: ['code', 'description'],
+      properties: {
+        code: { type: 'string' },
+        description: { type: 'string' },
+      },
+    },
+    icon: 'terminal-square',
+    approvalRequired: false,
+  },
+  {
     id: 'knowledge_browse',
     permission: 'readonly',
     inputSchema: {

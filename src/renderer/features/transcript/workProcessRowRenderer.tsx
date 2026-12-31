@@ -20,7 +20,22 @@ export function createWorkProcessRowRenderer(
     if (row.type === 'tool' && row.imageCalls)
       return <WorkProcessImageRow key={row.id} row={row} renderToolDiagnostics={renderToolDiagnostics} />;
     if (row.type === 'tool')
-      return <ToolRow key={row.id} row={row} diagnosticsAction={renderToolDiagnostics?.(row)} density={density} />;
+      return (
+        <ToolRow
+          key={row.id}
+          row={row}
+          diagnosticsAction={renderToolDiagnostics?.(row)}
+          density={density}
+          nested={row.nestedRows?.map((nestedRow) => (
+            <ToolRow
+              key={nestedRow.id}
+              row={nestedRow}
+              diagnosticsAction={renderToolDiagnostics?.(nestedRow)}
+              density="compact"
+            />
+          ))}
+        />
+      );
     // Each member of a read group keeps its own card, receipt included, behind the group's disclosure.
     if (row.type === 'webGroup' || row.type === 'artifactGroup') {
       return (

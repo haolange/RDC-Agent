@@ -48,12 +48,15 @@ export const PathRow: React.FC<{ path: string }> = ({ path }) => (
   </div>
 );
 
+/** tool_script runs JavaScript; code_interpreter runs Python. */
+const codeLanguage = (row: ToolRowModel) => (row.toolName === 'tool_script' ? 'javascript' : 'python');
+
 const InterpreterBody: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   const code = row.commandText?.trim() || row.bodyText?.trim() || '';
   if (!code && !row.imagePreviews?.length) return null;
   return (
     <div className="work-process-tool-card-body family-interpreter">
-      {code ? <WorkProcessHighlightedCode code={code} language="python" collapsed /> : null}
+      {code ? <WorkProcessHighlightedCode code={code} language={codeLanguage(row)} collapsed /> : null}
       {row.imagePreviews?.length ? <WorkProcessImageThumbs previews={row.imagePreviews} /> : null}
     </div>
   );
@@ -66,7 +69,7 @@ const InterpreterDetail: React.FC<{ row: ToolRowModel }> = ({ row }) => {
   if (!code && !stdout) return null;
   return (
     <div className="work-process-tool-card-detail family-interpreter" data-testid="work-process-tool-preview">
-      {code ? <WorkProcessHighlightedCode code={code} language="python" /> : null}
+      {code ? <WorkProcessHighlightedCode code={code} language={codeLanguage(row)} /> : null}
       {stdout ? (
         <div className="work-process-family-stdout">
           <span className="work-process-tool-detail-heading">{t('chat.workProcessInterpreterStdout')}</span>

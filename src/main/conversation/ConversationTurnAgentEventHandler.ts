@@ -110,6 +110,8 @@ export function createAgentEventHandler(turn: AgentEventTurn): (event: AgentEven
         return onDiagnostic(turn, event);
       case 'tool.requested':
         return onToolRequested(turn, event);
+      case 'tool.nested_requested':
+        return onNestedToolRequested(turn, event);
       case 'tool.started':
         return onToolStarted(turn, event);
       case 'tool.progress':
@@ -401,6 +403,26 @@ function onToolRequested(turn: AgentEventTurn, event: AgentEventOf<'tool.request
       ),
     });
   }
+}
+
+/** A tool call (tool_script) made a call of its own; it is recorded under that call. */
+function onNestedToolRequested(turn: AgentEventTurn, event: AgentEventOf<'tool.nested_requested'>): void {
+  const { commitAssistantMessage, currentLoopOptions, turnStreamState } = turn;
+  const { toolCallId, parentToolCallId, toolName, args } = event.payload;
+  commitAssistantMessage('message_patched', {
+    workTrace: upsertRuntimeToolCall(
+      turnStreamState.assistantMessage.workTrace,
+      {
+        id: toolCallId,
+        parentToolCallId,
+        toolName,
+        status: 'pending',
+        argsPreview: redactedArgumentsPreview(args),
+        startedAt: nowMs(),
+      },
+      currentLoopOptions(),
+    ),
+  });
 }
 
 /** A tool call started executing. */

@@ -43,6 +43,8 @@ interface InlineSummary {
  * opened step; content that is itself the point (code, images, web pages, outcomes) stays below the line.
  */
 export function inlineSummaryOf(row: ToolRowModel): InlineSummary | null {
+  // A script's line says what it is for; its code and calls wait in the opened step.
+  if (row.toolName === 'tool_script') return row.target ? { text: row.target, code: false } : null;
   if (row.outcome || (row.toolName === 'plan_artifact' && row.status !== 'error')) return null;
   if (row.family === 'shell' || row.family === 'git') {
     const command = row.commandText?.trim() || row.target.trim() || (row.family === 'git' ? row.previewLines[0] : '');

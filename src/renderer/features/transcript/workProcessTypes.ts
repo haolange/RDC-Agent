@@ -89,6 +89,8 @@ export type WorkProcessRow =
     }
   | {
       type: 'tool';
+      /** Calls this call made itself (tool_script), shown under it. */
+      nestedRows?: Array<Extract<WorkProcessRow, { type: 'tool' }>>;
       /** Renderer-only image group; source calls and receipts remain unchanged. */
       imageCalls?: Array<Extract<WorkProcessRow, { type: 'tool' }>>;
       planReview?: import('@shared/types/planReview').ConversationPlanReview;

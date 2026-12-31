@@ -17,7 +17,7 @@ investigation-writes:
   - world_state
   - evidence
   - experiment
-tools: [present_ui, shell, runtimeContext, gpu, read, skill, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list, investigation_write]
+tools: [present_ui, shell, tool_script, runtimeContext, gpu, read, skill, turn_complete, subagent_report, investigation_schema, investigation_read, investigation_list, investigation_write]
 skills:
   - gpu-operations
   - artifact-provenance

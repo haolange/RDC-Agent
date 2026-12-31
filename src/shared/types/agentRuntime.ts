@@ -83,6 +83,14 @@ interface AgentToolRequestedPayload {
   providerOutputRef: ProviderOutputRef;
 }
 
+/** A call another tool call makes (tool_script); it shows under that parent and is not part of the model's messages. */
+interface AgentNestedToolRequestedPayload {
+  toolCallId: string;
+  parentToolCallId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+}
+
 interface AgentToolStartedPayload {
   permissionState?: import('./runtimePermission').RuntimePermissionState;
   toolCallId: string;
@@ -207,6 +215,7 @@ export interface AgentEventPayloadMap {
   'assistant.thinking_end': AgentAssistantThinkingPayload;
   'assistant.completed': AgentAssistantCompletedPayload;
   'tool.requested': AgentToolRequestedPayload;
+  'tool.nested_requested': AgentNestedToolRequestedPayload;
   'tool.started': AgentToolStartedPayload;
   'tool.progress': AgentToolProgressPayload;
   'tool.completed': AgentToolCompletedPayload;

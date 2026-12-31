@@ -418,6 +418,14 @@ function buildEffectiveToolContent(tools: readonly string[]): string {
   const readableTasks = toolSet.has('task_list') || toolSet.has('task_get');
   const mutableTasks = toolSet.has('task_create') || toolSet.has('task_update') || toolSet.has('task_stop');
 
+  if (toolSet.has('tool_script')) {
+    lines.push(
+      '',
+      '## Scripted tool calls',
+      'Use tool_script for several dependent calls, for filtering or aggregating large results, and for loops over events or resources: print or return only what you need. Call the tool directly for a single call, or when each result needs your judgement before the next step.',
+    );
+  }
+
   if (mutableTasks) {
     lines.push(
       '',

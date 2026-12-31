@@ -34,6 +34,7 @@ import { flushPolicyBudgetObservers } from './DelegationBudget';
 import { executePlanArtifact, type PlanArtifactToolCall } from './PlanArtifactSubmission';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
 import { recoverQuarantinedCapture } from './RuntimeCaptureRecovery';
+import { runNestedToolCall } from './NestedToolCalls';
 import {
   admitToolCall,
   captureAccessDenial,
@@ -77,6 +78,13 @@ export function sessionReadRootsFor(sessionId: string | null): string[] {
       ? ownedSessionDir(() => sessionRecordStore.getSessionArtifactsDir(sessionId))
       : []),
   ];
+}
+
+/** What the caller of one call is told while it runs; `onRawResult` receives the result before presentation. */
+interface ToolEffectObservers {
+  onUpdate?: (partialResult: unknown) => void;
+  onExecutionStart?: (permissionState?: RuntimePermissionState) => void;
+  onRawResult?: (result: AgentToolResult) => void;
 }
 
 export interface ToolExecutorFactoryDeps extends ToolCallAdmissionDeps {
@@ -216,6 +224,7 @@ export class ToolExecutorFactory {
     signal?: AbortSignal,
     onUpdate?: (partialResult: unknown) => void,
     onExecutionStart?: (permissionState?: RuntimePermissionState) => void,
+    onRawResult?: (result: AgentToolResult) => void,
   ): Promise<ToolResultMessage> {
     const { agentId, runtimeContext, sessionId } = scope;
     // A refusal reaches the `permission.denied` hooks before the model reads it.
@@ -269,7 +278,8 @@ export class ToolExecutorFactory {
     }
     const control = activeTurn?.captureControl;
     const replayHealthy = control?.quarantined() === false;
-    const message = await this.executeToolEffect(scope, call, denyTool, signal, onUpdate, onExecutionStart);
+    const observers = { onUpdate, onExecutionStart, onRawResult };
+    const message = await this.executeToolEffect(scope, call, denyTool, signal, observers);
     return control && replayHealthy && control.quarantined()
       ? this.withRuntimeRecovery(scope, message, control, signal)
       : message;
@@ -327,6 +337,14 @@ export class ToolExecutorFactory {
       projectId: runtimeContext?.projectId ?? plan?.projectId ?? null,
       sessionId: runtimeContext?.sessionId ?? null,
       visionInputMode: plan?.routeCapability.visionInputMode ?? 'disabled',
+      nestedToolCall: (request, signal) =>
+        runNestedToolCall({
+          scope,
+          request,
+          signal,
+          activeTurns: this.deps.activeTurns,
+          execute: (...args) => this.executeToolCall(scope, ...args),
+        }),
       ...(tool.spec.knowledgeRoots === 'reference' ? { knowledgeReadRoots: plan?.knowledgeReadRoots ?? [] } : {}),
     };
   }
@@ -393,10 +411,10 @@ export class ToolExecutorFactory {
     scope: ToolExecutorScope,
     call: ValidatedToolCall,
     denyTool: DenyTool,
-    signal?: AbortSignal,
-    onUpdate?: (partialResult: unknown) => void,
-    onExecutionStart?: (permissionState?: RuntimePermissionState) => void,
+    signal: AbortSignal | undefined,
+    observers: ToolEffectObservers,
   ): Promise<ToolResultMessage> {
+    const { onUpdate, onExecutionStart, onRawResult } = observers;
     const { agentId, plan, runtimeContext, sessionId, tools, activeSkillAllowlist } = scope;
     const { toolCall, tool, args: validatedArgs } = call;
     const validatedToolCall: ToolCallContent = { ...toolCall, arguments: validatedArgs };
@@ -507,6 +525,7 @@ export class ToolExecutorFactory {
         },
         execute: executeEffect,
       });
+      onRawResult?.(result);
       await this.triggerRuntimeHooks('tool.after-call', agentId, runtimeContext, {
         toolName: toolCall.name,
         toolCallId: toolCall.id,
@@ -532,8 +551,10 @@ export class ToolExecutorFactory {
         toolCallId: toolCall.id,
         error: error instanceof Error ? error.message : String(error),
       });
-      if (tool.spec.presentation?.deliversNativeFailure && error instanceof GpuNativeFailure && error.deliveryResult)
+      if (tool.spec.presentation?.deliversNativeFailure && error instanceof GpuNativeFailure && error.deliveryResult) {
+        onRawResult?.(error.deliveryResult);
         return this.deliverNativeFailure(scope, toolCall, error.deliveryResult);
+      }
       return toolResultMessage(toolCall, toolFailureOf(error));
     }
   }

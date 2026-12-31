@@ -6,6 +6,7 @@ export { readFileTool } from './ReadFileTool';
 export { artifactReadTool } from './ArtifactReadTool';
 export { readImageTool } from './ReadImageTool';
 export { codeInterpreterTool } from './CodeInterpreterTool';
+export { toolScriptTool } from './ToolScriptTool';
 export { writeFileTool } from './WriteFileTool';
 export { editFileTool } from './EditFileTool';
 export { globTool } from './GlobTool';
@@ -23,6 +24,7 @@ import { readFileTool } from './ReadFileTool';
 import { artifactReadTool } from './ArtifactReadTool';
 import { readImageTool } from './ReadImageTool';
 import { codeInterpreterTool } from './CodeInterpreterTool';
+import { toolScriptTool } from './ToolScriptTool';
 import { writeFileTool } from './WriteFileTool';
 import { editFileTool } from './EditFileTool';
 import { globTool } from './GlobTool';
@@ -55,5 +57,6 @@ export function getPrimitiveTools(): AgentTool[] {
     copyFileTool as unknown as AgentTool,
     notebookEditTool as unknown as AgentTool,
     codeInterpreterTool as unknown as AgentTool,
+    toolScriptTool as unknown as AgentTool,
   ];
 }

@@ -203,6 +203,8 @@ export interface ConversationToolCall {
   };
   delegatedRequest?: { executionId: string; childSessionId: string; turnId: string; toolCallId: string };
   id: string;
+  /** The call that made this one (tool_script); it is shown under that call. */
+  parentToolCallId?: string;
   toolName: string;
   status: ConversationToolCallStatus;
   providerOutputRef?: ProviderOutputRef;

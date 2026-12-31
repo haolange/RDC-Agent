@@ -112,7 +112,7 @@ export const LifecycleRecordSchema = z.union([
   z.strictObject({
     ...header,
     kind: z.literal('worker_thread_exited'),
-    worker: z.enum(['turn-preparation', 'grep-regex']),
+    worker: z.enum(['turn-preparation', 'grep-regex', 'tool-script']),
     reason: z.enum(['error', 'exit']),
     exitCode: z.number().int().optional(),
     message: z.string().optional(),

@@ -56,7 +56,21 @@ export interface ToolExecutionContext {
   gpuProtectedPaths?: readonly string[];
   /** Frozen Knowledge roots for reference formatting; not a filesystem access grant. */
   knowledgeReadRoots?: readonly string[];
+  /** Runs another tool on behalf of this call, through the same executor and all of its gates. */
+  nestedToolCall?: (request: NestedToolRequest, signal?: AbortSignal) => Promise<NestedToolOutcome>;
 }
+
+export interface NestedToolRequest {
+  parentToolCallId: string;
+  toolCallId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+}
+
+/** A nested call as the calling program reads it: the complete result, not the model-facing presentation of it. */
+export type NestedToolOutcome =
+  | { ok: true; value: { text: string; data: unknown; evidence: { ref: string; hash: string } | null } }
+  | { ok: false; code: ErrorCode; message: string };
 
 /**
  * How a call is scheduled within one model round and which project resource claim its effect takes.
@@ -156,6 +170,8 @@ interface ToolResultContent {
    * region read. Artifactization consumes them; they never reach a provider request.
    */
   evidenceImages?: ImageContent[];
+  /** The structured result for a program that called the tool; never shown to the model or stored. */
+  structuredData?: unknown;
 }
 
 export interface AgentToolSuccess<TDetails = unknown> extends ToolResultContent {

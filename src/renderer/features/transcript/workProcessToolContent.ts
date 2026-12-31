@@ -29,6 +29,7 @@ type ContentPresenter = (input: ToolContentInput) => UnwrappedToolContent;
 const TOOL_CONTENT_PRESENTERS: Readonly<Record<string, ContentPresenter>> = {
   shell: presentShellContent,
   code_interpreter: presentInterpreterContent,
+  tool_script: presentInterpreterContent,
   skill_read: presentSkillReadContent,
   skills: presentSkillsContent,
   memory: presentMemoryContent,

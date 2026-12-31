@@ -220,7 +220,7 @@ export function artifactizeToolResult(input: ArtifactizeToolResultInput): AgentT
   // Artifact reads already enforce paging, hash, scope and vision limits. Rewrapping
   // their pages creates recursive references and makes original recovery impossible.
   if (input.toolName === 'artifact_read') return input.result;
-  const { evidenceImages = [], ...result } = input.result;
+  const { evidenceImages = [], structuredData: _structuredData, ...result } = input.result;
   let serialized: string;
   try {
     serialized = serializeResult(result);

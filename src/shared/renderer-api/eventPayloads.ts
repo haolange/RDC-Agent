@@ -66,6 +66,7 @@ const AGENT_EVENT_TYPES = enumOf<AgentEventType>()([
   'assistant.thinking_end',
   'assistant.completed',
   'tool.requested',
+  'tool.nested_requested',
   'tool.started',
   'tool.progress',
   'tool.completed',

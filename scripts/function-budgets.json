@@ -47,8 +47,8 @@
       "complexity": 57
     },
     "src/main/agent-runtime/workTrace/DelegatedWorkProjection.ts": {
-      "lines": 251,
-      "complexity": 63
+      "lines": 244,
+      "complexity": 56
     },
     "src/main/browserAppBridge/BrowserAppBridgeServer.ts": {
       "lines": 173

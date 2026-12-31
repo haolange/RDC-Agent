@@ -245,6 +245,7 @@ export async function observeGpuOperation(
         ...(outputs.notes.length ? { notes: outputs.notes } : {}),
       });
       return {
+        structuredData: replacePaths(observed.payload.data, presented.labels),
         content: [{ type: 'text', text }, ...presented.images],
         details: {
           operation: request.operation,

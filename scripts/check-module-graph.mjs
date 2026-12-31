@@ -25,6 +25,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const SHIPPED_ENTRIES = [
   'src/main/index.ts',
   'src/main/workers/grepRegexWorker.ts',
+  'src/main/workers/toolScriptWorker.ts',
   'src/main/workers/turnPreparationWorker.ts',
   'src/preload/index.ts',
   'src/renderer/main.tsx',

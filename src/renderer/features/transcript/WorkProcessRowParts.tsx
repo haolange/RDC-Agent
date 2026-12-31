@@ -87,6 +87,21 @@ function approvalSummary(approval: ToolRowModel['approval'], headline: string) {
   if (!approval || approval.status === 'approved') return '';
   return [approval.verb !== headline ? approval.verb : '', approval.message].filter(Boolean).join(' · ');
 }
+const awaitsNestedApproval = (row: ToolRowModel): boolean =>
+  Boolean(row.nestedRows?.some((item) => item.approval?.status === 'pending'));
+
+/** A step that made calls of its own says how many, and how many failed, on its line. */
+function withNestedCount(row: ToolRowModel, summary: ReturnType<typeof inlineSummaryOf>, t: Translator) {
+  if (!row.nestedRows) return summary;
+  const failed = row.nestedRows.filter((item) => item.status === 'error').length;
+  const count = t(failed ? 'chat.nestedCallsWithFailures' : 'chat.nestedCalls', {
+    count: row.nestedRows.length,
+    failed,
+  });
+  // The count leads: a long description is what clips.
+  return { text: summary ? `${count} · ${summary.text}` : count, code: false };
+}
+
 interface ToolDetailsProps {
   row: ToolRowModel;
   diagnosticsAction?: React.ReactNode;
@@ -130,6 +145,8 @@ type ToolRowProps = ToolDetailsProps & {
   density?: 'normal' | 'compact';
   /** The group owns the overview. Web reads open directly to their source and receipt. */
   grouped?: boolean;
+  /** Steps of the calls this call made. */
+  nested?: React.ReactNode;
 };
 export const ToolRow: React.FC<ToolRowProps> = (props) =>
   props.grouped && props.row.family === 'web' ? (
@@ -141,7 +158,7 @@ export const ToolRow: React.FC<ToolRowProps> = (props) =>
     <ToolCard {...props} />
   );
 
-const ToolCard: React.FC<ToolRowProps> = ({ row, diagnosticsAction, density = 'normal', grouped = false }) => {
+const ToolCard: React.FC<ToolRowProps> = ({ row, diagnosticsAction, density = 'normal', grouped = false, nested }) => {
   const { t } = useI18n();
   const statusLabel = toolStatusLabel(row, t);
   const progress = useGpuProgressSlots(row.id, row.status === 'running');
@@ -156,12 +173,13 @@ const ToolCard: React.FC<ToolRowProps> = ({ row, diagnosticsAction, density = 'n
     row.hookDiagnostics?.find((diagnostic) => diagnostic.severity === 'warning');
   // Collapsed by default — including while running — so live CoT stays quiet;
   // users expand individual cards for detail and diagnostic actions.
-  const [expanded, toggleDisclosure] = useScopedWorkDisclosure(`tool-${row.id}`, false);
+  // A nested call waiting for the user opens its parent: the request must not sit behind a closed step.
+  const [expanded, toggleDisclosure] = useScopedWorkDisclosure(`tool-${row.id}`, awaitsNestedApproval(row));
   const verbLabel = toolHeadline(row, t);
   const approvalAttention = approvalSummary(row.approval, verbLabel);
   const isBackgroundWait = row.toolName === 'background_wait';
   const compact = density === 'compact' || isBackgroundWait;
-  const inlineSummary = inlineSummaryOf(row);
+  const inlineSummary = withNestedCount(row, inlineSummaryOf(row), t);
 
   const toggleExpanded = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -235,6 +253,7 @@ const ToolCard: React.FC<ToolRowProps> = ({ row, diagnosticsAction, density = 'n
           ) : null}
 
           <Reveal open={expanded}>
+            {nested ? <ol className="work-process-steps work-process-read-members">{nested}</ol> : null}
             <ToolDetails row={row} diagnosticsAction={diagnosticsAction} diagnostics={diagnostics} />
           </Reveal>
         </div>

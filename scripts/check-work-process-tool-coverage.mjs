@@ -325,6 +325,10 @@ const FIXTURES = {
     argsPreview: JSON.stringify({ code: 'print(1)' }),
     resultPreview: toolEnvelope('1', { command: 'python', language: 'python', exitCode: 0 }),
   },
+  tool_script: {
+    argsPreview: JSON.stringify({ code: 'return 1', description: 'Count draws' }),
+    resultPreview: toolEnvelope('Return value:\n1', { calls: 1, failedCalls: 0, elapsedMs: 12 }),
+  },
   knowledge_browse: {
     argsPreview: JSON.stringify({ spaceId: 'user' }),
     resultPreview: toolEnvelope('cards\t1\nuser:facts/sample.md\tfact\tdraft\tSample', { spaceId: 'user', count: 1 }),

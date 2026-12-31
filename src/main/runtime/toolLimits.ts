@@ -48,3 +48,17 @@ export const WEB_MAX_RESPONSE_BYTES = 160 * 1024;
 /** Finite complete public source bound, enforced before transport buffering. */
 export const WEB_MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 export const WEB_MAX_REDIRECTS = 5;
+
+/** tool_script: one QuickJS run. */
+export const TOOL_SCRIPT_LIMITS = {
+  /** Heap of the script's VM. */
+  memoryBytes: 64 * 1024 * 1024,
+  /** Time the VM itself executes; waiting for tools does not count. */
+  cpuMs: 30_000,
+  maxCalls: 200,
+  /** One nested result entering the VM, serialized. */
+  maxResultBytes: 16 * 1024 * 1024,
+  maxInFlight: 8,
+  /** Everything printed plus the returned value. */
+  maxOutputBytes: 4 * 1024 * 1024,
+} as const;

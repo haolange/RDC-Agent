@@ -276,6 +276,17 @@ export const WORK_PROCESS_TOOL_DISPLAY_CATALOG: Record<BuiltinAgentToolId, WorkP
     approval: true,
     errorAccent: true,
   },
+  tool_script: {
+    family: 'interpreter',
+    icon: 'code',
+    groupKind: 'command',
+    category: 'chat.toolDisplay.tool_script.category',
+    groupTitle: 'chat.toolDisplay.tool_script.category',
+    groupUnit: 'chat.toolDisplay.tool_script.groupUnit',
+    completeVerb: 'chat.toolDisplay.tool_script.completeVerb',
+    runningVerb: 'chat.toolDisplay.tool_script.runningVerb',
+    errorAccent: true,
+  },
   plan_artifact: {
     family: 'runtime',
     icon: 'plan-artifact',

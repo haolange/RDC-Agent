@@ -29,6 +29,9 @@ importers:
       '@jerome-benoit/sap-ai-provider-v2':
         specifier: 4.8.0
         version: 4.8.0(ai@6.0.226(zod@4.6.7))
+      '@jitl/quickjs-singlefile-cjs-release-sync':
+        specifier: ^0.32.0
+        version: 0.32.0
       '@sap-ai-sdk/ai-api':
         specifier: 2.12.0
         version: 2.12.0
@@ -56,6 +59,9 @@ importers:
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
+      quickjs-emscripten-core:
+        specifier: ^0.32.0
+        version: 0.32.0
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -901,8 +907,15 @@ packages:
   '@jerome-benoit/sap-ai-provider-v2@4.8.0':
     resolution: {integrity: sha512-XtzqkXNx94niwu/3hRAsfVJHYHgTgh0pjzTkIiiDkdT55HfR81sclDgtsZl4zHeHpGWxg6UQceyQ4QXEU09GEw==}
     engines: {node: '>=20'}
+    deprecated: '@jerome-benoit/sap-ai-provider-v2@5.1.2 is the last release of this package. Use the /v2 subpath of @jerome-benoit/sap-ai-provider instead: same LanguageModelV2 facade, shipped with the main package, still supported for AI SDK 5. https://github.com/jerome-benoit/sap-ai-provider/blob/main/MIGRATION_GUIDE.md'
     peerDependencies:
       ai: ^5.0.0 || ^6.0.0
+
+  '@jitl/quickjs-ffi-types@0.32.0':
+    resolution: {integrity: sha512-v9T+GQpmk43VDJ7d72sf0Nexhk+ArvtUihW27dy7lqAl0zBObFKtSBBIm5RBjwIhE8VwsPPm9PNuvPvNqLWUEg==}
+
+  '@jitl/quickjs-singlefile-cjs-release-sync@0.32.0':
+    resolution: {integrity: sha512-NjUUcw26PoeJHND6nmflAH8nIvAJvxJ2qkSPi95wfiBqPim80GtcdWommroiWb8hh1/7fVettEwodAsGt2Mrsg==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -3749,6 +3762,9 @@ packages:
     resolution: {integrity: sha512-WuyALRjWPDGtt/wzJiadO5AXY+8hZ80hVpe6MyivgraREW751X3SbhRvG3eLKOYN+8VEvqLcf3wdnt44Z4S4SA==}
     engines: {node: '>=10'}
 
+  quickjs-emscripten-core@0.32.0:
+    resolution: {integrity: sha512-QFnPfjFey8EqknSrSxe1hZrf1/8z7/6s1QzGOmKo6++02r7QRRX7ZoyNaZh7JuVjWsVW87KnQrbZqnHkOAzUyg==}
+
   react-dom@18.3.1:
     resolution: {integrity: sha512-5m4nQKp+rZRb09LNH59GM4BxTh9251/ylbKIbpe7TpGxfJ+9kv6BLkLBXIjjspbgbnIBNqlI23tRnTWT0snUIw==}
     peerDependencies:
@@ -5316,6 +5332,12 @@ snapshots:
     transitivePeerDependencies:
       - debug
       - supports-color
+
+  '@jitl/quickjs-ffi-types@0.32.0': {}
+
+  '@jitl/quickjs-singlefile-cjs-release-sync@0.32.0':
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.32.0
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -8831,6 +8853,10 @@ snapshots:
   pvutils@1.2.0: {}
 
   quick-lru@5.1.1: {}
+
+  quickjs-emscripten-core@0.32.0:
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.32.0
 
   react-dom@18.3.1(react@18.3.1):
     dependencies:

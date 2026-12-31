@@ -181,6 +181,7 @@ Grok 订阅只有系统默认浏览器 PKCE 自动回调入口；独立 xAI API 
   - ref 承载 provider 侧 block 身份，已关闭的 block 不复用，多 part / 多 item 映射到不同 ref；普通 assistant text 永不合成 thinking。
   - Responses 适配器逐项确认 provider phase，仅在文本结束时向上游发布，确认结果在同源历史中回放。未确认阶段的文本以中性状态原位流式呈现，只有正常结束确认的 `final_answer` 进入 canonical 正文。
 - **外部解释器**：`code_interpreter` 只执行 Settings `tooling.codeInterpreter` 配置的本机解释器（默认探测系统 Python）；不内置运行时，不挂 `gpuCli`，未启用时 fail-closed。产物经 `GPU_INTERPRETER_ARTIFACTS_DIR` 扫描登记。
+- **工具脚本**：`tool_script` 让模型用一段沙箱内的 JavaScript 调用多个工具，只把需要的部分带回上下文。沙箱是 `worker_threads` 中的 QuickJS（`src/main/workers/toolScriptWorker.ts`），嵌套调用走与直接调用相同的执行器；合同见 runtime-kernel「工具脚本」。
 - **`read_image`**：`visionInputMode !== 'native'` 时 `VISION_INPUT_UNSUPPORTED` fail-closed，与附件 vision 输入一致。
 
 ### 安全与信任
@@ -672,7 +673,7 @@ Mission runtime allowlist：
 - Agent 的 `capture_recover` 与 Capture 面板共用 `classifyRecovery`（keep / rebuild / quarantined）。它只读 `context status`，按身份链与签名回执里的次数预算判断。任何权限模式下，一次工具调用使获批回放进入隔离时，宿主在返回工具结果前尝试恢复。成功时返回恢复回执并要求重新取基线，受阻时把具体原因与可用出口交给 Agent，回合继续。见 `docs/architecture/gpu-runtime.md`「身份链恢复」。
 - `gpu` 的策略按工具名设置。操作名和参数供宿主验证路径、身份、可逆性、回执和审计使用。宿主恢复签名入口属于必要清理，独立于模型的审批流程。
 
-Mission 的禁止面：`shell`、`code_interpreter`、`write` / `edit` / `git` / `file-manage`、`output_register`、`memory_write` / `memory_delete`、session create/delete/rewrite/branch、model/settings mutation、generic filesystem、MCP tools、project/output/external mutation，以及直接调用 `gpu`。
+Mission 的禁止面：`shell`、`code_interpreter`、`tool_script`、`write` / `edit` / `git` / `file-manage`、`output_register`、`memory_write` / `memory_delete`、session create/delete/rewrite/branch、model/settings mutation、generic filesystem、MCP tools、project/output/external mutation，以及直接调用 `gpu`。
 
 ### K. Hook Trust Fingerprint
 

@@ -58,6 +58,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 
 - `AgentPermissionPolicy` **仅**对 spec 声明 `knowledgeRoots: 'read-access'` 的工具（内置为 `read_file` / `read_image` / `glob` / `grep`）把它们并入免审批读根。
 - `write` / `edit` / `delete` / `shell` / `code_interpreter` 在策略层与执行层双重拒绝。
+- `tool_script` 的 `ToolAccess` 是 `record`，自身不审批：脚本里的每次调用按被调工具在当前模式下单独准入与审批，拒绝在脚本内表现为该调用的异常。可调范围见 runtime-kernel 契约「工具脚本」。
 - sibling 越界（如 `~/.gpu-agent/memory`、`~/.gpu-agent/agents`）拒。
 - 写入 Knowledge 仍只经 `knowledge_*` + human review。
 - 见 `ARCHITECTURE.md` 裁决 G。

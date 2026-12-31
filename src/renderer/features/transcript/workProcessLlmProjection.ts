@@ -2,6 +2,7 @@ import { isTaskLifecycleTool, loopTextItems, loopThinkingItems } from '@shared/c
 import { formatDurationMs } from './workProcessFormat';
 import { groupImageRows } from './groupImageRows';
 import { groupReadRows } from './groupReadRows';
+import { ownStepCalls, withNestedRows } from './workProcessNestedRows';
 import type { ConversationToolCall, ConversationWorkBlock } from '@shared/types/conversation';
 import type { AppLanguage } from '@shared/types/settings';
 import type { LoopPresentationUnit, StandalonePresentationUnit } from './workProcessUnits';
@@ -63,7 +64,7 @@ export function projectLlmTurn(
   // Successful TaskRegistry mutations already have authoritative snapshots;
   // pending approval and failed mutations still need their own interaction/error.
   const orderedSteps = [
-    ...block.toolCalls.map((call) => ({
+    ...ownStepCalls(block.toolCalls).map((call) => ({
       order: call.displayOrder,
       time: call.executionStartedAt ?? call.approval?.requestedAt ?? call.startedAt,
       row:
@@ -86,7 +87,9 @@ export function projectLlmTurn(
                 generation: call.delegation.generation,
                 duration: formatDurationMs(ctx.t.language, call.executionStartedAt, call.completedAt),
               } as WorkProcessRow)
-            : projectLoopToolCall(call, ctx),
+            : withNestedRows(projectLoopToolCall(call, ctx), block.toolCalls, (nested) =>
+                isVisibleToolCall(nested) ? ctx.createToolRow(nested) : null,
+              ),
     })),
     ...snapshots
       .filter((snapshot) => snapshot.taskSnapshot)

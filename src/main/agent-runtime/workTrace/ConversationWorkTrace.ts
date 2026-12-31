@@ -394,6 +394,14 @@ export function finalizeTrace(
   return nextTrace;
 }
 
+/** The writable block holding the call; a new nested call joins the block of the call that made it. */
+function blockOfCall(trace: ConversationWorkTrace, patch: { id: string; parentToolCallId?: string }) {
+  const holds = (id: string) => (entry: ConversationWorkBlock) => entry.toolCalls.some((call) => call.id === id);
+  const own = writableBlock(trace, holds(patch.id));
+  if (own || !patch.parentToolCallId) return own;
+  return writableBlock(trace, holds(patch.parentToolCallId));
+}
+
 export function upsertRuntimeToolCall(
   trace: ConversationWorkTrace | null | undefined,
   patch: Partial<ConversationToolCall> & { id: string; toolName: string },
@@ -412,9 +420,7 @@ export function upsertRuntimeToolCall(
     owner.status = 'running';
     nextTrace.blocks.push(owner);
   }
-  const existingBlock = writableBlock(nextTrace, (entry) =>
-    entry.toolCalls.some((toolCall) => toolCall.id === patch.id),
-  );
+  const existingBlock = blockOfCall(nextTrace, patch);
   let block = existingBlock ?? writableBlock(nextTrace, (entry) => entry.id === blockId);
   if (!block) {
     block = createWorkBlock(blockId, blockMeta.title, blockMeta.stage, blockMeta.kind);
@@ -473,6 +479,7 @@ export function upsertRuntimeToolCall(
   } else {
     block.toolCalls.push({
       id: patch.id,
+      parentToolCallId: patch.parentToolCallId,
       toolName: patch.toolName,
       delegatedRequest: patch.delegatedRequest,
       status: patch.status ?? 'pending',

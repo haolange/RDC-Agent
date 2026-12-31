@@ -63,12 +63,13 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
     t,
   );
   const status = toolStatus === 'complete' && webPresentation.webPages?.[0]?.state === 'failed' ? 'error' : toolStatus;
-  // A failure's own text belongs in the caption below the header and the copied receipt.
+  // A failure's own text belongs in the caption below the header and the copied receipt. A failed script still
+  // shows its code and what it printed.
   const unwrapped =
     suppressApprovalPreview ||
     ruleReceipt ||
     toolName === 'gpu' ||
-    call.error ||
+    (call.error && toolName !== 'tool_script') ||
     toolName === 'turn_complete' ||
     toolName === 'present_ui'
       ? emptyUnwrappedContent()
@@ -155,6 +156,9 @@ function toolRowFailure(
   previewLines: string[],
   t: Translator,
 ): string | undefined {
+  // A script's failure is its first line; what it had printed follows in the opened step.
+  const scriptFailure = toolName === 'tool_script' ? call.error?.split('\n')[0] : undefined;
+  if (scriptFailure) return scriptFailure;
   const result = parsePreview(call.resultPreview) ?? parsedResult;
   const raw = call.error || call.resultPreview;
   const failure = extractDiagnosticCaption(result, raw, previewLines) || undefined;
