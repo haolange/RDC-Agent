@@ -95,8 +95,8 @@ Browser QA / Browser-dev 在未显式指定 `GPU_AGENT_USER_DATA` 且未设置 `
   - `--self-test` 检查判分器，以及每套题集：接受自己的正确示例，拒绝错误示例，引用的操作名都在 GPU Tool 的操作集合里。CI `build` 运行 `--self-test` 与 `--faux`。
   - `node scripts/eval-live.mjs` 用真实模型回答全部 `multipass-*` 题集：启动一次性实例，按 `--gpu-tool` 绑定安装，逐套新建项目与 General 会话、打开 capture、发送题面、判分，把会话目录和 `results.json`（得分、请求数、输入与输出 token、工具与脚本内调用数、耗时）写到 `--out`。
     - API Key 只从 `--api-key-env` 指定的环境变量读取，保存在一次性实例的加密存储里，结束时随实例删除。Linux 需要可用的系统密钥环，没有显示器时放在 `xvfb-run` 下运行。
-    - `--max-input-tokens` 是必填上限：用完后不再开始下一套，超过时取消正在进行的回合。
-    - 审批请求一律拒绝，因为没有人在场。`--without tool_script` 从 General 去掉一个工具，用来对比两次运行。样本很小，只报告测得的数字。
+    - `--max-input-tokens` 是必填上限：用完后不再开始下一套。剩余额度放不下接下来的两个请求时，取消正在进行的回合，因为已经发出的请求收不回来。
+    - 权限保持默认。脚本只批准作用于回放的 `gpu` 调用；启动程序、访问受保护路径和覆盖文件的 `gpu` 调用以及其他工具的审批一律拒绝，因为没有人在场。`--without tool_script` 从 General 去掉一个工具，用来对比两次运行。样本很小，只报告测得的数字。
 - 裁决回放：`node scripts/replay-verdicts.mjs <会话目录> [--user-data <目录>] [--project-root <目录>] [--gpu-catalog <tool_catalog.json>] [--all-turns] [--json <文件>]` 不调模型，把会话里出错的工具调用交给当前代码重新判一遍，报告哪些结论变了。
   - 输入是会话目录的 `session-context.jsonl`，它保存了完整参数、结果文本与 `details`。每个回合按自己的 `agentId` 重新编译工具集、Skill 交集、Policy 和权限设置：来源是当前的内置 manifest、`--user-data` 指向的应用数据（缺省为一个空目录，即只有内置设置），以及 `--project-root`（缺省按会话的 `projectId` 在该应用数据里查）。默认只看最后一个回合。
   - 能重判的：工具是否存在、是否在冻结工具集内、Skill 收窄、Policy 拒绝、参数 schema、权限策略的静态判定，以及给出 `--gpu-catalog`（GPU Tool 的 `spec/tool_catalog.json`）时的 GPU 操作名与参数。

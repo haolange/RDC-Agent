@@ -144,7 +144,8 @@ async function runTurn(invoke, { projectId, sessionId }, prompt, spare) {
     }
     if (stopped) continue;
     const { usage } = await invoke('workflow:getRunUsage', { sessionId });
-    if ((usage?.inputTokens ?? 0) > spare) stopped = 'token cap';
+    // The next request may be out already and cannot be taken back, so the one after it has to fit as well.
+    if (usage && usage.inputTokens + 2 * usage.occupiedTokens > spare) stopped = 'token cap';
     else if (Date.now() > deadline) stopped = 'time limit';
     if (stopped) await invoke('conversation:cancelActiveTurn', { requestId, sessionId });
   }
