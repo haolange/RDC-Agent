@@ -71,6 +71,13 @@ interface Build {
   changes: ProjectIndexChanges;
 }
 
+/** The text of a source file; null for a binary asset that only shares the extension, which holds no candidate. */
+function sourceText(bytes: Buffer): string | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  return bytes.includes(0) ? null : bytes.toString('utf8');
+}
+
 async function indexFile(build: Build, candidate: ProjectFileCandidate): Promise<void> {
   const previous = build.previous.get(candidate.path);
   if (previous && previous.size === candidate.size && previous.mtimeMs === candidate.mtimeMs) {
@@ -88,8 +95,9 @@ async function indexFile(build: Build, candidate: ProjectFileCandidate): Promise
     skipFile(build.walk.skipped, 'oversized', candidate.kind);
     return;
   }
-  if (bytes.includes(0)) {
-    skipFile(build.walk.skipped, 'binary', candidate.kind);
+  const text = sourceText(bytes);
+  if (text === null) {
+    build.walk.skipped.binary += 1;
     return;
   }
   const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -99,12 +107,7 @@ async function indexFile(build: Build, candidate: ProjectFileCandidate): Promise
     build.files.push({ ...entry, symbols: previous.symbols });
     return;
   }
-  const facts = extractProjectFacts(
-    candidate.kind,
-    candidate.path,
-    bytes.toString('utf8'),
-    build.request.limits.maxSymbolsPerFile,
-  );
+  const facts = extractProjectFacts(candidate.kind, candidate.path, text, build.request.limits.maxSymbolsPerFile);
   build.changes[previous ? 'updated' : 'added'] += 1;
   build.files.push({ ...entry, symbols: facts.symbols });
 }

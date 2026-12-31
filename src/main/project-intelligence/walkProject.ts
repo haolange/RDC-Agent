@@ -66,7 +66,7 @@ function countUnread(skipped: ProjectIndexSkipped, kind: ProjectFileKind): void 
 
 export function skipFile(
   skipped: ProjectIndexSkipped,
-  reason: 'oversized' | 'binary' | 'unreadable',
+  reason: 'oversized' | 'unreadable',
   kind: ProjectFileKind,
 ): void {
   skipped[reason] += 1;

@@ -84,8 +84,19 @@ describe('project index', () => {
 
     expect(index.files.some((file) => /Huge|Blob|Secret/.test(file.path))).toBe(false);
     expect(index.skipped).toMatchObject({ oversized: 1, binary: 1, symlinks: 1, walkLimitReached: false });
-    expect(index.skipped).toMatchObject({ unread: { shader: 2 }, unlisted: 1 });
+    expect(index.skipped).toMatchObject({ unread: { shader: 1 }, unlisted: 1 });
     expect(projectOverview(index).partial).toBe(true);
+  });
+
+  it('reads UTF-16 source, which Windows editors still write', async () => {
+    const created = project();
+    const source = '\ufefffloat4 WideMain() : SV_Target { return 0; }\n';
+    writeFileSync(path.join(created.root, 'Shaders/Wide.hlsl'), Buffer.from(source, 'utf16le'));
+
+    const index = await created.service.get(created.root);
+
+    expect(factsOf(index.files, 'Shaders/Wide.hlsl').join()).toContain('WideMain');
+    expect(index.skipped.binary).toBe(0);
   });
 
   it('keeps shader files first when the file limit is reached and says what was dropped', async () => {

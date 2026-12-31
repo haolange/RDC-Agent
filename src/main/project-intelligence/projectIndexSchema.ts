@@ -58,7 +58,7 @@ const ProjectIndexSkippedSchema = z
     protected: count,
     /** Recognized files past the file limit, by kind. */
     overFileLimit: countByKind,
-    /** Recognized files or links left unread (oversized, binary, unreadable, symlink), by kind. */
+    /** Recognized files or links left unread (oversized, unreadable, symlink), by kind. */
     unread: countByKind,
     /** Unreadable directories, and links that may be directories: what they hold is unknown. */
     unlisted: count,
@@ -106,7 +106,7 @@ export function missingFromIndex(skipped: ProjectIndexSkipped): string[] {
     Object.entries(counts).map(([kind, value]) => `${value} ${kind} file(s) ${what}`);
   return [
     ...byKind(skipped.overFileLimit, 'over the file limit'),
-    ...byKind(skipped.unread, 'not read (oversized, binary, unreadable or symlink)'),
+    ...byKind(skipped.unread, 'not read (oversized, unreadable or symlink)'),
     ...(skipped.unlisted ? [`${skipped.unlisted} unreadable or linked directory(ies) not listed`] : []),
     ...byKind(skipped.cappedFacts, 'with more facts than kept'),
     ...(skipped.walkLimitReached ? ['the walk stopped before the whole tree was listed'] : []),

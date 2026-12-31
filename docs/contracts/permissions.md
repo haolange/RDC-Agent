@@ -140,7 +140,7 @@ canonical knowledge 读根：`EffectiveRuntimePlan` 在 `prepareTurn` 冻结 `kn
 - 对外查询仅 `{ hasSecret, maskedPreview? }`；不得返回明文。
 - 损坏的凭据文件每次读都报 `STORAGE_CORRUPT`（不读成空，凭据不会被静默丢弃）；文件以 0600 原子写入，Windows 另加 ACL。
 - Credential 仅进入主进程 opaque lease，不进 manifest / Route / RequestPlan / IPC / Trace。
-- 落盘与可见投影统一走 `src/main/runtime/secretRedaction.ts`：凭据类字段名（api key、authorization、password、secret、private key、cookie、各类 `*_token` 与 `token`）整值替换；文本中识别 Bearer、`sk-`/`sk-ant-`/`xai-`/Slack `xox?-`、GitHub `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`、AWS `AKIA`/`ASIA`、Google `AIza`、JWT 与 PEM 私钥块。工作过程里任何工具的 `argsPreview` 都经 `redactedArgumentsPreview`，主回合与子代理不分两条路径。
+- 落盘与可见投影统一走 `src/main/runtime/secretRedaction.ts`：凭据类字段名（api key、authorization、password、secret、private key、cookie、各类 `*_token` 与 `token`）整值替换；文本中识别 Bearer、`sk-`/`sk-ant-`/`xai-`/Slack `xox?-`、GitHub `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_`、npm `npm_`、Hugging Face `hf_`、GitLab `glpat-`、AWS `AKIA`/`ASIA`、Google `AIza`、JWT 与 PEM 私钥块，以及凭据名后的赋值：带引号的 JSON 键值（含字符串里再编码的 JSON）、大写的 `*_TOKEN` 变量、AWS secret access key、连接串的 `Pwd=` 与 `curl -u 用户:密码`。工作过程里任何工具的 `argsPreview` 都经 `redactedArgumentsPreview`，主回合与子代理不分两条路径。
 
 ## 主进程确认与审计
 
