@@ -13,12 +13,13 @@ Analyzer 可按需只读本手册及引用，在计划前核对参数、输出�
 
 ## 选择路径
 
-1. 用 action tree、pass、details、parent chain 和 search 建立轻量事件骨架；分页或节点预算截断时明确未覆盖区间。
-2. 用 resource list/details/usage 和 event resource usage 建立资源版本与读写关系；usage 是观察到的使用记录，因果依赖和“创建现场”仍需跨事件证据。
-3. pipeline state、bindings、constant buffers、vertex/index 与 post-transform mesh 在代表事件按 section 读取，先读最能区分当前候选的部分；整帧完整快照只在问题本身需要时构建。
-4. 用 shader source、disassembly、reflection、bindpoint、constant block 和 entry points 建立 Shader Fingerprint / Block；源码表现、反汇编与作者意图分层记录。
-5. counter 与 event duration 用于结构说明和相对成本；热点之和不能称为整帧时间。导出只保存复查需要的最小纹理、buffer、mesh、shader 或 cbuffer 证据。
+1. **先算骨架**。`event.list_passes` 列出 pass 及划分依据，`graph.get_render_graph` 给出依赖边、帧前内容和无人读取的输出，`graph.get_resource_versions` 不带资源时列出全部生命周期。这些结果是确定性计算，不要再用 action tree 和 usage 手工拼一遍。
+2. **沿问题追**。从用户所问的输出用 `graph.trace_provenance` 反向追溯，给出 `pixel` 时第一步只含真正写入它的事件。`frontier` 说明停在哪里：`before_frame` 是静态资源或上一帧结果，`max_depth`／`max_nodes` 表示还能继续。mip 链、图集和数组用 `granularity=subresource`。
+3. **处理说不清的边**。每项带 `certainty`。`inferred` 与 `unresolved` 先看 `unresolved_accesses`：不为零就再调用一次继续判定；仍不清楚时，在那个事件读 pipeline sections、绑定和 shader，或比较事件前后的同一区域。
+4. **读 shader**。`shader.get_fingerprint` 判断是否同一份代码，再对代表性的 shader 读 source、disassembly、reflection 与 constant block。代码行为、反汇编和作者意图分层记录。
+5. **说明成本**。只需要相对成本时用 `metric.get_event_durations`；事件会重叠执行，耗时之和不是整帧时间。需要硬件指标或时间线时先看 `device.get_capabilities`，再用 `trace.collect` 与 `trace.query`。
+6. **导出最小证据**。只保存复查需要的纹理、buffer、mesh、shader 或 cbuffer。
 
-报告保持 Observed / Reconstructed / Authoring 分层。空绑定、空采样、后端 unsupported 与读取失败分别记录；当前接口没有直接给出的依赖图、原因或高层架构属于带证据的重建，不得伪装成工具原始事实。
+报告保持 Observed / Reconstructed / Authoring 分层，对应关系见 `$analyzer-architecture-method`。空绑定、空采样、后端 unsupported 与读取失败分别记录。pass 为什么存在、属于哪种引擎机制是带证据的推断，不写成工具原始事实。
 
-资源枚举的 descriptor_store 可继续由 `resource.get_descriptors` 按范围读取；当前 draw 的实际访问与存储中尚未访问的槽位是两种不同事实。初始化关联通过 `resource.get_details` 追到 `event.get_api_calls` 的 chunk；不得虚构创建调用栈。采样器参数、布局/状态快照及管线完整数组保留原始索引；高层依赖图仍由分析流程构建。
+资源枚举的 descriptor_store 可继续由 `resource.get_descriptors` 按范围读取；当前 draw 的实际访问与存储中尚未访问的槽位是两种不同事实。初始化关联通过 `resource.get_details` 追到 `event.get_api_calls` 的 chunk；不得虚构创建调用栈。采样器参数、布局/状态快照及管线完整数组保留原始索引。

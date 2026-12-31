@@ -1,17 +1,17 @@
 ---
 name: resource-versioning
-description: Trace resource producers, consumers, and versions across the current World State.
+description: Follow a resource through its computed versions, producers and consumers, and qualify what a version proves about values.
 ---
 
 # Resource Versioning
 
-Use this skill to follow a resource across creates, writes, and binds.
+Use this skill to follow a resource across writes and reads.
 
-1. Identify the resource and the World State that owns the current version; versions from different World States are not mixed.
-2. Record producer and consumer events with artifact refs and hashes, and version records with `supersedes` instead of overwriting.
-3. After a mutation, earlier Evidence is `stale` unless an Experiment restored the baseline.
-4. For Analyzer, producer / consumer topology is Reconstructed (layers: `$analyzer-architecture-method`).
+1. Start from `graph.get_resource_versions`: without a resource it lists every written resource's lifetime, with one it lists each version's writer, readers and `outcome`. Version 0 is the content from before the frame. Use `granularity=subresource` for mip chains, arrays, cube faces and atlases, where whole-resource versions merge independent work.
+2. Read `previous_content` before claiming an overwrite: `replaced` ends the old content, `loaded` keeps it, `may_persist` means the write may have covered only part, so older versions still compete as the source of a pixel.
+3. Identify the World State that owns the version; versions from different World States are not mixed. After a mutation, earlier Evidence is `stale` unless an Experiment restored the baseline. Version records with `supersedes` instead of overwriting.
+4. For Analyzer, producer / consumer topology keeps the layer its `certainty` supports (`$analyzer-architecture-method`).
 
-When a claim requires a direct value dependency between a producer and consumer, inspect the actual usage history for that resource over the intervening event interval, including the relevant subresource or region when observable. Follow pagination and truncation; consider writes, clears, copies, discards and aliasing where the available records expose them. A later write can change the version without proving that every pixel was overwritten. If the interval, subresource, or write status is incomplete or binding-only, retain the competing explanations and qualify the edge. Resource identity, endpoint bindings and event order alone do not establish an uninterrupted value dependency. Preserve the relevant history, including contrary observations, for independent review.
+A version edge says that content could flow from one pass to another. It does not say that a particular pixel's value did. When a claim needs that value dependency, `graph.trace_provenance` with the `pixel` limits the first step to the events that wrote it; earlier steps are still whole resources. Confirm the remaining steps by reading the relevant region before and after the producing event. Where an edge is `inferred`, or the interval, subresource or write status stays open, retain the competing explanations and qualify the edge. Preserve contrary observations for independent review.
 
 In `resource.get_usage`, each usage classification concerns the requested resource; the row's color/depth attachments describe that event's outputs and may be different resources. A recorded shader-resource read remains a recorded read when the output attachment differs, but it does not by itself prove a particular pixel's value or an uninterrupted producer-to-consumer dependency.
