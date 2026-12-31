@@ -434,6 +434,9 @@ export interface GpuRuntimeContext {
   replaySessionId?: string;
   captureFileId?: string;
   captureId?: string;
+  /** The content hash and file name of the capture main verified when it opened this replay. */
+  captureSha256?: string;
+  captureFileName?: string;
   backend: 'local' | 'remote';
   deviceId?: string;
   deviceLabel?: string;

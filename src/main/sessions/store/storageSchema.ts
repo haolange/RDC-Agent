@@ -254,6 +254,7 @@ export const SessionContextTurnEntrySchema: ZodType<SessionContextTurnEntry> = z
     messages: z.array(z.custom<Message>(isObjectValue, 'context message must be an object')),
     createdAt: z.number(),
     completedAt: z.number(),
+    appVersion: z.string().min(1).optional(),
     approvedExecutionCompletion: z
       .object({ offerId: z.string(), planUri: z.string(), planHash: z.string() })
       .optional(),

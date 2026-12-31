@@ -14,7 +14,7 @@ import { completeRollbackRequest } from './GpuRollbackResolution';
 import { GpuOutputFiles } from './gpuOutputFiles';
 import { GpuOperationInputSchema, type GpuOperationInput } from './GpuToolInput';
 import { discoverGpuOperations, gpuCatalogView } from './GpuOperationDiscovery';
-import { gpuExecutionIdentity, runGpuCall, type GpuCall, type GpuCallScope } from './GpuOperationCall';
+import { gpuExecutionIdentity, gpuProvenance, runGpuCall, type GpuCall, type GpuCallScope } from './GpuOperationCall';
 import {
   outstandingInterventions,
   gpuExecutionReceipts,
@@ -278,6 +278,7 @@ async function runExecutionCall(
       exitCode: 0,
       receipt,
       gpuExecutionIdentity: identity,
+      gpuProvenance: gpuProvenance(scope),
       invocation,
       replayState,
       executionEvidence,
@@ -318,6 +319,7 @@ export async function executeGpuOperation(
     lease,
     replaySessionId,
     frozenCaptureId,
+    definitionsFingerprint: binding.definitionsFingerprint,
     cli: binding.cli,
     toolCallId,
     signal,

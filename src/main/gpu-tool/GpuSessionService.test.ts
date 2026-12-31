@@ -21,6 +21,7 @@ import type { ReplayHistoryStore } from './captures/replay/ReplayHistoryStore';
 const mocks = vi.hoisted(() => ({
   deviceSubscribers: new Set<(snapshot: ReplayDeviceSnapshot) => void>(),
   opened: vi.fn(),
+  openedOptions: vi.fn(),
   inspect: vi.fn(),
   prepare: vi.fn(),
   close: vi.fn(),
@@ -90,7 +91,8 @@ vi.mock('./GpuSessionRuntime', () => ({
     isPreparedFor(_scope: unknown, deviceId: string) {
       return this.deviceId === deviceId;
     }
-    async openProjectInput(request: OpenProjectInputRequest) {
+    async openProjectInput(request: OpenProjectInputRequest, options?: { captureSha256?: string }) {
+      mocks.openedOptions(options);
       this.contextId = 'context-' + request.sessionId;
       this.deviceId = request.replayDevice.id;
       this.opened = {
@@ -229,6 +231,12 @@ describe('per-session capture lifecycle', () => {
     expect(service.snapshotOpenedCaptureForSession(scope)).toBeNull();
     expect(service.snapshotReplayForSession(scope).preparation.phase).toBe('idle');
     expect(mocks.events).not.toHaveBeenCalled();
+  });
+  it('hands the hash it verified to the runtime that records the replay', async () => {
+    const service = new GpuSessionService();
+    await service.openProjectInput(request());
+    const { sha256 } = await mocks.hash.mock.results[0]!.value;
+    expect(mocks.openedOptions).toHaveBeenLastCalledWith(expect.objectContaining({ captureSha256: sha256 }));
   });
   it('keeps same capture independent across sessions', async () => {
     const service = new GpuSessionService();

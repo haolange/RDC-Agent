@@ -24,6 +24,8 @@ export interface SessionContextTurnEntry {
   messages: Message[];
   createdAt: number;
   completedAt: number;
+  /** The application build that ran the turn. */
+  appVersion?: string;
   /** Main-validated completed execution, committed atomically with this turn. */
   approvedExecutionCompletion?: { offerId: string; planUri: string; planHash: string };
 }

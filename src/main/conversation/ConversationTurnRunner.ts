@@ -15,6 +15,7 @@ import { conversationHistoryStore, sessionRecordStore } from '../sessions/store/
 import { runtimeLogService } from '../runtime/RuntimeLogService';
 import { lifecycleLedger } from '../runtime/LifecycleLedger';
 import { canonicalizeSessionContextTurnEntry } from '../agent-runtime/context/SessionContextJournal';
+import { runningAppVersion } from '../runtime/appVersion';
 import { externalizeContextImages } from '../agent-runtime/context/ContextImageReferences';
 import { finalizeTrace, upsertWorkBlock } from '../agent-runtime/workTrace/ConversationWorkTrace';
 import { withFinalTaskSnapshot } from '../agent-runtime/workTrace/ConversationTaskSnapshot';
@@ -643,6 +644,7 @@ class ConversationTurnCompletion implements AgentEventTurn, TurnStreamState {
       messages: externalizeContextImages(sessionId, capturedContext.messages),
       createdAt: input.userMessage.createdAt,
       completedAt: this.assistantMessage.updatedAt ?? nowMs(),
+      ...runningAppVersion(),
       ...(terminalStatus === 'complete' &&
       capturedContext.status === 'complete' &&
       deliversApprovedGoal(this.terminalContext?.completionDeclaration) &&

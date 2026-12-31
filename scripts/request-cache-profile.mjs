@@ -16,16 +16,21 @@
  * (five minutes or more is an expired cache). Across each scope's requests it also counts
  * tool calls repeated with identical arguments and failed tool results by error code.
  *
+ * A request never carries the calls a tool made itself (tool_script, `nestedExchanges`); with `--session` they are read
+ * from that session's journal and reported separately from the model's own calls. A delegated child's are not recorded
+ * there.
+ *
  * Output carries sizes, hashes, segment/tool names and record identifiers only; no
  * prompt, message or tool-result text leaves the snapshot.
  *
- * Usage: node scripts/request-cache-profile.mjs <llm-calls dir>... [--json <file>]
+ * Usage: node scripts/request-cache-profile.mjs <llm-calls dir>... [--session <session-dir>]... [--json <file>]
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { nestedExchangesOf } from './lib/nestedCalls.mjs';
 import { loadSnapshots, scopeKind } from './lib/requestSnapshots.mjs';
 import { failureCode } from './lib/sessionPermissions.mjs';
 
@@ -248,6 +253,32 @@ function scopeToolActivity(snapshots) {
   return { calls: calls.size, repeatedByTool, failures };
 }
 
+/** Calls tools made inside other calls, as each session journal records them; same measures as the model's calls. */
+export function profileNestedCalls(sessionDirs) {
+  const scopes = sessionDirs.map((sessionDir) => {
+    const file = path.join(sessionDir, 'session-context.jsonl');
+    if (!fs.existsSync(file)) throw new Error(`Not a session directory (no session-context.jsonl): ${sessionDir}`);
+    const messages = fs
+      .readFileSync(file, 'utf8')
+      .split('\n')
+      .flatMap((line, index) => {
+        if (!line.trim()) return [];
+        try {
+          return JSON.parse(line).messages;
+        } catch (error) {
+          throw new Error(`Malformed turn at ${file}:${index + 1}: ${error.message}`, { cause: error });
+        }
+      });
+    const exchanges = nestedExchangesOf(messages);
+    return scopeToolActivity([
+      {
+        messages: exchanges.flatMap(({ call, result }) => [{ role: 'assistant', content: [call] }, result]),
+      },
+    ]);
+  });
+  return summarizeActivity(scopes);
+}
+
 const median = (values) => {
   if (!values.length) return null;
   const sorted = [...values].sort((left, right) => left - right);
@@ -257,7 +288,7 @@ const median = (values) => {
 const ratio = (part, whole) => (whole ? part / whole : null);
 
 /** Profile snapshots grouped by execution scope, in request order. */
-export function profileRequests(snapshots) {
+export function profileRequests(snapshots, sessionDirs = []) {
   const byScope = new Map();
   for (const snapshot of snapshots) {
     const key = String(snapshot.sessionId ?? 'unknown');
@@ -310,7 +341,8 @@ export function profileRequests(snapshots) {
     const mainChain = list.filter((snapshot) => ['root', 'subagent'].includes(scopeKind(snapshot)));
     if (mainChain.length) activity.push({ kind: scopeKind(mainChain[0]), ...scopeToolActivity(mainChain) });
   }
-  return { requests, summary: summarize(requests, activity) };
+  const nested = sessionDirs.length ? profileNestedCalls(sessionDirs) : null;
+  return { requests, summary: { ...summarize(requests, activity), nestedToolActivity: nested } };
 }
 
 function summarizeGroup(rows) {
@@ -474,6 +506,13 @@ export function renderMarkdown(summary) {
     `工具调用：${activity.calls} 次；参数完全相同的重复调用 ${activity.repeatedCalls} 次（${listed(activity.topRepeated)}）；` +
       `失败 ${activity.failedCalls} 次（${listed(activity.topFailures)}）`,
   );
+  const nested = summary.nestedToolActivity;
+  lines.push(
+    nested
+      ? `嵌套调用（工具内部发起，不计入上述模型调用）：${nested.calls} 次；重复 ${nested.repeatedCalls} 次（${listed(nested.topRepeated)}）；` +
+          `失败 ${nested.failedCalls} 次（${listed(nested.topFailures)}）`
+      : '嵌套调用：未统计（请求快照不含嵌套调用，用 --session 给出会话目录）',
+  );
   const compaction = summary.byKind.compaction;
   lines.push(
     `工具列表变化后的请求：${all.uncachedAfterToolChange.requests} 次，未命中缓存的输入 ${all.uncachedAfterToolChange.tokens} token；` +
@@ -485,18 +524,22 @@ export function renderMarkdown(summary) {
 
 function main(argv) {
   const roots = [];
+  const sessionDirs = [];
   let jsonOut;
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === '--json') jsonOut = argv[++index];
+    else if (argv[index] === '--session') sessionDirs.push(argv[++index]);
     else roots.push(argv[index]);
   }
-  if (!roots.length || (argv.includes('--json') && !jsonOut)) {
-    console.error('Usage: node scripts/request-cache-profile.mjs <llm-calls dir>... [--json <file>]');
+  if (!roots.length || sessionDirs.includes(undefined) || (argv.includes('--json') && !jsonOut)) {
+    console.error(
+      'Usage: node scripts/request-cache-profile.mjs <llm-calls dir>... [--session <session-dir>]... [--json <file>]',
+    );
     process.exit(2);
   }
   const { snapshots, ignoredFiles } = loadSnapshots(roots);
   if (!snapshots.length) throw new Error('No request snapshots found under the given directories.');
-  const profile = profileRequests(snapshots);
+  const profile = profileRequests(snapshots, sessionDirs);
   if (jsonOut) fs.writeFileSync(jsonOut, `${JSON.stringify({ ignoredFiles, ...profile }, null, 2)}\n`, 'utf8');
   console.log(renderMarkdown(profile.summary));
 }

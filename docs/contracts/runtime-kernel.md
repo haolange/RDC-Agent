@@ -71,7 +71,7 @@ Scoped Runtime Resolution
   - `<runtime_execution_status>` 只陈述事实——进行中的 Task、计划合同里尚未由已完成 Task 交出的 `requiredOutputs` 键、capture 是否在签名入口位置、当前版本未被任何已完成 Verifier 审查读过的因果或反事实 Claim 数、open Challenge 数；列表封顶并写明另有几项。回合首个请求出现，此后只在事实变化时再出现。调查计数只在计入的记录或 Verifier 审查变化时重算；读不到的事实在尾部写明，请求照常发出。
   - `<runtime_permission>`：当前权限挡位与 revision，以及主进程在之后每次工具准入时按它判定。每个 run 的首个请求带一次，此后只在挡位或 revision 变化时再追加。系统提示不含挡位，切挡不改写任何已发出的内容。
   - `<runtime_task_checkpoint>`：本回合进行中的直接 Task 自开工以来的工具调用数（`policyBudget.toolCalls` 减去执行开工时的快照）首次达到 `estimatedToolCalls` 的 2 倍、4 倍、8 倍时，下一次请求各给一次二选一：按现有证据结算，或写出一个具体读数及它会怎样改变答案再继续。不阻断、不拒绝工具；没有估算的 Task 不提示。
-- Session 重建路径：`conversation.jsonl` + `conversation-branches.json` + `session-context.jsonl`。
+- Session 重建路径：`conversation.jsonl` + `conversation-branches.json` + `session-context.jsonl`。回合记录另带运行它的应用版本 `appVersion`，只供离线溯源（见 [会话数据集整理](../product/session-datasets.md)），不进入 Provider 请求。
 - `shell-state.json` 写入 `{ state: { cwd } }`，只存 cwd；损坏或其他格式写下的文件报 `STORAGE_CORRUPT` 并旁存副本。
 
 切模型不自动 compact、不写迁移事务。`ContinuationReplayPolicy` 按 compiled execution identity 决定同绑定回放 / 跨绑定 drop；普通 Send 与 rewrite 在将丢弃 continuation 制品时插入同一条系统通知。optional 制品保留最近 8 个可见 turn；`requirement: required` 制品不受该窗口过期，只随 compaction 边界终止。

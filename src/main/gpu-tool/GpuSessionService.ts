@@ -23,9 +23,21 @@ import type {
   CaptureReplayBindingRequest,
   CaptureReplayTarget,
 } from '@shared/types/captureReplay';
-import type { SessionScope, OpenProjectInputRequest, OpenedCaptureState } from '@shared/types/session';
+import type {
+  SessionScope,
+  OpenProjectInputRequest,
+  OpenedCaptureState,
+  ProjectInputRecord,
+} from '@shared/types/session';
 import type { ReplayDeviceIssue } from '@shared/types/device';
 import type { GpuCliInvokerSettings } from '@shared/types/settings';
+
+/** An external reference is verified against its recorded identity; a project file is hashed as it is. */
+async function hashInput(reference: ProjectInputRecord | undefined, filePath: string): Promise<{ sha256: string }> {
+  if (!reference) return hashCaptureFile(filePath);
+  const verified = await verifyExternalCaptureReference(reference);
+  return { sha256: verified.contentSha256! };
+}
 
 /** Per-session application ownership. Device reservations survive uncertain native close. */
 export class GpuSessionService extends GpuDevicePreparation {
@@ -128,11 +140,7 @@ export class GpuSessionService extends GpuDevicePreparation {
           (input) => input.inputId === request.inputId && input.source === 'external_reference',
         );
         if (reference && reference.filePath !== request.filePath) throw new AppError('CAPTURE_REFERENCE_INVALID_PATH');
-        const verifyInput = async () => {
-          if (!reference) return hashCaptureFile(request.filePath);
-          const verified = await verifyExternalCaptureReference(reference);
-          return { sha256: verified.contentSha256! };
-        };
+        const verifyInput = () => hashInput(reference, request.filePath);
         const hashed = await verifyInput();
         if (options.expectedCaptureSha256 && hashed.sha256 !== options.expectedCaptureSha256) {
           throw new AppError('GPU_APPROVED_CAPTURE_CHANGED', 'capture bytes differ from the approved plan.');
@@ -167,6 +175,7 @@ export class GpuSessionService extends GpuDevicePreparation {
           this.assertInteraction(binding, options);
           return binding.runtime.openProjectInput(request, {
             ...options,
+            captureSha256: hashed.sha256,
             onStage: (phase) => this.publish(binding, { phase }),
           });
         };
@@ -294,15 +303,8 @@ export class GpuSessionService extends GpuDevicePreparation {
       }
     });
   }
-  async rebindInput(
-    projectId: string,
-    oldInputId: string,
-    input: import('@shared/types/session').ProjectInputRecord,
-  ): Promise<void> {
-    const hash =
-      input.source === 'external_reference'
-        ? { sha256: (await verifyExternalCaptureReference(input)).contentSha256! }
-        : await hashCaptureFile(input.filePath);
+  async rebindInput(projectId: string, oldInputId: string, input: ProjectInputRecord): Promise<void> {
+    const hash = await hashInput(input.source === 'external_reference' ? input : undefined, input.filePath);
     for (const binding of this.bindings.values()) {
       if (
         binding.state.projectId !== projectId ||

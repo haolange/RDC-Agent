@@ -28,6 +28,7 @@ export interface GpuCallScope {
   lease: GpuContextLease;
   replaySessionId: string;
   frozenCaptureId: string | undefined;
+  definitionsFingerprint: string;
   cli: GpuCliInvokerSettings;
   toolCallId: string;
   signal: AbortSignal | undefined;
@@ -99,6 +100,7 @@ function qualifiedNativeFailure(
     operation: string;
     preservation: Preservation;
     replayIdentity: Record<string, unknown>;
+    provenance: ReturnType<typeof gpuProvenance>;
     invocation: ReturnType<typeof gpuInvocationRecord> | undefined;
   },
 ): AgentToolResult {
@@ -133,7 +135,7 @@ function qualifiedNativeFailure(
     gpuExecutionIdentity: input.replayIdentity,
     invocation: input.invocation,
   };
-  return toolFailure('GPU_NATIVE_FAILURE', JSON.stringify(details), details);
+  return toolFailure('GPU_NATIVE_FAILURE', JSON.stringify(details), { ...details, gpuProvenance: input.provenance });
 }
 
 /** Record, for the UI observing the owning session, where the operation left the replay. */
@@ -466,6 +468,7 @@ export class GpuCall {
         operation,
         preservation,
         replayIdentity: gpuExecutionIdentity(scope),
+        provenance: gpuProvenance(scope),
         invocation: failedInvocation,
       });
   }
@@ -482,6 +485,20 @@ export function gpuExecutionIdentity(scope: GpuCallScope) {
     contextId: scope.lease.contextId,
     replaySessionId: scope.replaySessionId,
     captureFileId: scope.frozenCaptureId,
+  };
+}
+
+/**
+ * What a result was produced from and under: recorded in result details, outside what the model reads, so the session
+ * record alone ties an answer to its capture bytes, replay device and catalog.
+ */
+export function gpuProvenance(scope: GpuCallScope) {
+  const { captureSha256, captureFileName, backend, deviceId } = scope.lease.runtimeContext;
+  return {
+    definitionsFingerprint: scope.definitionsFingerprint,
+    replayBackend: backend,
+    ...(deviceId ? { replayDeviceId: deviceId } : {}),
+    ...(captureSha256 ? { captureSha256, captureFileName } : {}),
   };
 }
 

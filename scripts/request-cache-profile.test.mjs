@@ -356,3 +356,35 @@ test('groups a failed tool result by its details.code, never by a code in its te
     { name: 'gpu UNCODED', count: 1 },
   ]);
 });
+
+test('counts the calls tools made themselves from a session journal, apart from the request calls', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-request-profile-'));
+  try {
+    const exchange = (id, extra = {}) => ({
+      call: { type: 'toolCall', id, name: 'gpu', arguments: { operation: 'texture.get_pixel', args: {} } },
+      result: { ...result(id, SECRET_TEXT), ...extra },
+    });
+    const script = {
+      ...result('s', 'done'),
+      toolName: 'tool_script',
+      nestedExchanges: [exchange('s/1'), exchange('s/2', { isError: true, details: { code: 'GPU_REPLAY_STALLED' } })],
+    };
+    fs.writeFileSync(path.join(root, 'session-context.jsonl'), `${JSON.stringify({ messages: [user, script] })}\n`);
+    const requests = [snapshot(0, { segments: [core], messages: [user, call('s')], usage: {} })];
+
+    const { summary } = profileRequests(requests, [root]);
+    assert.equal(summary.all.toolActivity.calls, 1);
+    assert.deepEqual(summary.nestedToolActivity, {
+      calls: 2,
+      repeatedCalls: 1,
+      topRepeated: [{ name: 'gpu', count: 1 }],
+      failedCalls: 1,
+      topFailures: [{ name: 'gpu GPU_REPLAY_STALLED', count: 1 }],
+    });
+    assert.match(renderMarkdown(summary), /嵌套调用（工具内部发起，不计入上述模型调用）：2 次/);
+    assert.equal(profileRequests(requests).summary.nestedToolActivity, null);
+    assert.throws(() => profileRequests(requests, [path.join(root, 'absent')]), /Not a session directory/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

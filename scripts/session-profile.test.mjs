@@ -484,3 +484,39 @@ test('a malformed journal line fails naming the file and line', (t) => {
   fs.appendFileSync(path.join(dir, 'session-context.jsonl'), '{not json\n');
   assert.throws(() => profileSession(dir), /session-context\.jsonl:4/);
 });
+
+test('counts the calls a tool made itself apart from the calls the model made', (t) => {
+  const root = profileFixture(t);
+  const dir = path.join(root, 'session');
+  fs.mkdirSync(dir, { recursive: true });
+  const inner = (id, name, extra) => ({
+    call: call(id, name, { query: SECRET }),
+    result: result(id, name, SECRET, extra),
+  });
+  const nestedExchanges = [
+    inner('s1/1', 'gpu'),
+    inner('s1/2', 'knowledge_search'),
+    inner('s1/3', 'gpu', { isError: true, details: { code: 'GPU_REPLAY_STALLED' } }),
+  ];
+  fs.writeFileSync(
+    path.join(dir, 'session-context.jsonl'),
+    `${turnLine('turn_1', 'complete', [
+      assistant(call('s1', 'tool_script', { code: SECRET })),
+      result('s1', 'tool_script', SECRET, { nestedExchanges }),
+    ])}\n`,
+  );
+
+  const profile = profileSession(dir);
+  assert.equal(profile.turns[0].toolCalls, 1);
+  assert.equal(profile.turns[0].nestedToolCalls, 3);
+  assert.equal(profile.toolCalls.root.knowledge_search, 0);
+  assert.equal(profile.nestedCalls.total, 3);
+  assert.deepEqual(profile.nestedCalls.byTool, { gpu: 2, knowledge_search: 1 });
+  assert.equal(profile.nestedCalls.knowledgeWeb.knowledge_search, 1);
+  assert.deepEqual(
+    profile.failures.find((row) => row.code === 'GPU_REPLAY_STALLED'),
+    { scope: 'root-nested', tool: 'gpu', code: 'GPU_REPLAY_STALLED', count: 1 },
+  );
+  assert.match(renderText(profile), /嵌套调用（工具内部发起，不计入上述模型调用）3：gpu 2/);
+  assert.ok(!JSON.stringify(profile).includes(SECRET));
+});

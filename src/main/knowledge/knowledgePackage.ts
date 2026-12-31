@@ -1,3 +1,4 @@
+import { stringify as stringifyYaml } from 'yaml';
 import type { KnowledgeCardRecord } from '@shared/types/knowledge';
 import type { KnowledgeExportFormat } from '@shared/types/knowledgeExport';
 
@@ -35,4 +36,13 @@ export interface KnowledgePackage {
   schema: typeof KNOWLEDGE_PACKAGE_SCHEMA;
   exportedAt: string;
   cards: KnowledgePackageCard[];
+}
+
+export function serializePackage(cards: KnowledgePackageCard[], exportedAt: string): string {
+  const pack: KnowledgePackage = {
+    schema: KNOWLEDGE_PACKAGE_SCHEMA,
+    exportedAt,
+    cards,
+  };
+  return stringifyYaml(pack, { lineWidth: 0 });
 }

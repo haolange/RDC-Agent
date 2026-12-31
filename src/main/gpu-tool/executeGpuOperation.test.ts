@@ -573,6 +573,11 @@ describe('structured GPU operation', () => {
       captureFileId: 'native-capture',
     });
     expect(result.details).toMatchObject({ gpuExecutionIdentity: text.gpuExecutionIdentity });
+    // What the result was produced from and under is recorded beside it, not in the text the model reads.
+    expect(result.details).toMatchObject({
+      gpuProvenance: { definitionsFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/u) },
+    });
+    expect((result.content[0] as { text: string }).text).not.toContain('gpuProvenance');
     const { startedAt, completedAt } = mock.write.mock.calls[0]![0];
     expect(startedAt).toBeGreaterThan(0);
     expect(completedAt).toBeGreaterThanOrEqual(startedAt);

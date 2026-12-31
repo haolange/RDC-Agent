@@ -87,7 +87,7 @@
       "lines": 165
     },
     "src/main/gpu-tool/GpuSessionService.ts": {
-      "lines": 164,
+      "lines": 161,
       "complexity": 46,
       "params": 7
     },

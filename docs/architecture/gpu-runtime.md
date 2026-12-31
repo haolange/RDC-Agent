@@ -504,3 +504,7 @@ Android 启动沿唯一明确 Loader activity，正常系统授权等待使用�
 ### 退出登记回收
 
 OwnedGpuDaemonRegistry 回收前核验登记 owner：其他存活 owner 的资源保留，不 clear/stop 或抢占。只有登记 owner、daemon、worker 全部已退出且原生 endpoint 状态不存在时，才无需 CLI 注销死亡登记；进程核验失败不当作死亡。仍需原生释放时，由登记安装解析完整 Python、CLI 入口和工作目录，不拼接当前设置的另一安装入口；先释放 context，再确认 daemon stop，失败保留登记与具体原因。登记的 CLI 已不存在，或 `daemon stop` 报告没有存活 daemon 时，按登记的 pid、出生时间与命令行（`gpu_tool.daemon.server` / `gpu_tool.host.worker_main` 加 context id）核验后直接终止这两个进程。
+
+## 结果的来源记录
+
+打开回放时主进程把校验过的输入 sha256 与文件名记到运行时 context；每个 GPU 结果（含原生失败）的 `details.gpuProvenance` 带上它们、回放后端与设备、当次回合绑定的 GPU Tool 目录指纹。它只在结果记录里，不进模型读到的文本，[会话数据集整理](../product/session-datasets.md) 据此把结论追到 capture 与设备条件。

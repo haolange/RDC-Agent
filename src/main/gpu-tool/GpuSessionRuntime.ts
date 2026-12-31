@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { AppError } from '@shared/errors/appError';
 import { settingsService } from '../settings/settings-core/SettingsService';
 import { shellInvocationService } from '../tools/ShellInvocationService';
@@ -108,6 +109,8 @@ const emptyPreviewLoadResult = (): PreviewLoadResult => ({
 export interface GpuLifecycleOptions extends GpuRemoteProgress {
   expectedGeneration?: number;
   expectedCaptureSha256?: string;
+  /** Hash of the input bytes the caller verified; recorded with every operation on the replay. */
+  captureSha256?: string;
   onStage?: (stage: 'connecting' | 'opening' | 'transferring') => void;
   onDaemonStopped?: (receipt: { contextId: string; stopped: true }) => void | Promise<void>;
   /** The context's daemon and worker the caller verified as gone; closing re-verifies them and runs nothing native. */
@@ -115,6 +118,16 @@ export interface GpuLifecycleOptions extends GpuRemoteProgress {
   binding?: GpuTurnBinding;
   signal?: AbortSignal;
   expectedBindingIdentity?: string;
+}
+
+function withCapture(
+  runtimeContext: GpuRuntimeContext,
+  { captureSha256 }: GpuLifecycleOptions,
+  { filePath }: OpenProjectInputRequest,
+): GpuRuntimeContext {
+  return captureSha256
+    ? { ...runtimeContext, captureSha256, captureFileName: path.basename(filePath) }
+    : runtimeContext;
 }
 
 export class GpuSessionRuntime {
@@ -279,7 +292,7 @@ export class GpuSessionRuntime {
       throw error;
     }
 
-    this.applyRuntimeContext(runtimeContext, request.sessionId, request.projectId);
+    this.applyRuntimeContext(withCapture(runtimeContext, options, request), request.sessionId, request.projectId);
     const captureIndex = this.captures.findIndex((item) => item.id === capture.id);
     this.captures[captureIndex] = {
       ...this.captures[captureIndex],

@@ -7,6 +7,9 @@
  * card's token counts, and, with the snapshots, what the provider reported around each compaction and the main chain's
  * peak input.
  *
+ * Calls a tool made itself (tool_script, `nestedExchanges`) are counted separately from the model's own calls. A
+ * delegated child's nested calls are not recorded in its snapshots and are not counted.
+ *
  * Reads only: `session-context.jsonl`, `conversation.jsonl`, `delegations/*.jsonl`,
  * `session-artifacts/investigation/{index.json,records/}` and the snapshots.
  * Output carries ids, tool and profile names, error codes, counts and byte sizes; no argument, message or tool-result
@@ -19,6 +22,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { nestedExchangesOf } from './lib/nestedCalls.mjs';
 import { loadSnapshots, scopeKind } from './lib/requestSnapshots.mjs';
 import { profileCompactions } from './lib/sessionCompactions.mjs';
 import { failureCode, readApprovals, readDelegatedChildren, refusalOf } from './lib/sessionPermissions.mjs';
@@ -42,6 +46,22 @@ const messageSchema = z.discriminatedUnion('role', [
       isError: z.boolean(),
       content: z.array(z.object({ type: z.string() }).passthrough()),
       details: z.unknown().optional(),
+      nestedExchanges: z
+        .array(
+          z.object({
+            call: z.object({ type: z.literal('toolCall'), id: nonBlank, name: nonBlank, arguments: looseObject }),
+            result: z
+              .object({
+                toolCallId: nonBlank,
+                toolName: nonBlank,
+                isError: z.boolean(),
+                content: z.array(z.object({ type: z.string() }).passthrough()),
+                details: z.unknown().optional(),
+              })
+              .passthrough(),
+          }),
+        )
+        .optional(),
     })
     .passthrough(),
 ]);
@@ -159,6 +179,15 @@ function callsOf(turn) {
   return calls;
 }
 
+/** The calls a turn's tools made themselves, in the shape `callsOf` returns. */
+const nestedCallsOf = (turn) =>
+  nestedExchangesOf(turn.messages).map(({ parentCallId, call, result }) => ({
+    turnId: turn.turnId,
+    parentCallId,
+    call,
+    result,
+  }));
+
 const filled = (value) => {
   if (value === undefined || value === null) return false;
   if (typeof value === 'string') return value.trim() !== '';
@@ -203,7 +232,7 @@ function describeDelegation({ turnId, call, result }) {
 }
 
 /** The turn's last non-dry-run `turn_complete`, with every closing-review round it went through. */
-function describeTurn(turn, calls) {
+function describeTurn(turn, calls, nestedCalls) {
   const completions = calls.filter(
     ({ call, result }) => call.name === 'turn_complete' && result?.details?.dryRun !== true,
   );
@@ -219,6 +248,7 @@ function describeTurn(turn, calls) {
     agentId: turn.agentId,
     status: turn.status,
     toolCalls: calls.length,
+    nestedToolCalls: nestedCalls.length,
     disposition: typeof disposition === 'string' ? disposition : null,
     closingReview: {
       rounds: reviews.length,
@@ -233,6 +263,13 @@ function countTools(names) {
   const counts = Object.fromEntries(KNOWLEDGE_WEB_TOOLS.map((tool) => [tool, 0]));
   for (const name of names) if (name in counts) counts[name] += 1;
   return counts;
+}
+
+/** The calls made inside other calls, counted apart from the ones the model made itself. */
+function describeNested(nested) {
+  const byTool = {};
+  for (const { call } of nested) add(byTool, call.name);
+  return { total: nested.length, byTool, knowledgeWeb: countTools(nested.map(({ call }) => call.name)) };
 }
 
 /** The session's investigation index and the world states it names. */
@@ -366,8 +403,9 @@ export function profileSession(sessionDir, llmCallsDir) {
   if (!fs.existsSync(sessionDir) || !fs.statSync(sessionDir).isDirectory())
     throw new Error(`Not a directory: ${sessionDir}`);
   const turns = readTurns(sessionDir);
-  const perTurn = turns.map((turn) => ({ turn, calls: callsOf(turn) }));
+  const perTurn = turns.map((turn) => ({ turn, calls: callsOf(turn), nested: nestedCallsOf(turn) }));
   const rootCalls = perTurn.flatMap(({ calls }) => calls);
+  const rootNested = perTurn.flatMap(({ nested }) => nested);
   const snapshots = llmCallsDir ? loadSnapshots([llmCallsDir]).snapshots : null;
   const children = readDelegatedChildren(sessionDir);
   const childCalls = snapshots
@@ -378,24 +416,26 @@ export function profileSession(sessionDir, llmCallsDir) {
     : null;
   const calls = [
     ...rootCalls.map(({ call, result }) => ({ session: 'root', scope: 'root', call, result })),
+    ...rootNested.map(({ call, result }) => ({ session: 'root-nested', scope: 'root-nested', call, result })),
     ...(childCalls ?? []).map((item) => ({ ...item, scope: item.profile ?? 'subagent' })),
   ];
   const failures = calls
     .filter(({ result }) => result?.isError)
     .map(({ session, call, result }) => ({
-      scope: session === 'root' ? 'root' : 'subagent',
+      scope: session === 'root' || session === 'root-nested' ? session : 'subagent',
       tool: call.name,
       code: failureCode(result),
     }));
   return {
     sessionDir,
     llmCallsDir: llmCallsDir ?? null,
-    turns: perTurn.map(({ turn, calls }) => describeTurn(turn, calls)),
+    turns: perTurn.map(({ turn, calls, nested }) => describeTurn(turn, calls, nested)),
     delegations: rootCalls.filter(({ call }) => call.name === 'subagent').map(describeDelegation),
     toolCalls: {
       root: countTools(rootCalls.map(({ call }) => call.name)),
       subagent: childCalls ? countTools(childCalls.map(({ call }) => call.name)) : null,
     },
+    nestedCalls: describeNested(rootNested),
     investigation: readInvestigation(sessionDir),
     failures: countBy(failures, ['scope', 'tool', 'code']),
     ...profilePermissions(readApprovals(sessionDir, children), calls),
@@ -436,6 +476,7 @@ export function renderText(profile) {
     const review = turn.closingReview;
     lines.push(
       `- ${turn.turnId} ${turn.agentId || '(无 agent)'} ${turn.status} 处置 ${turn.disposition ?? '无'} ` +
+        `工具调用 ${turn.toolCalls} 嵌套 ${turn.nestedToolCalls} ` +
         `收尾复核 ${review.rounds} 轮 ${review.verdict ?? '无'}${review.errorCode ? ` ${review.errorCode}` : ''}${review.reused ? ' 复用' : ''}`,
     );
   }
@@ -456,6 +497,10 @@ export function renderText(profile) {
   }
   lines.push(`知识与网页调用（root）：${list(profile.toolCalls.root)}`);
   if (profile.toolCalls.subagent) lines.push(`知识与网页调用（subagent）：${list(profile.toolCalls.subagent)}`);
+  lines.push(
+    `嵌套调用（工具内部发起，不计入上述模型调用）${profile.nestedCalls.total}：${list(profile.nestedCalls.byTool)}`,
+  );
+  if (profile.nestedCalls.total) lines.push(`知识与网页调用（嵌套）：${list(profile.nestedCalls.knowledgeWeb)}`);
   const investigation = profile.investigation;
   lines.push(
     investigation

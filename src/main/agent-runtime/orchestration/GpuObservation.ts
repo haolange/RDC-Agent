@@ -5,7 +5,13 @@ import { AppError } from '@shared/errors/appError';
 import { unknownGpuOperationError } from '../../gpu-tool/gpuOperationNames';
 import { assertGpuLeaseBinding, authorizeGpuOperation } from '../../gpu-tool/GpuOperationPolicy';
 import { gpuCatalogView, type GpuCatalogView } from '../../gpu-tool/GpuOperationDiscovery';
-import { gpuExecutionIdentity, runGpuCall, type GpuCall, type GpuCallScope } from '../../gpu-tool/GpuOperationCall';
+import {
+  gpuExecutionIdentity,
+  gpuProvenance,
+  runGpuCall,
+  type GpuCall,
+  type GpuCallScope,
+} from '../../gpu-tool/GpuOperationCall';
 import { GpuOutputFiles } from '../../gpu-tool/gpuOutputFiles';
 import { isReadOnlyGpuObservation } from '../../gpu-tool/gpuQuarantineDecision';
 import { gpuInvocationRecord } from '../../gpu-tool/GpuInvocationRecord';
@@ -199,6 +205,7 @@ function observationScope(
     lease,
     replaySessionId: lease.runtimeContext.replaySessionId!,
     frozenCaptureId: binding.identity!.runtimeContext?.captureFileId,
+    definitionsFingerprint: binding.definitionsFingerprint,
     cli: binding.cli,
     toolCallId,
     signal,
@@ -251,6 +258,7 @@ export async function observeGpuOperation(
           operation: request.operation,
           exitCode: 0,
           gpuExecutionIdentity: identity,
+          gpuProvenance: gpuProvenance(scope),
           invocation: replacePaths(invocation, presented.labels),
           replayState,
           ...(outputs.notes.length ? { notes: outputs.notes } : {}),

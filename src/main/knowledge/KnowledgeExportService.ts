@@ -1,15 +1,14 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { stringify as stringifyYaml } from 'yaml';
 import { type KnowledgeExportRequest, type KnowledgeExportResult } from '@shared/types/knowledgeExport';
 import { AppError } from '@shared/errors/appError';
 import { writeFileAtomic } from '../runtime/atomicFile';
-import { KNOWLEDGE_PACKAGE_SCHEMA } from './knowledgePackage';
+import { serializePackage } from './knowledgePackage';
 import { resolveWithinRoot } from './knowledgeFs';
 import { containsAbsolutePath, hasKnowledgeSecret } from './knowledgeSensitiveText';
 import { isSafeKnowledgeImageRelative, KNOWLEDGE_IMAGE_MAX_BYTES } from './knowledgeImages';
 import { KNOWLEDGE_PACKAGE_MANIFEST, utf8ToZip, zipKnowledgeFiles } from './knowledgeZip';
-import type { KnowledgePackage, KnowledgePackageCard } from './knowledgePackage';
+import type { KnowledgePackageCard } from './knowledgePackage';
 import type { KnowledgeOperationOptions } from './knowledgeOperations';
 import type { KnowledgeCardDetail, KnowledgeImageRef, KnowledgeSpace } from '@shared/types/knowledge';
 
@@ -51,15 +50,6 @@ export function isExportable(card: KnowledgeCardDetail): boolean {
   if (card.missingAssets?.length) return false;
   const texts = [card.title, card.body, card.caseId, card.sourceStatus, ...Object.values(card.chapters ?? {})];
   return !texts.some((text) => typeof text === 'string' && (hasKnowledgeSecret(text) || containsAbsolutePath(text)));
-}
-
-export function serializePackage(cards: KnowledgePackageCard[], exportedAt: string): string {
-  const pack: KnowledgePackage = {
-    schema: KNOWLEDGE_PACKAGE_SCHEMA,
-    exportedAt,
-    cards,
-  };
-  return stringifyYaml(pack, { lineWidth: 0 });
 }
 
 export function serializeMarkdown(cards: KnowledgePackageCard[]): string {
