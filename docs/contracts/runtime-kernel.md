@@ -499,7 +499,7 @@ handoff 名称来自声明的 `label` 与可选 `labelTranslations`（`zh-CN` / 
 - 访问当前会话的回放取决于冻结的工具身份、Profile、租约与运行时策略。切换 capture 或使用计划的恢复控制器时核对计划冻结的输入与设备。
 - `TurnPreparationService` 先确定 `orchestratorOnly` 和委派范围，冻结 `GpuToolCapabilities`。`EffectiveRuntimePlan` 的指纹包含能力声明、策略和绑定。Prompt、Provider schema、`tool_search` 和执行器使用同一套工具。实际执行时只为已提交的 session 和 run 重新绑定闭包，权限模式变化不扩大能力。
 - Mission 直接使用 `runtime_context` 查看会话身份，委派 Executor 观察回放。Executor 的上限取父子较窄者。`read-only` 和 `workspace-write` 取得观察实例，`full` 才能取得执行实例。两者都不持有 Capture 生命周期。观察调用只使用临时输出，并恢复、核验入口事件。执行实例可以带 `experimentId`，继续遵守干预回执与撤销合同。
-- 获批执行期 General 只持有目录、离线诊断与获授权的控制，现场查询、预览和操作交给 Executor。普通 General 有回放时按上限观察或执行，离线保留诊断，隔离时保留受控恢复。`capture_restore` 和 `capture_recover` 仅限 full General，`capture_select` 还要求获批的输入范围。
+- 获批执行期 General 只持有目录、离线诊断与获授权的控制，现场查询、预览和操作交给 Executor。普通 General 有回放时按上限观察或执行，离线保留诊断，隔离时保留受控恢复。`capture_restore` 和 `capture_recover` 仅限 full General，`capture_select` 与 `capture_compare` 还要求获批的输入范围。
 - 模型通过 `{operation, args}` 直接调用已知操作，通过 `{discovery}` 查找未知操作或补充参数契约，通过 `{action, ...}` 请求已装配的诊断或控制。同一实例的不同请求统一按最高 Access 决定审批基线，路径授权、覆盖、互斥、恢复与签名另由宿主检查。
 - 选择只接收批准的 inputId；路径、设备、context 和 lease 由主进程核验，不由模型填写。
 - 身份变化后重新准备，并以签名 epoch 链保留原计划与消费。PromptPlan 不携带运行时身份，重新准备只换 GPU binding 与计划指纹，回合内 instructions 逐字节不变；新 binding 指纹与上一 epoch 相同时以 `GPU_REPREPARE_IDENTITY_UNCHANGED` 拒绝。

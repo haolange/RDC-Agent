@@ -148,6 +148,8 @@ export function gpuOperationCapability(definition: GpuOperationDefinition | unde
   ) {
     return { available: false, reason: 'operation capability is unavailable to the replay owner' };
   }
+  if (definition.name === 'graph.diff_captures')
+    return { available: false, reason: 'it needs a second replay; use the gpu action capture_compare' };
   if (
     definition.effects.includes('shader_replacement') &&
     definition.evidence_kind !== 'intervention' &&

@@ -20,7 +20,9 @@ import type { GpuRecoveryClassification } from '../../gpu-tool/GpuRecoveryClassi
 import type { ToolExecutionContext } from '../agent/AgentTool';
 import type { CompactionCaptureHostFacts } from '../context/CompactionHostFacts';
 import type { TurnHandle } from './TurnCoordinator';
-import type { ApprovedCaptureHost, Prepared, RecoveryFacts } from './ApprovedCaptureHostContract';
+import type { ApprovedCaptureHost, CaptureComparison, Prepared, RecoveryFacts } from './ApprovedCaptureHostContract';
+import type { GpuComparisonOptions } from '../../gpu-tool/GpuCaptureComparison';
+import type { GpuCaptureComparisonArgs } from '../../gpu-tool/GpuToolInput';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
 type PendingRecord = NonNullable<ReturnType<ApprovedCaptureHost['pendingRecord']>>;
@@ -171,16 +173,7 @@ export class ApprovedCaptureController {
     signal?: AbortSignal,
   ): Promise<{ changed: boolean; receipt?: InvestigationContentRef; current: GpuLifecyclePoint | null }> {
     this.assertRecovered();
-    const scope = this.input.captureScope;
-    const chosen = scope?.inputs.find((item) => item.inputId === inputId);
-    if (!scope || !chosen)
-      throw new AppError(
-        'GPU_CAPTURE_NOT_APPROVED',
-        scope
-          ? `input ${inputId} is not in the approved plan. Planned inputs: ${scope.inputs.map((item) => item.inputId).join(', ') || 'none'}.`
-          : `input ${inputId} cannot be selected: this turn has no approved capture plan.`,
-      );
-    const destination = { inputId, contentSha256: chosen.contentSha256, deviceId: scope.deviceId };
+    const destination = this.plannedDestination(inputId);
     this.input.host.assertPlan();
     await this.input.host.verifyDestination(destination);
     const from = await this.input.host.snapshot(this.current().binding, signal);
@@ -190,6 +183,36 @@ export class ApprovedCaptureController {
       throw new AppError('GPU_ORIGINAL_REPLACEMENTS_UNRESTORABLE', 'the original capture has active replacements.');
     const transition = await this.transition(from, destination, false, signal);
     return { changed: true, ...transition };
+  }
+
+  /** The named input of the approved plan's capture scope, on the scope's device. */
+  private plannedDestination(inputId: string): Destination {
+    const scope = this.input.captureScope;
+    const chosen = scope?.inputs.find((item) => item.inputId === inputId);
+    if (!scope || !chosen)
+      throw new AppError(
+        'GPU_CAPTURE_NOT_APPROVED',
+        scope
+          ? `input ${inputId} is not in the approved plan. Planned inputs: ${scope.inputs.map((item) => item.inputId).join(', ') || 'none'}.`
+          : `input ${inputId} cannot be selected: this turn has no approved capture plan.`,
+      );
+    return { inputId, contentSha256: chosen.contentSha256, deviceId: scope.deviceId };
+  }
+
+  /** Compares another planned input with the current replay, which stays the owning one at its position. */
+  async compare(
+    inputId: string,
+    args: GpuCaptureComparisonArgs,
+    options: GpuComparisonOptions = {},
+  ): Promise<CaptureComparison> {
+    this.assertRecovered();
+    const other = this.plannedDestination(inputId);
+    this.input.host.assertPlan();
+    await this.input.host.quiescent();
+    const live = await this.input.host.snapshot(this.current().binding, options.signal);
+    this.lastVerified = live;
+    if (!live) throw new AppError('GPU_COMPARE_NO_REPLAY');
+    return this.input.host.compare(destinationOf(live), other, args, this.current().binding, options);
   }
 
   get restorationBlock(): CaptureRestoreBlock | null {

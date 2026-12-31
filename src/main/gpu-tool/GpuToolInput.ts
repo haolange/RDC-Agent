@@ -39,6 +39,14 @@ export type GpuOperationInput = z.output<typeof GpuOperationInputSchema>;
 
 const bareAction = <T extends string>(action: T) => z.object({ action: z.literal(action) }).strict();
 
+/** What graph.diff_captures takes besides the two replay sessions, which the host supplies. */
+const comparisonArgs = {
+  offset: z.number().int().nonnegative().optional(),
+  limit: z.number().int().min(1).max(1000).optional(),
+  max_state_events: z.number().int().min(0).max(100_000).optional(),
+};
+export type GpuCaptureComparisonArgs = z.infer<z.ZodObject<typeof comparisonArgs>>;
+
 export const GpuToolInputSchema = z.union([
   GpuOperationInputSchema,
   z.discriminatedUnion('action', [
@@ -47,6 +55,7 @@ export const GpuToolInputSchema = z.union([
     bareAction('version'),
     bareAction('preview_status'),
     z.object({ action: z.literal('capture_select'), inputId: z.string().min(1).max(256) }).strict(),
+    z.object({ action: z.literal('capture_compare'), inputId: z.string().min(1).max(256), ...comparisonArgs }).strict(),
     bareAction('capture_restore'),
     bareAction('capture_recover'),
   ]),

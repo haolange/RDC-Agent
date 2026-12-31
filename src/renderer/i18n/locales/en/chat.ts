@@ -566,6 +566,7 @@ export const enChat = {
   'chat.toolDisplay.gpu.action.version': 'Check the RenderDoc version',
   'chat.toolDisplay.gpu.action.preview_status': 'Check replay preview status',
   'chat.toolDisplay.gpu.action.capture_select': 'Switch capture',
+  'chat.toolDisplay.gpu.action.capture_compare': 'Compare captures',
   'chat.toolDisplay.gpu.action.capture_restore': 'Restore replay position',
   'chat.toolDisplay.gpu.action.capture_recover': 'Rebuild the replay',
   'chat.toolDisplay.subagent.groupUnit': 'subtasks',

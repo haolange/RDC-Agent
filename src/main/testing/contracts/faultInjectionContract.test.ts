@@ -478,6 +478,9 @@ describe('faultInjectionContract: stuck GPU worker on an approved capture', () =
       quiescent: async () => ({ openExperiments: [{ experimentId: 'exp', status: 'running' }] }),
       snapshot: async () => structuredClone(current),
       verifyDestination: async () => {},
+      compare: async () => {
+        throw new Error('this scenario compares nothing');
+      },
       open: async () => {},
       close: async () => {},
       restorePosition: async () => {},

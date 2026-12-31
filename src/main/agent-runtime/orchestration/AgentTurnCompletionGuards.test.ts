@@ -163,6 +163,7 @@ function captureControllerHarness(options?: {
     quiescent: vi.fn(async () => ({ openExperiments: [] })) as ApprovedCaptureHost['quiescent'],
     snapshot: vi.fn(async () => (current ? structuredClone(current) : null)),
     verifyDestination: vi.fn(async () => {}),
+    compare: vi.fn(),
     open: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
     restorePosition: vi.fn(async () => {}),

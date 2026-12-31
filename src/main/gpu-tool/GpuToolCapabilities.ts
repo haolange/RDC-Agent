@@ -33,7 +33,7 @@ export function resolveGpuToolCapabilities(input: {
   // A scoped turn can open or recover a replay without changing its frozen tools. Each call still needs a valid binding.
   const scopedControls = controls && input.captureScope;
   if (controls) {
-    if (scopedControls) actions.push('capture_select');
+    if (scopedControls) actions.push('capture_select', 'capture_compare');
     if (scopedControls || input.lease !== 'quarantined') actions.push('capture_restore');
     actions.push('capture_recover');
   }

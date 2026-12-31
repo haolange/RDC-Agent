@@ -78,6 +78,13 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
     quiescent: vi.fn(async () => ({ openExperiments: [] })) as ApprovedCaptureHost['quiescent'],
     snapshot: vi.fn(async () => (current ? structuredClone(current) : null)),
     verifyDestination: vi.fn(async () => {}),
+    compare: vi.fn<ApprovedCaptureHost['compare']>(async (live, other) => ({
+      result: { identical: false },
+      inputs: {
+        left: { inputId: live.inputId, fileName: 'left.rdc', contentSha256: live.contentSha256 },
+        right: { inputId: other.inputId, fileName: 'right.rdc', contentSha256: other.contentSha256 },
+      },
+    })),
     open: vi.fn(async (destination, _binding, _signal, onStopped) => {
       if (current) onStopped(current.native.contextId);
       current = point(destination.inputId, 9);
@@ -1150,4 +1157,24 @@ it('keeps pending baseline consistent on repeated restore calls and skips the ep
   } finally {
     rmSync(sessionPath, { recursive: true, force: true });
   }
+});
+
+it('compares a planned input with the verified current one without moving the turn to another replay', async () => {
+  const f = fixture();
+  await f.controller.initialize();
+  const compared = await f.controller.compare('b', { limit: 5 });
+  expect(compared.inputs).toMatchObject({ left: { inputId: 'a' }, right: { inputId: 'b' } });
+  expect(f.host.compare).toHaveBeenCalledWith(
+    { inputId: 'a', contentSha256: 'a'.repeat(64), deviceId: 'device' },
+    { inputId: 'b', contentSha256: 'b'.repeat(64), deviceId: 'device' },
+    { limit: 5 },
+    expect.anything(),
+    {},
+  );
+  expect(f.host.open).not.toHaveBeenCalled();
+  expect(f.turn.runtimeEpochs).toHaveLength(0);
+  await expect(f.controller.compare('elsewhere', {})).rejects.toThrow('GPU_CAPTURE_NOT_APPROVED');
+  f.setCurrent(null);
+  await expect(f.controller.compare('b', {})).rejects.toThrow('GPU_COMPARE_NO_REPLAY');
+  expect(f.host.compare).toHaveBeenCalledOnce();
 });

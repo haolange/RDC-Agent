@@ -22,7 +22,7 @@ audience:
    - 候选区域属于哪个对象还不确定时，从对象侧核对：`texture.render_overlay` 的 Drawcall 高亮或 `texture.diff` 的事件前后差异给出 draw 的实际覆盖。
    - 批量写记录前，先做能排除解释的最小只读配对：同一原生纹理、subresource 和坐标上，取事件前后的目标点与控制点，再看 history 里各片元的 valid、passed、shader-out、pre/post-mod。回执缺字段或读数矛盾时保留 unknown，不以猜测值设计干预。
 4. **读候选事件的输入**。按需读 pipeline sections、bindings、constant buffers、vertex/index、post-transform mesh 和 shader source/reflection；失败不当成空绑定。Pixel History 给出 surviving `primitive_id` 而归属未知时，先试 `shader_debug.start`，再用 `mesh.get_drawcall_mesh_config` 的有界范围核对；索引、顶点属性、纹理／常量和 shader 路径在同一回放里闭合，才提高归属等级。
-5. **与正常的捕获对照**。计划里有正常 capture 时，先用 `gpu` 的 `capture_compare(inputId)` 取结构差异，再决定逐项读什么：差异只是候选，最先出现的不一定是根因；结构完全相同而画面不同，说明差在资源内容或常量。解读见 `$cross-capture-alignment`。
+5. **与正常的捕获对照**。计划里有正常 capture 时，先由持有回放的 General 用 `gpu` 的 `capture_compare(inputId)` 取结构差异，再决定逐项读什么。Executor 没有这个动作，需要的差异由任务说明带入。差异只是候选，最先出现的不一定是根因；结构完全相同而画面不同，说明差在资源内容或常量。解读见 `$cross-capture-alignment`。
 6. **干预**。按证据选择能区分解释的 shader 调试或替换。`shader.get_source` 返回 `source_available=false` 时，按 `fallback_args` 指定的 target 读反汇编和本次 `edit_plan`。展示用反汇编只读时，查可编辑的中间表示。修改所检验的变量，记录实际生效范围。`allowed_edit_inputs` 是可选输入形式，`allowed_ops` 只限制结构化便利操作。记录真实 replacement，按 baseline → variant → restored 撤销和恢复。
    - 需要工作文件构建变体时，用 `export.shader_bundle`（`disassembly_target` 与编辑视图一致）导出，核对 manifest 后做最小 diff，再用 `shader.compile.source_path` 验证。
 7. **导出最小证据**。只导出支撑当前 Claim 的内容；unsupported 不是空结果。

@@ -127,13 +127,14 @@ function assessIntervention(
 }
 
 /**
- * Selection needs a named input in a frozen scope. Returning to the signed entry and recovering the same
+ * Selection and comparison need a named input in a frozen scope. Returning to the signed entry and recovering the same
  * replay use the owning controller's identity and readiness.
  */
 function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): AdmissionAssessment | null {
   if (!request.tool.spec.capture) return null;
   const step = request.toolCall.arguments.action;
-  if (step !== 'capture_select' && step !== 'capture_restore' && step !== 'capture_recover') return null;
+  const names = step === 'capture_select' || step === 'capture_compare';
+  if (!names && step !== 'capture_restore' && step !== 'capture_recover') return null;
   const scope = turn.captureScope?.inputs;
   const owner = ownsReplayLifecycle(turn);
   const readiness = turn.captureReadiness();
@@ -144,11 +145,11 @@ function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): 
   const facts: AdmissionFact[] = [
     fact(
       'authorized',
-      step === 'capture_select' ? scope !== undefined : readiness !== null,
-      step === 'capture_select'
+      names ? scope !== undefined : readiness !== null,
+      names
         ? scope
           ? 'The approved plan lists selectable capture inputs.'
-          : 'Selecting another input requires a frozen capture scope.'
+          : 'Naming another input requires a frozen capture scope.'
         : readiness
           ? 'The owning turn has a signed capture entry.'
           : 'This turn has no signed capture entry.',
@@ -165,7 +166,7 @@ function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): 
             : `The replay cannot change now (${readiness.state === 'blocked' ? readiness.code : 'ready'}).`,
     ),
   ];
-  if (step === 'capture_select' && scope) {
+  if (names && scope) {
     const inputId = request.toolCall.arguments.inputId;
     const inScope = typeof inputId === 'string' && scope.some((entry) => entry.inputId === inputId);
     facts.push(
@@ -173,8 +174,8 @@ function assessReplayLifecycle(request: AdmissionRequest, turn: AdmissionTurn): 
         'target-matches',
         inScope,
         inScope
-          ? 'The selected input is in the approved capture scope.'
-          : 'The selected input is outside the approved capture scope.',
+          ? 'The named input is in the approved capture scope.'
+          : 'The named input is outside the approved capture scope.',
       ),
     );
   }

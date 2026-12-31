@@ -58,7 +58,6 @@ const UNCLAIMED_RESTORATIONS: ReadonlySet<string> = new Set([
   'graph.get_render_graph',
   'graph.get_resource_versions',
   'graph.trace_provenance',
-  'graph.diff_captures',
   'shader.get_fingerprint',
 ]);
 const POSITION_EFFECTS: ReadonlySet<string> = new Set(['replay_position', 'replay_position_temporary']);

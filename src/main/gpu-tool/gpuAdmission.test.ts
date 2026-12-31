@@ -189,10 +189,13 @@ describe('replay lifecycle facts', () => {
     });
   });
 
-  it('refuses an input outside the scope by rule', () => {
-    expect(route(adapter(lifecycleRequest({ action: 'capture_select', inputId: 'capture-b' }), turn))).toMatchObject({
+  it.each(['capture_select', 'capture_compare'])('refuses %s of an input outside the scope by rule', (action) => {
+    expect(route(adapter(lifecycleRequest({ action, inputId: 'capture-b' }), turn))).toMatchObject({
       route: 'rule',
       verdict: { verdict: 'deny', failedChecks: ['target-matches'] },
+    });
+    expect(route(adapter(lifecycleRequest({ action, inputId: 'capture-a' }), turn))).toMatchObject({
+      verdict: { verdict: 'allow' },
     });
   });
 

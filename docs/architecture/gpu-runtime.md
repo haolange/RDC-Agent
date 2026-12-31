@@ -398,6 +398,12 @@ Tools 的 batch 仅增加 CLI 子命令，复用同 Python 客户端的 catalog 
 - 切换、停止和新身份通过主进程签名回执关联。
 - 操作仍受当前权限模式约束，不能用能力声明代替授权。
 
+`capture_compare` 把计划中的另一个输入与当前回放做结构比较，授权和内容 hash 复核与 `capture_select` 相同，也要求没有进行中的子执行与实验。模型只传 `inputId` 和 `graph.diff_captures` 的 `offset`、`limit`、`max_state_events`；两个会话 ID 由主进程填写，`graph.diff_captures` 不能作为普通操作直接调用。
+
+- 当前回放仍是 owning 现场：主进程在同一 context 中打开另一个捕获，比较后关闭它并重新选中原会话，失败或取消时同样执行。随后核对原会话、事件、替换和进程身份未变，核对不过则隔离 lease（`GPU_COMPARE_STATE_UNVERIFIED`）。整个过程不换 lease，不生成生命周期回执。
+- 结果是操作自身的返回值，另附 `inputs.left`（当前输入，对应 `session_id`）与 `inputs.right`（被比较输入，对应 `other_session_id`）的 input ID、文件名和内容 hash。它不比较 buffer 与贴图内容，也不签名为实验证据。
+- 只支持本地回放对本地回放：设备回放的远端连接被持有它的会话占用（`GPU_COMPARE_REMOTE_UNSUPPORTED`）。当前回放上有生效的 shader 替换时拒绝（`GPU_COMPARE_REPLACEMENTS_ACTIVE`），此时的差异不属于两个捕获本身。
+
 结果未知的原生调用只经 `GpuRuntimeContextRegistry.registerGpuFault({sessionId, expectedVersion, operation, nativeArgs, cause, reason})` 隔离 lease，`quarantineGpuContext` 是它的私有实现。原因必填：操作、原生参数的 `gpuDigest` 指纹与观察到的码（GPU Tool 错误码或 Agent 码，取消为 `GPU_OPERATION_CANCELLED`），同一 lease 只保留首个原因。站点包括 `GpuCall`（含取消）、`executePreservedPipelineProbe`、`registerGpuReplayFailure`（预览和回放观察中每个没有无效果证明的原生故障与 CLI 协议错误）、`closeOwnedRemoteCapture`、`revokeDelegatedLease` 与获批 capture 切换失败（`quarantineChanged`）。因此每个隔离都带原因，受控恢复的既有身份与进程核验决定能否重建。
 
 原生只读查询返回回放致命故障时，将故障记录在发起查询的冻结 lease 上。

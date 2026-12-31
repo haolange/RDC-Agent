@@ -3,6 +3,7 @@ export const GPU_ACTIONS = [
   'doctor',
   'version',
   'capture_select',
+  'capture_compare',
   'capture_restore',
   'capture_recover',
   'preview_status',

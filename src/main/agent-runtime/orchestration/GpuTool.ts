@@ -16,6 +16,17 @@ import type { GpuCliInvokerSettings } from '@shared/types/settings';
 import type { JsonSchema } from '../core/types';
 import type { AgentTool, AgentToolResult, ToolExecutionContext } from '../agent/AgentTool';
 
+const COMPARISON_PARAMETERS: Record<string, JsonSchema> = {
+  offset: { type: 'integer', minimum: 0, description: 'capture_compare: first difference to return (default 0).' },
+  limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'capture_compare: differences (default 100).' },
+  max_state_events: {
+    type: 'integer',
+    minimum: 0,
+    maximum: 100_000,
+    description: 'capture_compare: events of both captures whose pipeline state is read (default 256).',
+  },
+};
+
 function gpuParameters({ operations, discovery, actions }: GpuToolCapabilities): JsonSchema {
   const properties: Record<string, JsonSchema> = {};
   const variants: JsonSchema[] = [];
@@ -61,14 +72,20 @@ function gpuParameters({ operations, discovery, actions }: GpuToolCapabilities):
       type: 'string',
       minLength: 1,
       maxLength: 256,
-      description: 'Only capture_select, using an input frozen in the approved plan.',
+      description: 'capture_select and capture_compare: an input frozen in the approved plan.',
     };
+  if (actions.includes('capture_compare')) Object.assign(properties, COMPARISON_PARAMETERS);
   for (const action of actions) {
-    const select = action === 'capture_select';
+    const named = action === 'capture_select' || action === 'capture_compare';
+    const paging = action === 'capture_compare' ? Object.keys(COMPARISON_PARAMETERS) : [];
     variants.push({
       type: 'object',
-      required: select ? ['action', 'inputId'] : ['action'],
-      properties: { action: { const: action }, ...(select ? { inputId: {} } : {}) },
+      required: named ? ['action', 'inputId'] : ['action'],
+      properties: {
+        action: { const: action },
+        ...(named ? { inputId: {} } : {}),
+        ...Object.fromEntries(paging.map((key) => [key, {}])),
+      },
       additionalProperties: false,
     });
   }
@@ -119,6 +136,10 @@ function gpuDescription({ operations, discovery, actions }: GpuToolCapabilities)
   if (operations === 'observe')
     parts.push(
       'Read-only observation restores the entry event and stages outputs privately. Images return on vision routes. Other exports are named but discarded. Search and list show observable operations. Describe reads any frozen definition without granting execution.',
+    );
+  if (actions.includes('capture_compare'))
+    parts.push(
+      'capture_compare diffs the structure of another planned capture against the current replay: left is the current input, right is inputId. It keeps the current replay and position, compares no buffer or texture contents, and is local replay only. Revert shader replacements first.',
     );
   if (actions.includes('capture_restore'))
     parts.push(
@@ -184,18 +205,35 @@ async function runPreviewStatus(
   };
 }
 
-type LifecycleInput = Extract<GpuToolInput, { action: 'capture_select' | 'capture_restore' | 'capture_recover' }>;
+type LifecycleInput = Extract<
+  GpuToolInput,
+  { action: 'capture_select' | 'capture_compare' | 'capture_restore' | 'capture_recover' }
+>;
 
-/** Select a frozen input, restore the signed entry or recover a quarantined replay: the owning General turn only. */
+/**
+ * Select or compare a frozen input, restore the signed entry or recover a quarantined replay: the owning General turn
+ * only.
+ */
 async function runCaptureLifecycle(
   input: LifecycleInput,
   context: ToolExecutionContext,
   signal: AbortSignal | undefined,
+  onUpdate: Parameters<typeof createGpuProgressReporter>[1] | undefined,
 ): Promise<AgentToolResult<Record<string, unknown>>> {
   if (!context.sessionId || !context.projectId || !ownsReplayLifecycle(context) || !context.captureControl) {
     throw new AppError('GPU_CAPTURE_SCOPE_DENIED', 'the owning General turn is required.');
   }
   const control = context.captureControl;
+  if (input.action === 'capture_compare') {
+    const { action, inputId, ...args } = input;
+    const progress = onUpdate ? createGpuProgressReporter('graph.diff_captures', onUpdate) : undefined;
+    try {
+      const compared = await control.compare(inputId, args, { signal, onProgress: progress?.onFrame });
+      return textResult({ action, ...compared });
+    } finally {
+      progress?.dispose();
+    }
+  }
   const changed =
     input.action === 'capture_select'
       ? await control.select(input.inputId, signal)
@@ -259,11 +297,15 @@ export function createGpuTool(
           'operation' in args ||
           args.action === 'preview_status' ||
           args.action === 'capture_select' ||
+          args.action === 'capture_compare' ||
           args.action === 'capture_restore' ||
           args.action === 'capture_recover',
         recovers: (args) => args.action === 'capture_recover',
       },
-      presentation: { pinEvidence: (args) => 'operation' in args || 'discovery' in args, deliversNativeFailure: true },
+      presentation: {
+        pinEvidence: (args) => 'operation' in args || 'discovery' in args || args.action === 'capture_compare',
+        deliversNativeFailure: true,
+      },
     },
     validateArgs(args) {
       parseGpuInput(args, capabilities);
@@ -285,10 +327,11 @@ export function createGpuTool(
         if ('action' in input) {
           if (
             input.action === 'capture_select' ||
+            input.action === 'capture_compare' ||
             input.action === 'capture_restore' ||
             input.action === 'capture_recover'
           )
-            return await runCaptureLifecycle(input, context, signal);
+            return await runCaptureLifecycle(input, context, signal, onUpdate);
           if (input.action === 'preview_status') return await runPreviewStatus(context, binding.cli, signal);
           return await runInstallationQuery(input.action, binding.cli, signal);
         }

@@ -1,5 +1,7 @@
 import type { GpuLifecyclePoint, GpuLifecycleReceipt, GpuLifecycleReceipts } from '../../gpu-tool/GpuLifecycleReceipts';
 import type { GpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
+import type { GpuComparisonOptions } from '../../gpu-tool/GpuCaptureComparison';
+import type { GpuCaptureComparisonArgs } from '../../gpu-tool/GpuToolInput';
 import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { TaskRuntimeEpoch } from '../tasks/taskExecutionSchemas';
 import type { GpuRecoveryObservation } from '../../gpu-tool/GpuContextStatus';
@@ -9,6 +11,12 @@ import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 
 type Destination = { inputId: string; contentSha256: string; deviceId: string };
 export type Prepared = { plan: EffectiveRuntimePlan; binding: GpuTurnBinding };
+type ComparedInput = { inputId: string; fileName: string; contentSha256: string };
+/** graph.diff_captures' own result; `left` is its session_id side and `right` its other_session_id side. */
+export type CaptureComparison = {
+  result: Record<string, unknown>;
+  inputs: { left: ComparedInput; right: ComparedInput };
+};
 export type RecoveryFacts = {
   cause: { operation: string; argsFingerprint: string; code: string };
   observed: GpuRecoveryObservation;
@@ -36,6 +44,14 @@ export interface ApprovedCaptureHost {
   ): Promise<{ openExperiments: Array<{ experimentId: string; status: 'running' | 'polluted' }> }>;
   snapshot(binding: GpuTurnBinding, signal?: AbortSignal): Promise<GpuLifecyclePoint | null>;
   verifyDestination(destination: Destination): Promise<void>;
+  /** Diffs `other` against the replay of `live`, which keeps its position; both inputs are re-verified by content. */
+  compare(
+    live: Destination,
+    other: Destination,
+    args: GpuCaptureComparisonArgs,
+    binding: GpuTurnBinding,
+    options: GpuComparisonOptions,
+  ): Promise<CaptureComparison>;
   open(
     destination: Destination,
     binding: GpuTurnBinding,

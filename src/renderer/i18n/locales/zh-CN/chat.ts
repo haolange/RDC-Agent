@@ -555,6 +555,7 @@ export const zhChat = {
   'chat.toolDisplay.gpu.action.version': '查看 RenderDoc 版本',
   'chat.toolDisplay.gpu.action.preview_status': '查看回放预览状态',
   'chat.toolDisplay.gpu.action.capture_select': '切换抓帧',
+  'chat.toolDisplay.gpu.action.capture_compare': '比较 capture',
   'chat.toolDisplay.gpu.action.capture_restore': '恢复回放位置',
   'chat.toolDisplay.gpu.action.capture_recover': '重建回放',
   'chat.toolDisplay.subagent.groupUnit': '子任务',

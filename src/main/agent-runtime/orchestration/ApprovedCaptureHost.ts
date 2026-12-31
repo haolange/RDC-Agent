@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { AppError } from '@shared/errors/appError';
 import { samePath } from '../../platform/paths';
 import {
@@ -8,6 +9,7 @@ import {
 } from '../../gpu-tool/GpuRuntimeContextRegistry';
 import { gpuCliInvokerService } from '../../gpu-tool/GpuCliInvokerService';
 import { gpuLifecycleReceipts, type GpuLifecyclePoint } from '../../gpu-tool/GpuLifecycleReceipts';
+import { compareWithOwnedReplay } from '../../gpu-tool/GpuCaptureComparison';
 import { reopenQuarantinedCapture, verifyOpenReplayPosition } from '../../gpu-tool/GpuCaptureRecovery';
 import { ownsGpuInteractionLock } from '../../gpu-tool/GpuOperationCoordinator';
 import { selectedCaptureDeviceId } from '../../gpu-tool/GpuCaptureLifecycle';
@@ -25,6 +27,7 @@ import { listActiveDelegations } from './DirectTaskTurnLifecycle';
 import { prepareGpuRuntimeEpoch } from './GpuRuntimeReprepare';
 import { joinFaultedGpuChild } from './GpuRecoveryChildren';
 import { inspectQuarantinedCapture, sessionRecoveryHost } from './ApprovedCaptureRecovery';
+import type { SessionScope } from '@shared/types/session';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import type { ExecutionOffer } from '../../sessions/run/executionOffer';
@@ -44,6 +47,26 @@ function assertCapturePlan(sessionId: string, projectId: string, { offer, invest
   const plan = planArtifactWriter.readMarkdown(sessionId, offer.plan.uri, offer.plan.hash);
   if (JSON.stringify(approvedInvestigationContract(offer, plan.investigation)) !== JSON.stringify(investigation))
     throw new AppError('APPROVED_PLAN_CHANGED', 'capture scope changed after preparation.');
+}
+
+/** Both inputs are re-resolved by content before the other one is opened beside the live replay. */
+function comparisonAdapter(
+  scope: SessionScope,
+  resolve: (destination: Destination) => Promise<{ capture: { filePath: string } }>,
+  assertPlan: () => void,
+): ApprovedCaptureHost['compare'] {
+  const identify = async (destination: Destination) => {
+    const { capture } = await resolve(destination);
+    const { inputId, contentSha256 } = destination;
+    return { inputId, contentSha256, fileName: path.basename(capture.filePath), filePath: capture.filePath };
+  };
+  return async (live, other, args, binding, options) => {
+    assertPlan();
+    const { filePath: _live, ...left } = await identify(live);
+    const { filePath, ...right } = await identify(other);
+    const result = await compareWithOwnedReplay({ scope, binding, otherFilePath: filePath, args, ...options });
+    return { result, inputs: { left, right } };
+  };
 }
 
 /** Concrete main-process adapter; every destination is re-resolved from the owning project. */
@@ -137,9 +160,8 @@ export function createApprovedCaptureHost(input: {
       assertOwningTurn();
       return point;
     },
-    async verifyDestination(destination) {
-      await resolve(destination);
-    },
+    verifyDestination: async (destination) => void (await resolve(destination)),
+    compare: comparisonAdapter(scope, resolve, assertPlan),
     async open(destination, binding, signal, onStopped) {
       const { capture, device } = await resolve(destination);
       assertPlan();

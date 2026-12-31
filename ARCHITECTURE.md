@@ -672,7 +672,7 @@ Mission runtime allowlist：
 
 - `TurnPreparationService` 在工具装配前根据角色、Profile、Skill、策略、委派、回放状态和获批范围生成不可变的 `GpuToolCapabilities`，写入 `EffectiveRuntimePlan` 与指纹。`RuntimeToolAssembly` 以它建立模型定义与执行实例，`tool_search` 从执行映射读取同一套参数和 Access。
 - 模型每次只选一种请求。已知契约直接提交 `{operation, args}`，有执行权限时可绑定 `experimentId`。未知操作用 `{discovery}` 搜索，缺参数细节时再查描述。诊断与控制使用 `{action, ...}`，切换只接收计划冻结的 `inputId`。
-- Offline General 保留 `doctor` 和 `version`，完整上限另有 `enumerate`。隔离时拥有者保留 `capture_recover`。有可用回放时，普通 General 按上限取得观察或执行能力。`capture_restore`、`capture_recover` 仅限 full General，`capture_select` 另须有获批范围。
+- Offline General 保留 `doctor` 和 `version`，完整上限另有 `enumerate`。隔离时拥有者保留 `capture_recover`。有可用回放时，普通 General 按上限取得观察或执行能力。`capture_restore`、`capture_recover` 仅限 full General，`capture_select` 与 `capture_compare`（把获批的另一个输入与当前回放做结构比较，见 `docs/architecture/gpu-runtime.md`）另须有获批范围。
 - 持有委派 lease 的 Executor 按有效上限取得 `observe` 或 `execute`。两者都能查询目录和预览状态，都没有 Capture 控制。观察实例搜索和列举时只返回可观察项，描述可读任一冻结定义。观察输出暂存在私有目录，宿主负责恢复并核验入口事件。执行实例另支持调试、实验和获准输出，须履行签名及撤销责任。
 - 输出：结构化 JSON（exitCode、原生结果、world-state 戳）。`gpu` 不截断原生结果，超阈值时整体制品化并返回 artifact ref，分页依据原生 `pagination.truncated`。raw `.rdc` bytes 永不进入模型上下文或 Provider。
 - capture 切换核验冻结的输入与设备，入口恢复核验签名位置。两者均检查当前权限和 policy、现场身份及回执。
