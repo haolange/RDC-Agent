@@ -360,7 +360,7 @@ Prompt 仅依据 route 最终实际注入的工具生成能力说明。text-only
 - 不可在脚本中调用：声明 `interaction`、`dispatchesSubagent`、`activatesDeferredTools`、`category: task` 或任一 `orchestration-*` 并发类的工具（`TOOL_SCRIPT_TOOL_FORBIDDEN`）。本回合不可用的工具仍然不可用。
 - 宿主限额（`TOOL_SCRIPT_LIMITS`）：VM 全部内存 256 MiB（由 WebAssembly 内存上限强制）；VM 实际执行时间 30 秒（等待工具不计）；每脚本 200 次调用、同时在途 8 个；单个嵌套结果进入 VM 不超过 16 MiB；打印与返回值合计不超过 4 MiB。各自对应 `TOOL_SCRIPT_MEMORY_LIMIT`、`TOOL_SCRIPT_CPU_LIMIT`、`TOOL_SCRIPT_CALL_LIMIT`、`TOOL_SCRIPT_RESULT_TOO_LARGE`、`TOOL_SCRIPT_OUTPUT_LIMIT`；脚本异常为 `TOOL_SCRIPT_ERROR`，沙箱故障为 `TOOL_SCRIPT_RUNTIME_FAILED`。中断处理器之外，宿主超时后终止 worker。
 - 脚本失败、超限或回合取消时立即终止 worker，排队的调用不再开始；取消时在途嵌套调用收到同一取消信号，全部结束后才返回结果。脚本结束时仍在途的调用（漏写 `await`）同样等到结束，结果中列出。
-- 给模型的结果是打印文本、返回值 JSON 和一行事实（调用数、失败数、耗时）；出错时为带用户代码行号的错误与此前的打印内容，之后走通常的结果制品化。嵌套结果不进入模型消息历史。
+- 给模型的结果是打印文本、返回值 JSON（不缩进，由对象组成的数组每个元素一行）和一行事实（调用数、失败数、耗时）；出错时为带用户代码行号的错误与此前的打印内容，之后走通常的结果制品化。嵌套结果不进入模型消息历史。
 - 脚本的工具结果消息另带 `nestedExchanges`（每次嵌套调用与它的结果，图像只留哈希），由执行器写入，随会话日志和压缩归档保存。按工具调用或结果扫描消息的宿主检查经 `src/main/runtime/nestedToolExchanges.ts` 读取，嵌套调用与直接调用同等对待：回放还原失败、收尾复核取材（`tool_script` 自身不计为取证结果）、压缩事实中的失败、已记录的 GPU 请求及其索引、终止回合的工具回执。该字段不进入 Provider 请求，`artifact_read` 按 `journalMessage` 读回时也去掉。
 
 同轮工具并发：只有 `concurrency` 为 `shared` 或 `orchestration-parallel` 的调用才安全，未解析到工具的调用不安全。

@@ -15,6 +15,16 @@ const deferred = () => {
 };
 
 describe('runToolScript', () => {
+  it('returns a list of records one per line and everything else on one line', async () => {
+    const returned = async (code: string) => (await runToolScript({ code, call: echo })).returnJson;
+    expect(await returned('return [{ id: 1, hits: [2, 3] }, undefined, { id: 4 }];')).toBe(
+      '[{"id":1,"hits":[2,3]},\nnull,\n{"id":4}]',
+    );
+    expect(await returned('return { ids: [1, 2] };')).toBe('{"ids":[1,2]}');
+    expect(await returned('return [1, 2];')).toBe('[1,2]');
+    expect(await returned('')).toBeUndefined();
+  });
+
   it('runs top-level await and return, with only the two globals', async () => {
     const outcome = await runToolScript({
       code: `const r = await tools.call('echo', { n: 2 });

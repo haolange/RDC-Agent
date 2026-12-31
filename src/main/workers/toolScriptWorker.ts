@@ -44,7 +44,12 @@ const BOOTSTRAP = `(function (emit, send) {
       throw error;
     },
   });
-  return (value) => (value === undefined ? undefined : stringify(value, null, 2));
+  // Compact, because the model pays for every space; a list of records keeps one record per line.
+  const isRecord = (item) => item !== null && typeof item === 'object';
+  return (value) =>
+    Array.isArray(value) && value.some(isRecord)
+      ? '[' + value.map((item) => stringify(item) ?? 'null').join(',\\n') + ']'
+      : stringify(value);
 })`;
 
 type RunMessage = Extract<HostMessage, { type: 'run' }>;
