@@ -14,6 +14,11 @@ import type { ConversationToolCall, ConversationWorkTrace } from '@shared/types/
 import type { AppLanguage } from '@shared/types/settings';
 
 const translator = localizedTranslator;
+/** Tools whose target is not a path get the arguments they really take. */
+const ARGS: Record<string, string> = {
+  gpu: '{"action":"version"}',
+  project_map: '{"action":"find","query":"中文文件.txt"}',
+};
 const call = (toolName: string, status: ConversationToolCall['status'] = 'complete'): ConversationToolCall => ({
   id: toolName,
   toolName,
@@ -21,7 +26,7 @@ const call = (toolName: string, status: ConversationToolCall['status'] = 'comple
   startedAt: 1,
   executionStartedAt: status === 'pending' ? undefined : 1,
   completedAt: status === 'running' || status === 'pending' ? undefined : 100,
-  argsPreview: toolName === 'gpu' ? '{"action":"version"}' : '{"path":"中文文件.txt"}',
+  argsPreview: ARGS[toolName] ?? '{"path":"中文文件.txt"}',
   resultPreview: '原始中文 output',
 });
 
