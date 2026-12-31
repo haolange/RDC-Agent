@@ -13,7 +13,7 @@ import {
   ProviderTimeoutError,
 } from '../agent-runtime/providers/internal/http';
 import { AgentLoopTerminationError } from '../agent-runtime/agent/LoopProgressGuard';
-import { RdcRecoveryBlockedError } from '../agent-runtime/orchestration/RuntimeCaptureRecovery';
+import { GpuRecoveryBlockedError } from '../agent-runtime/orchestration/RuntimeCaptureRecovery';
 import { isMissionCompletionError } from '../investigation/missionCompletionContract';
 import { InvestigationError } from '../investigation/investigationErrors';
 import { isClosingReviewFailure } from '../agent-runtime/orchestration/ClosingReviewRuntime';
@@ -32,10 +32,10 @@ function stoppedTurnCode(
   error: unknown,
 ):
   | readonly ['CONVERSATION_CLOSING_REVIEW_FAILED', 'closingReviewFailed']
-  | readonly ['CONVERSATION_RDC_RECOVERY_BLOCKED', 'rdcRecoveryBlocked']
+  | readonly ['CONVERSATION_GPU_RECOVERY_BLOCKED', 'gpuRecoveryBlocked']
   | null {
   if (isClosingReviewFailure(error)) return ['CONVERSATION_CLOSING_REVIEW_FAILED', 'closingReviewFailed'];
-  if (error instanceof RdcRecoveryBlockedError) return ['CONVERSATION_RDC_RECOVERY_BLOCKED', 'rdcRecoveryBlocked'];
+  if (error instanceof GpuRecoveryBlockedError) return ['CONVERSATION_GPU_RECOVERY_BLOCKED', 'gpuRecoveryBlocked'];
   return null;
 }
 

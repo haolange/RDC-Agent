@@ -3,7 +3,7 @@ import { buildMcpPrefixedName } from '../agent/mcpToolNames';
 import { composeContext, summarizeComposition, type ContextCompositionInput } from './contextComposition';
 import { messagePiece, type CompositionMessage } from './contextCompositionConversation';
 import type { ContextNode } from '@shared/types/contextComposition';
-import type { PromptSegment } from '@shared/types/rdcRuntime';
+import type { PromptSegment } from '@shared/types/gpuRuntime';
 
 /** One token per character keeps every expected number readable. */
 const countText = (text: string) => text.length;
@@ -108,13 +108,13 @@ describe('composeContext', () => {
             content: [
               { type: 'thinking' },
               { type: 'text', text: 'Looking.' },
-              { type: 'toolCall', id: 'c1', name: 'rdc', arguments: { eid: 42 } },
+              { type: 'toolCall', id: 'c1', name: 'gpu', arguments: { eid: 42 } },
             ],
           },
           {
             role: 'toolResult',
             toolCallId: 'c1',
-            toolName: 'rdc',
+            toolName: 'gpu',
             content: [{ type: 'text', text: 'summary of a long output' }],
             details: { artifactized: true, bytes: 90_000 },
           },
@@ -139,7 +139,7 @@ describe('composeContext', () => {
       'tool-result',
     ]);
     const result = turn.children![3]!;
-    expect(result).toMatchObject({ name: 'rdc', offloadedBytes: 90_000 });
+    expect(result).toMatchObject({ name: 'gpu', offloadedBytes: 90_000 });
     // A redacted image is counted from the dimensions its snapshot kept, not from its length.
     expect(result.children).toMatchObject([{ kind: 'image', tokens: 1536, image: { width: 1536, height: 1024 } }]);
     expect(category(categories, 'runtime_context')?.children?.map((node) => node.kind)).toEqual(['request-tail']);

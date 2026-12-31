@@ -31,7 +31,7 @@ import type { McpConnectionLease } from './McpConnectionCoordinator';
 import type { PreparedAgentRuntime } from './orchestratorTypes';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 
 function createRunner(): AgentTurnRunner {
   return new AgentTurnRunner({

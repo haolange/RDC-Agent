@@ -10,7 +10,7 @@ import { agentManifestService } from '../../settings/agent-manifests/AgentManife
 import { settingsService } from '../../settings/settings-core/SettingsService';
 import { buildTurnPromptPlan } from './TurnPromptPlan';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 import type { AgentManifestDefinition } from '@shared/types/agentManifest';
 import type { AgentId, AgentRole } from '@shared/types/agent';
@@ -39,7 +39,7 @@ export class PromptPlanForTurn {
     systemPrompt?: string;
     messageText?: string;
     preloadSkillIds?: string[];
-    extraSegments?: import('@shared/types/rdcRuntime').PromptSegment[];
+    extraSegments?: import('@shared/types/gpuRuntime').PromptSegment[];
     /** Exact effective profile snapshot resolved by the caller. */
     effectiveProfile?: AgentManifestDefinition | null;
     /** Same resolved catalog used by the caller; absent means only this profile is known. */

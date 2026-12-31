@@ -849,7 +849,7 @@ function outputSummary(llmDiagnostic: ConversationMessageDiagnostic | null, appr
       return 'Agent loop stopped at the configured turn limit.';
     case 'CONVERSATION_TASK_COMPLETION_DENIED':
       return 'An unfinished direct Task prevented turn completion.';
-    case 'CONVERSATION_RDC_RECOVERY_BLOCKED':
+    case 'CONVERSATION_GPU_RECOVERY_BLOCKED':
       return 'The replay could not be recovered before the model started; the turn stopped on its blocker.';
     case 'CONVERSATION_CLOSING_REVIEW_FAILED':
       return 'The closing review could not finish; the turn stopped with the approved plan open.';

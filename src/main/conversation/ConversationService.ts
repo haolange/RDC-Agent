@@ -26,7 +26,7 @@ import {
   reconcileDelegatedInteractionRequests,
   reconcileInterruptedConversationTurn,
 } from './DelegatedInteractionRecovery';
-import { conversationRdcHost } from './conversationRdcHost';
+import { conversationGpuHost } from './conversationGpuHost';
 import { canonicalJson } from './ConversationRoutePreflight';
 import {
   startProfileTurn as runStartProfileTurn,
@@ -226,14 +226,14 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
 
   registerActiveTurn(turn: ActiveConversationTurn): void {
     this.activeTurns.set(turn.turnId, turn);
-    if (turn.sessionId) conversationRdcHost().setInteractionLock(turn.sessionId, turn.turnId, true);
+    if (turn.sessionId) conversationGpuHost().setInteractionLock(turn.sessionId, turn.turnId, true);
   }
   clearActiveTurn(turnId: string, controller: AbortController): void {
     const active = this.activeTurns.get(turnId);
     if (active?.abortController === controller) {
       const sessionId = active.sessionId;
       this.activeTurns.delete(turnId);
-      if (sessionId) conversationRdcHost().setInteractionLock(sessionId, turnId, false);
+      if (sessionId) conversationGpuHost().setInteractionLock(sessionId, turnId, false);
       // Background Task settlement updates its own projection, not the parent turn.
     }
   }
@@ -331,7 +331,7 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
     attachments: readonly ConversationAttachmentInput[],
     requestId: string,
   ): { stagingDir: string; stagedAttachments: ConversationAttachmentInput[] } {
-    const stagingDir = fs.mkdtempSync(path.join(os.tmpdir(), `rdc-agent-att-fp-${requestId.slice(0, 24)}-`));
+    const stagingDir = fs.mkdtempSync(path.join(os.tmpdir(), `gpu-agent-att-fp-${requestId.slice(0, 24)}-`));
     try {
       const sourcePaths = attachments.map((attachment) => attachment.sourcePath);
       const stagedPaths = conversationHistoryStore.stageAttachmentInputs(sourcePaths, stagingDir);
@@ -439,7 +439,7 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
       if (scopeOwner && scopeOwner !== requestId) {
         throw new AppError('CONVERSATION_BUSY', 'another request is preparing for this conversation.');
       }
-      if (scopeKey.startsWith('session:')) conversationRdcHost().acquirePreparationLock(scopeKey.slice(8), requestId);
+      if (scopeKey.startsWith('session:')) conversationGpuHost().acquirePreparationLock(scopeKey.slice(8), requestId);
       this.activeSendScopes.set(scopeKey, requestId);
       this.preparingRequests.set(idempotencyKey, {
         requestId,
@@ -464,7 +464,7 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
       }
       this.preparingRequests.delete(idempotencyKey);
       if (scopeKey.startsWith('session:'))
-        conversationRdcHost().setInteractionLock(scopeKey.slice(8), requestId, false);
+        conversationGpuHost().setInteractionLock(scopeKey.slice(8), requestId, false);
       if (this.activeSendScopes.get(scopeKey) === requestId) this.activeSendScopes.delete(scopeKey);
     };
 
@@ -730,12 +730,12 @@ export class ConversationService implements ActiveConversationTurns, PreparingCo
     const projectInputs = projectId ? await projectWorkspaceStore.listProjectInputs(projectId) : [];
     const openedCapture =
       projectId && resolvedSessionId
-        ? conversationRdcHost().snapshotOpenedCapture({ projectId, sessionId: resolvedSessionId })
+        ? conversationGpuHost().snapshotOpenedCapture({ projectId, sessionId: resolvedSessionId })
         : null;
     const activeOpenedCapture = openedCapture?.status === 'open' ? openedCapture : null;
     const replayDevice =
-      conversationRdcHost().replayDevice(input.replayDeviceId || 'local') ??
-      conversationRdcHost().replayDevice('local');
+      conversationGpuHost().replayDevice(input.replayDeviceId || 'local') ??
+      conversationGpuHost().replayDevice('local');
     const plan = input.planReference
       ? resolvePlanReference({
           request: input.planReference,

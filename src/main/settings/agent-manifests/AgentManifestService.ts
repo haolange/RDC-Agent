@@ -153,7 +153,7 @@ const loadManifestCandidates = (
             name: fallbackId,
             description: '',
             argumentHint: '',
-            target: 'rdc-agent',
+            target: 'gpu-agent',
             icon: 'message-orbit',
             accent: '#33d1ff',
             disableModelInvocation: false,
@@ -249,7 +249,7 @@ export class AgentManifestService {
       const directories = [
         appPathService.getBuiltinAgentsPath(),
         this.getAgentsDirectory(paths),
-        ...(projectRoot ? [appPathService.getProjectRdcPaths(projectRoot).agentsPath] : []),
+        ...(projectRoot ? [appPathService.getProjectResourcePaths(projectRoot).agentsPath] : []),
       ];
       value = new StampedValue(
         () =>
@@ -354,7 +354,7 @@ export class AgentManifestService {
     }
 
     if (projectRoot) {
-      const projectAgentsPath = appPathService.getProjectRdcPaths(projectRoot).agentsPath;
+      const projectAgentsPath = appPathService.getProjectResourcePaths(projectRoot).agentsPath;
       for (const loaded of loadManifestCandidates(projectAgentsPath, 'project', false)) {
         const reserved = reservedAgentIdsForCandidate(loaded.candidate);
         if (reserved.length > 0) {
@@ -571,7 +571,7 @@ export class AgentManifestService {
     if (!projectRoot?.trim()) {
       throw new AppError('AGENT_MANIFEST_PROJECT_ROOT_REQUIRED', 'project-scoped save needs a project root.');
     }
-    return appPathService.getProjectRdcPaths(projectRoot).agentsPath;
+    return appPathService.getProjectResourcePaths(projectRoot).agentsPath;
   }
 
   async readCommitHash(filePath: string): Promise<string> {

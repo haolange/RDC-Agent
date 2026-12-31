@@ -357,13 +357,13 @@ export interface ScopedMemoryStores {
   memoryStore(scope: 'user' | 'project', projectRootPath?: string | null): MemoryStore;
 }
 
-/** User memory under ~/.rdc-agent, project memory under the open project's .rdc-agent. */
+/** User memory under ~/.gpu-agent, project memory under the open project's .gpu-agent. */
 export const scopedMemoryStores: ScopedMemoryStores = {
   memoryStore(scope, projectRootPath) {
     if (scope === 'project') {
       if (!projectRootPath) throw new Error('Project scope memory requires an active project.');
-      return new MemoryStore(appPathService.getProjectRdcPaths(projectRootPath).memoryPath);
+      return new MemoryStore(appPathService.getProjectResourcePaths(projectRootPath).memoryPath);
     }
-    return new MemoryStore(appPathService.getUserRdcPaths().memoryPath);
+    return new MemoryStore(appPathService.getUserResourcePaths().memoryPath);
   },
 };

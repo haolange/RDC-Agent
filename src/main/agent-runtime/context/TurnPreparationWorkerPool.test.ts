@@ -21,7 +21,7 @@ describe('turn preparation worker pool faults', () => {
   };
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-turn-preparation-worker-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-turn-preparation-worker-'));
     recorded.length = 0;
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));

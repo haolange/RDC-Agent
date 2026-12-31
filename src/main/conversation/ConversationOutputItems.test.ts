@@ -92,7 +92,7 @@ it('keeps a provider answer followed by host continuation out of the published r
   });
   send({
     type: 'tool.requested',
-    payload: { toolCall: { id: 'probe', name: 'rdc', arguments: {} }, providerOutputRef: ref(1) },
+    payload: { toolCall: { id: 'probe', name: 'gpu', arguments: {} }, providerOutputRef: ref(1) },
   });
   const loops = state.assistantMessage.workTrace!.blocks.filter((block) => block.kind === 'llm_turn');
   expect(loops.map((block) => block.toolCalls.length)).toEqual([0, 1]);

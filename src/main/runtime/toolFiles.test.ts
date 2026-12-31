@@ -64,7 +64,7 @@ describe('truncateOutput', () => {
 
 describe('assertTextReadable', () => {
   it('accepts printable diagnostic text beginning with RDOC', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-text-log-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-text-log-'));
     roots.push(root);
     const file = path.join(root, 'diagnostic.log');
     await writeFile(file, 'RDOC 001234: [12:34:56] runtime.cpp - Log - connected\n', 'utf8');
@@ -74,7 +74,7 @@ describe('assertTextReadable', () => {
   });
 
   it('rejects a capture header even when renamed as a text log', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-text-magic-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-text-magic-'));
     roots.push(root);
     const file = path.join(root, 'renamed.log');
     await writeFile(file, Buffer.from([0x52, 0x44, 0x4f, 0x43, 0, 0, 0, 0, 0x20, 0, 0, 0]));
@@ -82,7 +82,7 @@ describe('assertTextReadable', () => {
   });
 
   it('rejects .rdc captures', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-text-rdc-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-text-gpu-'));
     roots.push(root);
     const file = path.join(root, 'cap.rdc');
     await writeFile(file, 'RDOC\0binary', 'utf8');
@@ -90,7 +90,7 @@ describe('assertTextReadable', () => {
   });
 
   it('rejects NUL-containing binaries', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-text-bin-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-text-bin-'));
     roots.push(root);
     const file = path.join(root, 'blob.bin');
     await writeFile(file, Buffer.from([0x00, 0x01, 0x02, 0x03]));
@@ -114,8 +114,8 @@ describe('mutation workspace ownership', () => {
 
 describe('safeResolvePath', () => {
   it('rejects symlink escape outside workspace', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-symlink-ws-'));
-    const outside = await mkdtemp(path.join(os.tmpdir(), 'rdc-symlink-out-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-symlink-ws-'));
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'gpu-symlink-out-'));
     roots.push(root, outside);
     const secret = path.join(outside, 'secret.txt');
     await writeFile(secret, 'leak', 'utf8');
@@ -130,7 +130,7 @@ describe('safeResolvePath', () => {
   });
 
   it('allows ordinary workspace files', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-safe-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-safe-'));
     roots.push(root);
     await mkdir(path.join(root, 'src'), { recursive: true });
     const file = path.join(root, 'src', 'a.ts');
@@ -139,8 +139,8 @@ describe('safeResolvePath', () => {
   });
 
   it('allows temporary roots only from the current ToolExecutionContext', async () => {
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-ws-'));
-    const external = await mkdtemp(path.join(os.tmpdir(), 'rdc-ext-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-ws-'));
+    const external = await mkdtemp(path.join(os.tmpdir(), 'gpu-ext-'));
     roots.push(workspace, external);
     const externalFile = path.join(external, 'notes.txt');
     await writeFile(externalFile, 'ok', 'utf8');
@@ -168,13 +168,13 @@ describe('safeResolvePath', () => {
     ).toThrow(/超出 workspace/);
   });
 
-  it('rejects sibling ~/.rdc-agent/memory and ~/.rdc-agent/agents even when knowledge is a temporary root', async () => {
-    const userRdc = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-sib-'));
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-ws-'));
-    roots.push(userRdc, workspace);
-    const knowledge = path.join(userRdc, 'knowledge');
-    const memory = path.join(userRdc, 'memory');
-    const agents = path.join(userRdc, 'agents');
+  it('rejects sibling ~/.gpu-agent/memory and ~/.gpu-agent/agents even when knowledge is a temporary root', async () => {
+    const userResources = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-sib-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-ws-'));
+    roots.push(userResources, workspace);
+    const knowledge = path.join(userResources, 'knowledge');
+    const memory = path.join(userResources, 'memory');
+    const agents = path.join(userResources, 'agents');
     await mkdir(knowledge, { recursive: true });
     await mkdir(memory, { recursive: true });
     await mkdir(agents, { recursive: true });
@@ -194,11 +194,11 @@ describe('safeResolvePath', () => {
   });
 
   it('rejects a junction/symlink planted under a knowledge root that points at a sibling', async () => {
-    const userRdc = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-junc-'));
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-jws-'));
-    roots.push(userRdc, workspace);
-    const knowledge = path.join(userRdc, 'knowledge');
-    const memory = path.join(userRdc, 'memory');
+    const userResources = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-junc-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-jws-'));
+    roots.push(userResources, workspace);
+    const knowledge = path.join(userResources, 'knowledge');
+    const memory = path.join(userResources, 'memory');
     await mkdir(knowledge, { recursive: true });
     await mkdir(memory, { recursive: true });
     const secret = path.join(memory, 'secret.md');
@@ -223,11 +223,11 @@ describe('safeResolvePath', () => {
   });
 
   it('read_file rejects a knowledge-root junction that escapes to a sibling', async () => {
-    const userRdc = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-read-junc-'));
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-read-ws-'));
-    roots.push(userRdc, workspace);
-    const knowledge = path.join(userRdc, 'knowledge');
-    const memory = path.join(userRdc, 'memory');
+    const userResources = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-read-junc-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-read-ws-'));
+    roots.push(userResources, workspace);
+    const knowledge = path.join(userResources, 'knowledge');
+    const memory = path.join(userResources, 'memory');
     await mkdir(knowledge, { recursive: true });
     await mkdir(memory, { recursive: true });
     await writeFile(path.join(memory, 'secret.md'), 'leak', 'utf8');
@@ -249,10 +249,10 @@ describe('safeResolvePath', () => {
   });
 
   it('write_file rejects a path inside a knowledge root at the execution layer', async () => {
-    const userRdc = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-write-'));
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-write-ws-'));
-    roots.push(userRdc, workspace);
-    const knowledge = path.join(userRdc, 'knowledge');
+    const userResources = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-write-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-write-ws-'));
+    roots.push(userResources, workspace);
+    const knowledge = path.join(userResources, 'knowledge');
     await mkdir(knowledge, { recursive: true });
     const card = path.join(knowledge, 'card.md');
     await writeFile(card, 'keep', 'utf8');
@@ -267,10 +267,10 @@ describe('safeResolvePath', () => {
   });
 
   it('resolves a missing target through the existing ancestor and refuses to escape the root', async () => {
-    const userRdc = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-miss-'));
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-mws-'));
-    roots.push(userRdc, workspace);
-    const knowledge = path.join(userRdc, 'knowledge');
+    const userResources = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-miss-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-mws-'));
+    roots.push(userResources, workspace);
+    const knowledge = path.join(userResources, 'knowledge');
     await mkdir(knowledge, { recursive: true });
     const context = {
       workspaceRoot: workspace,
@@ -287,9 +287,9 @@ describe('safeResolvePath', () => {
   });
 
   it('recognizes project-root case aliases as the same knowledge root', async () => {
-    const project = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-case-'));
+    const project = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-case-'));
     roots.push(project);
-    const knowledge = path.join(project, '.rdc-agent', 'knowledge');
+    const knowledge = path.join(project, '.gpu-agent', 'knowledge');
     await mkdir(knowledge, { recursive: true });
     const file = path.join(knowledge, 'card.md');
     await writeFile(file, 'ok', 'utf8');
@@ -316,9 +316,9 @@ describe('safeResolvePath', () => {
   it('recognizes a Windows 8.3 project alias as the same knowledge root when available', async () => {
     if (!currentHost().isWindows) return;
     const { realpathSync } = await import('node:fs');
-    const project = await mkdtemp(path.join(os.tmpdir(), 'rdc-e3ident-'));
+    const project = await mkdtemp(path.join(os.tmpdir(), 'gpu-e3ident-'));
     roots.push(project);
-    const knowledge = path.join(project, '.rdc-agent', 'knowledge');
+    const knowledge = path.join(project, '.gpu-agent', 'knowledge');
     await mkdir(knowledge, { recursive: true });
     const file = path.join(knowledge, 'card.md');
     await writeFile(file, 'ok', 'utf8');
@@ -341,7 +341,7 @@ describe('safeResolvePath', () => {
       return;
     }
     if (!shortProject) return;
-    const shortKnowledge = path.join(shortProject, '.rdc-agent', 'knowledge');
+    const shortKnowledge = path.join(shortProject, '.gpu-agent', 'knowledge');
     let realShort = '';
     let realLong = '';
     try {
@@ -364,7 +364,7 @@ describe('safeResolvePath', () => {
   });
 
   it('withTemporaryPathAccess treats missing roots as empty and scopes only the callback', async () => {
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-ws-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-ws-'));
     roots.push(workspace);
     const context = {
       workspaceRoot: workspace,
@@ -382,7 +382,7 @@ describe('safeResolvePath', () => {
 
 describe('writeTextFileNoFollow', () => {
   it('writes via sibling temp then atomic rename', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-write-atomic-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-write-atomic-'));
     roots.push(root);
     const target = path.join(root, 'note.txt');
     await writeTextFileNoFollow(target, 'hello-atomic');

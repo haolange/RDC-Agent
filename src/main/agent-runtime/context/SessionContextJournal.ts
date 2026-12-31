@@ -197,7 +197,7 @@ export class SessionContextJournal {
             },
           ],
           model: 'interrupted-turn',
-          provider: 'rdc-agent',
+          provider: 'gpu-agent',
           usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
           stopReason: 'error',
           timestamp: assistant.updatedAt ?? assistant.createdAt,

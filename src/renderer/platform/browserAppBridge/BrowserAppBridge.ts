@@ -10,7 +10,7 @@ import { getElectronApi } from '../getElectronApi';
 import { connectBrowserEventStream } from './browserEventStream';
 import type { ElectronAPI } from '@shared/types/electron';
 
-const BRIDGE_MARKER = '__RDC_AGENT_BROWSER_APP_BRIDGE__';
+const BRIDGE_MARKER = '__GPU_AGENT_BROWSER_APP_BRIDGE__';
 
 type BrowserBridgeWindow = Window & {
   [BRIDGE_MARKER]?: true;
@@ -44,7 +44,7 @@ class BrowserAppBridgeClient implements RendererApiTransport {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-rdc-invoke-channel': channel,
+        'x-gpu-invoke-channel': channel,
       },
       credentials: 'include',
       body: JSON.stringify({ channel, args }),

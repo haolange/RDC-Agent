@@ -9,8 +9,8 @@ describe('Agent identity boundary', () => {
       'edit',
       'ask_agent',
       'ask-agent',
-      'rdc-debugger',
-      'rdc_debugger',
+      'gpu-debugger',
+      'gpu_debugger',
       'triage_agent',
       'triage-agent',
     ]) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collectSessionTaskContextResources } from './rightRailTaskContextResources';
 import type { ConversationMessage, ConversationWorkBlock } from '@shared/types/conversation';
-import type { PromptSegment } from '@shared/types/rdcRuntime';
+import type { PromptSegment } from '@shared/types/gpuRuntime';
 
 const message = (blocks: ConversationWorkBlock[]): ConversationMessage => ({
   id: 'assistant-1',
@@ -107,7 +107,7 @@ describe('right rail task context resources', () => {
         segment({
           id: 'skill:browser',
           kind: 'preloaded-skill',
-          sourcePath: 'D:/project/.rdc-agent/skills/browser/SKILL.md',
+          sourcePath: 'D:/project/.gpu-agent/skills/browser/SKILL.md',
         }),
         segment({ id: 'instruction:project', kind: 'scoped-instruction', sourcePath: 'D:/project/AGENTS.md' }),
         segment({ id: 'profile:ask', kind: 'agent-profile', sourcePath: 'D:/agents/ask.agent.md' }),

@@ -1,4 +1,4 @@
-# RDC-Agent UI/UX 设计原则
+# GPU Agent UI/UX 设计原则
 
 本文件是本仓库 UI/UX 的上位原则。权威链：[ARCHITECTURE.md](ARCHITECTURE.md)（产品边界、运行时不变量、验证契约）> 本文（原则）> [`docs/ui/design-system.md`](docs/ui/design-system.md)（刻度、token、审美契约、组件规则）> 主题文档。文档清单见 [`docs/ui/README.md`](docs/ui/README.md)。
 
@@ -6,7 +6,7 @@
 
 **形式可以丰富，信息必须克制。** 质感与动效（Working 卡片体系、CoT 计划卡、运行文字、Composer 运行边框、Max 粒子、子代理点阵、渐隐、实时预览）是产品的表情；调试字段、说明小字、装饰徽标、步骤编号和重复控件是噪音（会话内的任务编号是用户与 Agent 共用的称呼，不在此列）。两者分开裁决：前者可以丰富，后者只做减法，而且减法不能把形式一起减掉。
 
-RDC-Agent 是现代精密工作台，参照 Manus Studio、Antigravity、Claude 桌面版、Grok Build 与 Grok 网页版的完成度：精致、安静、有秩序，同时撑得住大量功能；工作区高密度，其余处从容。量化标准见 design-system.md「审美契约」，冲突时以本段为准。
+GPU Agent 是现代精密工作台，参照 Manus Studio、Antigravity、Claude 桌面版、Grok Build 与 Grok 网页版的完成度：精致、安静、有秩序，同时撑得住大量功能；工作区高密度，其余处从容。量化标准见 design-system.md「审美契约」，冲突时以本段为准。
 
 - **层次**由分层实色表面、柔和 elevation 与 1px 半透明描边共同建立：卡片 elevation 1，浮层 2，Sheet 与对话框 3。
 - **圆角**按层次区分。按钮、选择器、输入与分段轨道 8，分段选中块 6，卡片 12，面板 14–18，标签全圆。

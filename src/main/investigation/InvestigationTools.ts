@@ -33,7 +33,7 @@ import {
   writeAsDelegate,
 } from './investigationDelegatedWrite';
 import { prepareWrite, type RequestedWrite } from './investigationWritePreparation';
-import type { RdcLeaseIdentity } from '../rdc/RdcTurnBindings';
+import type { GpuLeaseIdentity } from '../gpu-tool/GpuTurnBindings';
 import type { AgentTool, AgentToolResult } from '../agent-runtime/agent/AgentTool';
 export interface InvestigationToolDependencies {
   service: InvestigationArtifactService;
@@ -110,7 +110,7 @@ function createInvestigationSchemaTool(): AgentTool {
     name: 'investigation_schema',
     label: 'Read Investigation Schema',
     description:
-      'Read the authoritative rdc.investigation input shape for one kind. This does not read records: investigation_read and investigation_list read existing records, and investigation_write saves one.',
+      'Read the authoritative gpu.investigation input shape for one kind. This does not read records: investigation_read and investigation_list read existing records, and investigation_write saves one.',
     parameters: {
       type: 'object',
       required: ['kind'],
@@ -258,7 +258,7 @@ async function writeInvestigationRecord(
   sessionId: string | null | undefined,
   args: Record<string, unknown>,
   turnMission: InvestigationMission | null,
-  replay: RdcLeaseIdentity | null,
+  replay: GpuLeaseIdentity | null,
 ): Promise<{ result: InvestigationWriteResult; notes: string[] }> {
   let requested = requestedWrite(args);
   const host =
@@ -299,7 +299,7 @@ function createInvestigationWriteTool(
     name: 'investigation_write',
     label: 'Write Investigation Artifact',
     description:
-      "Write or version a session-owned rdc.investigation record through InvestigationArtifactService. Schema and invariants fail closed; ready is never set on invalid records. Writing a record id you may revise (your own, or the owning session's) again makes a new version of it; the result lists what the program filled in (mission, sourceRefs, hashes, provenance) and what it replaced. A delegated read grant does not authorize replacing a record its writer keeps: independent reviewers return findings and their own outputs, and the owning parent versions parent records.",
+      "Write or version a session-owned gpu.investigation record through InvestigationArtifactService. Schema and invariants fail closed; ready is never set on invalid records. Writing a record id you may revise (your own, or the owning session's) again makes a new version of it; the result lists what the program filled in (mission, sourceRefs, hashes, provenance) and what it replaced. A delegated read grant does not authorize replacing a record its writer keeps: independent reviewers return findings and their own outputs, and the owning parent versions parent records.",
     parameters: {
       type: 'object',
       required: ['kind', 'title', 'summary', 'record'],
@@ -363,7 +363,7 @@ function createInvestigationWriteTool(
           sessionId,
           args,
           deps.turnMission?.() ?? null,
-          context?.rdcBinding?.identity ?? null,
+          context?.gpuBinding?.identity ?? null,
         );
         const recordKey = recordKeyOf(result.manifest.kind, result.record);
         const resolved = (result.echo ?? []).map(
@@ -388,7 +388,7 @@ function createInvestigationListTool(
     name: 'investigation_list',
     label: 'List Investigation Artifacts',
     description:
-      'List session-owned rdc.investigation artifact manifests with contentUri and contentHash. Kind filters select artifact kinds, not records embedded in a ClaimSet. Use kind/status "any" (or omit a filter) to include every value; invalid filters fail instead of looking like an empty session. To delegate a record for child investigation_read, place its exact contentUri in the Capsule read refs; an artifactId in scope does not grant access. Does not invent a graph.',
+      'List session-owned gpu.investigation artifact manifests with contentUri and contentHash. Kind filters select artifact kinds, not records embedded in a ClaimSet. Use kind/status "any" (or omit a filter) to include every value; invalid filters fail instead of looking like an empty session. To delegate a record for child investigation_read, place its exact contentUri in the Capsule read refs; an artifactId in scope does not grant access. Does not invent a graph.',
     parameters: {
       type: 'object',
       properties: {

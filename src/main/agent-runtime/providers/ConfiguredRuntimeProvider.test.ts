@@ -287,7 +287,7 @@ describe('ConfiguredRuntimeProvider credential operation', () => {
           systemPrompt: '',
           tools: [
             {
-              name: 'rdc',
+              name: 'gpu',
               description: 'probe',
               parameters: {
                 type: 'object',

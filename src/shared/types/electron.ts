@@ -103,11 +103,11 @@ import type { CrashFilesSummary, PreviousInstanceNotice, RendererFaultReport, Re
 import type { PerformanceDiagnostics } from './performanceDiagnostics';
 import type {
   HookEvent,
-  RdcRuntimeOverview,
+  GpuRuntimeOverview,
   ScopedResourceImportRequest,
   ScopedResourceKind,
   ScopedResourceWriteRequest,
-} from './rdcRuntime';
+} from './gpuRuntime';
 import type {
   KnowledgeImportResult,
   KnowledgeCandidatesResult,
@@ -415,25 +415,25 @@ export interface ElectronAPI {
     cancel: (request: KnowledgeOperationRef) => Promise<{ cancelled: boolean }>;
   };
 
-  rdcRuntime: {
-    getOverview: (projectRoot?: string) => Promise<RdcRuntimeOverview>;
+  gpuRuntime: {
+    getOverview: (projectRoot?: string) => Promise<GpuRuntimeOverview>;
     validateResource: (request: ScopedResourceWriteRequest) => Promise<{ valid: boolean; diagnostics: string[] }>;
-    upsertResource: (request: ScopedResourceWriteRequest) => Promise<RdcRuntimeOverview>;
+    upsertResource: (request: ScopedResourceWriteRequest) => Promise<GpuRuntimeOverview>;
     /** `null` when the person cancels main's file picker. */
     importResource: (
       request: ScopedResourceImportRequest,
-    ) => Promise<{ overview: RdcRuntimeOverview; id: string } | null>;
+    ) => Promise<{ overview: GpuRuntimeOverview; id: string } | null>;
     deleteResource: (
       kind: ScopedResourceKind,
       scope: 'user' | 'project',
       id: string,
       projectRoot?: string,
-    ) => Promise<RdcRuntimeOverview>;
+    ) => Promise<GpuRuntimeOverview>;
     revealResource: (sourcePath: string) => Promise<void>;
-    trustHook: (projectRoot: string | undefined | null, hookId: string) => Promise<RdcRuntimeOverview>;
-    revokeHook: (projectRoot: string | undefined | null, hookId: string) => Promise<RdcRuntimeOverview>;
-    trustMcp: (projectRoot: string, descriptorId: string) => Promise<RdcRuntimeOverview>;
-    revokeMcp: (projectRoot: string, descriptorId: string) => Promise<RdcRuntimeOverview>;
+    trustHook: (projectRoot: string | undefined | null, hookId: string) => Promise<GpuRuntimeOverview>;
+    revokeHook: (projectRoot: string | undefined | null, hookId: string) => Promise<GpuRuntimeOverview>;
+    trustMcp: (projectRoot: string, descriptorId: string) => Promise<GpuRuntimeOverview>;
+    revokeMcp: (projectRoot: string, descriptorId: string) => Promise<GpuRuntimeOverview>;
     testHook: (event: HookEvent, projectRoot?: string, hookId?: string) => Promise<unknown>;
   };
 
@@ -446,13 +446,13 @@ export interface ElectronAPI {
   };
 
   tool: {
-    detectInstallations: () => Promise<import('./rdcInstallation').RdcInstallationCandidate[]>;
+    detectInstallations: () => Promise<import('./gpuInstallation').GpuInstallationCandidate[]>;
     resolveInstallation: (
-      request: import('./rdcInstallation').RdcInstallationRequest,
-    ) => Promise<import('./settings').RdcCliInvokerSettings>;
+      request: import('./gpuInstallation').GpuInstallationRequest,
+    ) => Promise<import('./settings').GpuCliInvokerSettings>;
     verifyInstallation: (
-      request: import('./rdcInstallation').RdcInstallationRequest,
-    ) => Promise<{ settings: import('./settings').RdcCliInvokerSettings; summary: ToolRuntimeSummary }>;
+      request: import('./gpuInstallation').GpuInstallationRequest,
+    ) => Promise<{ settings: import('./settings').GpuCliInvokerSettings; summary: ToolRuntimeSummary }>;
   };
 
   mcp: {

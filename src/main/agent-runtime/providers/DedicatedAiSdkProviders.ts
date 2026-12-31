@@ -25,7 +25,7 @@ export function createGitLabDuoProvider(config: DedicatedProviderConfig): Provid
         instanceUrl: requireBaseUrl(config.baseUrl, 'GitLab instance URL'),
         apiKey: requireSecret(config.apiKey, 'GitLab token'),
         aiGatewayHeaders: {
-          'User-Agent': `RDC-Agent/1.0 gitlab-ai-provider/${VERSION}`,
+          'User-Agent': `GPU-Agent/1.0 gitlab-ai-provider/${VERSION}`,
           'anthropic-beta': 'context-1m-2025-08-07',
         },
         featureFlags: {

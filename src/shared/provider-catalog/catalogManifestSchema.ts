@@ -177,7 +177,7 @@ export const CatalogFactSourceSchema = z
       'models.dev',
       'opencode',
       'hermes',
-      'rdc-agent',
+      'gpu-agent',
     ]),
     sourceRevision: z.string().min(1),
     observedAt: z.string().min(1).optional(),

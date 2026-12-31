@@ -16,7 +16,7 @@ import {
 } from '../agent-runtime/providers/internal/http';
 import { MissionCompletionError } from '../investigation/missionCompletionContract';
 import { InvestigationError } from '../investigation/investigationErrors';
-import { RdcRecoveryBlockedError } from '../agent-runtime/orchestration/RuntimeCaptureRecovery';
+import { GpuRecoveryBlockedError } from '../agent-runtime/orchestration/RuntimeCaptureRecovery';
 import { createTurnFailedDiagnostic } from './ConversationTurnDiagnostic';
 
 const ROUTE = {
@@ -54,11 +54,11 @@ describe('conversation turn failure classification', () => {
   it('ends on the specific blocker of a stuck replay instead of a model request failure', () => {
     const diagnostic = createTurnFailedDiagnostic(
       ROUTE,
-      new RdcRecoveryBlockedError('RDC_RECOVERY_PROCESS_UNEXPLAINED', 'the live daemon is not the verified daemon.'),
+      new GpuRecoveryBlockedError('GPU_RECOVERY_PROCESS_UNEXPLAINED', 'the live daemon is not the verified daemon.'),
     );
-    expect(diagnostic.code).toBe('CONVERSATION_RDC_RECOVERY_BLOCKED');
-    expect(diagnostic.technicalMessage).toContain('RDC_RECOVERY_PROCESS_UNEXPLAINED');
-    expect(diagnostic.userMessage).not.toContain('RDC_');
+    expect(diagnostic.code).toBe('CONVERSATION_GPU_RECOVERY_BLOCKED');
+    expect(diagnostic.technicalMessage).toContain('GPU_RECOVERY_PROCESS_UNEXPLAINED');
+    expect(diagnostic.userMessage).not.toContain('GPU_');
   });
 
   it('ends on a closing review that could not finish, keeping its code in the copied details only', () => {

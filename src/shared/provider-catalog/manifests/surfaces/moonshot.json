@@ -41,8 +41,8 @@
       "accountScope": "public-api"
     },
     {
-      "id": "rdc-agent:moonshot:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:moonshot:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "moonshot"
@@ -65,7 +65,7 @@
       "accountScope": "surface-specific"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:moonshot:0",
+  "defaultFactSourceId": "gpu-agent:moonshot:0",
   "connectionSchema": {
     "fields": [
       {
@@ -509,7 +509,7 @@
           "entitlement": "granted"
         }
       ],
-      "factSourceId": "rdc-agent:moonshot:0",
+      "factSourceId": "gpu-agent:moonshot:0",
       "fieldFactSourceIds": {
         "contextTiers": "provider-docs:moonshot:2026-11-24",
         "toolCalling": "provider-docs:moonshot:2026-11-24",

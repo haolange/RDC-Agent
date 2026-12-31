@@ -7,15 +7,15 @@ import { InlineError } from '../../../../ui/InlineError';
 import { errorDetail } from '../../../../lib/errorDetail';
 import { CopyDiagnosticsMenu } from '../../../../patterns/CopyDiagnostics';
 import { resolveHookTrustProjectRoot } from './hookTrustProjectRoot';
-import { getRdcOverview, revokeHook, testHook, trustHook } from './hooksSettingsActions';
+import { getGpuOverview, revokeHook, testHook, trustHook } from './hooksSettingsActions';
 import { ResourceTrustBlock } from './ResourceTrustBlock';
 import { commandLine, hookEventLabel, timeoutSeconds } from './resourceLabels';
 import { RuntimeScopePanel } from './RuntimeScopePanel';
 import { formFromContent, resourceDisplayName } from './scopedResourceForm';
 import type { DiagnosticFact } from '../../../../patterns/CopyDiagnostics';
-import type { RdcRuntimeOverview, ScopedResourceDocument } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview, ScopedResourceDocument } from '@shared/types/gpuRuntime';
 
-type HookOverview = RdcRuntimeOverview['hooks'][number];
+type HookOverview = GpuRuntimeOverview['hooks'][number];
 type HookTrustState = 'trusted' | 'needs-retrust' | 'untrusted' | 'builtin';
 type HookTest = Awaited<ReturnType<typeof testHook>>;
 const testStatusLabel: Record<HookTest['status'], TranslationKey> = {
@@ -55,10 +55,10 @@ function HookTrustBadge({ state }: { state: HookTrustState }) {
  * fingerprints under 诊断. Editing happens in the shared task dialog (H02); trust never bypasses policy.
  */
 export const HooksSettings: React.FC<{
-  overview: RdcRuntimeOverview | null;
+  overview: GpuRuntimeOverview | null;
   scope: 'user' | 'project';
   onScopeChange: (scope: 'user' | 'project') => void;
-  onChanged: (overview: RdcRuntimeOverview) => void;
+  onChanged: (overview: GpuRuntimeOverview) => void;
 }> = ({ overview, scope, onScopeChange, onChanged }) => {
   const { t } = useI18n();
   const [busyId, setBusyId] = useState('');
@@ -89,7 +89,7 @@ export const HooksSettings: React.FC<{
       if (!next) return;
       onChanged(
         trustProjectRoot == null && overview?.projectRoot
-          ? ((await getRdcOverview(overview.projectRoot)) ?? next)
+          ? ((await getGpuOverview(overview.projectRoot)) ?? next)
           : next,
       );
     } catch (error) {

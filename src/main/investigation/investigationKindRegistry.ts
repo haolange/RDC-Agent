@@ -2,7 +2,7 @@ import { type InvestigationArtifactKind } from '@shared/types/renderdocInvestiga
 import { InvestigationError } from './investigationErrors';
 import type { InvestigationRecordType } from '@shared/types/renderdocInvestigation';
 
-export const INVESTIGATION_NAMESPACE = 'rdc.investigation' as const;
+export const INVESTIGATION_NAMESPACE = 'gpu.investigation' as const;
 
 export interface InvestigationKindRegistryEntry {
   kind: InvestigationArtifactKind;
@@ -17,20 +17,20 @@ export interface InvestigationKindRegistryEntry {
 }
 
 export const INVESTIGATION_KIND_REGISTRY: readonly InvestigationKindRegistryEntry[] = [
-  { kind: 'world_state', recordType: 'WorldState', schema: 'rdc.investigation.WorldState', graph: true },
-  { kind: 'evidence', recordType: 'EvidenceRecord', schema: 'rdc.investigation.EvidenceRecord', graph: true },
-  { kind: 'evidence_pack', recordType: 'EvidencePack', schema: 'rdc.investigation.EvidencePack', graph: true },
-  { kind: 'claim', recordType: 'ClaimRecord', schema: 'rdc.investigation.ClaimRecord', graph: true },
-  { kind: 'claim_set', recordType: 'ClaimSet', schema: 'rdc.investigation.ClaimSet', graph: true },
-  { kind: 'experiment', recordType: 'ExperimentRecord', schema: 'rdc.investigation.ExperimentRecord', graph: true },
-  { kind: 'challenge', recordType: 'ChallengeRecord', schema: 'rdc.investigation.ChallengeRecord', graph: true },
-  { kind: 'checkpoint', recordType: 'MissionCheckpoint', schema: 'rdc.investigation.MissionCheckpoint', graph: true },
-  { kind: 'report', recordType: 'InvestigationReport', schema: 'rdc.investigation.InvestigationReport', graph: true },
-  { kind: 'visual_report', recordType: 'VisualReport', schema: 'rdc.investigation.VisualReport', graph: false },
+  { kind: 'world_state', recordType: 'WorldState', schema: 'gpu.investigation.WorldState', graph: true },
+  { kind: 'evidence', recordType: 'EvidenceRecord', schema: 'gpu.investigation.EvidenceRecord', graph: true },
+  { kind: 'evidence_pack', recordType: 'EvidencePack', schema: 'gpu.investigation.EvidencePack', graph: true },
+  { kind: 'claim', recordType: 'ClaimRecord', schema: 'gpu.investigation.ClaimRecord', graph: true },
+  { kind: 'claim_set', recordType: 'ClaimSet', schema: 'gpu.investigation.ClaimSet', graph: true },
+  { kind: 'experiment', recordType: 'ExperimentRecord', schema: 'gpu.investigation.ExperimentRecord', graph: true },
+  { kind: 'challenge', recordType: 'ChallengeRecord', schema: 'gpu.investigation.ChallengeRecord', graph: true },
+  { kind: 'checkpoint', recordType: 'MissionCheckpoint', schema: 'gpu.investigation.MissionCheckpoint', graph: true },
+  { kind: 'report', recordType: 'InvestigationReport', schema: 'gpu.investigation.InvestigationReport', graph: true },
+  { kind: 'visual_report', recordType: 'VisualReport', schema: 'gpu.investigation.VisualReport', graph: false },
   {
     kind: 'knowledge_proposal',
     recordType: 'KnowledgeProposal',
-    schema: 'rdc.investigation.KnowledgeProposal',
+    schema: 'gpu.investigation.KnowledgeProposal',
     graph: false,
   },
 ] as const;

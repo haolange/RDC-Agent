@@ -6,7 +6,7 @@ description-translations:
   zh-CN: 独立审查已授权的证据与结论，报告覆盖范围、局限与质疑。
 argument-hint-translations:
   zh-CN: 分配的任务与已授权的证据
-target: rdc-agent
+target: gpu-agent
 icon: nodes
 accent: "#33d1ff"
 disable-model-invocation: false

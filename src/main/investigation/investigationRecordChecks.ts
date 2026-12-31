@@ -56,7 +56,7 @@ function citedArtifacts(record: InvestigationRecord): InvestigationContentRef[][
 
 /**
  * InvestigationRecordChecks — semantic invariants of one Investigation record against the session's
- * records and the raw artifacts it cites: evidence sources and content refs, RDC isolation and stale
+ * records and the raw artifacts it cites: evidence sources and content refs, GPU isolation and stale
  * evidence, and the WorldState a record binds to.
  */
 export class InvestigationRecordChecks {
@@ -109,7 +109,7 @@ export class InvestigationRecordChecks {
       for (const evidenceId of experiment.rollback.verifyEvidenceIds) {
         if (!lookup.getEvidence(evidenceId)) {
           throw new InvestigationError('INVESTIGATION_REF_UNRESOLVED', `verify evidence ${evidenceId}`, {
-            invariantId: 'S-RDC-01',
+            invariantId: 'S-GPU-01',
           });
         }
       }

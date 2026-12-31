@@ -17,14 +17,14 @@ import {
 import { formatSessionArtifactUri } from '../sessions/artifacts/sessionArtifactContract';
 import { formatInvestigationContentHash } from '../investigation/investigationHash';
 import { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
-import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { serializeInvestigationJson } from '../investigation/investigationHash';
 import { InvestigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { seedExecutionEvidence } from './investigationExecutionFixtures';
 import type { InvestigationArtifactServiceDeps } from '../investigation/investigationArtifactWrite';
 import type { InvestigationPlanContract } from '../sessions/run/investigationPlanContract';
 
-const receiptStores = new WeakMap<InvestigationArtifactService, RdcExecutionReceipts>();
+const receiptStores = new WeakMap<InvestigationArtifactService, GpuExecutionReceipts>();
 export const SESSION_ID = 'inv-session';
 export const SESSION_B_ID = 'inv-session-b';
 
@@ -35,7 +35,7 @@ export const CONTRACT_OBLIGATIONS: Pick<InvestigationPlanContract, 'requiredOutp
 };
 
 export function createInvestigationHarness(
-  prefix = 'rdc-inv-',
+  prefix = 'gpu-inv-',
   extras: Partial<InvestigationArtifactServiceDeps> & { sessionId?: string } = {},
 ) {
   const sessionId = extras.sessionId ?? SESSION_ID;
@@ -43,7 +43,7 @@ export function createInvestigationHarness(
   const resolver = new SessionArtifactResolver({
     resolveSessionPath: (id) => (id === sessionId ? sessionPath : null),
   });
-  const receiptStore = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+  const receiptStore = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
   const service = new InvestigationArtifactService({
     resolver,
     receiptStore,
@@ -62,7 +62,7 @@ export function reopenInvestigationHarness(
   const resolver = new SessionArtifactResolver({
     resolveSessionPath: (id) => (id === sessionId ? sessionPath : null),
   });
-  const receiptStore = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+  const receiptStore = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
   const service = new InvestigationArtifactService({
     resolver,
     receiptStore,
@@ -74,11 +74,11 @@ export function reopenInvestigationHarness(
 }
 
 export function createMultiSessionInvestigationHarness(ids: string[] = [SESSION_ID, SESSION_B_ID]) {
-  const paths = Object.fromEntries(ids.map((id) => [id, mkdtempSync(path.join(tmpdir(), `rdc-inv-${id}-`))]));
+  const paths = Object.fromEntries(ids.map((id) => [id, mkdtempSync(path.join(tmpdir(), `gpu-inv-${id}-`))]));
   const resolver = new SessionArtifactResolver({
     resolveSessionPath: (id) => paths[id] ?? null,
   });
-  const receiptStore = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+  const receiptStore = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
   const service = new InvestigationArtifactService({
     resolver,
     receiptStore,

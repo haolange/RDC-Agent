@@ -27,7 +27,7 @@ afterEach(async () => {
 
 describe('ToolImagePreviewStore', () => {
   it('records a thumbnail and returns a data URL for the owning session', async () => {
-    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-preview-'));
+    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-preview-'));
     roots.push(sessionPath);
     readSession.mockReturnValue({ sessionPath });
 
@@ -47,7 +47,7 @@ describe('ToolImagePreviewStore', () => {
   });
 
   it('records a delegated child thumbnail in the session that owns the child', async () => {
-    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-child-'));
+    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-child-'));
     roots.push(sessionPath);
     readSession.mockImplementation((id: string) => (id === 'session-1' ? { sessionPath } : null));
 
@@ -65,7 +65,7 @@ describe('ToolImagePreviewStore', () => {
   });
 
   it('rejects spoofed magic bytes', async () => {
-    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-fake-'));
+    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-fake-'));
     roots.push(sessionPath);
     readSession.mockReturnValue({ sessionPath });
 
@@ -93,7 +93,7 @@ describe('ToolImagePreviewStore', () => {
   });
 
   it('validates source-path attachments before recording', async () => {
-    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-src-'));
+    const sessionPath = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-src-'));
     roots.push(sessionPath);
     const sourcePath = path.join(sessionPath, 'spoof.png');
     await writeFile(sourcePath, Buffer.from('GIF89a-not-png'));

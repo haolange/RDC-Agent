@@ -1,6 +1,6 @@
 /**
  * POSIX process primitives. On Linux the birth is
- * `linux-start-ticks:<boot_id>:<stat field 22>`, the form RDC-Tool records;
+ * `linux-start-ticks:<boot_id>:<stat field 22>`, the form GPU Tool records;
  * a zombie (state Z/X) has exited. Hosts without /proc cannot read births,
  * so identity there stays unknown rather than guessed.
  */

@@ -49,7 +49,7 @@ export async function openSettings(page, section) {
 
 /**
  * Switches the app's own theme setting and proves it applied. Writing settings is a high-impact bridge
- * channel, so a QA instance started without RDC_AGENT_BROWSER_QA_FULL_ACCESS=1 rejects it; failing here
+ * channel, so a QA instance started without GPU_AGENT_BROWSER_QA_FULL_ACCESS=1 rejects it; failing here
  * keeps a dark-only pass from being reported as a light-theme result.
  */
 export async function useTheme(page, theme) {
@@ -65,7 +65,7 @@ export async function useTheme(page, theme) {
       timeout: 4000,
     })
     .catch(() => {
-      throw new Error(`theme "${theme}" did not apply; start the QA instance with RDC_AGENT_BROWSER_QA_FULL_ACCESS=1`);
+      throw new Error(`theme "${theme}" did not apply; start the QA instance with GPU_AGENT_BROWSER_QA_FULL_ACCESS=1`);
     });
   await closeOverlays(page);
 }

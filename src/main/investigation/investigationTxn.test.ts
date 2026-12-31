@@ -76,7 +76,7 @@ describe('InvestigationArtifactService transactions', () => {
       expect(INVESTIGATION_PERSIST_BOUNDARIES.length).toBeGreaterThanOrEqual(13);
       const seen = new Set<InvestigationPersistBoundary>();
       for (const boundary of INVESTIGATION_PERSIST_BOUNDARIES) {
-        const seeded = createInvestigationHarness('rdc-inv-fault-');
+        const seeded = createInvestigationHarness('gpu-inv-fault-');
         const note = seedNote(seeded.resolver);
         const world = await writeDraft(seeded.service, 'world_state', baselineWorld('ws-txn'));
         const evidence = await writeDraft(seeded.service, 'evidence', evidenceOf('ws-txn', note, 'ev-txn'));
@@ -139,7 +139,7 @@ describe('InvestigationArtifactService transactions', () => {
   );
 
   it('treats leftover corrupt commit residue as degraded instead of empty', async () => {
-    const { sessionPath, service } = createInvestigationHarness('rdc-inv-deg-');
+    const { sessionPath, service } = createInvestigationHarness('gpu-inv-deg-');
     await writeDraft(service, 'world_state', baselineWorld('ws-deg'));
     const root = txnDir(sessionPath);
     mkdirSync(root, { recursive: true });
@@ -154,7 +154,7 @@ describe('InvestigationArtifactService transactions', () => {
   });
 
   it('does not silently rollback a corrupt journal that has no commit marker', async () => {
-    const { sessionPath, service } = createInvestigationHarness('rdc-inv-journal-bad-');
+    const { sessionPath, service } = createInvestigationHarness('gpu-inv-journal-bad-');
     await writeDraft(service, 'world_state', baselineWorld('ws-journal-bad'));
     const root = txnDir(sessionPath);
     mkdirSync(root, { recursive: true });
@@ -170,7 +170,7 @@ describe('InvestigationArtifactService transactions', () => {
   });
 
   it('rejects incomplete journal and inconsistent commit metadata as degraded', async () => {
-    const { sessionPath, service } = createInvestigationHarness('rdc-inv-meta-');
+    const { sessionPath, service } = createInvestigationHarness('gpu-inv-meta-');
     await writeDraft(service, 'world_state', baselineWorld('ws-meta'));
     const root = txnDir(sessionPath);
     mkdirSync(root, { recursive: true });
@@ -227,7 +227,7 @@ describe('InvestigationArtifactService transactions', () => {
   });
 
   it('does not disguise a missing index with sibling records as empty', async () => {
-    const { sessionPath, service } = createInvestigationHarness('rdc-inv-miss-');
+    const { sessionPath, service } = createInvestigationHarness('gpu-inv-miss-');
     const written = await writeDraft(service, 'world_state', baselineWorld('ws-miss'));
     unlinkSync(indexPath(sessionPath));
     expect(existsSync(recordPath(sessionPath, written.manifest.artifactId))).toBe(true);
@@ -289,7 +289,7 @@ describe('InvestigationArtifactService transactions', () => {
   });
 
   it('times out when another owner holds the session txn lock', async () => {
-    const { sessionPath, service } = createInvestigationHarness('rdc-inv-lock-');
+    const { sessionPath, service } = createInvestigationHarness('gpu-inv-lock-');
     mkdirSync(txnDir(sessionPath), { recursive: true });
     writeFileSync(
       path.join(txnDir(sessionPath), INVESTIGATION_TXN_LOCK),
@@ -308,7 +308,7 @@ describe('InvestigationArtifactService transactions', () => {
   });
 
   it('recovers a first write that crashes after the commit marker to the complete new version', async () => {
-    const { sessionPath } = createInvestigationHarness('rdc-inv-first-');
+    const { sessionPath } = createInvestigationHarness('gpu-inv-first-');
     const crashing = reopenInvestigationHarness(sessionPath, {
       onPersistBoundary: (boundary) => {
         if (boundary === 'commit-marker') throw new Error('fault:first-commit');
@@ -323,7 +323,7 @@ describe('InvestigationArtifactService transactions', () => {
   });
 
   it('recovers a first write that crashes before commit to an honest empty store', async () => {
-    const { sessionPath } = createInvestigationHarness('rdc-inv-empty-');
+    const { sessionPath } = createInvestigationHarness('gpu-inv-empty-');
     const crashing = reopenInvestigationHarness(sessionPath, {
       onPersistBoundary: (boundary) => {
         if (boundary === 'journal') throw new Error('fault:first-journal');

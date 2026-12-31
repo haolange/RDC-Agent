@@ -15,7 +15,7 @@ import {
   type CaptureScope,
 } from './capturePanelActions';
 import type { CaptureReplayState } from '@shared/types/captureReplay';
-import type { RdcContextCaptureInput } from '@shared/types/trace';
+import type { GpuContextCaptureInput } from '@shared/types/trace';
 
 export type CaptureAction = 'open' | 'close' | 'refresh' | 'image';
 
@@ -38,7 +38,7 @@ export function useCaptureActions(
   const run = async (
     operation: CaptureAction,
     state: CaptureReplayState,
-    input: RdcContextCaptureInput | undefined,
+    input: GpuContextCaptureInput | undefined,
     deviceId: string,
     onOpened: () => void,
   ) => {

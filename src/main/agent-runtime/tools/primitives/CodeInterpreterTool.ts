@@ -55,7 +55,7 @@ export const codeInterpreterTool: AgentTool<InterpreterParams, InterpreterDetail
   name: 'code_interpreter',
   label: '代码解释器',
   description:
-    'Run a short script with the locally configured interpreter (default: system Python). Artifacts written to RDC_INTERPRETER_ARTIFACTS_DIR are collected. Requires Settings → Tools interpreter configuration to be enabled. Returned executions include exact source and observed exit reason in a hash-bound session artifact, including failures; truncated output remains marked.',
+    'Run a short script with the locally configured interpreter (default: system Python). Artifacts written to GPU_INTERPRETER_ARTIFACTS_DIR are collected. Requires Settings → Tools interpreter configuration to be enabled. Returned executions include exact source and observed exit reason in a hash-bound session artifact, including failures; truncated output remains marked.',
   parameters: {
     type: 'object',
     properties: {
@@ -90,13 +90,13 @@ export const codeInterpreterTool: AgentTool<InterpreterParams, InterpreterDetail
     const command = resolveInterpreterCommand(settings.command);
     const code = params.code;
     const argsPrefix = [...settings.argsPrefix];
-    const artifactsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-interp-'));
+    const artifactsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gpu-interp-'));
     const startedAt = Date.now();
     const args = [...argsPrefix, '-c', code];
     const env = {
       ...process.env,
       ...settings.env,
-      RDC_INTERPRETER_ARTIFACTS_DIR: artifactsDir,
+      GPU_INTERPRETER_ARTIFACTS_DIR: artifactsDir,
       PYTHONIOENCODING: 'utf-8',
     };
 

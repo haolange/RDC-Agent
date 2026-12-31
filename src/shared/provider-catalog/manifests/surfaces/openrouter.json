@@ -25,8 +25,8 @@
   "catalogOwnership": "user-managed",
   "factSources": [
     {
-      "id": "rdc-agent:openrouter:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:openrouter:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "openrouter"
@@ -48,7 +48,7 @@
       "surface": "openrouter"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:openrouter:0",
+  "defaultFactSourceId": "gpu-agent:openrouter:0",
   "connectionSchema": {
     "fields": [
       {
@@ -286,7 +286,7 @@
           "structuredOutput"
         ]
       },
-      "factSourceId": "rdc-agent:openrouter:0"
+      "factSourceId": "gpu-agent:openrouter:0"
     }
   ],
   "protocolOverrides": [],

@@ -2,7 +2,7 @@
 // Browser QA readability pass: visits a running disposable QA instance once and checks the main screens
 // in both themes and at a narrow width for text below 12px, text contrast below WCAG AA and horizontal
 // overflow. Usage: node scripts/qa-readability.mjs <file-holding-the-qa-bootstrap-url> [screenshot-dir]
-// Start a fresh instance per run (the bootstrap token is single-use) with RDC_AGENT_BROWSER_QA_FULL_ACCESS=1,
+// Start a fresh instance per run (the bootstrap token is single-use) with GPU_AGENT_BROWSER_QA_FULL_ACCESS=1,
 // since switching the theme writes settings. CI enforces the static half (typography roles only) through
 // check:design-tokens.
 import fs from 'node:fs';

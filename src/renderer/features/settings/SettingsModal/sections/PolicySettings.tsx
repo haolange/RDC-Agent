@@ -15,7 +15,7 @@ import { CustomPermissionPage, CustomPermissionSummary } from './CustomPermissio
 import { useCustomPermissionDraft } from './useCustomPermissionDraft';
 import { RuntimeScopePanel } from './RuntimeScopePanel';
 import type { PermissionRuleGroup } from './customPermissionRules';
-import type { RdcRuntimeOverview } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview } from '@shared/types/gpuRuntime';
 
 const COMPACTION_PERCENT_OPTIONS: number[] = (() => {
   const options: number[] = [];
@@ -30,10 +30,10 @@ const COMPACTION_PERCENT_OPTIONS: number[] = (() => {
 })();
 
 export const PolicySettings: React.FC<{
-  overview: RdcRuntimeOverview | null;
+  overview: GpuRuntimeOverview | null;
   scope: 'user' | 'project';
   onScopeChange: (scope: 'user' | 'project') => void;
-  onChanged: (overview: RdcRuntimeOverview) => void;
+  onChanged: (overview: GpuRuntimeOverview) => void;
 }> = ({ overview, scope, onScopeChange, onChanged }) => {
   const { t } = useI18n();
   const percent = useAppSettingsStore((state) => state.settings.agentRuntime.context.compactionThresholdPercent);

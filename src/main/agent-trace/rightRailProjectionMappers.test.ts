@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dedupeSessionArtifactSources, type SessionArtifactSource } from '../reports/SessionArtifactSource';
 import {
-  buildRdcContext,
+  buildGpuContext,
   buildTaskContext,
   mapRightRailOutputs,
   mapRightRailTasks,
@@ -57,9 +57,9 @@ const openedCapture = {
   filePath: 'D:/captures/WhiteHair.rdc',
   captureId: 'capture-a',
   captureFileId: 'capture-file-a',
-  sessionId: 'rdc-session-a',
+  sessionId: 'gpu-session-a',
   contextId: 'context-a',
-  replaySessionId: 'rdc-session-a',
+  replaySessionId: 'gpu-session-a',
   backend: 'remote',
   deviceId: 'android-a',
   deviceLabel: 'Android GPU',
@@ -67,8 +67,8 @@ const openedCapture = {
   openedAt: 10,
   runtimeContext: {
     contextId: 'context-a',
-    replaySessionId: 'rdc-session-a',
-    runtimeOwner: 'rdc-agent',
+    replaySessionId: 'gpu-session-a',
+    runtimeOwner: 'gpu-agent',
     ownerLeaseId: 'lease-a',
     backend: 'remote',
     deviceLabel: 'Android GPU',
@@ -80,11 +80,11 @@ const openedCapture = {
 
 const contextSnapshot = {
   contextId: 'context-a',
-  sessionId: 'rdc-session-a',
+  sessionId: 'gpu-session-a',
   ownerSessionId: 'session-a',
   backend: 'remote',
   remoteStatus: 'connected',
-  runtimeOwner: 'rdc-agent',
+  runtimeOwner: 'gpu-agent',
   ownerLeaseId: 'lease-a',
   captureDescriptors: [],
   activeCapture: 'capture-a',
@@ -133,24 +133,24 @@ describe('right rail projection mappers', () => {
   });
 
   it('fails closed without an owned capture and does not invent CLI diagnostics', () => {
-    const result = buildRdcContext({ openedCapture: null, contextSnapshot: null, availableCaptures: [] });
+    const result = buildGpuContext({ openedCapture: null, contextSnapshot: null, availableCaptures: [] });
     expect(result.capture).toBeNull();
     expect(result.runtime).toEqual({});
     expect(result.diagnostics).toEqual([]);
   });
 
-  it('projects the owner session RDC runtime identifiers for agent consumption', () => {
-    const result = buildRdcContext({ openedCapture, contextSnapshot, availableCaptures: [] });
+  it('projects the owner session GPU runtime identifiers for agent consumption', () => {
+    const result = buildGpuContext({ openedCapture, contextSnapshot, availableCaptures: [] });
     expect(result.capture).toMatchObject({
       inputId: 'input-a',
       captureId: 'capture-a',
       captureFileId: 'capture-file-a',
-      replaySessionId: 'rdc-session-a',
+      replaySessionId: 'gpu-session-a',
     });
     expect(result.runtime).toMatchObject({
       contextId: 'context-a',
-      replaySessionId: 'rdc-session-a',
-      runtimeOwner: 'rdc-agent',
+      replaySessionId: 'gpu-session-a',
+      runtimeOwner: 'gpu-agent',
       ownerLeaseId: 'lease-a',
       remoteId: 'remote-a',
       remoteStatus: 'connected',

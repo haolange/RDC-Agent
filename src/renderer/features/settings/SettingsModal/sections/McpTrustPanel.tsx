@@ -6,9 +6,9 @@ import { InlineError } from '../../../../ui/InlineError';
 import { errorDetail } from '../../../../lib/errorDetail';
 import { revokeMcp, trustMcp } from './mcpTrustActions';
 import { ResourceTrustBlock } from './ResourceTrustBlock';
-import type { RdcRuntimeOverview } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview } from '@shared/types/gpuRuntime';
 
-type McpServerOverview = RdcRuntimeOverview['mcpServers'][number];
+type McpServerOverview = GpuRuntimeOverview['mcpServers'][number];
 
 type McpTrustState = 'trusted' | 'needs-retrust' | 'untrusted' | 'override-rejected' | 'user';
 
@@ -43,9 +43,9 @@ function McpTrustBadge({ state }: { state: Exclude<McpTrustState, 'user'> }) {
  * current summary; there is no previous/current diff to compare against.
  */
 export const McpTrustPanel: React.FC<{
-  overview: RdcRuntimeOverview;
+  overview: GpuRuntimeOverview;
   server: McpServerOverview;
-  onChanged: (overview: RdcRuntimeOverview) => void;
+  onChanged: (overview: GpuRuntimeOverview) => void;
 }> = ({ overview, server, onChanged }) => {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);

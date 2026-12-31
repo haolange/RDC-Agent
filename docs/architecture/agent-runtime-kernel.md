@@ -11,11 +11,11 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 - Prompt composition lives in `src/main/agent-runtime/prompt`. Conversation code collects context, but does not hand-code provider/tool prompt fragments.
 - Tool capability comes only from the effective profile manifest ∩ active skill ∩ policy ∩ runtime prerequisites. Empty tools fail-closed (`AGENT_TOOLS_EMPTY`). There is no Ask-readonly / Plan→Edit / custom→Edit hardcoded fallback. General is the Execution Orchestrator; Debugger / Analyzer / Optimizer are Planning Orchestrators. ask/plan/edit and S0 specialist ids are reserved historical ids: drop from the effective snapshot with `AGENT_ID_RESERVED_HISTORICAL`.  There is no custom-manifest runtime channel.
 - Mission profiles (`debugger` / `analyzer` / `optimizer`) are plan-only: they must not receive `shell` or `code_interpreter`.
-  - Mission 通过 `runtime_context` 读取会话身份，把现场观察委派给持有 lease 的 Executor。父子上限取交集后，观察实例的 `rdc` 只开放受限目录、观察和预览。
+  - Mission 通过 `runtime_context` 读取会话身份，把现场观察委派给持有 lease 的 Executor。父子上限取交集后，观察实例的 `gpu` 只开放受限目录、观察和预览。
   - `plan_artifact` is a human-in-the-loop gate: approve freezes the plan and writes a session execution offer; the user clicks the declared continue button to switch to General.
   - 获批执行期 General 只持有授权范围内的 Capture 控制、离线诊断和目录查阅，现场操作交给 Executor。普通 General 在拥有 lease 时按上限取得观察或执行能力。 有获批 Capture 范围的 full General 在回合内恢复或切换时沿用冻结的工具声明。隔离时先执行 `capture_recover`，宿主重新准备并安装健康绑定后才能查目录、切换或回到入口。
   - See `ARCHITECTURE.md` adjudication J and D.
-- No RDC-specific bridge, MCP server, or skill registry is injected as a hidden default tool path.
+- No GPU-specific bridge, MCP server, or skill registry is injected as a hidden default tool path.
 - Assistant text is never parsed as an executable tool call. Textual tool-call shaped output produces a diagnostic event only.
 
 ## Composition
@@ -28,20 +28,20 @@ The agent runtime owns agent turns, tool mediation policy, deterministic events,
 
 ## Tool Mediation
 
-The execution path for RDC work is:
+The execution path for GPU work is:
 
 ```text
-Mission -> Executor (delegated lease) -> rdc (observe) -> RdcOperationCall -> RDC-Tool CLI
-Approved General -> Executor (delegated lease) -> rdc (execute) -> RdcOperationCall -> RDC-Tool CLI
-General -> rdc (authorized controls) -> ApprovedCaptureController -> RdcSessionService
-Capture UI -> IPC -> RdcSessionService -> RdcSessionRuntime -> RDC-Tool CLI
+Mission -> Executor (delegated lease) -> gpu (observe) -> GpuOperationCall -> GPU Tool CLI
+Approved General -> Executor (delegated lease) -> gpu (execute) -> GpuOperationCall -> GPU Tool CLI
+General -> gpu (authorized controls) -> ApprovedCaptureController -> GpuSessionService
+Capture UI -> IPC -> GpuSessionService -> GpuSessionRuntime -> GPU Tool CLI
 ```
 
 Runtime tool requests are assembled by `RuntimeToolAssembly` (tool declarations in `TurnControlTools` for `turn_complete` / `runtime_context`, `WorkbenchTools` for `ask_user`, memory, Skills and the MCP catalog, `SubagentTool` for `subagent` and `BackgroundTaskTools` for `background_*`) and executed through `ToolExecutorFactory`, whose pre-permission gates (runtime allowlist, Skill intersection, policy, deferred activation, budget, argument validation, live-capture access) live in `ToolCallAdmission`;
 
-- `TurnPreparationService` 在装配前解析 `RdcToolCapabilities`。工具声明、参数 schema、`tool_search` 与审批复用冻结结果。通用 `shell` 不接受 RDC 请求。
+- `TurnPreparationService` 在装配前解析 `GpuToolCapabilities`。工具声明、参数 schema、`tool_search` 与审批复用冻结结果。通用 `shell` 不接受 GPU 请求。
 - The executor reads per-tool behaviour (concurrency class, host prompts, capture access, Knowledge roots, result presentation) only from each tool's declared `spec`, never from its name; the traits are listed in `docs/contracts/runtime-kernel.md`.
-- Installation configuration is stored in `settings.tooling.rdcCli`; the catalog is read from that same CLI and lifecycle operations are fixed in the main session boundary.
+- Installation configuration is stored in `settings.tooling.gpuCli`; the catalog is read from that same CLI and lifecycle operations are fixed in the main session boundary.
 
 General agent tools are mediated by `AgentPermissionPolicy` before execution. The policy combines profile allowlists, permission mode, workspace root, configured readable/writable roots, command allow/deny lists, and tool metadata. Routine workspace inspection can run in `Default`; external files, mutation, network, destructive shell, and unrecognized commands emit approval or auto-review events. Temporary external path access is granted only for the approved tool call and is not a renderer-side bypass.
 
@@ -206,7 +206,7 @@ Agent/Composer executable models require source-backed `toolCalling.state === 's
 - Agent runtime contract: `pnpm run check:agent-runtime`
 - Work Process contract: `pnpm run check:work-process` and `pnpm run check:work-process-tool-coverage`
 - Architecture and QA-id checks after renderer or shared-contract changes
-- Shell smoke after window, preload, IPC, workspace permission, or RDC-Tool CLI invocation boundary changes
+- Shell smoke after window, preload, IPC, workspace permission, or GPU Tool CLI invocation boundary changes
 
 
 ## 通用完成接口与任务绑定
@@ -218,7 +218,7 @@ AgentTurnRunner / ConversationTurnRunner 仅调用注入的 TurnCompletionValida
   - 获批执行的收尾复核由 `TurnClosingReview` 在 setup 时装到 `TurnHandle.closingReview`：`turn_complete` 先过硬条件，再由 `ClosingReviewGate` 决定声明是否生效，裁决与依据写在同一工具结果里；复核无法完成时经 `shouldEndTurnAfterToolResult` 结束本回合，`AgentTurnRunner` 抛出对应的 `CLOSING_REVIEW_*` 错误。
 - AgentOrchestrator / ConversationService 组合现有 Investigation 校验器；prepareTurn 由主进程根据真实派发者选择校验策略并冻结 TaskCompletionBinding。
 - 普通 General turn 没有领域完成要求。
-- RDC Capsule 扩展由 sessions/RdcDelegation 验证及注入；通用 Capsule 编译器不含租约方法段。
+- GPU Capsule 扩展由 sessions/GpuDelegation 验证及注入；通用 Capsule 编译器不含租约方法段。
 - 详见 runtime-kernel 的结构化交接契约。
 
 
@@ -226,7 +226,7 @@ AgentTurnRunner / ConversationTurnRunner 仅调用注入的 TurnCompletionValida
 
 Only the main-owned global permission mode/revision changes during an active turn.
 
-- Prepared roots, command rules, tools, skill intersection, policy, provider route and RDC binding remain frozen.
+- Prepared roots, command rules, tools, skill intersection, policy, provider route and GPU binding remain frozen.
 - The executor authorizes outside resource claims, then synchronously rechecks and consumes the exact revision-bound grant at final admission after hooks and queues.
 - A stale grant releases its claims before reauthorization; it does not repeat the call budget or before-hook.
 - Already admitted tools retain their execution lifetime and are stopped only through the existing cancellation/join path.

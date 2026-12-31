@@ -8,7 +8,7 @@ import type { AdmissionCheck, PermissionReviewVerdictKind, ToolApprovalEscalatio
 import type { AgentRole } from './agent';
 import type { ProviderOutputRef, ThinkingArtifact } from './reasoning';
 import type { CapabilityState } from './providerCapability';
-import type { ProviderReasoningContract } from './rdcRuntime';
+import type { ProviderReasoningContract } from './gpuRuntime';
 import type {
   ConversationAskUserAnswer,
   ConversationAskUserQuestion,
@@ -91,11 +91,11 @@ interface AgentToolStartedPayload {
 }
 
 /**
- * Where a running RDC operation stands, from its own progress stream. `operation` and `nativeCall` are technical
+ * Where a running GPU operation stands, from its own progress stream. `operation` and `nativeCall` are technical
  * names: they leave the product surface only through copy diagnostics. `lastProgressAt` moves with progress and
  * native-call frames, never with heartbeats, so the renderer can tell a quiet operation from a busy one.
  */
-export interface RdcOperationProgress {
+export interface GpuOperationProgress {
   operation: string;
   state: 'queued' | 'running';
   stage: string | null;
@@ -109,7 +109,7 @@ export interface RdcOperationProgress {
 export interface AgentToolProgressPayload {
   toolCallId: string;
   toolName: string;
-  progress: RdcOperationProgress;
+  progress: GpuOperationProgress;
 }
 
 interface AgentToolCompletedPayload {

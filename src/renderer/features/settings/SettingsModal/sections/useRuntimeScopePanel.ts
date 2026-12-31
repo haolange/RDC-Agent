@@ -6,14 +6,14 @@ import { formFromContent } from './scopedResourceForm';
 import { useScopedResourceForm } from './useScopedResourceForm';
 import { deleteScopedResource } from './runtimeScopeActions';
 import { importScopedResourceFromPicker, saveScopedResource } from './runtimeScopeMutations';
-import type { RdcRuntimeOverview, ScopedResourceDocument, ScopedResourceKind } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview, ScopedResourceDocument, ScopedResourceKind } from '@shared/types/gpuRuntime';
 
 export interface RuntimeScopePanelOptions {
-  overview: RdcRuntimeOverview | null;
+  overview: GpuRuntimeOverview | null;
   scope: 'user' | 'project';
   kind: ScopedResourceKind;
   kinds: ScopedResourceKind[];
-  onChanged?: (overview: RdcRuntimeOverview) => void;
+  onChanged?: (overview: GpuRuntimeOverview) => void;
 }
 
 export function useRuntimeScopePanel({ overview, scope, kind, kinds, onChanged }: RuntimeScopePanelOptions) {

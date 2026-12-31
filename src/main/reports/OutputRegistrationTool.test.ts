@@ -19,7 +19,7 @@ describe('OutputRegistrationTool', () => {
   let root = '';
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-output-register-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-output-register-'));
     mocks.runRoot = path.join(root, '.state', 'run');
     mocks.register.mockClear();
   });
@@ -62,10 +62,10 @@ describe('OutputRegistrationTool', () => {
   });
 
   it('rejects inputs and paths outside the active project', async () => {
-    fs.mkdirSync(path.join(root, '.rdc-agent', 'inputs'), { recursive: true });
-    fs.writeFileSync(path.join(root, '.rdc-agent', 'inputs', 'capture.rdc'), 'capture');
+    fs.mkdirSync(path.join(root, '.gpu-agent', 'inputs'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.gpu-agent', 'inputs', 'capture.rdc'), 'capture');
 
-    await expect(tool().execute('input', { path: '.rdc-agent/inputs/capture.rdc' })).resolves.toMatchObject({
+    await expect(tool().execute('input', { path: '.gpu-agent/inputs/capture.rdc' })).resolves.toMatchObject({
       isError: true,
     });
     await expect(tool().execute('escape', { path: '../outside.md' })).resolves.toMatchObject({ isError: true });
@@ -73,7 +73,7 @@ describe('OutputRegistrationTool', () => {
   });
 
   it('refuses a project link that points at a file outside the project when the platform can create it', async () => {
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-output-outside-'));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-output-outside-'));
     fs.writeFileSync(path.join(outside, 'credentials'), 'secret');
     try {
       fs.symlinkSync(path.join(outside, 'credentials'), path.join(root, 'report.md'));

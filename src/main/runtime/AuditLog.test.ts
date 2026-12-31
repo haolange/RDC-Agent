@@ -16,7 +16,7 @@ const readRecords = (filePath: string): AuditRecord[] =>
 
 describe('audit log', () => {
   it('appends one record per decision, tagged with the origin that asked, across awaits', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-audit-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-audit-'));
     roots.push(root);
     const log = new AuditLog(path.join(root, 'state', 'audit.jsonl'));
     const argumentsSha256 = auditArgumentsHash({ command: 'git push' });
@@ -52,7 +52,7 @@ describe('audit log', () => {
 
 describe('audit log failure', () => {
   it('throws instead of letting an unrecorded decision proceed', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-audit-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-audit-'));
     roots.push(root);
     fs.writeFileSync(path.join(root, 'state'), 'not a directory');
     const log = new AuditLog(path.join(root, 'state', 'audit.jsonl'));

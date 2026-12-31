@@ -3,11 +3,11 @@ import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { EventStream } from '../agent-runtime/core/EventStream';
 import { agentLoop } from '../agent-runtime/agent/AgentLoop';
-import { createRdcTool } from '../agent-runtime/orchestration/RdcTool';
+import { createGpuTool } from '../agent-runtime/orchestration/GpuTool';
 import { artifactizeToolResult } from '../agent-runtime/tools/ToolResultArtifactizer';
 import { createInvestigationTools } from '../investigation/InvestigationTools';
-import { clearRdcContextLeases, setRdcRuntimeContextForSession } from '../rdc/RdcRuntimeContextRegistry';
-import { freezeRdcTurnBinding } from '../rdc/RdcTurnBindings';
+import { clearGpuContextLeases, setGpuRuntimeContextForSession } from '../gpu-tool/GpuRuntimeContextRegistry';
+import { freezeGpuTurnBinding } from '../gpu-tool/GpuTurnBindings';
 import { applyTerminalAppend, prepareTerminalAppend } from '../sessions/store/ConversationTerminalAppend';
 import { toolResultMessage } from '../runtime/toolFailure';
 import { createInvestigationHarness, sampleReportContract } from './investigationTestFixtures';
@@ -32,33 +32,33 @@ vi.mock('electron', () => ({
   safeStorage: { isEncryptionAvailable: () => false },
 }));
 const native = vi.hoisted(() => ({ executeCLI: vi.fn() }));
-vi.mock('../rdc/RdcCliInvokerService', () => ({ rdcCliInvokerService: native }));
+vi.mock('../gpu-tool/GpuCliInvokerService', () => ({ gpuCliInvokerService: native }));
 // The harness keeps its own session store; this replay has no signed experiment receipts.
-vi.mock('../rdc/RdcExecutionReceipts', async (original) => ({
-  ...(await original<typeof import('../rdc/RdcExecutionReceipts')>()),
-  rdcExecutionReceipts: { listEach: () => [] },
+vi.mock('../gpu-tool/GpuExecutionReceipts', async (original) => ({
+  ...(await original<typeof import('../gpu-tool/GpuExecutionReceipts')>()),
+  gpuExecutionReceipts: { listEach: () => [] },
 }));
 
 /**
  * Faux-provider investigation eval (`node scripts/eval-investigation.mjs --faux`). One investigation turn runs through
- * the agent loop with a scripted provider: the product's `rdc` tool queries a recorded native replay (the
- * suite's `faux.replay`, served where the RDC-Tool CLI would answer), tool results are artifactized and pinned as
+ * the agent loop with a scripted provider: the product's `gpu` tool queries a recorded native replay (the
+ * suite's `faux.replay`, served where the GPU Tool CLI would answer), tool results are artifactized and pinned as
  * session evidence, the investigation tools record Evidence, observed Claims and a Report, and the turn commits
  * through the terminal append that writes conversation.jsonl and session-context.jsonl. The scripted model derives
- * its answers only from the tool results it receives. With RDC_EVAL_FAUX_OUT set, the session directory is copied
+ * its answers only from the tool results it receives. With GPU_EVAL_FAUX_OUT set, the session directory is copied
  * there for the eval script to grade (answers, required tool calls, evidence citations); a real-model session is
  * graded by the same script.
  */
 
-const SUITE_PATH = process.env.RDC_EVAL_TASKS ?? path.join(process.cwd(), 'scripts/evals/vkcube-lavapipe.json');
+const SUITE_PATH = process.env.GPU_EVAL_TASKS ?? path.join(process.cwd(), 'scripts/evals/vkcube-lavapipe.json');
 const suite = JSON.parse(fs.readFileSync(SUITE_PATH, 'utf8')) as {
   prompt: Record<string, string>;
   faux: { replay: Record<string, Record<string, unknown>> };
 };
 
-/** The catalog definitions of the operations the recorded replay answers, as the RDC-Tool CLI lists them. */
+/** The catalog definitions of the operations the recorded replay answers, as the GPU Tool CLI lists them. */
 const definitions = (
-  JSON.parse(fs.readFileSync(path.join(process.cwd(), 'scripts/fidelity/rdc-tool-guide-catalog.json'), 'utf8')) as {
+  JSON.parse(fs.readFileSync(path.join(process.cwd(), 'scripts/fidelity/gpu-tool-guide-catalog.json'), 'utf8')) as {
     tools: Array<Record<string, unknown>>;
   }
 ).tools.filter((tool) => typeof tool.name === 'string' && tool.name in suite.faux.replay);
@@ -98,14 +98,14 @@ const REQUEST_PLAN = createTestRequestPlan({
 });
 const CLI_SETTINGS = {
   enabled: true,
-  command: 'faux-rdc-tool',
+  command: 'faux-gpu-tool',
   argsPrefix: [],
   workingDirectory: '',
   env: {},
   noProgressTimeoutMs: 300_000,
 };
 
-afterEach(clearRdcContextLeases);
+afterEach(clearGpuContextLeases);
 
 /** The recorded native replay answers each operation; every answer carries the replay's process identity. */
 function serveReplay(replay: Record<string, Record<string, unknown>>) {
@@ -152,12 +152,12 @@ function scriptedModel(context: Context): ToolCallContent | string {
     name,
     arguments: args,
   });
-  const probe = (operation: string, args: Record<string, unknown>) => call('rdc', { operation, args });
-  if (!tree) return probe('rd.event.get_action_tree', {});
+  const probe = (operation: string, args: Record<string, unknown>) => call('gpu', { operation, args });
+  if (!tree) return probe('event.get_action_tree', {});
   const actions = flatten((nativeData(tree).actions ?? []) as ActionNode[]);
   const draw = actions.find((node) => node.flags.includes('Drawcall'))!;
   const present = actions.find((node) => node.flags.includes('Present'))!;
-  if (!pipeline) return probe('rd.pipeline.get_state', { event_id: draw.event_id });
+  if (!pipeline) return probe('pipeline.get_state', { event_id: draw.event_id });
   const state = nativeData(pipeline).pipeline_state as {
     output_targets: Array<{ format: string; width: number; height: number }>;
     shaders: Array<{ stage: string; bound: boolean }>;
@@ -197,7 +197,7 @@ function scriptedModel(context: Context): ToolCallContent | string {
     summary,
     epistemicStatus: 'observed',
     worldStateId,
-    source: { kind: 'tool', name: 'rdc', parameterFingerprint: evidenceId },
+    source: { kind: 'tool', name: 'gpu', parameterFingerprint: evidenceId },
     artifactRefs: [{ uri: ref.uri, expectedHash: ref.hash }],
     claimIds: [],
     strength: 'strong',
@@ -281,9 +281,9 @@ function scriptedProvider(): ProviderStrategy {
 }
 
 it('runs a scripted investigation turn through the agent runtime and commits a gradable session', async () => {
-  const harness = createInvestigationHarness('rdc-eval-faux-', { sessionId: SESSION_ID });
+  const harness = createInvestigationHarness('gpu-eval-faux-', { sessionId: SESSION_ID });
   serveReplay(suite.faux.replay);
-  const lease = setRdcRuntimeContextForSession(
+  const lease = setGpuRuntimeContextForSession(
     SESSION_ID,
     {
       contextId: 'faux-context',
@@ -302,11 +302,11 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     workspaceRoot: harness.sessionPath,
     projectRootPath: harness.sessionPath,
     turnId: 'turn-1',
-    rdcBinding: freezeRdcTurnBinding(CLI_SETTINGS, definitions, lease),
+    gpuBinding: freezeGpuTurnBinding(CLI_SETTINGS, definitions, lease),
     visionInputMode: 'native' as const,
   };
   const tools: AgentTool[] = [
-    createRdcTool(SESSION_ID, PROJECT_ID, {
+    createGpuTool(SESSION_ID, PROJECT_ID, {
       access: 'observe',
       operations: 'observe',
       discovery: 'observe',
@@ -402,14 +402,14 @@ it('runs a scripted investigation turn through the agent runtime and commits a g
     message.role === 'assistant' ? message.content.filter((block) => block.type === 'toolCall') : [],
   );
   expect(calls.map((call) => call.name)).toEqual([
-    'rdc',
-    'rdc',
+    'gpu',
+    'gpu',
     ...Array.from({ length: 6 }, () => 'investigation_write'),
   ]);
   expect((await harness.service.snapshot(SESSION_ID)).list().map((item) => item.kind)).toEqual(
     expect.arrayContaining(['world_state', 'evidence', 'claim', 'report']),
   );
-  const out = process.env.RDC_EVAL_FAUX_OUT;
+  const out = process.env.GPU_EVAL_FAUX_OUT;
   if (out) fs.cpSync(harness.sessionPath, out, { recursive: true });
   fs.rmSync(harness.sessionPath, { recursive: true, force: true });
 });

@@ -1,7 +1,7 @@
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
 import type { CompiledPromptCache } from '@shared/types/semanticContext';
 import type { DerivedContextMessageRef } from '../context/structuredHandoff';
-import type { PromptSegment } from '@shared/types/rdcRuntime';
+import type { PromptSegment } from '@shared/types/gpuRuntime';
 import type { AssistantMessageDiagnostic } from './providerErrors';
 import type { ToolCall } from '@shared/types/tool';
 

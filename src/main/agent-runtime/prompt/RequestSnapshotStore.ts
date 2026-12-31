@@ -21,7 +21,7 @@ import {
   type StoredRequestManifest,
 } from './requestSnapshotSchema';
 import type { ZodType } from 'zod';
-import type { PromptPlan, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import type { PromptPlan, RequestEnvelopeSnapshot } from '@shared/types/gpuRuntime';
 
 const safeSegment = (value: string): string => value.replace(/[^a-zA-Z0-9._-]/g, '-');
 

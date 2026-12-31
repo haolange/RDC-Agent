@@ -25,7 +25,7 @@ const TOOLS = [
   },
   {
     toolName: 'shell',
-    args: (step: number) => ({ command: `rdc call rd.event.get_drawcall --args-json '{"eventId":${2000 + step}}'` }),
+    args: (step: number) => ({ command: `gpu call event.get_drawcall --args-json '{"eventId":${2000 + step}}'` }),
   },
 ] as const;
 

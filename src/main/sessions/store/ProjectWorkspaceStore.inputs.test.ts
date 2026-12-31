@@ -13,9 +13,9 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
 });
 async function setup() {
-  const rootPath = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-input-scan-'));
+  const rootPath = await fs.mkdtemp(path.join(os.tmpdir(), 'gpu-input-scan-'));
   roots.push(rootPath);
-  const inputsPath = path.join(rootPath, '.rdc-agent', 'inputs');
+  const inputsPath = path.join(rootPath, '.gpu-agent', 'inputs');
   await fs.mkdir(inputsPath, { recursive: true });
   const project: ProjectRecord = {
     projectId: 'project',
@@ -46,7 +46,7 @@ describe('Project input complete scans', () => {
   });
   it('keeps project metadata in app data and writes only the resource layout into the project', async () => {
     const { project } = await setup();
-    const appData = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-app-data-'));
+    const appData = await fs.mkdtemp(path.join(os.tmpdir(), 'gpu-app-data-'));
     roots.push(appData);
     const store = new ProjectWorkspaceStore(new StorageIo());
     vi.spyOn(store, 'getProjectDataPath').mockReturnValue(appData);
@@ -58,7 +58,7 @@ describe('Project input complete scans', () => {
   });
   it('persists and restores an exact external reference without copying it, then detaches it', async () => {
     const { store, project, persist } = await setup();
-    const sourceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-reference-source-'));
+    const sourceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'gpu-reference-source-'));
     roots.push(sourceRoot);
     const source = path.join(sourceRoot, 'original.rdc');
     await fs.writeFile(source, 'RDOCsmall fixture');

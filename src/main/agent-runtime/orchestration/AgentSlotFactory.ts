@@ -32,7 +32,7 @@ import { turnCoordinator } from './TurnCoordinator';
 import type { DeferredToolActivationTracker } from './DeferredToolActivationTracker';
 import type { AgentMessage, AssistantMessage, Message, StreamOptions, ToolDefinition, Usage } from '../core/types';
 import type { AgentLoopConfig, ToolExecutor } from '../agent/AgentLoop';
-import type { PromptPlan, RequestCompositionFacts } from '@shared/types/rdcRuntime';
+import type { PromptPlan, RequestCompositionFacts } from '@shared/types/gpuRuntime';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
 import type { AgentRole } from '@shared/types/agent';
 import type { AgentProfileTurnOptions, RuntimeToolResolver } from './orchestratorTypes';

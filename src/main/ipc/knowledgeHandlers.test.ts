@@ -122,8 +122,8 @@ describe('knowledge mutation approval boundaries', () => {
     topicMocks.preview.mockClear();
     topicMocks.apply.mockClear();
     vi.mocked(knowledgeImportService.importToSpace).mockClear();
-    delete process.env.RDC_AGENT_BROWSER_QA;
-    delete process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS;
+    delete process.env.GPU_AGENT_BROWSER_QA;
+    delete process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS;
     electronState.focused = undefined;
     broadcastToRenderer.mockClear();
     registerKnowledgeHandlers(context);
@@ -150,7 +150,7 @@ describe('knowledge mutation approval boundaries', () => {
   });
 
   it('rejects headless Browser QA knowledge approval without full access', async () => {
-    process.env.RDC_AGENT_BROWSER_QA = '1';
+    process.env.GPU_AGENT_BROWSER_QA = '1';
     const result = await handlers.get('knowledge:issueApprovalToken')!(
       {},
       {
@@ -163,8 +163,8 @@ describe('knowledge mutation approval boundaries', () => {
   });
 
   it('auto-confirms Browser QA knowledge approval only with full access and no owner', async () => {
-    process.env.RDC_AGENT_BROWSER_QA = '1';
-    process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS = '1';
+    process.env.GPU_AGENT_BROWSER_QA = '1';
+    process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS = '1';
     const showMessageBox = vi.mocked(dialog.showMessageBox);
     showMessageBox.mockClear();
     const result = await handlers.get('knowledge:issueApprovalToken')!(
@@ -180,8 +180,8 @@ describe('knowledge mutation approval boundaries', () => {
   });
 
   it('uses the native dialog when Browser QA has a focused owner', async () => {
-    process.env.RDC_AGENT_BROWSER_QA = '1';
-    process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS = '1';
+    process.env.GPU_AGENT_BROWSER_QA = '1';
+    process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS = '1';
     electronState.focused = {};
     const showMessageBox = vi.mocked(dialog.showMessageBox);
     showMessageBox.mockClear();
@@ -401,7 +401,7 @@ it.each([
   ['zh-CN', '确认更改知识', '取消'],
   ['en', 'Confirm knowledge change', 'Cancel'],
 ])('localizes %s native confirmation and issues no token after cancellation', async (language, title, cancel) => {
-  delete process.env.RDC_AGENT_BROWSER_QA;
+  delete process.env.GPU_AGENT_BROWSER_QA;
   registerKnowledgeHandlers(context);
   electronState.focused = {};
   electronState.language = language;

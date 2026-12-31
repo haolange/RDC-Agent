@@ -17,7 +17,7 @@ import {
   writeDraft,
   writeReadyReport,
 } from '../testing/investigationTestFixtures';
-import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { executionReceiptFixtures } from '../testing/investigationExecutionFixtures';
 import { InvestigationError } from './investigationErrors';
 import { debuggerCompletionGap } from './debuggerCompletion';
@@ -131,7 +131,7 @@ describe('missionCompletionContract', () => {
 
   it('requires a draft after an actual measurement even before the model wraps it in an investigation record', async () => {
     const { resolver, service } = createInvestigationHarness();
-    const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+    const receipts = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
     const measurement = executionReceiptFixtures(SESSION_ID, 'timing')[0]!;
     const ref = receipts.write(measurement);
     const input = {

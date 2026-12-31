@@ -52,11 +52,11 @@ it('refreshes an installed native menu and reads the current language when About
   expect(labels()).toContain('Help');
   const help = state.template.find((item) => item.label === 'Help')!;
   const about = (help.submenu as Electron.MenuItemConstructorOptions[]).find(
-    (item) => item.label === 'About RDC-Agent',
+    (item) => item.label === 'About GPU Agent',
   )!;
   await (about.click as () => void)();
   expect(state.showMessageBox.mock.calls[0]).toEqual([
-    expect.objectContaining({ title: 'About RDC-Agent', detail: expect.stringContaining('Version: test-version') }),
+    expect.objectContaining({ title: 'About GPU Agent', detail: expect.stringContaining('Version: test-version') }),
   ]);
   state.language = 'zh-CN';
   refreshApplicationMenu();

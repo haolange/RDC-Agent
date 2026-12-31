@@ -11,11 +11,11 @@ import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { agentManifestService } from '../../settings/agent-manifests/AgentManifestService';
 import {
-  assertRdcContextLeaseOwnership,
-  clearRdcContextLeases,
-  getRdcContextLease,
-  setRdcRuntimeContextForSession,
-} from '../../rdc/RdcRuntimeContextRegistry';
+  assertGpuContextLeaseOwnership,
+  clearGpuContextLeases,
+  getGpuContextLease,
+  setGpuRuntimeContextForSession,
+} from '../../gpu-tool/GpuRuntimeContextRegistry';
 import { wireSubagentRunner } from '../../testing/subagentRunnerDoubles';
 import { DelegationConfigurationError } from './DelegationConfigurationError';
 import {
@@ -26,7 +26,7 @@ import {
 } from './TurnCoordinator';
 import type { AgentProfileTurnOptions } from './orchestratorTypes';
 import type { DelegationCapsule } from './delegationCapsule';
-import type { RdcRuntimeContext } from '@shared/types/session';
+import type { GpuRuntimeContext } from '@shared/types/session';
 
 vi.mock('electron', () => ({
   BrowserWindow: class {
@@ -52,7 +52,7 @@ vi.mock('../../settings/agent-manifests/AgentManifestService', () => ({
         id: 'executor',
         enabled: true,
         instructions: 'Use the lease',
-        tools: ['rdc'],
+        tools: ['gpu'],
         skills: [],
         mcpServers: [],
         handoffs: [],
@@ -164,9 +164,9 @@ describe('SubagentRunner', () => {
   it.each(['prepared', 'missing-method', 'missing-proof'])(
     'settles constrained work only with actual child preparation (%s)',
     async (state) => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-subagent-preparation-'));
-      const originalUserData = process.env.RDC_AGENT_USER_DATA;
-      process.env.RDC_AGENT_USER_DATA = root;
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-subagent-preparation-'));
+      const originalUserData = process.env.GPU_AGENT_USER_DATA;
+      process.env.GPU_AGENT_USER_DATA = root;
       try {
         const projectRoot = path.join(root, 'project');
         fs.mkdirSync(projectRoot);
@@ -245,8 +245,8 @@ describe('SubagentRunner', () => {
           expect(execution.preparation?.skills).toEqual([{ id: 'analysis-method', hash: 'b'.repeat(64) }]);
         expect(sendProfileMessage).toHaveBeenCalledOnce();
       } finally {
-        if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-        else process.env.RDC_AGENT_USER_DATA = originalUserData;
+        if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+        else process.env.GPU_AGENT_USER_DATA = originalUserData;
         fs.rmSync(root, { recursive: true, force: true });
       }
     },
@@ -461,9 +461,9 @@ describe('SubagentRunner', () => {
   });
 
   it('settles a Task-owned wall timeout as a blocked budget result', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-subagent-wall-timeout-'));
-    const originalUserData = process.env.RDC_AGENT_USER_DATA;
-    process.env.RDC_AGENT_USER_DATA = root;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-subagent-wall-timeout-'));
+    const originalUserData = process.env.GPU_AGENT_USER_DATA;
+    process.env.GPU_AGENT_USER_DATA = root;
     try {
       await projectWorkspaceStore.initializeWorkspace();
       const projectRoot = path.join(root, 'project');
@@ -498,8 +498,8 @@ describe('SubagentRunner', () => {
       });
       expect(await registry.getTask(task.id)).toMatchObject({ status: 'blocked' });
     } finally {
-      if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-      else process.env.RDC_AGENT_USER_DATA = originalUserData;
+      if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+      else process.env.GPU_AGENT_USER_DATA = originalUserData;
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
@@ -616,9 +616,9 @@ describe('SubagentRunner', () => {
   });
 
   it('runs a Task-owned child with a fresh local Capsule ledger after parent consumption', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-subagent-local-budget-'));
-    const originalUserData = process.env.RDC_AGENT_USER_DATA;
-    process.env.RDC_AGENT_USER_DATA = root;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-subagent-local-budget-'));
+    const originalUserData = process.env.GPU_AGENT_USER_DATA;
+    process.env.GPU_AGENT_USER_DATA = root;
     try {
       const sessionId = 'spent-parent-budget';
       const registry = new TaskRegistry(createSessionTaskStore(sessionId));
@@ -690,8 +690,8 @@ describe('SubagentRunner', () => {
       expect(inconsistentExecution?.status).toBe('failed');
       expect((await registry.getTask(inconsistentTask.id))?.status).toBe('blocked');
     } finally {
-      if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-      else process.env.RDC_AGENT_USER_DATA = originalUserData;
+      if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+      else process.env.GPU_AGENT_USER_DATA = originalUserData;
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
@@ -932,15 +932,15 @@ describe('SubagentRunner', () => {
         extraPromptSegments: expect.arrayContaining([
           expect.objectContaining({ kind: 'delegation-capsule', id: 'delegation:contract' }),
         ]),
-        excludeRdcLeaseTools: true,
+        excludeGpuLeaseTools: true,
         frozenDelegationCapsule: expect.objectContaining({}),
       }),
     );
   });
 
   it('grants a delegated lease before the child turn and revokes it after', async () => {
-    clearRdcContextLeases();
-    setRdcRuntimeContextForSession(
+    clearGpuContextLeases();
+    setGpuRuntimeContextForSession(
       'parent',
       {
         contextId: 'ctx-live',
@@ -949,7 +949,7 @@ describe('SubagentRunner', () => {
         backend: 'local',
         updatedAt: Date.now(),
         captureId: 'cap-live',
-      } satisfies RdcRuntimeContext,
+      } satisfies GpuRuntimeContext,
       { projectId: 'proj-1' },
     );
     let childSessionId = '';
@@ -957,13 +957,13 @@ describe('SubagentRunner', () => {
       sendProfileMessage: async (_agentId, _content, options) => {
         childSessionId = options?.sessionId ?? '';
         expect(
-          assertRdcContextLeaseOwnership({
+          assertGpuContextLeaseOwnership({
             sessionId: childSessionId,
             projectId: 'proj-1',
           })?.contextId,
         ).toBe('ctx-live');
-        expect(options?.excludeRdcLeaseTools).toBe(false);
-        return 'used rdc';
+        expect(options?.excludeGpuLeaseTools).toBe(false);
+        return 'used gpu';
       },
       systemPromptForAgent: () => 'fallback',
       getActiveTurn: () => null,
@@ -983,21 +983,21 @@ describe('SubagentRunner', () => {
       parentAccessCeiling: 'full',
       parentToolCallId: 'parent-tool',
       targetProfile: 'executor',
-      capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
+      capsule: testCapsule({ domainExtensions: { gpu: { requiresLease: true } } }),
       parentSessionId: 'parent',
       projectId: 'proj-1',
       parentTurn,
     });
     expect(result.status).toBe('complete');
     expect(childSessionId).toContain('::subagent::');
-    expect(getRdcContextLease(childSessionId)).toBeNull();
-    expect(getRdcContextLease('parent')?.contextId).toBe('ctx-live');
-    clearRdcContextLeases();
+    expect(getGpuContextLease(childSessionId)).toBeNull();
+    expect(getGpuContextLease('parent')?.contextId).toBe('ctx-live');
+    clearGpuContextLeases();
   });
 
   it('revokes the delegated lease when the child throws', async () => {
-    clearRdcContextLeases();
-    setRdcRuntimeContextForSession(
+    clearGpuContextLeases();
+    setGpuRuntimeContextForSession(
       'parent',
       {
         contextId: 'ctx-live',
@@ -1005,14 +1005,14 @@ describe('SubagentRunner', () => {
         ownerLeaseId: 'lease:live',
         backend: 'local',
         updatedAt: Date.now(),
-      } satisfies RdcRuntimeContext,
+      } satisfies GpuRuntimeContext,
       { projectId: 'proj-1' },
     );
     let childSessionId = '';
     const runner = wireSubagentRunner({
       sendProfileMessage: async (_agentId, _content, options) => {
         childSessionId = options?.sessionId ?? '';
-        expect(getRdcContextLease(childSessionId)?.delegatedFrom).toBe('parent');
+        expect(getGpuContextLease(childSessionId)?.delegatedFrom).toBe('parent');
         throw new Error('child boom');
       },
       systemPromptForAgent: () => 'fallback',
@@ -1023,7 +1023,7 @@ describe('SubagentRunner', () => {
       parentAccessCeiling: 'full',
       parentToolCallId: 'parent-tool',
       targetProfile: 'executor',
-      capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
+      capsule: testCapsule({ domainExtensions: { gpu: { requiresLease: true } } }),
       parentSessionId: 'parent',
       projectId: 'proj-1',
       parentTurn: {
@@ -1039,9 +1039,9 @@ describe('SubagentRunner', () => {
     });
     expect(result.status).toBe('failed');
     expect(result.text).toBe('child boom');
-    expect(getRdcContextLease(childSessionId)).toBeNull();
-    expect(getRdcContextLease('parent')?.contextId).toBe('ctx-live');
-    clearRdcContextLeases();
+    expect(getGpuContextLease(childSessionId)).toBeNull();
+    expect(getGpuContextLease('parent')?.contextId).toBe('ctx-live');
+    clearGpuContextLeases();
   });
 
   it.each(['ask', 'executor'])('refuses a shell-only child or a denied delegation (%s)', async (targetProfile) => {
@@ -1058,18 +1058,18 @@ describe('SubagentRunner', () => {
         parentToolCallId: 'shell-only',
         targetProfile,
         parentTurn: {
-          runtimePlan: { policy: { deniedTools: targetProfile === 'ask' ? [] : ['rdc'] } },
+          runtimePlan: { policy: { deniedTools: targetProfile === 'ask' ? [] : ['gpu'] } },
         } as unknown as TurnHandle,
-        capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
+        capsule: testCapsule({ domainExtensions: { gpu: { requiresLease: true } } }),
         parentSessionId: 'parent',
         projectId: 'proj-1',
       }),
-    ).rejects.toThrow(/RDC_LEASE_DELEGATE_DENIED/);
+    ).rejects.toThrow(/GPU_LEASE_DELEGATE_DENIED/);
     expect(sendProfileMessage).not.toHaveBeenCalled();
   });
 
-  it('fail-closes a lease-holding child when the parent has no RDC lease', async () => {
-    clearRdcContextLeases();
+  it('fail-closes a lease-holding child when the parent has no GPU lease', async () => {
+    clearGpuContextLeases();
     const sendProfileMessage = vi.fn(async () => 'should-not-run');
     const runner = wireSubagentRunner({
       sendProfileMessage,
@@ -1081,7 +1081,7 @@ describe('SubagentRunner', () => {
       parentAccessCeiling: 'full',
       parentToolCallId: 'parent-tool',
       targetProfile: 'executor',
-      capsule: testCapsule({ domainExtensions: { rdc: { requiresLease: true } } }),
+      capsule: testCapsule({ domainExtensions: { gpu: { requiresLease: true } } }),
       parentSessionId: 'parent',
       projectId: 'proj-1',
       parentTurn: {
@@ -1096,7 +1096,7 @@ describe('SubagentRunner', () => {
       } as unknown as TurnHandle,
     });
     expect(result.status).toBe('failed');
-    expect(result.text).toMatch(/RDC_LEASE_DELEGATE_DENIED/);
+    expect(result.text).toMatch(/GPU_LEASE_DELEGATE_DENIED/);
     expect(sendProfileMessage).not.toHaveBeenCalled();
   });
 });

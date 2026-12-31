@@ -12,7 +12,7 @@ const projectAgent: AgentManifestDefinition = {
   name: 'General',
   description: '',
   argumentHint: '',
-  target: 'rdc-agent',
+  target: 'gpu-agent',
   icon: 'spark',
   accent: '#33d1ff',
   disableModelInvocation: false,
@@ -33,7 +33,7 @@ const projectAgent: AgentManifestDefinition = {
 const settings = {
   profile: {},
   llm: { providers: [], agentRoutes: [] },
-  tooling: { rdcCli: {}, codeInterpreter: {}, shell: {} },
+  tooling: { gpuCli: {}, codeInterpreter: {}, shell: {} },
   agents: { definitions: [projectAgent], globalInstructions: '' },
 } as unknown as AppSettings;
 

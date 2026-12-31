@@ -7,7 +7,7 @@
  * does not fail the gate before it is rewritten.
  *
  * Base resolution matches check-git-diff:
- *   RDC_DIFF_BASE / GITHUB_BASE_SHA / GITHUB_EVENT_BEFORE
+ *   GPU_DIFF_BASE / GITHUB_BASE_SHA / GITHUB_EVENT_BEFORE
  *   all-zero or unresolvable → HEAD~1..HEAD
  *   no parent → worktree and index only
  *
@@ -146,7 +146,7 @@ function isResolvableCommit(cwd, sha) {
 }
 
 export function resolveSecretScanRange({ cwd = process.cwd(), env = process.env } = {}) {
-  const candidate = String(env.RDC_DIFF_BASE || env.GITHUB_BASE_SHA || env.GITHUB_EVENT_BEFORE || '').trim();
+  const candidate = String(env.GPU_DIFF_BASE || env.GITHUB_BASE_SHA || env.GITHUB_EVENT_BEFORE || '').trim();
   if (isResolvableCommit(cwd, candidate)) {
     return { mode: 'base', base: candidate, head: 'HEAD' };
   }

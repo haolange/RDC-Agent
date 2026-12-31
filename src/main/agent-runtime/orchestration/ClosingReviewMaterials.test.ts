@@ -62,7 +62,7 @@ function writeImage(resolver: ReturnType<typeof createInvestigationHarness>['res
 }
 
 async function scenario(withOriginal: boolean) {
-  const harness = createInvestigationHarness('rdc-closing-');
+  const harness = createInvestigationHarness('gpu-closing-');
   const { resolver, service } = harness;
   await writeDraft(service, 'world_state', baselineWorld('ws'));
   const crop = writeImage(resolver, 'crop.json', '{"png":"crop"}');
@@ -341,7 +341,7 @@ describe('closing review materials', () => {
     state.messages.push({
       role: 'toolResult',
       toolCallId: 'call-6',
-      toolName: 'rdc',
+      toolName: 'gpu',
       content: [{ type: 'text', text: 'pixel: 0.4' }],
       isError: false,
       timestamp: 6,
@@ -419,7 +419,7 @@ describe('closing review materials', () => {
     state.messages.push({
       role: 'toolResult',
       toolCallId: 'call-probe',
-      toolName: 'rdc',
+      toolName: 'gpu',
       content: [{ type: 'text', text: 'pixel: 0.4' }],
       isError: false,
       timestamp: 1,

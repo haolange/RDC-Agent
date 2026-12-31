@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 const roots = vi.hoisted(() => {
   const nodeFs = require('node:fs') as typeof import('node:fs');
   const nodePath = require('node:path') as typeof import('node:path');
-  const base = nodeFs.mkdtempSync(nodePath.join(require('node:os').tmpdir(), 'rdc-turn-char-'));
-  process.env.RDC_AGENT_USER_DATA = nodePath.join(base, 'user-data');
+  const base = nodeFs.mkdtempSync(nodePath.join(require('node:os').tmpdir(), 'gpu-turn-char-'));
+  process.env.GPU_AGENT_USER_DATA = nodePath.join(base, 'user-data');
   const home = nodePath.join(base, 'home');
   (require('node:os') as typeof import('node:os')).homedir = () => home;
   return { base, project: nodePath.join(base, 'project') };
@@ -122,7 +122,7 @@ async function prepare(agentId: (typeof AGENTS)[number], scenario: Scenario): Pr
           approvedAt: Date.parse('2026-11-25T00:00:00.000Z'),
         }
       : null;
-  const profiles = agentManifestService.getEffectiveProfiles(appPathService.getUserRdcPaths(), roots.project);
+  const profiles = agentManifestService.getEffectiveProfiles(appPathService.getUserResourcePaths(), roots.project);
   const profile = profiles.find((entry) => entry.id === agentId)!;
   const planning = planEffectiveModelRequest({ providerId: 'ollama', modelId: MODEL_ID, providers, controls: {} });
   if (!planning.ok) throw new Error(`${planning.code}: ${planning.message}`);
@@ -215,10 +215,10 @@ function normalize(value: unknown): unknown {
 
 /**
  * The frozen plan without its per-run identity and its hashes over path- or host-dependent sources (the system prompt
- * carries host facts; the policy and RDC CLI binding fingerprints cover file locations), the prompt's segment
+ * carries host facts; the policy and GPU CLI binding fingerprints cover file locations), the prompt's segment
  * structure, the prepared-context summary and the request plan identity.
  */
-const HOST_DEPENDENT_HASHES = new Set(['promptPlanFingerprint', 'rdcBindingFingerprint']);
+const HOST_DEPENDENT_HASHES = new Set(['promptPlanFingerprint', 'gpuBindingFingerprint']);
 
 function characterize(prepared: PreparedAgentTurnContext) {
   const {

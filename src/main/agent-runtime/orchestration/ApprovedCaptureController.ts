@@ -3,20 +3,20 @@ import { GENERAL_AGENT_ID } from '@shared/types/agent';
 import { AppError } from '@shared/errors/appError';
 import { extractErrorCodeFromError } from '@shared/utils/errorCodeToken';
 import {
-  sameRdcLifecyclePosition,
-  type RdcLifecyclePoint,
-  type RdcLostWithProcess,
-} from '../../rdc/RdcLifecycleReceipts';
-import { getRdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
-import { observedRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
+  sameGpuLifecyclePosition,
+  type GpuLifecyclePoint,
+  type GpuLostWithProcess,
+} from '../../gpu-tool/GpuLifecycleReceipts';
+import { getGpuTurnBinding, type GpuLeaseIdentity } from '../../gpu-tool/GpuTurnBindings';
+import { observedGpuProcessIdentity } from '../../gpu-tool/GpuProcessIdentity';
 import { lifecycleLedger, type LifecycleLedger } from '../../runtime/LifecycleLedger';
-import { RDC_RECOVERY_ATTEMPT_LIMIT } from '../../rdc/RdcRecoveryClassification';
+import { GPU_RECOVERY_ATTEMPT_LIMIT } from '../../gpu-tool/GpuRecoveryClassification';
 import type { CaptureExit, CaptureReadiness } from '@shared/types/captureReplay';
 import type { ErrorCode } from '@shared/errors/errorCodes';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
 import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { TaskRuntimeEpoch } from '../tasks/taskExecutionSchemas';
-import type { RdcRecoveryClassification } from '../../rdc/RdcRecoveryClassification';
+import type { GpuRecoveryClassification } from '../../gpu-tool/GpuRecoveryClassification';
 import type { ToolExecutionContext } from '../agent/AgentTool';
 import type { CompactionCaptureHostFacts } from '../context/CompactionHostFacts';
 import type { TurnHandle } from './TurnCoordinator';
@@ -37,31 +37,31 @@ export interface CaptureRestoreBlock {
 }
 
 const AGENT_LIFTABLE_CAPTURE_CODES: ReadonlySet<string> = new Set([
-  'RDC_CONTEXT_QUARANTINED',
-  'RDC_SWITCH_CHILD_ACTIVE',
-  'RDC_SWITCH_EXPERIMENT_OPEN',
-  'RDC_SWITCH_REPLACEMENTS_ACTIVE',
-  'RDC_RECOVERY_REPLACEMENTS_ACTIVE',
+  'GPU_CONTEXT_QUARANTINED',
+  'GPU_SWITCH_CHILD_ACTIVE',
+  'GPU_SWITCH_EXPERIMENT_OPEN',
+  'GPU_SWITCH_REPLACEMENTS_ACTIVE',
+  'GPU_RECOVERY_REPLACEMENTS_ACTIVE',
 ]);
 
 /** The one exit a recovery failure leaves: only an unexplained process change needs the app restarted. */
 export function captureExitFor(code: string): CaptureExit {
-  return code === 'RDC_RECOVERY_PROCESS_UNEXPLAINED' ? 'restart' : 'ask-user';
+  return code === 'GPU_RECOVERY_PROCESS_UNEXPLAINED' ? 'restart' : 'ask-user';
 }
 
 /** Exit classification for capture restore/status failures: separates agent-liftable prerequisites from user/restart exits. */
 export function captureRestoreExitFor(code: string): CaptureExit {
-  if (code === 'RDC_INITIAL_STATE_UNVERIFIED' || code === 'RDC_TURN_NOT_ACTIVE') return 'restart';
+  if (code === 'GPU_INITIAL_STATE_UNVERIFIED' || code === 'GPU_TURN_NOT_ACTIVE') return 'restart';
   if (AGENT_LIFTABLE_CAPTURE_CODES.has(code)) return 'agent-recover';
   return captureExitFor(code);
 }
 
 /** The owning General preserves its signed entry; a frozen capture scope also permits listed input changes. */
 export class ApprovedCaptureController {
-  private original: RdcLifecyclePoint | null | undefined;
+  private original: GpuLifecyclePoint | null | undefined;
   private baseline: InvestigationContentRef | null = null;
   private baselineRecordedAt: number | null = null;
-  private lastVerified: RdcLifecyclePoint | null = null;
+  private lastVerified: GpuLifecyclePoint | null = null;
   private recoveryAdmission: { revision: number; guard: () => void } | null = null;
   /** Set when this turn adopted an earlier turn's unresolved baseline whose lease is quarantined. */
   private adoptedBaselineTurnId: string | null = null;
@@ -130,7 +130,7 @@ export class ApprovedCaptureController {
    */
   private async adoptRecoveredReplay(record: PendingRecord | null): Promise<void> {
     if (this.input.planUri === null)
-      throw new AppError('RDC_REPLAY_REBUILT_NEXT_TURN', 'the replay was rebuilt after this turn froze its binding.');
+      throw new AppError('GPU_REPLAY_REBUILT_NEXT_TURN', 'the replay was rebuilt after this turn froze its binding.');
     const original = record ? record.baseline.original : null;
     await this.signRecoveredReplay({
       previous: this.current(),
@@ -169,13 +169,13 @@ export class ApprovedCaptureController {
   async select(
     inputId: string,
     signal?: AbortSignal,
-  ): Promise<{ changed: boolean; receipt?: InvestigationContentRef; current: RdcLifecyclePoint | null }> {
+  ): Promise<{ changed: boolean; receipt?: InvestigationContentRef; current: GpuLifecyclePoint | null }> {
     this.assertRecovered();
     const scope = this.input.captureScope;
     const chosen = scope?.inputs.find((item) => item.inputId === inputId);
     if (!scope || !chosen)
       throw new AppError(
-        'RDC_CAPTURE_NOT_APPROVED',
+        'GPU_CAPTURE_NOT_APPROVED',
         scope
           ? `input ${inputId} is not in the approved plan. Planned inputs: ${scope.inputs.map((item) => item.inputId).join(', ') || 'none'}.`
           : `input ${inputId} cannot be selected: this turn has no approved capture plan.`,
@@ -187,7 +187,7 @@ export class ApprovedCaptureController {
     this.lastVerified = from;
     if (sameCapture(from, destination)) return { changed: false, current: from };
     if (this.original?.native.replacementCount)
-      throw new AppError('RDC_ORIGINAL_REPLACEMENTS_UNRESTORABLE', 'the original capture has active replacements.');
+      throw new AppError('GPU_ORIGINAL_REPLACEMENTS_UNRESTORABLE', 'the original capture has active replacements.');
     const transition = await this.transition(from, destination, false, signal);
     return { changed: true, ...transition };
   }
@@ -250,10 +250,10 @@ export class ApprovedCaptureController {
    */
   readiness(): CaptureReadiness {
     if (this.startupBlock) return { state: 'blocked', code: this.startupBlock.code, exit: this.startupBlock.exit };
-    if (this.original === undefined) return { state: 'blocked', code: 'RDC_INITIAL_STATE_UNVERIFIED', exit: 'restart' };
+    if (this.original === undefined) return { state: 'blocked', code: 'GPU_INITIAL_STATE_UNVERIFIED', exit: 'restart' };
     if (!this.input.turn.isLive(this.input.turn.generation))
-      return { state: 'blocked', code: 'RDC_TURN_NOT_ACTIVE', exit: 'restart' };
-    if (this.quarantined()) return { state: 'blocked', code: 'RDC_CONTEXT_QUARANTINED', exit: 'agent-recover' };
+      return { state: 'blocked', code: 'GPU_TURN_NOT_ACTIVE', exit: 'restart' };
+    if (this.quarantined()) return { state: 'blocked', code: 'GPU_CONTEXT_QUARANTINED', exit: 'agent-recover' };
     return { state: 'ready' };
   }
 
@@ -263,7 +263,7 @@ export class ApprovedCaptureController {
   }
 
   /** Check the last host-verified capture and device against the plan and the exact replay being changed. */
-  coversBoundReplay(identity: RdcLeaseIdentity): boolean {
+  coversBoundReplay(identity: GpuLeaseIdentity): boolean {
     const point = this.lastVerified;
     return (
       !!point &&
@@ -278,7 +278,7 @@ export class ApprovedCaptureController {
   }
 
   /** No cross-capture scope restricts this controller to the input actually observed at entry. */
-  private coversInput(point: RdcLifecyclePoint): boolean {
+  private coversInput(point: GpuLifecyclePoint): boolean {
     const scope = this.input.captureScope;
     return scope
       ? point.deviceId === scope.deviceId &&
@@ -299,9 +299,9 @@ export class ApprovedCaptureController {
     )
       return null;
     if (!this.input.turn.isLive(this.input.turn.generation))
-      return { available: false as const, reason: 'RDC_TURN_NOT_ACTIVE' };
+      return { available: false as const, reason: 'GPU_TURN_NOT_ACTIVE' };
     if (this.original === undefined || !this.baseline)
-      return { available: false as const, reason: 'RDC_INITIAL_STATE_UNVERIFIED' };
+      return { available: false as const, reason: 'GPU_INITIAL_STATE_UNVERIFIED' };
     return { available: true as const, original: structuredClone(this.original), receipt: { ...this.baseline } };
   }
 
@@ -311,7 +311,7 @@ export class ApprovedCaptureController {
     this.assertRecovered();
     this.input.host.assertPlan();
     const observed = await this.input.host.snapshot(this.current().binding, signal);
-    if (!sameRdcLifecyclePosition(observed, this.original)) return false;
+    if (!sameGpuLifecyclePosition(observed, this.original)) return false;
     // An adopted baseline is closed under the turn that signed it, as the user's own restore does.
     const turnId = this.adoptedBaselineTurnId ?? this.input.turn.turnId;
     this.input.host.writeReceipt({
@@ -361,7 +361,7 @@ export class ApprovedCaptureController {
   }
 
   private recordRestoreBlock(source: 'restore' | 'status', error: unknown): void {
-    const code = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
+    const code = extractErrorCodeFromError(error) ?? 'GPU_RESTORE_UNCONFIRMED';
     const entry: CaptureRestoreFailureEntry = { source, code, exit: captureRestoreExitFor(code) };
     this.restoreBlock =
       source === 'restore' ? { ...this.restoreBlock, action: entry } : { ...this.restoreBlock, status: entry };
@@ -376,12 +376,12 @@ export class ApprovedCaptureController {
     const from = await this.input.host.snapshot(this.current().binding, signal);
     this.lastVerified = from;
     if (!this.input.captureScope && (!from || !this.coversInput(from)))
-      throw new AppError('RDC_RESTORE_OWNER_INVALID', 'the current replay differs from the signed entry.');
+      throw new AppError('GPU_RESTORE_OWNER_INVALID', 'the current replay differs from the signed entry.');
     if (samePosition(from, this.original!)) return { changed: false };
     if (this.original && sameCapture(from, this.original)) {
       await this.input.host.quiescent();
       if (!from || from.native.replacementFingerprint !== this.original.native.replacementFingerprint) {
-        throw new AppError('RDC_ORIGINAL_REPLACEMENTS_UNRESTORABLE', 'replacement state differs from the saved state.');
+        throw new AppError('GPU_ORIGINAL_REPLACEMENTS_UNRESTORABLE', 'replacement state differs from the saved state.');
       }
       // Event observation selects a target automatically; reopening can recover a
       // signed entry with no selected target without claiming that target was cleared.
@@ -411,7 +411,7 @@ export class ApprovedCaptureController {
           JSON.stringify(from.native.processIdentity) !== JSON.stringify(to.native.processIdentity)
         ) {
           throw new AppError(
-            'RDC_RESTORE_UNCONFIRMED',
+            'GPU_RESTORE_UNCONFIRMED',
             'position, target or process identity does not match the saved state.',
           );
         }
@@ -435,7 +435,7 @@ export class ApprovedCaptureController {
     }
     if (this.original?.native.replacementCount)
       throw new AppError(
-        'RDC_ORIGINAL_REPLACEMENTS_UNRESTORABLE',
+        'GPU_ORIGINAL_REPLACEMENTS_UNRESTORABLE',
         'cannot reconstruct original replacements after a capture switch.',
       );
     if (this.original) await this.input.host.verifyDestination(destinationOf(this.original));
@@ -473,7 +473,7 @@ export class ApprovedCaptureController {
         this.fail(signed.intent, signed.base, from, error, true);
       } else {
         const message = error instanceof Error ? error.message : String(error);
-        const cause = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
+        const cause = extractErrorCodeFromError(error) ?? 'GPU_RESTORE_UNCONFIRMED';
         this.input.host.quarantineChanged(from, { cause, reason: message }, true);
       }
       throw error;
@@ -487,8 +487,8 @@ export class ApprovedCaptureController {
    */
   private async signRecoveredReplay(input: {
     previous: Prepared;
-    original: RdcLifecyclePoint | null;
-    expected?: RdcLifecyclePoint | null;
+    original: GpuLifecyclePoint | null;
+    expected?: GpuLifecyclePoint | null;
     restored: boolean;
     signal?: AbortSignal;
     onIntent?: (base: ReceiptBase, intent: InvestigationContentRef) => void;
@@ -499,7 +499,7 @@ export class ApprovedCaptureController {
       : await this.input.host.reprepare(previous, signal);
     const observed = await this.input.host.snapshot(next.binding, signal);
     if (input.expected !== undefined && !samePosition(observed, input.expected))
-      throw new AppError('RDC_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
+      throw new AppError('GPU_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
     this.input.host.prepareReceipts();
     const base = this.base(randomUUID());
     const destination = original ? destinationOf(original) : null;
@@ -559,7 +559,7 @@ export class ApprovedCaptureController {
     this.assertReady();
     this.input.host.assertPlan();
     if (this.recoveryAdmission) {
-      if (this.recoveryAdmission.revision !== permissionRevision) throw new AppError('RDC_RECOVERY_PERMISSION_CHANGED');
+      if (this.recoveryAdmission.revision !== permissionRevision) throw new AppError('GPU_RECOVERY_PERMISSION_CHANGED');
       this.recoveryAdmission.guard();
       return;
     }
@@ -567,7 +567,7 @@ export class ApprovedCaptureController {
     guard();
     const from = this.verified();
     if (!from || !this.coversInput(from))
-      throw new AppError('RDC_RECOVERY_SCOPE_INVALID', 'no verified approved capture is available.');
+      throw new AppError('GPU_RECOVERY_SCOPE_INVALID', 'no verified approved capture is available.');
     await this.input.host.joinRecoveryChild(signal);
     guard();
     this.recoveryAdmission = { revision: permissionRevision, guard };
@@ -576,9 +576,9 @@ export class ApprovedCaptureController {
   /** Reopen only a main-observed fault on the same approved input and device. */
   async recover(
     signal?: AbortSignal,
-  ): Promise<{ changed: true; receipt: InvestigationContentRef; current: RdcLifecyclePoint }> {
+  ): Promise<{ changed: true; receipt: InvestigationContentRef; current: GpuLifecyclePoint }> {
     const admission = this.recoveryAdmission;
-    if (!admission) throw new AppError('RDC_RECOVERY_PREPARATION_REQUIRED');
+    if (!admission) throw new AppError('GPU_RECOVERY_PREPARATION_REQUIRED');
     try {
       return await this.performRecovery(admission.guard, signal);
     } finally {
@@ -589,7 +589,7 @@ export class ApprovedCaptureController {
   private async performRecovery(
     guard: () => void,
     signal?: AbortSignal,
-  ): Promise<{ changed: true; receipt: InvestigationContentRef; current: RdcLifecyclePoint }> {
+  ): Promise<{ changed: true; receipt: InvestigationContentRef; current: GpuLifecyclePoint }> {
     this.assertReady();
     guard();
     const from = this.verified()!;
@@ -599,7 +599,7 @@ export class ApprovedCaptureController {
     const facts = await this.input.host.inspectRecovery(from, previous.binding, signal);
     guard();
     if (JSON.stringify(facts.cause) === this.lastRecoveredCause)
-      throw new AppError('RDC_RECOVERY_REPEATED_FAULT', 'the same failure returned right after a rebuild.');
+      throw new AppError('GPU_RECOVERY_REPEATED_FAULT', 'the same failure returned right after a rebuild.');
     this.recordStep('classified', facts);
     // A refusal acts on nothing, so it signs no intent and spends none of the turn's recovery attempts.
     if (facts.classification.decision === 'quarantined')
@@ -618,7 +618,7 @@ export class ApprovedCaptureController {
     });
     let stopped: InvestigationContentRef | undefined;
     const onStopped = (contextId: string) => {
-      if (stopped || contextId !== from.native.contextId) throw new AppError('RDC_RECOVERY_STOP_RECEIPT_MISMATCH');
+      if (stopped || contextId !== from.native.contextId) throw new AppError('GPU_RECOVERY_STOP_RECEIPT_MISMATCH');
       stopped = this.input.host.writeReceipt({
         ...base,
         recordedAt: Date.now(),
@@ -643,7 +643,7 @@ export class ApprovedCaptureController {
       guard();
       if (!to || !sameCapture(to, destination) || !stopped || to.native.contextId === from.native.contextId) {
         throw new AppError(
-          'RDC_RECOVERY_RESULT_UNVERIFIED',
+          'GPU_RECOVERY_RESULT_UNVERIFIED',
           'the same input and device must reopen under a new confirmed context.',
         );
       }
@@ -675,20 +675,20 @@ export class ApprovedCaptureController {
   }
 
   private async transition(
-    from: RdcLifecyclePoint | null,
+    from: GpuLifecyclePoint | null,
     destination: Destination | null,
     restored: boolean,
     signal?: AbortSignal,
-  ): Promise<{ receipt: InvestigationContentRef; current: RdcLifecyclePoint | null }> {
+  ): Promise<{ receipt: InvestigationContentRef; current: GpuLifecyclePoint | null }> {
     await this.input.host.quiescent();
     if (from?.native.replacementCount)
       throw new AppError(
-        'RDC_SWITCH_REPLACEMENTS_ACTIVE',
-        `${from.native.replacementCount} shader replacement(s) are active in the current capture; list them with rd.shader.list_replacements and revert each with rd.shader.revert_replacement before changing capture.`,
+        'GPU_SWITCH_REPLACEMENTS_ACTIVE',
+        `${from.native.replacementCount} shader replacement(s) are active in the current capture; list them with shader.list_replacements and revert each with shader.revert_replacement before changing capture.`,
       );
     const failureKey = JSON.stringify({ inputId: destination?.inputId ?? null, from: from?.inputId ?? null });
     if (this.lastFailure === failureKey)
-      throw new AppError('RDC_SWITCH_REPEATED_FAILURE', 'the same transition already failed in this turn.');
+      throw new AppError('GPU_SWITCH_REPEATED_FAILURE', 'the same transition already failed in this turn.');
     this.input.host.prepareReceipts();
     const previous = this.current();
     const operationId = randomUUID();
@@ -703,7 +703,7 @@ export class ApprovedCaptureController {
     let stopped: InvestigationContentRef | undefined;
     const onStopped = (contextId: string) => {
       if (!from || stopped || contextId !== from.native.contextId)
-        throw new AppError('RDC_SWITCH_STOP_RECEIPT_MISMATCH');
+        throw new AppError('GPU_SWITCH_STOP_RECEIPT_MISMATCH');
       stopped = this.input.host.writeReceipt({
         ...base,
         recordedAt: Date.now(),
@@ -731,13 +731,13 @@ export class ApprovedCaptureController {
           opened.native.leaseVersion !== to.native.leaseVersion ||
           JSON.stringify(opened.native.processIdentity) !== JSON.stringify(to.native.processIdentity))
       )
-        throw new AppError('RDC_RESTORE_PROCESS_MISMATCH');
+        throw new AppError('GPU_RESTORE_PROCESS_MISMATCH');
       if (destination ? !sameCapture(to, destination) : to !== null)
-        throw new AppError('RDC_SWITCH_RESULT_MISMATCH', 'the requested capture is not the verified current input.');
+        throw new AppError('GPU_SWITCH_RESULT_MISMATCH', 'the requested capture is not the verified current input.');
       if (restored && !samePosition(to, this.original!))
-        throw new AppError('RDC_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
+        throw new AppError('GPU_RESTORE_UNCONFIRMED', 'original capture position or target was not restored.');
       if (from && (!to || from.native.contextId !== to.native.contextId) && !stopped)
-        throw new AppError('RDC_SWITCH_STOP_RECEIPT_MISSING');
+        throw new AppError('GPU_SWITCH_STOP_RECEIPT_MISSING');
       if (
         from &&
         to &&
@@ -745,7 +745,7 @@ export class ApprovedCaptureController {
         (JSON.stringify(from.native.processIdentity) !== JSON.stringify(to.native.processIdentity) ||
           from.native.replaySessionId === to.native.replaySessionId)
       )
-        throw new AppError('RDC_SWITCH_PROCESS_MISMATCH');
+        throw new AppError('GPU_SWITCH_PROCESS_MISMATCH');
       const recordedAt = Date.now();
       const receipt = this.input.host.writeReceipt({
         ...base,
@@ -773,12 +773,12 @@ export class ApprovedCaptureController {
   private fail(
     intent: InvestigationContentRef,
     base: ReceiptBase,
-    from: RdcLifecyclePoint | null,
+    from: GpuLifecyclePoint | null,
     error: unknown,
     force = false,
   ): void {
     const message = error instanceof Error ? error.message : String(error);
-    const code = extractErrorCodeFromError(error) ?? 'RDC_SWITCH_FAILED';
+    const code = extractErrorCodeFromError(error) ?? 'GPU_SWITCH_FAILED';
     this.input.host.quarantineChanged(from, { cause: code, reason: message }, force);
     this.input.host.writeReceipt({ ...base, recordedAt: Date.now(), event: 'failed', intent, code });
   }
@@ -792,20 +792,20 @@ export class ApprovedCaptureController {
       sessionId: this.input.sessionId,
       step,
       decision: classification.decision,
-      reason: `attempt ${facts.attempts + 1} of ${RDC_RECOVERY_ATTEMPT_LIMIT}: ${classification.reason}`,
+      reason: `attempt ${facts.attempts + 1} of ${GPU_RECOVERY_ATTEMPT_LIMIT}: ${classification.reason}`,
       ...(errorCode ? { errorCode } : {}),
     });
   }
   /** The last verified point, carrying the latest process identity a successful result reported for its context. */
-  private verified(): RdcLifecyclePoint | null {
+  private verified(): GpuLifecyclePoint | null {
     const point = this.lastVerified;
-    const observed = point && observedRdcProcessIdentity(point.native.contextId);
+    const observed = point && observedGpuProcessIdentity(point.native.contextId);
     return point && observed ? { ...point, native: { ...point.native, processIdentity: observed } } : point;
   }
   private current(): Prepared {
     const plan = this.input.turn.runtimePlan;
-    const binding = plan ? getRdcTurnBinding(plan) : undefined;
-    if (!plan || !binding) throw new AppError('RDC_REPREPARE_FROZEN_PLAN_CHANGED', 'prepared turn is missing.');
+    const binding = plan ? getGpuTurnBinding(plan) : undefined;
+    if (!plan || !binding) throw new AppError('GPU_REPREPARE_FROZEN_PLAN_CHANGED', 'prepared turn is missing.');
     return { plan, binding };
   }
   /** Ready, and the owning lease is not waiting for capture_recover. */
@@ -842,10 +842,10 @@ function readinessMessage(readiness: Extract<CaptureReadiness, { state: 'blocked
 }
 
 function lostWithProcess(
-  from: RdcLifecyclePoint,
-  classification: RdcRecoveryClassification,
+  from: GpuLifecyclePoint,
+  classification: GpuRecoveryClassification,
   experiments: Array<{ experimentId: string; status: 'running' | 'polluted' }>,
-): RdcLostWithProcess {
+): GpuLostWithProcess {
   return {
     debugHandles: { replaySessionId: from.native.replaySessionId, invalidated: 'all' },
     experiments: experiments.map((value) => ({ ...value, disposition: 'interrupted-by-infrastructure' })),
@@ -858,10 +858,10 @@ function lostWithProcess(
     newBaselineRequired: true,
   };
 }
-function destinationOf(point: RdcLifecyclePoint): Destination {
+function destinationOf(point: GpuLifecyclePoint): Destination {
   return { inputId: point.inputId, contentSha256: point.contentSha256, deviceId: point.deviceId };
 }
-function sameCapture(point: RdcLifecyclePoint | null, expected: Destination): boolean {
+function sameCapture(point: GpuLifecyclePoint | null, expected: Destination): boolean {
   return (
     !!point &&
     point.inputId === expected.inputId &&
@@ -869,6 +869,6 @@ function sameCapture(point: RdcLifecyclePoint | null, expected: Destination): bo
     point.deviceId === expected.deviceId
   );
 }
-function samePosition(left: RdcLifecyclePoint | null, right: RdcLifecyclePoint | null): boolean {
-  return sameRdcLifecyclePosition(left, right);
+function samePosition(left: GpuLifecyclePoint | null, right: GpuLifecyclePoint | null): boolean {
+  return sameGpuLifecyclePosition(left, right);
 }

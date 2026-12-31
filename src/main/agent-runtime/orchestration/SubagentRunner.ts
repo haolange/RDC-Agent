@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isTransientScopeId, rootScopeId, subagentScopeId } from '@shared/utils/executionScope';
-import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
+import { isGpuLeaseToolName } from '@shared/constants/gpuLeaseTools';
 import { agentAccessCeiling, type AgentAccessCeiling } from '@shared/types/agentManifest';
 import { generateEventId, nowMs } from '@shared/utils/id';
 import { AppError } from '@shared/errors/appError';
@@ -23,10 +23,10 @@ import {
   grantDelegatedArtifactAccess,
 } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { shellInvocationService } from '../../tools/ShellInvocationService';
-import { getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
+import { getGpuContextLease } from '../../gpu-tool/GpuRuntimeContextRegistry';
 import { delegationCapsuleArtifactRefs, renderDelegationCapsuleInput } from '../prompt/DelegationCapsuleCompiler';
 import { processSupervisor } from '../../runtime/ProcessSupervisor';
-import { resolveRdcDelegation } from '../../rdc/RdcDelegation';
+import { resolveGpuDelegation } from '../../gpu-tool/GpuDelegation';
 /**
  * SubagentRunner — isolated sub-agent turns and the subagent tool.
  * Capsule fields are required. Dispatch may run concurrently; domain lease
@@ -36,7 +36,7 @@ import { resolveRdcDelegation } from '../../rdc/RdcDelegation';
 import { appPathService } from '../../runtime/AppPathService';
 import { agentManifestService } from '../../settings/agent-manifests/AgentManifestService';
 import { compileDelegationCapsule } from '../prompt/DelegationCapsuleCompiler';
-import { grantDelegatedLease, revokeDelegatedLease } from '../../rdc/RdcRuntimeContextRegistry';
+import { grantDelegatedLease, revokeDelegatedLease } from '../../gpu-tool/GpuRuntimeContextRegistry';
 import {
   TaskRegistry,
   createSessionTaskStore,
@@ -211,11 +211,11 @@ async function grantChild(
   };
 }
 
-function assertRdcDelegationAllowed(tools: readonly string[], parentTurn?: TurnHandle | null) {
-  if (!tools.some(isRdcLeaseToolName) || parentTurn?.runtimePlan?.policy.deniedTools.includes('rdc')) {
+function assertGpuDelegationAllowed(tools: readonly string[], parentTurn?: TurnHandle | null) {
+  if (!tools.some(isGpuLeaseToolName) || parentTurn?.runtimePlan?.policy.deniedTools.includes('gpu')) {
     throw new AppError(
-      'RDC_LEASE_DELEGATE_DENIED',
-      'The target Profile must declare rdc and parent policy must permit it.',
+      'GPU_LEASE_DELEGATE_DENIED',
+      'The target Profile must declare gpu and parent policy must permit it.',
     );
   }
 }
@@ -302,7 +302,7 @@ export class SubagentRunner implements SubagentToolHost {
 
   async runSubagent(input: SubagentRunInput): Promise<SubagentRunOutcome> {
     const capsule = input.capsule;
-    const rdcDelegation = resolveRdcDelegation(capsule.domainExtensions);
+    const gpuDelegation = resolveGpuDelegation(capsule.domainExtensions);
     const task = capsule.task;
     // Resolve and authorize the exact project profile before mutating parent budgets or emitting a child event.
     const effectiveProfiles = agentManifestService.getEffectiveProfiles(
@@ -348,7 +348,7 @@ export class SubagentRunner implements SubagentToolHost {
       ...targetDefinition,
       accessCeiling: narrowerAccessCeiling(agentAccessCeiling(targetDefinition), input.parentAccessCeiling),
     };
-    if (rdcDelegation.requiresLease) assertRdcDelegationAllowed(definition.tools, input.parentTurn);
+    if (gpuDelegation.requiresLease) assertGpuDelegationAllowed(definition.tools, input.parentTurn);
     if (!definition.compiledRoute.providerId || !definition.compiledRoute.modelId) {
       return rejectConfiguration(
         'MODEL_ROUTE_REQUIRED',
@@ -522,14 +522,14 @@ export class SubagentRunner implements SubagentToolHost {
           { capsule: frozenCapsule, completionRequirements: requirementKeys(ownedTask?.completionRequirements ?? []) },
           childInput,
         );
-      const capsuleSegments = [...compileDelegationCapsule(frozenCapsule), ...rdcDelegation.segments];
-      if (rdcDelegation.requiresLease) {
+      const capsuleSegments = [...compileDelegationCapsule(frozenCapsule), ...gpuDelegation.segments];
+      if (gpuDelegation.requiresLease) {
         if (!input.parentSessionId?.trim()) {
-          throw new AppError('RDC_LEASE_DELEGATE_DENIED', 'RDC capability requested but no parent session.');
+          throw new AppError('GPU_LEASE_DELEGATE_DENIED', 'GPU capability requested but no parent session.');
         }
         const ownerTurnId = input.parentTurn?.turnId.trim() ?? '';
         if (!ownerTurnId) {
-          throw new AppError('RDC_LEASE_DELEGATE_DENIED', 'RDC capability requested but parent turn id is missing.');
+          throw new AppError('GPU_LEASE_DELEGATE_DENIED', 'GPU capability requested but parent turn id is missing.');
         }
         grantDelegatedLease({
           parentSessionId: input.parentSessionId,
@@ -588,7 +588,7 @@ export class SubagentRunner implements SubagentToolHost {
             },
             beforeProviderRequestMessages: input.beforeProviderRequestMessages,
             onProviderRequestCommitted: input.onProviderRequestCommitted,
-            excludeRdcLeaseTools: !rdcDelegation.requiresLease,
+            excludeGpuLeaseTools: !gpuDelegation.requiresLease,
             onTerminalContext: (terminal) => {
               completionDeclaration = observedDeclaration(terminal.completionDeclaration, ownedTask, subagentSessionId);
             },
@@ -636,7 +636,7 @@ export class SubagentRunner implements SubagentToolHost {
       try {
         if (deadlineTimer) clearTimeout(deadlineTimer);
         await processSupervisor.joinExecutionProcesses(subagentSessionId);
-        const lease = getRdcContextLease(subagentSessionId);
+        const lease = getGpuContextLease(subagentSessionId);
         revokeDelegatedLease(subagentSessionId, {
           operationStopped: !!lease && !shellInvocationService.hasUnconfirmedProcesses(lease.contextId),
         });

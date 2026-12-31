@@ -18,7 +18,7 @@ describe('settings manual draft leave protection', () => {
       dirty: { profile: true, personalization: false, tools: false },
       setAccountDraft: vi.fn(),
       setGlobalInstructionsDraft: vi.fn(),
-      setRdcCliDraft: vi.fn(),
+      setGpuCliDraft: vi.fn(),
       setCodeInterpreterDraft: vi.fn(),
       setShellDraft: vi.fn(),
     };
@@ -39,7 +39,7 @@ describe('settings manual draft leave protection', () => {
       act(() => navigation.discardAndLeave());
       expect(modal.setAccountDraft).toHaveBeenCalledWith(DEFAULT_SETTINGS.profile);
       expect(modal.setGlobalInstructionsDraft).toHaveBeenCalledWith(DEFAULT_SETTINGS.agents.globalInstructions);
-      expect(modal.setRdcCliDraft).not.toHaveBeenCalled();
+      expect(modal.setGpuCliDraft).not.toHaveBeenCalled();
       expect(close).toHaveBeenCalledOnce();
     } finally {
       act(() => root.unmount());

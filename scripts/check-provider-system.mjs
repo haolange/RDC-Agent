@@ -79,7 +79,7 @@ const registrySource = fs.readFileSync(
   path.join(repoRoot, 'src/main/provider-catalog/ProviderCatalogRegistry.ts'),
   'utf8',
 );
-if (!registrySource.includes("from 'virtual:rdc-provider-catalog-index'")) {
+if (!registrySource.includes("from 'virtual:gpu-provider-catalog-index'")) {
   fail('ProviderCatalogRegistry must consume the compiled virtual index and lazy surface chunks');
 }
 for (const forbidden of ['manifestLoader', 'compileProviderCatalog(', 'src/shared/provider-catalog/manifests']) {

@@ -139,14 +139,14 @@ export interface TaskContextPanelViewModel {
   resources: TaskContextResource[];
 }
 
-export interface RdcContextCaptureInput {
+export interface GpuContextCaptureInput {
   inputId: string;
   fileName: string;
   filePath: string;
   sizeBytes: number;
 }
 
-interface RdcContextCaptureViewModel {
+interface GpuContextCaptureViewModel {
   inputId: string;
   captureId?: string;
   captureFileId?: string;
@@ -160,7 +160,7 @@ interface RdcContextCaptureViewModel {
   previewAvailable: boolean;
 }
 
-interface RdcContextRuntimeViewModel {
+interface GpuContextRuntimeViewModel {
   contextId?: string;
   replaySessionId?: string;
   runtimeOwner?: string;
@@ -169,7 +169,7 @@ interface RdcContextRuntimeViewModel {
   remoteStatus?: 'connected' | 'online' | 'disconnected' | 'error';
 }
 
-export interface RdcContextDiagnostic {
+export interface GpuContextDiagnostic {
   id: string;
   code?: string;
   summary: string;
@@ -178,16 +178,16 @@ export interface RdcContextDiagnostic {
   action: 'retry' | 'change_device' | 'copy' | 'settings' | 'none';
 }
 
-export interface RdcContextPanelViewModel {
-  capture: RdcContextCaptureViewModel | null;
-  availableCaptures: RdcContextCaptureInput[];
-  runtime: RdcContextRuntimeViewModel;
-  diagnostics: RdcContextDiagnostic[];
+export interface GpuContextPanelViewModel {
+  capture: GpuContextCaptureViewModel | null;
+  availableCaptures: GpuContextCaptureInput[];
+  runtime: GpuContextRuntimeViewModel;
+  diagnostics: GpuContextDiagnostic[];
 }
 
 export interface ContextPanelViewModel {
   task: TaskContextPanelViewModel;
-  rdc: RdcContextPanelViewModel;
+  gpu: GpuContextPanelViewModel;
 }
 
 export interface RightPanelViewModel {

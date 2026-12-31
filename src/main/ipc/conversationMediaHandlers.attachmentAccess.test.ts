@@ -84,7 +84,7 @@ describe('conversation:accessAttachment', () => {
   const state = { currentSessionId: SESSION };
   beforeEach(() => {
     vi.resetAllMocks();
-    deps.root = mkdtempSync(join(tmpdir(), 'rdc-attachment-access-'));
+    deps.root = mkdtempSync(join(tmpdir(), 'gpu-attachment-access-'));
     state.currentSessionId = SESSION;
     mkdirSync(join(deps.root, 'owned'));
     attachmentStagingService.clearAll();

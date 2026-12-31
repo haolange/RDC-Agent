@@ -26,7 +26,7 @@ function caseYaml(caseId: string, title: string, extra = 'darker than reference'
 
 function packageYaml(titles: string[]): string {
   return [
-    'schema: rdc.knowledge-package',
+    'schema: gpu.knowledge-package',
     'cards:',
     ...titles.flatMap((title, index) => [
       `  - relativePath: facts/package-${index}.md`,
@@ -50,7 +50,7 @@ function cardFiles(root: string, dir = root): Record<string, string> {
 
 describe('KnowledgeImportService', () => {
   it('writes a draft card into an empty space and never creates a Candidate', async () => {
-    const spaceRoot = tempRoot('rdc-know-import-empty-');
+    const spaceRoot = tempRoot('gpu-know-import-empty-');
     const importer = createDisposableImportService({ spaceRoot });
     const result = await importer.importToSpace({
       spaceId: 'user',
@@ -67,7 +67,7 @@ describe('KnowledgeImportService', () => {
   });
 
   it('treats the same sourceHash already in the space as already-present', async () => {
-    const spaceRoot = tempRoot('rdc-know-import-idem-');
+    const spaceRoot = tempRoot('gpu-know-import-idem-');
     const importer = createDisposableImportService({ spaceRoot });
     const source = caseYaml('same-hash', 'Same hash card');
     const first = await importer.importToSpace({ spaceId: 'user', source });
@@ -82,7 +82,7 @@ describe('KnowledgeImportService', () => {
   });
 
   it('conflicts on the same identity with a different sourceHash and keeps the existing card', async () => {
-    const spaceRoot = tempRoot('rdc-know-import-conflict-');
+    const spaceRoot = tempRoot('gpu-know-import-conflict-');
     const importer = createDisposableImportService({ spaceRoot });
     const first = await importer.importToSpace({
       spaceId: 'user',
@@ -103,7 +103,7 @@ describe('KnowledgeImportService', () => {
   });
 
   it('previews the same judgments the import makes without writing anything', async () => {
-    const spaceRoot = tempRoot('rdc-know-import-preview-');
+    const spaceRoot = tempRoot('gpu-know-import-preview-');
     const importer = createDisposableImportService({ spaceRoot });
     await importer.importToSpace({ spaceId: 'user', source: caseYaml('kept-case', 'Kept', 'first symptoms') });
     const before = readdirSync(path.join(spaceRoot, 'cases')).sort();
@@ -124,7 +124,7 @@ describe('KnowledgeImportService', () => {
   });
 
   it('cancelled between cards, removes the cards it already wrote and leaves the space as it was', async () => {
-    const spaceRoot = tempRoot('rdc-know-import-cancel-');
+    const spaceRoot = tempRoot('gpu-know-import-cancel-');
     const importer = createDisposableImportService({ spaceRoot });
     await importer.importToSpace({ spaceId: 'user', source: caseYaml('kept-case', 'Kept') });
     const before = cardFiles(spaceRoot);
@@ -163,7 +163,7 @@ describe('KnowledgeImportService', () => {
   });
 
   it('quarantines secrets and absolute paths without writing the space', async () => {
-    const spaceRoot = tempRoot('rdc-know-import-q-');
+    const spaceRoot = tempRoot('gpu-know-import-q-');
     const importer = createDisposableImportService({ spaceRoot });
     const secret = await importer.importToSpace({
       spaceId: 'user',
@@ -181,7 +181,7 @@ describe('KnowledgeImportService', () => {
   });
 
   it('rolls back written cards, directories and skips repeated index rebuilds on unexpected mid-batch failure', async () => {
-    const spaceRoot = tempRoot('rdc-know-import-fail-');
+    const spaceRoot = tempRoot('gpu-know-import-fail-');
     const rebuildCalls: number[] = [];
     let writes = 0;
     const writer = new KnowledgeWriteService({

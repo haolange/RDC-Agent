@@ -3,7 +3,7 @@ import { extractDollarSkillRefs, mergeTurnPreloadSkillIds } from './turnSkillRef
 
 describe('extractDollarSkillRefs', () => {
   it('extracts unique kebab-case skill ids', () => {
-    expect(extractDollarSkillRefs('Use $debug and $rdc-context then $debug again')).toEqual(['debug', 'rdc-context']);
+    expect(extractDollarSkillRefs('Use $debug and $gpu-context then $debug again')).toEqual(['debug', 'gpu-context']);
   });
 
   it('ignores invalid tokens', () => {
@@ -14,7 +14,7 @@ describe('extractDollarSkillRefs', () => {
     expect(extractDollarSkillRefs('Open an independent `$skeptic-review`; use $debugger-causal-method here.')).toEqual([
       'debugger-causal-method',
     ]);
-    expect(extractDollarSkillRefs('Example:\n```text\n$rdc-operations\n```\nUse $renderdoc-execution.')).toEqual([
+    expect(extractDollarSkillRefs('Example:\n```text\n$gpu-operations\n```\nUse $renderdoc-execution.')).toEqual([
       'renderdoc-execution',
     ]);
   });

@@ -1,20 +1,20 @@
 import { toolAccessOf, type ToolAccess } from '@shared/constants/toolAccess';
 import { toolParameterSchema } from '../core/toolParameterSchema';
 import type { ErrorCode } from '@shared/errors/errorCodes';
-import type { RdcOutputIdentity } from '../../rdc/rdcOutputIdentity';
-import type { RdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import type { GpuOutputIdentity } from '../../gpu-tool/gpuOutputIdentity';
+import type { GpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import type { ImageContent, JsonSchema, TextContent, ToolDefinition } from '../core/types';
 
 export type AgentToolPermissionHint = 'readonly' | 'session_mutation' | 'mutation' | 'destructive';
 
-export interface AuthorizedRdcCall {
+export interface AuthorizedGpuCall {
   operation: string;
   contextId: string;
   leaseVersion: number;
   replaySessionId: string;
   captureFileId?: string;
   argsFingerprint: string;
-  definition: import('../../rdc/RdcOperationCatalog').RdcOperationDefinition;
+  definition: import('../../gpu-tool/GpuOperationCatalog').GpuOperationDefinition;
   args: Record<string, unknown>;
   protectedPaths: readonly string[];
   syncFastPath: boolean;
@@ -32,16 +32,16 @@ export interface ToolExecutionContext {
   /** Session-owned volatile state; never persisted or shared with child sessions. */
   successfulFileReads?: Set<string>;
   /** Main-owned, private execution binding; never serialized to the model. */
-  rdcBinding?: RdcTurnBinding;
-  /** Validated native RDC call cached from synchronous baseline admission. */
-  rdcAuthorized?: AuthorizedRdcCall;
+  gpuBinding?: GpuTurnBinding;
+  /** Validated native GPU call cached from synchronous baseline admission. */
+  gpuAuthorized?: AuthorizedGpuCall;
   /** Main-owned approved capture lifecycle; never serialized as a tool argument. */
   captureControl?: import('../orchestration/ApprovedCaptureController').ApprovedCaptureController;
   agentId?: string;
-  /** Frozen profile ceiling. Native RDC execution requires `full`. */
+  /** Frozen profile ceiling. Native GPU execution requires `full`. */
   accessCeiling?: import('@shared/types/agentManifest').AgentAccessCeiling;
   turnId?: string;
-  excludeRdcLeaseTools?: boolean;
+  excludeGpuLeaseTools?: boolean;
   workspaceRoot: string;
   projectRootPath: string | null;
   projectId: string | null;
@@ -51,9 +51,9 @@ export interface ToolExecutionContext {
   /** Per-call temporary path roots; never module-global. */
   temporaryAllowedPathRoots?: readonly string[];
   /** Existing regular files approved for replacement by this exact native call. */
-  rdcOverwriteFiles?: readonly RdcOutputIdentity[];
+  gpuOverwriteFiles?: readonly GpuOutputIdentity[];
   /** Exact protected native paths approved by the user for this call. */
-  rdcProtectedPaths?: readonly string[];
+  gpuProtectedPaths?: readonly string[];
   /** Frozen Knowledge roots for reference formatting; not a filesystem access grant. */
   knowledgeReadRoots?: readonly string[];
 }
@@ -81,7 +81,7 @@ export interface AgentToolResultPresentation {
   readonly pinEvidence?: (args: Record<string, unknown>, result: AgentToolResult) => boolean;
   /** Error results are kept as evidence like successes: the run they report did execute. */
   readonly keepErrorResults?: boolean;
-  /** A native RDC failure that carries a delivery result reaches the model as pinned evidence, not as bare text. */
+  /** A native GPU failure that carries a delivery result reaches the model as pinned evidence, not as bare text. */
   readonly deliversNativeFailure?: boolean;
 }
 

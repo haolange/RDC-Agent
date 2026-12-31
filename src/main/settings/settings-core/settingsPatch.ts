@@ -12,7 +12,7 @@ import {
   sanitizeAgentRuntimeContextSettings,
   sanitizeAgentShellSettings,
   sanitizeCodeInterpreterSettings,
-  sanitizeRdcCliInvokerSettings,
+  sanitizeGpuCliInvokerSettings,
   sanitizeSidebar,
   sanitizeTerminal,
   sanitizeWindow,
@@ -69,7 +69,7 @@ export function planSettingsPatch(current: SettingsFile, ops: readonly SettingsP
         next = {
           ...next,
           tooling: {
-            rdcCli: sanitizeRdcCliInvokerSettings(merged.rdcCli, next.tooling.rdcCli, op.value.rdcCli !== undefined),
+            gpuCli: sanitizeGpuCliInvokerSettings(merged.gpuCli, next.tooling.gpuCli, op.value.gpuCli !== undefined),
             codeInterpreter: sanitizeCodeInterpreterSettings(merged.codeInterpreter, next.tooling.codeInterpreter),
             shell: sanitizeAgentShellSettings(merged.shell, next.tooling.shell),
             ...(merged.webSearch ? { webSearch: merged.webSearch } : {}),

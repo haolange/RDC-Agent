@@ -41,7 +41,7 @@ function pendingAuthorizationMessage(accountAuth: ProviderAccountAuth): string {
   if (accountAuth.loginMode === 'device') return 'Waiting for device-code authorization.';
   return accountAuth.codeInput
     ? 'Complete sign-in in your browser, then paste the authorization code.'
-    : 'Complete sign-in in your browser, then return to RDC Agent.';
+    : 'Complete sign-in in your browser, then return to GPU Agent.';
 }
 
 export class ProviderAccountAuthService {

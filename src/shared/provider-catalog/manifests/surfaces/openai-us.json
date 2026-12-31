@@ -29,8 +29,8 @@
       "surface": "openai-us"
     },
     {
-      "id": "rdc-agent:openai-us:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:openai-us:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "openai-us"
@@ -70,7 +70,7 @@
       "surface": "openai-us"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:openai-us:0",
+  "defaultFactSourceId": "gpu-agent:openai-us:0",
   "connectionSchema": {
     "fields": [
       {
@@ -755,7 +755,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:openai-us:0",
+      "factSourceId": "gpu-agent:openai-us:0",
       "cacheContract": {
         "mode": "automatic-and-explicit-breakpoints",
         "keyCarrier": "prompt-cache-key",
@@ -839,7 +839,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:openai-us:0",
+      "factSourceId": "gpu-agent:openai-us:0",
       "cacheContract": {
         "mode": "automatic-and-explicit-breakpoints",
         "keyCarrier": "prompt-cache-key",
@@ -923,7 +923,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:openai-us:0",
+      "factSourceId": "gpu-agent:openai-us:0",
       "cacheContract": {
         "mode": "automatic-and-explicit-breakpoints",
         "keyCarrier": "prompt-cache-key",
@@ -1238,7 +1238,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:openai-us:0"
+      "factSourceId": "gpu-agent:openai-us:0"
     },
     {
       "modelId": "gpt-5.4",
@@ -1310,7 +1310,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:openai-us:0"
+      "factSourceId": "gpu-agent:openai-us:0"
     },
     {
       "modelId": "gpt-5.4-mini",
@@ -1380,7 +1380,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:openai-us:0"
+      "factSourceId": "gpu-agent:openai-us:0"
     },
     {
       "modelId": "gpt-6.3-astra",

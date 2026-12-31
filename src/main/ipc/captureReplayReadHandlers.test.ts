@@ -15,10 +15,10 @@ vi.mock('electron', () => ({
     },
   },
 }));
-vi.mock('../rdc/captures/replay/ReplayHistoryStore', () => ({
+vi.mock('../gpu-tool/captures/replay/ReplayHistoryStore', () => ({
   replayHistoryStore: { readSelection: mocks.readSelection },
 }));
-vi.mock('../rdc/captures/replay/ReplayLivePreviewStore', () => ({
+vi.mock('../gpu-tool/captures/replay/ReplayLivePreviewStore', () => ({
   replayLivePreviewStore: { read: mocks.readLive },
 }));
 vi.mock('../sessions/store/sessionStores', () => ({

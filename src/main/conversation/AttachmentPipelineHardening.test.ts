@@ -13,7 +13,7 @@ import { materializedText, attachmentTempRoot } from '../testing/attachmentTestS
 import { AttachmentStagingService } from './AttachmentStagingService';
 import { toRejectedSendResult } from './conversationSendRejection';
 
-const tempRoot = attachmentTempRoot('rdc-att-hard-');
+const tempRoot = attachmentTempRoot('gpu-att-hard-');
 
 describe('attachment pipeline hardening', () => {
   it('keeps prepare/run inline text identical when physical directories differ', async () => {

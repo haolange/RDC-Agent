@@ -23,7 +23,7 @@ function git(cwd: string, args: string[]) {
 }
 
 function initRepo() {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-git-diff-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-git-diff-'));
   roots.push(root);
   git(root, ['init']);
   git(root, ['config', 'user.email', 'git-diff-check@example.com']);
@@ -63,7 +63,7 @@ describe('git diff --check base resolution', { timeout: 15_000 }, () => {
     commitFile(root, 'readme.txt', 'ok\n', 'first');
     const resolved = resolveDiffCheckArgs({
       cwd: root,
-      env: { RDC_DIFF_BASE: '0000000000000000000000000000000000000000' },
+      env: { GPU_DIFF_BASE: '0000000000000000000000000000000000000000' },
     });
     expect(resolved.mode).toBe('cached');
   });
@@ -74,24 +74,24 @@ describe('git diff --check base resolution', { timeout: 15_000 }, () => {
     commitFile(root, 'b.txt', 'two\n', 'second');
     const resolved = resolveDiffCheckArgs({
       cwd: root,
-      env: { RDC_DIFF_BASE: '0123456789abcdef0123456789abcdef01234567' },
+      env: { GPU_DIFF_BASE: '0123456789abcdef0123456789abcdef01234567' },
     });
     expect(resolved.mode).toBe('parent');
     expect(resolved.args).toEqual(['diff', '--check', 'HEAD~1..HEAD']);
   });
 
-  it('uses RDC_DIFF_BASE when it resolves to a commit', () => {
+  it('uses GPU_DIFF_BASE when it resolves to a commit', () => {
     const root = initRepo();
     commitFile(root, 'a.txt', 'one\n', 'first');
     const base = git(root, ['rev-parse', 'HEAD']);
     commitFile(root, 'b.txt', 'two\n', 'second');
     const resolved = resolveDiffCheckArgs({
       cwd: root,
-      env: { RDC_DIFF_BASE: base },
+      env: { GPU_DIFF_BASE: base },
     });
     expect(resolved.mode).toBe('base');
     expect(resolved.args).toEqual(['diff', '--check', `${base}..HEAD`]);
-    const result = runGitDiffCheck({ cwd: root, env: { RDC_DIFF_BASE: base } });
+    const result = runGitDiffCheck({ cwd: root, env: { GPU_DIFF_BASE: base } });
     expect(result.ok).toBe(true);
   });
 
@@ -100,7 +100,7 @@ describe('git diff --check base resolution', { timeout: 15_000 }, () => {
     commitFile(root, 'a.txt', 'one\n', 'first');
     const base = git(root, ['rev-parse', 'HEAD']);
     commitFile(root, 'b.txt', 'two \n', 'second');
-    const result = runGitDiffCheck({ cwd: root, env: { RDC_DIFF_BASE: base } });
+    const result = runGitDiffCheck({ cwd: root, env: { GPU_DIFF_BASE: base } });
     expect(result.ok).toBe(false);
     expect(result.status).not.toBe(0);
     expect(`${result.stdout}\n${result.stderr}`).toMatch(/trailing whitespace|b\.txt/i);

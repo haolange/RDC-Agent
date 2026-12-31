@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import YAML from 'yaml';
 import { AppError } from '@shared/errors/appError';
-import { assertCurrentRdcReferences } from '../../runtime/rdcResourceIdentifiers';
+import { rejectGpuOperationReferences } from '../../runtime/gpuOperationReferences';
 import { appPathService } from '../../runtime/AppPathService';
 import { hashScopedResource, scopedResourceResolver } from '../../runtime/ScopedResourceResolver';
 import type { RestrictivePolicy } from '../../runtime/scopedResourceTypes';
@@ -55,7 +55,7 @@ function sanitizeRestrictivePolicy(raw: unknown, sourcePath: string): Restrictiv
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new AppError('POLICY_INVALID', `${sourcePath} must be a YAML object.`);
   }
-  assertCurrentRdcReferences('policy', sourcePath, raw);
+  rejectGpuOperationReferences('policy', sourcePath, raw);
   const input = raw as Record<string, unknown>;
   const deniedTools = Array.isArray(input.deniedTools)
     ? input.deniedTools
@@ -148,7 +148,7 @@ function loadPolicyDirectory(dir: string): PolicySource[] {
       );
     }
     if (raw && typeof raw === 'object' && !Array.isArray(raw) && (raw as Record<string, unknown>).enabled === false) {
-      assertCurrentRdcReferences('policy', sourcePath, raw);
+      rejectGpuOperationReferences('policy', sourcePath, raw);
       continue;
     }
     policies.push({ raw, sourcePath });
@@ -219,9 +219,9 @@ export function resolvePolicyApprovalFloor(
  * 任一文件损坏 / 非法 → throw POLICY_INVALID（fail-closed）。
  */
 export function compileEffectivePolicy(projectRoot?: string | null): CompiledPolicy {
-  const userPolicies = loadPolicyDirectory(appPathService.getUserRdcPaths().policiesPath);
+  const userPolicies = loadPolicyDirectory(appPathService.getUserResourcePaths().policiesPath);
   const projectPolicies = projectRoot
-    ? loadPolicyDirectory(appPathService.getProjectRdcPaths(projectRoot).policiesPath)
+    ? loadPolicyDirectory(appPathService.getProjectResourcePaths(projectRoot).policiesPath)
     : [];
   return compilePolicySources([...userPolicies, ...projectPolicies]);
 }

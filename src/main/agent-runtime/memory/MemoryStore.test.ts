@@ -18,7 +18,7 @@ afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recur
 
 describe('MemoryStore explicit scoped storage', () => {
   it('writes only the requested record and never creates an injectable index', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-'));
     roots.push(root);
     const store = new MemoryStore(root);
     await store.writeMemory({
@@ -33,7 +33,7 @@ describe('MemoryStore explicit scoped storage', () => {
   });
 
   it('slugifies Chinese names with Unicode letters and hash-fallback for emoji-only', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-cjk-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-cjk-'));
     roots.push(root);
     const store = new MemoryStore(root);
     const cjk = await store.writeMemory({
@@ -57,7 +57,7 @@ describe('MemoryStore explicit scoped storage', () => {
   });
 
   it('keeps colliding display names in separate owned records', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-collision-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-collision-'));
     roots.push(root);
     const store = new MemoryStore(root);
     const first = await store.writeMemory({ name: 'A B', description: 'first', type: 'user', content: 'one' });
@@ -71,7 +71,7 @@ describe('MemoryStore explicit scoped storage', () => {
   });
 
   it('serializes colliding writes and preserves both owners', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-race-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-race-'));
     roots.push(root);
     const store = new MemoryStore(root);
     const [first, second] = await Promise.all([
@@ -83,7 +83,7 @@ describe('MemoryStore explicit scoped storage', () => {
   });
 
   it('serializes writes from separate store instances targeting the same real directory', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-instance-race-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-instance-race-'));
     roots.push(root);
     const firstStore = new MemoryStore(root);
     const secondStore = new MemoryStore(path.join(root, '.'));
@@ -100,8 +100,8 @@ describe('MemoryStore explicit scoped storage', () => {
   });
 
   it('keeps user and project stores physically isolated', async () => {
-    const userRoot = await mkdtemp(path.join(os.tmpdir(), 'rdc-user-memory-'));
-    const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'rdc-project-memory-'));
+    const userRoot = await mkdtemp(path.join(os.tmpdir(), 'gpu-user-memory-'));
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'gpu-project-memory-'));
     roots.push(userRoot, projectRoot);
     await new MemoryStore(userRoot).writeMemory({
       name: 'identity',
@@ -113,7 +113,7 @@ describe('MemoryStore explicit scoped storage', () => {
   });
 
   it('keeps filename slug as path authority and ignores frontmatter path escape names', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-escape-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-escape-'));
     roots.push(root);
     const store = new MemoryStore(root);
     const evilPath = path.join(root, '..', 'escaped.md');
@@ -160,7 +160,7 @@ describe('MemoryStore explicit scoped storage', () => {
   });
 
   it('skips oversized memory files during listMemories', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-budget-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-budget-'));
     roots.push(root);
     const store = new MemoryStore(root);
     await store.writeMemory({ name: 'ok', description: 'small', type: 'user', content: 'tiny' });

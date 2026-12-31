@@ -39,7 +39,7 @@ type CaptureRestorationFeedback = (
 export async function recordTerminalReplayRestoration(run: AgentTurnRun): Promise<void> {
   const { turnHandle } = run;
   const interventions = replayInterventionRestorationFeedback(run, turnHandle.completionDeclaration);
-  if (interventions) throw new AppError('RDC_RESTORE_UNCONFIRMED', renderRestorationNotice(interventions));
+  if (interventions) throw new AppError('GPU_RESTORE_UNCONFIRMED', renderRestorationNotice(interventions));
   const control = turnHandle.captureControl;
   if (!control) return;
   // A turn paused for the user ends without a declaration; an unrestored entry stays unresolved for Capture to recover.
@@ -54,7 +54,7 @@ export async function recordTerminalReplayRestoration(run: AgentTurnRun): Promis
     return;
   }
   if (!restored && !reportedFailure)
-    throw new AppError('RDC_RESTORE_UNCONFIRMED', 'the original capture position has no verified terminal receipt.');
+    throw new AppError('GPU_RESTORE_UNCONFIRMED', 'the original capture position has no verified terminal receipt.');
 }
 
 function formatObservedRestoreEntries(entries: readonly CaptureRestoreFailureEntry[]): string {
@@ -89,7 +89,7 @@ function restorationEntriesNotice(
   return {
     title: 'Capture Restoration Required',
     observed,
-    next: 'These can be lifted inside this turn. Resolve the blocking condition (recover quarantined replay, join active children, close open experiments, or revert active replacements) and run rdc capture_restore before declaring turn_complete.',
+    next: 'These can be lifted inside this turn. Resolve the blocking condition (recover quarantined replay, join active children, close open experiments, or revert active replacements) and run gpu capture_restore before declaring turn_complete.',
   };
 }
 
@@ -132,7 +132,7 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
         const outcome = await restoreAtDeclaration(turnHandle, control);
         if (outcome === 'restored') {
           turnHandle.noteCompletionAction(
-            'The host restored the capture to its signed entry position (the step rdc capture_restore runs) and verified it.',
+            'The host restored the capture to its signed entry position (the step gpu capture_restore runs) and verified it.',
           );
           if (declaration) delete declaration.captureRestoreFailures;
           return undefined;
@@ -143,14 +143,14 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
         return {
           title: 'Capture Restoration Required',
           observed: `${UNRECEIPTED_ENTRY}\nFrozen signed entry baseline: ${JSON.stringify({ receipt: status.receipt, original: status.original })}\nHost-observed current position: ${JSON.stringify(status.current)}`,
-          next: 'Use rdc capture_restore under the current permission mode to restore the signed entry position before declaring turn_complete.',
+          next: 'Use gpu capture_restore under the current permission mode to restore the signed entry position before declaring turn_complete.',
         };
       if (declaration) delete declaration.captureRestoreFailures;
       return undefined;
     } catch (error) {
       const entries = control.restorationFailures();
       if (!entries.some((entry) => entry.source === 'status')) {
-        const code = extractErrorCodeFromError(error) ?? 'RDC_RESTORE_UNCONFIRMED';
+        const code = extractErrorCodeFromError(error) ?? 'GPU_RESTORE_UNCONFIRMED';
         entries.push({ source: 'status', code, exit: captureRestoreExitFor(code) });
       }
       return restorationEntriesNotice(entries, declaration);
@@ -161,7 +161,7 @@ export function createCaptureRestorationFeedback(run: AgentTurnRun): CaptureRest
 function restorationGap(notice: RestorationNotice): CompletionGap {
   return {
     id: 'capture_restore',
-    code: 'RDC_RESTORE_UNCONFIRMED',
+    code: 'GPU_RESTORE_UNCONFIRMED',
     reason: `${notice.title}. ${notice.observed}`,
     fix: notice.next,
   };

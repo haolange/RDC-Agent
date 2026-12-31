@@ -60,7 +60,7 @@ describe('EffectiveCatalogService', () => {
   let statePath = '';
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-effective-catalog-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-effective-catalog-'));
     statePath = path.join(root, 'state', 'catalog.json');
     electronMock.root = root;
   });
@@ -345,7 +345,7 @@ describe('EffectiveCatalogService', () => {
       request({
         catalog: {
           source: 'catalog',
-          sourceKind: 'rdc-agent',
+          sourceKind: 'gpu-agent',
           observedAt: '2026-07-15',
           models: [
             {
@@ -354,7 +354,7 @@ describe('EffectiveCatalogService', () => {
                 fast: { state: 'selectable', defaultValue: true, entitlement: 'granted' },
               },
               factSource: {
-                sourceKind: 'rdc-agent',
+                sourceKind: 'gpu-agent',
                 sourceRevision: 'user-catalog',
                 observedAt: '2026-07-14',
               },
@@ -711,7 +711,7 @@ describe('EffectiveCatalogService', () => {
               availability: 'unavailable',
               unavailableReason: 'Unavailable in the user-observed control panel.',
               factSource: {
-                sourceKind: 'rdc-agent',
+                sourceKind: 'gpu-agent',
                 sourceRevision: 'user-catalog-2026-07-14',
                 observedAt: '2026-07-14',
                 refreshedAt: '2026-07-15T13:04:00+08:00',
@@ -737,7 +737,7 @@ describe('EffectiveCatalogService', () => {
     });
     expect(model.provenance.filter((entry) => entry.field === 'availability').at(-1)).toMatchObject({
       source: 'catalog',
-      sourceKind: 'rdc-agent',
+      sourceKind: 'gpu-agent',
       sourceRevision: 'user-catalog-2026-07-14',
       surface: 'volcengine-coding-plan',
       accountScope: 'observed-account',

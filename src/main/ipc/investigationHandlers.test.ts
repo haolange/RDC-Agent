@@ -251,7 +251,7 @@ describe('investigation:exportDeveloperReport', () => {
   });
 
   it('writes the zip where the person picks in the dialog, and nothing when they decline', async () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'rdc-dev-report-'));
+    const directory = mkdtempSync(path.join(tmpdir(), 'gpu-dev-report-'));
     try {
       const target = path.join(directory, 'report.zip');
       showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: target });

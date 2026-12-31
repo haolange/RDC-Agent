@@ -3,11 +3,11 @@ import type {
   AgentShellSettings,
   AppSettings,
   CodeInterpreterSettings,
-  RdcCliInvokerSettings,
+  GpuCliInvokerSettings,
 } from '@shared/types/settings';
 
 export interface ToolsDrafts {
-  rdcCli: RdcCliInvokerSettings;
+  gpuCli: GpuCliInvokerSettings;
   codeInterpreter: CodeInterpreterSettings;
   shell: AgentShellSettings;
 }
@@ -39,7 +39,7 @@ export function computeSettingsDirty(
   },
 ): SettingsDirtyState {
   const toolsBaseline: ToolsDrafts = {
-    rdcCli: settings.tooling.rdcCli,
+    gpuCli: settings.tooling.gpuCli,
     codeInterpreter: settings.tooling.codeInterpreter,
     shell: settings.tooling.shell,
   };
@@ -55,10 +55,10 @@ export function useSettingsDirty(
   settings: AppSettings,
   drafts: { tools: ToolsDrafts; profile: AppSettings['profile']; globalInstructions: string },
 ): SettingsDirtyState {
-  const { rdcCli, codeInterpreter, shell } = drafts.tools;
+  const { gpuCli, codeInterpreter, shell } = drafts.tools;
   const { profile, globalInstructions } = drafts;
   return useMemo(
-    () => computeSettingsDirty(settings, { tools: { rdcCli, codeInterpreter, shell }, profile, globalInstructions }),
-    [settings, rdcCli, codeInterpreter, shell, profile, globalInstructions],
+    () => computeSettingsDirty(settings, { tools: { gpuCli, codeInterpreter, shell }, profile, globalInstructions }),
+    [settings, gpuCli, codeInterpreter, shell, profile, globalInstructions],
   );
 }

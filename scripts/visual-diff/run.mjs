@@ -58,7 +58,7 @@ function runHost(args) {
  * handlers.
  */
 function renderHost(args, timeoutMs) {
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-visual-diff-host-'));
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-visual-diff-host-'));
   const [command, full] = hostCommand(args, profileDir);
   return new Promise((resolve) => {
     const child = spawn(command, full, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
@@ -179,18 +179,18 @@ function processName(pid) {
 
 async function startQaInstance(workDir) {
   const log = path.join(workDir, 'qa.log');
-  // No RDC_AGENT_USER_DATA: the launcher then creates a disposable userData with its own user resource root, so a
-  // recording never reads or writes the machine's ~/.rdc-agent.
-  const env = { ...process.env, RDC_AGENT_BROWSER_QA_FULL_ACCESS: '1' };
-  delete env.RDC_AGENT_USER_DATA;
+  // No GPU_AGENT_USER_DATA: the launcher then creates a disposable userData with its own user resource root, so a
+  // recording never reads or writes the machine's ~/.gpu-agent.
+  const env = { ...process.env, GPU_AGENT_BROWSER_QA_FULL_ACCESS: '1' };
+  delete env.GPU_AGENT_USER_DATA;
   const xvfb = process.platform === 'linux' && !process.env.DISPLAY;
   // With VISUAL_DIFF_ELECTRON the instance is that Electron on the current build (run `pnpm run build` first), in
   // the launcher's browser mode environment; otherwise the shared launcher prepares and starts it.
   const direct = Boolean(process.env.VISUAL_DIFF_ELECTRON);
-  if (direct) Object.assign(env, { NODE_ENV: 'production', RDC_AGENT_HEADLESS: '1', RDC_AGENT_BROWSER_QA: '1' });
+  if (direct) Object.assign(env, { NODE_ENV: 'production', GPU_AGENT_HEADLESS: '1', GPU_AGENT_BROWSER_QA: '1' });
   const instance = direct
     ? [electronBinary(), repoRoot]
-    : [process.execPath, 'scripts/launch-rdc-agent.mjs', '--mode', 'browser'];
+    : [process.execPath, 'scripts/launch-gpu-agent.mjs', '--mode', 'browser'];
   const child = spawn(xvfb ? 'xvfb-run' : instance[0], xvfb ? ['-a', ...instance] : instance.slice(1), {
     cwd: repoRoot,
     env,
@@ -230,7 +230,7 @@ async function record(ids) {
   fs.mkdirSync(scenarioDir, { recursive: true });
   for (const definition of selected) {
     // Each recording starts from a fresh disposable QA instance, so scenarios never see each other's state.
-    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-visual-diff-'));
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-visual-diff-'));
     const { child, url, userData } = await startQaInstance(workDir).catch((error) => {
       fs.rmSync(workDir, { recursive: true, force: true });
       throw error;
@@ -303,7 +303,7 @@ async function capture(outDir, buildRoot) {
     .filter((name) => name !== 'shared.json' && name.endsWith('.json'))
     .sort();
   if (!scenarios.length) fail('no recorded scenarios');
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-visual-diff-'));
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-visual-diff-'));
   const otherBuild = path.resolve(buildRoot) !== repoRoot;
   const started = Date.now();
   try {

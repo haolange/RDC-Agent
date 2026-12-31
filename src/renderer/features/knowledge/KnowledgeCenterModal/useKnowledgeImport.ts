@@ -104,7 +104,7 @@ export function useKnowledgeImport(options: {
   /** A dropped file is read from its path on disk, as a chosen one is; a drop without a path cannot be imported. */
   const dropFile = useCallback(
     async (file: File) => {
-      const dropped = window.rdcDesktop?.getPathForFile(file) ?? null;
+      const dropped = window.gpuDesktop?.getPathForFile(file) ?? null;
       if (!dropped) {
         setError({ message: t('knowledgeCenter.importDropUnavailable') });
         return;

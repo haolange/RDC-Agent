@@ -7,7 +7,7 @@ const repoRoot = path.resolve(__dirname, '..');
 const originalResolveFilename = Module._resolveFilename;
 
 function resolveSourcePath(request, parent) {
-  if (request === 'virtual:rdc-provider-catalog-index') {
+  if (request === 'virtual:gpu-provider-catalog-index') {
     return path.join(__dirname, 'provider-catalog-index.cjs');
   }
   if (request.startsWith('@shared/')) {

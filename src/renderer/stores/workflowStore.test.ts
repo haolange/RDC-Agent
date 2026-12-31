@@ -18,7 +18,7 @@ const rightPanel = {
       agentProfile: 'general',
       resources: [],
     },
-    rdc: { capture: null, availableCaptures: [], runtime: {}, diagnostics: [] },
+    gpu: { capture: null, availableCaptures: [], runtime: {}, diagnostics: [] },
   },
 } as SessionTracePresentation['rightPanel'];
 

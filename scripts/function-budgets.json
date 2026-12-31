@@ -73,29 +73,29 @@
       "lines": 170,
       "complexity": 84
     },
-    "src/main/rdc/RdcDevicePreparation.ts": {
+    "src/main/gpu-tool/GpuDevicePreparation.ts": {
       "lines": 226,
       "complexity": 41
     },
-    "src/main/rdc/RdcNativeProtocol.ts": {
+    "src/main/gpu-tool/GpuNativeProtocol.ts": {
       "complexity": 74
     },
-    "src/main/rdc/RdcReplayObservation.ts": {
+    "src/main/gpu-tool/GpuReplayObservation.ts": {
       "complexity": 44
     },
-    "src/main/rdc/RdcSessionRuntime.ts": {
+    "src/main/gpu-tool/GpuSessionRuntime.ts": {
       "lines": 165
     },
-    "src/main/rdc/RdcSessionService.ts": {
+    "src/main/gpu-tool/GpuSessionService.ts": {
       "lines": 164,
       "complexity": 46,
       "params": 7
     },
-    "src/main/rdc/RdcValidatedEvidence.ts": {
+    "src/main/gpu-tool/GpuValidatedEvidence.ts": {
       "complexity": 69,
       "params": 7
     },
-    "src/main/rdc/RecordedRdcRequest.ts": {
+    "src/main/gpu-tool/RecordedGpuRequest.ts": {
       "complexity": 41
     },
     "src/main/runtime/ProcessSupervisor.ts": {

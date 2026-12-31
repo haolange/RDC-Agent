@@ -152,11 +152,11 @@ it('shows a user approval handed over by an undecidable auto-review as such, wit
 it.each([
   [{ status: 'rebuilt' }, { tone: 'success', text: '回放已自动重建，进行中的实验已中断，之后要重新取基线。' }],
   [
-    { status: 'blocked', code: 'RDC_RECOVERY_PROCESS_UNEXPLAINED', exit: 'restart' },
+    { status: 'blocked', code: 'GPU_RECOVERY_PROCESS_UNEXPLAINED', exit: 'restart' },
     { tone: 'warning', text: expect.stringContaining('重启应用后可以继续') },
   ],
   [
-    { status: 'blocked', code: 'RDC_RECOVERY_REPEATED_FAULT', exit: 'ask-user' },
+    { status: 'blocked', code: 'GPU_RECOVERY_REPEATED_FAULT', exit: 'ask-user' },
     { tone: 'warning', text: '回放没能自动重建：回放刚重建，同样的故障又出现了。需要你处理后才能继续。' },
   ],
 ] as const)('reads the host replay recovery %j as one sentence on the card', (runtimeRecovery, recovery) => {
@@ -1213,14 +1213,14 @@ describe('buildWorkProcessPresentation', () => {
       const resultPreview =
         status === 'complete'
           ? buildToolResultPreview({
-              content: [{ type: 'text', text: 'rd.pipeline.get_state' }],
-              details: { operation: 'rdc_tool.tools.search', exitCode: 0 },
+              content: [{ type: 'text', text: 'pipeline.get_state' }],
+              details: { operation: 'gpu_tool.tools.search', exitCode: 0 },
             })
           : undefined;
       const row = createToolRowForPresentation(
         {
           id: 'discovery',
-          toolName: 'rdc',
+          toolName: 'gpu',
           status,
           startedAt: now,
           resultPreview,
@@ -1231,7 +1231,7 @@ describe('buildWorkProcessPresentation', () => {
       );
       expect(row).toMatchObject({
         type: 'tool',
-        icon: 'rdc',
+        icon: 'gpu',
         target: '搜索 RenderDoc 工具目录',
         previewLines: [],
         commandText: undefined,
@@ -1247,14 +1247,14 @@ describe('buildWorkProcessPresentation', () => {
     const row = createToolRowForPresentation(
       {
         id: 'discovery',
-        toolName: 'rdc',
+        toolName: 'gpu',
         status: 'running',
         startedAt: now,
         argsPreview: JSON.stringify({ discovery: { kind: 'list' } }),
         approval: {
           approvalId: 'review',
           status: 'pending',
-          reason: 'Policy requires approval for rdc. RDC tool access: execute. rdc_tool.tools.list.',
+          reason: 'Policy requires approval for gpu. GPU tool access: execute. gpu_tool.tools.list.',
         },
       },
       t,
@@ -1267,21 +1267,21 @@ describe('buildWorkProcessPresentation', () => {
   });
 
   it('keeps the native operation and protocol failure out of the visible row', () => {
-    const error = 'RDC_NATIVE_FAILURE: rd.texture.save_png failed for session://tool-outputs/test.json';
+    const error = 'GPU_NATIVE_FAILURE: texture.save_png failed for session://tool-outputs/test.json';
     const row = createToolRowForPresentation(
       {
         id: 'native',
-        toolName: 'rdc',
+        toolName: 'gpu',
         status: 'error',
         startedAt: now,
         error,
-        argsPreview: JSON.stringify({ operation: 'rd.texture.save_png', args: { event_id: 42 } }),
+        argsPreview: JSON.stringify({ operation: 'texture.save_png', args: { event_id: 42 } }),
       },
       t,
     );
     expect(row).toMatchObject({
-      target: 'RDC · save png（texture）',
-      diagnosticCaption: t('errors.RDC_NATIVE_FAILURE'),
+      target: 'GPU · save png（texture）',
+      diagnosticCaption: t('errors.GPU_NATIVE_FAILURE'),
       previewLines: [],
       diagnostics: expect.arrayContaining([expect.objectContaining({ value: error })]),
     });
@@ -1296,7 +1296,7 @@ describe('buildWorkProcessPresentation', () => {
         startedAt: now,
         resultPreview: buildToolResultPreview({
           content: [{ type: 'text', text: 'Workspace clean' }],
-          details: { operation: 'rdc_tool.tools.search' },
+          details: { operation: 'gpu_tool.tools.search' },
         }),
       },
       t,
@@ -1454,7 +1454,7 @@ describe('buildWorkProcessPresentation', () => {
     ],
     ['TOOL_SCHEMA_VIOLATION: [plan_artifact] args: oneOf 要求恰好匹配一个 schema', '调用参数不符合工具要求。'],
     [
-      'RDC_BINDING_INVALID: the replay this turn was bound to has been rebuilt or replaced, so this call cannot use the old binding.',
+      'GPU_BINDING_INVALID: the replay this turn was bound to has been rebuilt or replaced, so this call cannot use the old binding.',
       '本轮回放已重建或更换，原连接已失效。',
     ],
   ])('shows a concise reason and retains the raw receipt for %s', (error, caption) => {
@@ -1774,10 +1774,10 @@ describe('buildWorkProcessPresentation', () => {
                 id: 'tool-read',
                 toolName: 'read_file',
                 status: 'complete',
-                argsPreview: JSON.stringify({ path: '.rdc-agent/project.yaml' }),
+                argsPreview: JSON.stringify({ path: '.gpu-agent/project.yaml' }),
                 resultPreview: JSON.stringify({
                   ok: true,
-                  data: { content: [{ type: 'text', text: '1→schema_version: "1"\n2→name: "rdc"' }] },
+                  data: { content: [{ type: 'text', text: '1→schema_version: "1"\n2→name: "gpu"' }] },
                 }),
                 startedAt: now,
                 completedAt: now + 20,
@@ -1798,7 +1798,7 @@ describe('buildWorkProcessPresentation', () => {
       type: 'tool',
       family: 'file',
       previewKind: 'file',
-      pathChip: '.rdc-agent/project.yaml',
+      pathChip: '.gpu-agent/project.yaml',
     });
     if (!readRow || readRow.type !== 'tool') throw new Error('expected read tool row');
     expect(readRow.previewLines.join('\n')).toContain('schema_version');

@@ -2,10 +2,10 @@ import { watch, type FSWatcher } from 'node:fs';
 import { app, ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
 import { confirmInMainProcess } from '../window/mainConfirmation';
-import { ProjectInputLifecycle } from '../rdc/captures/ProjectInputLifecycle';
-import { replayHistoryStore } from '../rdc/captures/replay/ReplayHistoryStore';
+import { ProjectInputLifecycle } from '../gpu-tool/captures/ProjectInputLifecycle';
+import { replayHistoryStore } from '../gpu-tool/captures/replay/ReplayHistoryStore';
 import { projectWorkspaceStore } from '../sessions/store/sessionStores';
-import { rdcSessionService } from '../rdc/RdcSessionService';
+import { gpuSessionService } from '../gpu-tool/GpuSessionService';
 import { conversationService } from '../conversation/ConversationService';
 import { runtimeLogService } from '../runtime/RuntimeLogService';
 import { settingsService } from '../settings/settings-core/SettingsService';
@@ -20,10 +20,10 @@ export const projectInputLifecycle = new ProjectInputLifecycle(
     getProject: (id) => projectWorkspaceStore.getProjectById(id),
     refresh: (id) => projectWorkspaceStore.refreshProjectInputs(id),
     detachReference: (id, inputId) => projectWorkspaceStore.detachProjectInputReference(id, inputId),
-    bindings: (id) => rdcSessionService.listBindingsForProject(id),
-    close: (projectId, inputId) => rdcSessionService.closeMatchingCaptures(projectId, inputId),
-    rebind: (projectId, inputId, input) => rdcSessionService.rebindInput(projectId, inputId, input),
-    block: (projectId, inputId, operation) => rdcSessionService.blockInputOperations(projectId, inputId, operation),
+    bindings: (id) => gpuSessionService.listBindingsForProject(id),
+    close: (projectId, inputId) => gpuSessionService.closeMatchingCaptures(projectId, inputId),
+    rebind: (projectId, inputId, input) => gpuSessionService.rebindInput(projectId, inputId, input),
+    block: (projectId, inputId, operation) => gpuSessionService.blockInputOperations(projectId, inputId, operation),
     stop: async (sessionId) => {
       await conversationService.cancelActiveTurn({ sessionId });
     },
@@ -41,11 +41,11 @@ async function confirmRemoval(
   const action = english ? (reference ? 'Remove reference' : 'Delete capture') : reference ? '移除引用' : '删除抓帧';
   const consequence = english
     ? reference
-      ? 'Associated replays will close and the reference will be removed. The external RDC original will be kept. '
-      : 'Associated replays will close and this RDC file will be deleted. '
+      ? 'Associated replays will close and the reference will be removed. The external .rdc original will be kept. '
+      : 'Associated replays will close and this .rdc file will be deleted. '
     : reference
-      ? '将关闭关联回放并移除登记，保留外部 RDC 原件。'
-      : '将关闭关联回放并删除这个 RDC 文件。';
+      ? '将关闭关联回放并移除登记，保留外部 .rdc 原件。'
+      : '将关闭关联回放并删除这个 .rdc 文件。';
   const history = english
     ? 'Associated replay history will also be cleared when no other input references the same content. Chats, reports and formal investigation evidence will be kept.'
     : '没有其他同内容输入引用时，也会清理各会话关联的回放足迹。聊天、报告和正式调查证据保留。';
@@ -170,9 +170,9 @@ function installProjectInputWatchers(context: WorkbenchIpcContext): void {
           const name = filename?.toString().replace(/\\/gu, '/').toLowerCase();
           // Windows also reports a parent-directory change for our own replay-lock writes. Only creation/removal of the resource root changes inputs.
           if (
-            (event === 'rename' && name === '.rdc-agent') ||
-            name === '.rdc-agent/inputs' ||
-            name?.startsWith('.rdc-agent/inputs/')
+            (event === 'rename' && name === '.gpu-agent') ||
+            name === '.gpu-agent/inputs' ||
+            name?.startsWith('.gpu-agent/inputs/')
           )
             refresh(project.projectId);
         });

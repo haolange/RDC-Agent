@@ -57,7 +57,7 @@ beforeEach(() => {
   authority.investigation = [];
   io.list.mockReturnValue([]);
   // No receipted tool image exists unless a test writes one.
-  io.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'rdc-absent-artifact') });
+  io.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'gpu-absent-artifact') });
   io.write.mockReturnValue({ hash: 'a'.repeat(64) });
   io.loadSync.mockReturnValue({ hash: 'a'.repeat(64) });
 });
@@ -363,7 +363,7 @@ it('archives original images as native readable references and excludes private 
 });
 
 it('recovers a split source only after checking each current part hash', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-compaction-source-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-compaction-source-'));
   const paths = new Map<string, string>();
   try {
     io.write.mockImplementation((_owner, uri: string, content: string | Buffer) => {
@@ -428,7 +428,7 @@ it('recovers a split source only after checking each current part hash', async (
 });
 
 it('indexes media by canonical #N across chained checkpoints and reads one original message back by that #N', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-compaction-source-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-compaction-source-'));
   const paths = new Map<string, string>();
   const sha = (target: string) => crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex');
   try {
@@ -455,7 +455,7 @@ it('indexes media by canonical #N across chained checkpoints and reads one origi
     io.list.mockReturnValue([saved.uri]);
     const screenshot = {
       role: 'toolResult' as const,
-      toolName: 'rdc_thumbnail',
+      toolName: 'gpu_thumbnail',
       toolCallId: 'thumb',
       isError: false,
       content: [{ type: 'image' as const, data: Buffer.from('white-dot').toString('base64'), mimeType: 'image/png' }],

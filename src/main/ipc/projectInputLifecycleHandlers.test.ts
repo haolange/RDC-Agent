@@ -40,14 +40,14 @@ vi.mock('node:fs', () => ({
     return { on: vi.fn(), close: mocks.close };
   },
 }));
-vi.mock('../rdc/captures/ProjectInputLifecycle', () => ({
+vi.mock('../gpu-tool/captures/ProjectInputLifecycle', () => ({
   ProjectInputLifecycle: class {
     reconcile = vi.fn();
     prepare = mocks.prepare;
     remove = mocks.remove;
   },
 }));
-vi.mock('../rdc/captures/replay/ReplayHistoryStore', () => ({ replayHistoryStore: {} }));
+vi.mock('../gpu-tool/captures/replay/ReplayHistoryStore', () => ({ replayHistoryStore: {} }));
 vi.mock('../sessions/store/sessionStores', () => ({
   projectWorkspaceStore: {
     setInputReconciler: vi.fn(),
@@ -56,7 +56,7 @@ vi.mock('../sessions/store/sessionStores', () => ({
     refreshProjectInputs: (...args: []) => mocks.refresh(...args),
   },
 }));
-vi.mock('../rdc/RdcSessionService', () => ({ rdcSessionService: {} }));
+vi.mock('../gpu-tool/GpuSessionService', () => ({ gpuSessionService: {} }));
 vi.mock('../conversation/ConversationService', () => ({ conversationService: {} }));
 vi.mock('../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi.fn() } }));
 vi.mock('../settings/settings-core/SettingsService', () => ({
@@ -78,7 +78,7 @@ describe('project input file watching', () => {
 
   it('settles after replay-lock writes and Windows reports its parent directory', async () => {
     mocks.refresh.mockImplementation(async () => {
-      for (const filename of ['.rdc-agent', '.rdc-agent/replay.lock', '.rdc-agent/.replay-lock.pending']) {
+      for (const filename of ['.gpu-agent', '.gpu-agent/replay.lock', '.gpu-agent/.replay-lock.pending']) {
         mocks.changed!('change', filename);
       }
       return [];
@@ -96,11 +96,11 @@ describe('project input file watching', () => {
     await vi.advanceTimersByTimeAsync(250);
     mocks.refresh.mockClear();
     for (const [event, filename] of [
-      ['rename', '.rdc-agent\\inputs\\new.rdc'],
-      ['change', '.RDC-Agent/inputs/new.rdc'],
-      ['rename', '.rdc-agent/inputs/new.rdc'],
-      ['rename', '.rdc-agent/inputs'],
-      ['rename', '.rdc-agent'],
+      ['rename', '.gpu-agent\\inputs\\new.rdc'],
+      ['change', '.GPU-Agent/inputs/new.rdc'],
+      ['rename', '.gpu-agent/inputs/new.rdc'],
+      ['rename', '.gpu-agent/inputs'],
+      ['rename', '.gpu-agent'],
     ]) {
       mocks.changed!(event, filename);
       mocks.changed!(event, filename);
@@ -111,7 +111,7 @@ describe('project input file watching', () => {
     mocks.changed!('rename', null);
     await vi.advanceTimersByTimeAsync(1000);
     expect(mocks.refresh).toHaveBeenCalledTimes(5);
-    mocks.changed!('change', '.rdc-agent/inputs/new.rdc');
+    mocks.changed!('change', '.gpu-agent/inputs/new.rdc');
     mocks.quit!();
     await vi.advanceTimersByTimeAsync(1000);
     expect(mocks.refresh).toHaveBeenCalledTimes(5);
@@ -153,13 +153,13 @@ describe('native project input removal approval', () => {
       expect(options[1].buttons).toEqual(['Remove reference', 'Cancel']);
       expect(options[1].title).toBe('Remove external capture reference');
       expect(options[1].message).toBe('Remove reference capture.rdc?');
-      expect(options[1].detail).toContain('The external RDC original will be kept.');
+      expect(options[1].detail).toContain('The external .rdc original will be kept.');
       expect(options[1].detail).toContain('Associated sessions: session');
       expect(JSON.stringify(options[1])).not.toMatch(/[\u4e00-\u9fff]/u);
     } else {
       expect(options[1].buttons).toEqual(['移除引用', '取消']);
       expect(options[1].title).toBe('移除外部抓帧引用');
-      expect(options[1].detail).toContain('保留外部 RDC 原件');
+      expect(options[1].detail).toContain('保留外部 .rdc 原件');
     }
     expect(mocks.remove).not.toHaveBeenCalled();
   });
@@ -175,8 +175,8 @@ describe('native project input removal approval', () => {
     )[1];
     expect(options.title).toBe('Delete project capture');
     expect(options.buttons).toEqual(['Delete capture', 'Cancel']);
-    expect(options.detail).toContain('this RDC file will be deleted.');
-    expect(options.detail).not.toContain('external RDC original');
+    expect(options.detail).toContain('this .rdc file will be deleted.');
+    expect(options.detail).not.toContain('external .rdc original');
   });
 
   it('retains Chinese project-file deletion and omits an empty session list', async () => {
@@ -192,7 +192,7 @@ describe('native project input removal approval', () => {
     )[1];
     expect(options.title).toBe('删除项目抓帧');
     expect(options.buttons).toEqual(['删除抓帧', '取消']);
-    expect(options.detail).toContain('删除这个 RDC 文件');
+    expect(options.detail).toContain('删除这个 .rdc 文件');
     expect(options.detail).not.toContain('关联会话');
   });
 
@@ -214,8 +214,8 @@ describe('native project input removal approval', () => {
   it('fails closed without an owner and does not mistake Browser auto-confirmation for a native dialog', async () => {
     mocks.owner = undefined;
     expect(await invoke('prepareRemove', 'project', 'input')).toBeNull();
-    vi.stubEnv('RDC_AGENT_BROWSER_QA', '1');
-    vi.stubEnv('RDC_AGENT_BROWSER_QA_FULL_ACCESS', '1');
+    vi.stubEnv('GPU_AGENT_BROWSER_QA', '1');
+    vi.stubEnv('GPU_AGENT_BROWSER_QA_FULL_ACCESS', '1');
     mocks.isPackaged = true;
     expect(await invoke('prepareRemove', 'project', 'input')).toBeNull();
     mocks.isPackaged = false;

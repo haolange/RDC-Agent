@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { maskLogoCircleRgba, recolorLogoRgba } from '@shared/theme/recolorLogo';
-import logoUrl from '../../../resources/brand/rdc-agent-logo.png';
+import logoUrl from '../../../resources/brand/gpu-agent-logo.png';
 import { useAsyncValue } from '../lib/useAsyncValue';
 import './ProductLogo.css';
 

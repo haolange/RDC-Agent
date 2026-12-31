@@ -41,7 +41,7 @@
     "argsKey": "[]",
     "result": {
      "version": "0.6.0-rc.12",
-     "productName": "rdc-agent",
+     "productName": "gpu-agent",
      "systemTheme": "light",
      "previousInstance": null
     }
@@ -437,9 +437,9 @@
        "name": "visual-diff-project",
        "rootPath": "/visual-diff/visual-diff-project",
        "slug": "visual-diff-project",
-       "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
-       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
-       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+       "resourcePath": "/visual-diff/visual-diff-project/.gpu-agent",
+       "knowledgePath": "/visual-diff/visual-diff-project/.gpu-agent/knowledge",
+       "inputsPath": "/visual-diff/visual-diff-project/.gpu-agent/inputs",
        "inputs": [],
        "inputsUpdatedAt": 1796815089677,
        "createdAt": 1796814990946,
@@ -459,9 +459,9 @@
       "name": "visual-diff-project",
       "rootPath": "/visual-diff/visual-diff-project",
       "slug": "visual-diff-project",
-      "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
-      "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
-      "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+      "resourcePath": "/visual-diff/visual-diff-project/.gpu-agent",
+      "knowledgePath": "/visual-diff/visual-diff-project/.gpu-agent/knowledge",
+      "inputsPath": "/visual-diff/visual-diff-project/.gpu-agent/inputs",
       "inputs": [],
       "inputsUpdatedAt": 1796815089677,
       "createdAt": 1796814990946,
@@ -871,13 +871,13 @@
        "spaceId": "user",
        "kind": "user",
        "label": "User",
-       "rootPath": "/visual-diff/.rdc-agent/knowledge"
+       "rootPath": "/visual-diff/.gpu-agent/knowledge"
       },
       {
        "spaceId": "project:proj_27396ae3a55c",
        "kind": "project",
        "label": "visual-diff-project",
-       "rootPath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
+       "rootPath": "/visual-diff/visual-diff-project/.gpu-agent/knowledge",
        "projectId": "proj_27396ae3a55c"
       }
      ],

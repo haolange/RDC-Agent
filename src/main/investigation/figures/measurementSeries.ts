@@ -5,7 +5,7 @@ import {
   type MeasurementMethod,
   type MeasurementUnit,
 } from '@shared/types/investigationFigures';
-import type { RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
+import type { GpuExecutionReceipt } from '../../gpu-tool/GpuExecutionReceipts';
 
 /** A signed measurement as figures use it: an image identity, or numeric samples in the unit the method fixes. */
 export type ParsedMeasurement =
@@ -33,7 +33,7 @@ const distinctKeys = (keys: readonly MeasurementKey[]) =>
  * receipt store already verified the signature and digests; a shape this reader does not know, or a draw sampled
  * twice, yields no measurement.
  */
-export function parseMeasurement(receipt: RdcExecutionReceipt): ParsedMeasurement | null {
+export function parseMeasurement(receipt: GpuExecutionReceipt): ParsedMeasurement | null {
   const { evidence } = receipt;
   if (evidence.kind !== 'measurement') return null;
   if (evidence.method === 'image') {

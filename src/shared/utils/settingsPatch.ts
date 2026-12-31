@@ -59,7 +59,7 @@ export const mergeLayoutPatch = (current: LayoutPreferences, value: OpOf<'layout
 export const mergeToolingPatch = (current: ToolingSettings, value: OpOf<'tooling'>['value']): ToolingSettings => {
   const webSearch = value.webSearch ?? current.webSearch;
   return {
-    rdcCli: mergeIn(current.rdcCli, value.rdcCli),
+    gpuCli: mergeIn(current.gpuCli, value.gpuCli),
     codeInterpreter: mergeIn(current.codeInterpreter, value.codeInterpreter),
     shell: mergeIn(current.shell, value.shell),
     ...(webSearch ? { webSearch } : {}),

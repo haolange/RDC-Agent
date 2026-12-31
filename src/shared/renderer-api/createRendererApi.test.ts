@@ -77,8 +77,8 @@ describe('canonical renderer API', () => {
   it('preserves optional resource deletion arguments across JSON transport', async () => {
     const transport = new RecordingTransport();
     const api = createRendererApi('win32', transport);
-    await api.rdcRuntime.deleteResource('skill', 'user', 'audit');
-    await api.rdcRuntime.deleteResource('skill', 'project', 'audit', 'D:/QA/project');
+    await api.gpuRuntime.deleteResource('skill', 'user', 'audit');
+    await api.gpuRuntime.deleteResource('skill', 'project', 'audit', 'D:/QA/project');
     expect(JSON.parse(JSON.stringify(transport.invocations)).map((call: { args: unknown[] }) => call.args)).toEqual([
       ['skill', 'user', 'audit'],
       ['skill', 'project', 'audit', 'D:/QA/project'],
@@ -88,11 +88,11 @@ describe('canonical renderer API', () => {
   it('omits an absent overview project argument across JSON transport', async () => {
     const transport = new RecordingTransport();
     const api = createRendererApi('win32', transport);
-    await api.rdcRuntime.getOverview();
-    await api.rdcRuntime.getOverview('D:/QA/project');
+    await api.gpuRuntime.getOverview();
+    await api.gpuRuntime.getOverview('D:/QA/project');
     expect(JSON.parse(JSON.stringify(transport.invocations))).toEqual([
-      { channel: 'rdc-runtime:overview', args: [] },
-      { channel: 'rdc-runtime:overview', args: ['D:/QA/project'] },
+      { channel: 'gpu-runtime:overview', args: [] },
+      { channel: 'gpu-runtime:overview', args: ['D:/QA/project'] },
     ]);
   });
 
@@ -184,11 +184,11 @@ describe('canonical renderer API', () => {
       approved: true,
     });
     await api.mcp.getStatusSummary();
-    await api.rdcRuntime.trustHook('D:\\project', 'hook-1');
-    await api.rdcRuntime.revokeHook('D:\\project', 'hook-1');
-    await api.rdcRuntime.trustMcp('D:\\project', 'mcp-1');
-    await api.rdcRuntime.revokeMcp('D:\\project', 'mcp-1');
-    await api.rdcRuntime.testHook('tool.before-call', 'D:\\project', 'hook-1');
+    await api.gpuRuntime.trustHook('D:\\project', 'hook-1');
+    await api.gpuRuntime.revokeHook('D:\\project', 'hook-1');
+    await api.gpuRuntime.trustMcp('D:\\project', 'mcp-1');
+    await api.gpuRuntime.revokeMcp('D:\\project', 'mcp-1');
+    await api.gpuRuntime.testHook('tool.before-call', 'D:\\project', 'hook-1');
 
     expect(transport.invocations.map(({ channel }) => channel)).toEqual([
       'app:copyText',
@@ -201,11 +201,11 @@ describe('canonical renderer API', () => {
       'command:execute',
       'conversation:answerToolApproval',
       'mcp:getStatusSummary',
-      'rdc-runtime:trustHook',
-      'rdc-runtime:revokeHook',
-      'rdc-runtime:trustMcp',
-      'rdc-runtime:revokeMcp',
-      'rdc-runtime:testHook',
+      'gpu-runtime:trustHook',
+      'gpu-runtime:revokeHook',
+      'gpu-runtime:trustMcp',
+      'gpu-runtime:revokeMcp',
+      'gpu-runtime:testHook',
     ]);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Bake the packaged window icons from resources/brand/rdc-agent-logo.png
+ * Bake the packaged window icons from resources/brand/gpu-agent-logo.png
  * at the default dark accent. Runtime taskbar icons are recolored separately.
  */
 import fs from 'fs';
@@ -172,7 +172,7 @@ function icnsChunk(type: string, png: Buffer): Buffer {
   return Buffer.concat([header, png]);
 }
 
-const source = decodePng(fs.readFileSync(path.join(repoRoot, 'resources/brand/rdc-agent-logo.png')));
+const source = decodePng(fs.readFileSync(path.join(repoRoot, 'resources/brand/gpu-agent-logo.png')));
 if (source.width !== source.height || source.width < 512)
   throw new Error('Brand source must be square and at least 512px.');
 recolorLogoRgba(source.rgba, DEFAULT_DARK_ACCENT);

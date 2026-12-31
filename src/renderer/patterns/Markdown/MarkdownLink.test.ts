@@ -44,7 +44,7 @@ async function render(children: ReactNode, documentPath: string | null = null) {
 it('opens a project document link in the reader from a chip, and leaves a file it cannot open as text', async () => {
   const { host, opened, unmount } = await render([
     createElement(MarkdownLink, { key: 'doc', href: 'images/notes.md', children: '对比说明' }),
-    createElement(MarkdownLink, { key: 'rdc', href: 'captures/frame.rdc', children: 'capture' }),
+    createElement(MarkdownLink, { key: 'gpu', href: 'captures/frame.rdc', children: 'capture' }),
   ]);
   const chip = host.querySelector<HTMLElement>('.markdown-local-chip')!;
   expect(chip.textContent).toBe('对比说明');

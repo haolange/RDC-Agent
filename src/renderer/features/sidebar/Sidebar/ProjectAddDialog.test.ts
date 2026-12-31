@@ -19,7 +19,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  Reflect.deleteProperty(window, '__RDC_AGENT_BROWSER_APP_BRIDGE__');
+  Reflect.deleteProperty(window, '__GPU_AGENT_BROWSER_APP_BRIDGE__');
   vi.unstubAllGlobals();
 });
 const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === name)!;
@@ -29,7 +29,7 @@ function fill(value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 it('lets Browser users enter the exact project path without opening a native chooser', async () => {
-  Object.defineProperty(window, '__RDC_AGENT_BROWSER_APP_BRIDGE__', { configurable: true, value: true });
+  Object.defineProperty(window, '__GPU_AGENT_BROWSER_APP_BRIDGE__', { configurable: true, value: true });
   const add = vi.fn(async () => undefined),
     close = vi.fn();
   act(() => root.render(createElement(ProjectAddDialog, { onAdd: add, onClose: close })));

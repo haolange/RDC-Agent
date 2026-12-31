@@ -22,7 +22,7 @@ export const readOAuthError = (payload: unknown): { error?: string; detail?: str
 const GROK_LOGIN_CHECKLIST = [
   'Use an xAI account with Grok Build access.',
   'Allow the requested Grok Build and API scopes in the browser.',
-  'Complete sign-in in your browser and return to RDC Agent.',
+  'Complete sign-in in your browser and return to GPU Agent.',
 ];
 
 export const createGrokOAuthDiagnostic = (

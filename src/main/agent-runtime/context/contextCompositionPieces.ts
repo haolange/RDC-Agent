@@ -10,7 +10,7 @@ import {
   type MessagePiece,
 } from './contextCompositionConversation';
 import type { CompositionDraft } from './contextCompositionDraft';
-import type { PromptSegment, RequestCompositionFacts, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import type { PromptSegment, RequestCompositionFacts, RequestEnvelopeSnapshot } from '@shared/types/gpuRuntime';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -59,7 +59,7 @@ export function TitleBar({
         <div className="app-logo">
           <ProductLogo accent={accent} />
           <div className="app-logo-copy">
-            <span className="app-logo-text">RDC-Agent</span>
+            <span className="app-logo-text">GPU Agent</span>
           </div>
         </div>
         <PlainButton

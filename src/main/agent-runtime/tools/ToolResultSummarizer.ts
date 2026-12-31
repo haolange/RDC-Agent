@@ -1,4 +1,4 @@
-import { summarizeRdcOperation } from '../../rdc/RdcOperationSummary';
+import { summarizeGpuOperation } from '../../gpu-tool/GpuOperationSummary';
 import type { AgentToolResult } from '../agent/AgentTool';
 
 /**
@@ -113,8 +113,8 @@ export class ToolResultSummarizer {
     if (text.length <= maxChars) return null;
     // The full native payload remains at the artifact URI; surface its main-owned
     // binding and factual counters so large readbacks remain usable in context.
-    if (toolName === 'rdc') {
-      const native = summarizeRdcOperation(result);
+    if (toolName === 'gpu') {
+      const native = summarizeGpuOperation(result);
       if (native) return native;
     }
     for (const rule of this.rules) {

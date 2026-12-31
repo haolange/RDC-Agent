@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ScopedResourceKind } from '@shared/types/rdcRuntime';
+import type { ScopedResourceKind } from '@shared/types/gpuRuntime';
 
 /** The MCP server fields the form edits; the body keeps every other field as written. */
 const McpServerFormSchema = z

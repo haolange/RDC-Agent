@@ -96,14 +96,14 @@ describe('ConversationToolResourceRefs', () => {
       extractConversationToolResourceRefs(
         'read_file',
         success({
-          path: 'C:/Users/me/.rdc-agent/knowledge/cards/note.md',
+          path: 'C:/Users/me/.gpu-agent/knowledge/cards/note.md',
         }),
       ),
     ).toEqual([
       expect.objectContaining({
         kind: 'file',
         label: 'note.md',
-        path: 'C:/Users/me/.rdc-agent/knowledge/cards/note.md',
+        path: 'C:/Users/me/.gpu-agent/knowledge/cards/note.md',
       }),
     ]);
   });

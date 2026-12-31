@@ -67,7 +67,7 @@ if (!existsSync(ratchetPath)) {
   );
   console.error('[coverage-ratchet] Current measured totals:');
   console.error(JSON.stringify(measured, null, 2));
-  if (process.env.RDC_AGENT_COVERAGE_RATCHET_INIT === '1') {
+  if (process.env.GPU_AGENT_COVERAGE_RATCHET_INIT === '1') {
     writeFileSync(ratchetPath, `${JSON.stringify(measured, null, 2)}\n`, 'utf8');
     console.log(`[coverage-ratchet] Wrote ${path.relative(repoRoot, ratchetPath)} (init).`);
     process.exit(0);

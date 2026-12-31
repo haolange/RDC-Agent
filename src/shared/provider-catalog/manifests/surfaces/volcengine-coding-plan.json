@@ -30,14 +30,14 @@
       "surface": "volcengine-coding-plan"
     },
     {
-      "id": "rdc-agent:volcengine-coding-plan:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:volcengine-coding-plan:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "capability-probe-matrix@2026-08-01",
       "observedAt": "2026-08-01",
       "refreshedAt": "2026-08-01",
       "surface": "volcengine-coding-plan",
       "accountScope": "observed-account",
-      "surfaceBuild": "RDC-Agent 1.0.0",
+      "surfaceBuild": "GPU Agent 1.0.0",
       "plan": "Volcengine Ark Coding Plan"
     },
     {
@@ -49,7 +49,7 @@
       "surface": "volcengine-coding-plan"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:volcengine-coding-plan:0",
+  "defaultFactSourceId": "gpu-agent:volcengine-coding-plan:0",
   "connectionSchema": {
     "fields": [
       {

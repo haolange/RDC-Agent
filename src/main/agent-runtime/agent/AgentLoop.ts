@@ -88,13 +88,13 @@ export interface AgentLoopConfig {
     model: Model;
     context: Context;
     streamOptions: StreamOptions;
-    mailboxDeliveries?: import('@shared/types/rdcRuntime').RequestEnvelopeSnapshot['mailboxDeliveries'];
+    mailboxDeliveries?: import('@shared/types/gpuRuntime').RequestEnvelopeSnapshot['mailboxDeliveries'];
   }) => Promise<string | undefined> | string | undefined;
   onResponse?: (requestId: string | undefined, message: AssistantMessage) => Promise<void> | void;
   resolvePermissionState?: () => RuntimePermissionState;
   beforeRequestMessages?: () => Promise<{
     messages: Message[];
-    mailboxDeliveries?: import('@shared/types/rdcRuntime').RequestEnvelopeSnapshot['mailboxDeliveries'];
+    mailboxDeliveries?: import('@shared/types/gpuRuntime').RequestEnvelopeSnapshot['mailboxDeliveries'];
     commit?: () => Promise<void>;
   }>;
   /** Runtime feedback or pending user input that needs another round, or undefined when the response can end. */

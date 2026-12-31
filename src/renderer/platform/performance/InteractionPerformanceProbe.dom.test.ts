@@ -24,7 +24,7 @@ class Observer {
     );
   }
 }
-const snapshot = () => JSON.parse(document.documentElement.getAttribute('data-rdc-qa-performance')!);
+const snapshot = () => JSON.parse(document.documentElement.getAttribute('data-gpu-qa-performance')!);
 const entry = (entryType: string, startTime: number, duration: number, target?: Element) => ({
   entryType,
   startTime,
@@ -48,8 +48,8 @@ beforeEach(() => {
 afterEach(() => {
   dispose?.();
   dispose = undefined;
-  document.documentElement.removeAttribute('data-rdc-qa-performance');
-  delete document.documentElement.dataset.rdcQaPerformanceInstalled;
+  document.documentElement.removeAttribute('data-gpu-qa-performance');
+  delete document.documentElement.dataset.gpuQaPerformanceInstalled;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -70,7 +70,7 @@ describe('query-gated native performance probe', () => {
     dispose = installInteractionPerformanceProbe();
     document.querySelector<HTMLButtonElement>('button')!.click();
     expect(Observer.instances).toHaveLength(0);
-    expect(document.documentElement.hasAttribute('data-rdc-qa-performance')).toBe(false);
+    expect(document.documentElement.hasAttribute('data-gpu-qa-performance')).toBe(false);
   });
 
   it('retains default Composer click counting and excludes transcript clicks', () => {

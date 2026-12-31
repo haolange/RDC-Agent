@@ -21,8 +21,8 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
-      "id": "rdc-agent:nous:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:nous:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "nous"
@@ -35,7 +35,7 @@
       "surface": "nous"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:nous:0",
+  "defaultFactSourceId": "gpu-agent:nous:0",
   "authModes": [
     "device"
   ],

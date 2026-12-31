@@ -1,5 +1,5 @@
-import { RDC_DISCOVERY_OPERATIONS } from '@shared/constants/rdcDiscoveryOperations';
-import { rdcRequestLabel } from '../../lib/toolCategoryLabel';
+import { GPU_DISCOVERY_OPERATIONS } from '@shared/constants/gpuDiscoveryOperations';
+import { gpuRequestLabel } from '../../lib/toolCategoryLabel';
 import { getDetailsRecord } from './workProcessWebPresentation';
 import { formatMcpTarget } from './workProcessToolCatalog';
 import {
@@ -70,14 +70,14 @@ const getToolTarget = (toolName: string, argsPreview?: string): string => {
 };
 
 export function workToolTarget(toolName: string, args: string | undefined, t: Translator, result?: unknown): string {
-  if (toolName === 'rdc') {
+  if (toolName === 'gpu') {
     const request = toRecord(parsePreview(args));
     const kind = toRecord(request?.discovery)?.kind;
     if (kind === 'search' || kind === 'describe' || kind === 'list')
-      return rdcRequestLabel(RDC_DISCOVERY_OPERATIONS[kind], t);
+      return gpuRequestLabel(GPU_DISCOVERY_OPERATIONS[kind], t);
     const details = getDetailsRecord(toRecord(result));
     const operation = request?.operation ?? request?.action ?? details?.operation ?? details?.action;
-    return typeof operation === 'string' ? rdcRequestLabel(operation, t) : t('chat.toolDisplay.rdc.category');
+    return typeof operation === 'string' ? gpuRequestLabel(operation, t) : t('chat.toolDisplay.gpu.category');
   }
   if (toolName === 'present_ui') return surfaceTarget(args, t) || getToolTarget(toolName, args);
   if (toolName === 'artifact_read') return artifactObject(args, t) || getToolTarget(toolName, args);

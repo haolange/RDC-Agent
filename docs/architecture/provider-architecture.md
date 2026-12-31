@@ -1,6 +1,6 @@
 # Provider / Model Catalog 架构
 
-本文定义 RDC-Agent 唯一的 Provider、Model、Route、能力解析和请求编译链。产品语义以根目录 `ARCHITECTURE.md` 为最高权威；机器可验证契约位于 `src/shared/provider-catalog`、`src/shared/types/providerCapability.ts`、`EffectiveCatalogService` 与 `RequestPlanner`。
+本文定义 GPU Agent 唯一的 Provider、Model、Route、能力解析和请求编译链。产品语义以根目录 `ARCHITECTURE.md` 为最高权威；机器可验证契约位于 `src/shared/provider-catalog`、`src/shared/types/providerCapability.ts`、`EffectiveCatalogService` 与 `RequestPlanner`。
 
 ## 核心不变量
 
@@ -25,13 +25,13 @@ manifests/profiles/*.json
   不声明分类、operator、endpoint ownership 或模型能力默认值
 
 manifests/surfaces/*.json
-  RDC 展示 surface、分类、operator、endpoint、route、models、controls、bindings
+  GPU 展示 surface、分类、operator、endpoint、route、models、controls、bindings
   以及字段级 fact source
 ```
 
 Manifest 使用 Zod strict schema。未知字段、重复 ID、失效引用、未注册实现、敏感 header/body key 或不闭合的执行路径均使构建失败。禁止 YAML、继承、anchor、动态模块路径、任意脚本和隐式名称规则。
 
-Canonical identity 输入固定为 models.dev 的固定快照（见 manifest 中的 hash）。RDC 专属 OAuth、Cloud 与 Coding Plan surface 可以额外存在，但必须有独立 provenance；每个 models.dev identity 恰好有一个明确 surface owner。
+Canonical identity 输入固定为 models.dev 的固定快照（见 manifest 中的 hash）。GPU 专属 OAuth、Cloud 与 Coding Plan surface 可以额外存在，但必须有独立 provenance；每个 models.dev identity 恰好有一个明确 surface owner。
 
 ## 编译与加载
 
@@ -312,7 +312,7 @@ Effective Catalog 的模型事实来自三层合并（优先级递增）：
 
 1. **Manifest 基线**（`src/shared/provider-catalog/manifests`）：编译期确定的结构能力、协议、route、controls、bindings。
 2. **Discovery 投影**（live catalog）：账号级 live discovery 贡献的可用性、上下文窗口、reasoning metadata；只能收窄或补充，不能覆盖 manifest 结构能力。
-3. **用户覆盖**（`~/.rdc-agent/models.json`，由 `ModelsOverrideService` 管理）：最高合并优先级，自带 provenance；可覆盖定价、上下文窗口、显示名等非安全字段。**禁止**触及 `route.protocol`、`authSchemaId`、`adapterId`、`compatibilityGroup`、`carrier` 等安全/延续性字段。
+3. **用户覆盖**（`~/.gpu-agent/models.json`，由 `ModelsOverrideService` 管理）：最高合并优先级，自带 provenance；可覆盖定价、上下文窗口、显示名等非安全字段。**禁止**触及 `route.protocol`、`authSchemaId`、`adapterId`、`compatibilityGroup`、`carrier` 等安全/延续性字段。
 
 合并冲突记录 provenance，不静默覆盖。`EffectiveModelResolver` 在 `userOverrideContribution()` 中执行合并。
 

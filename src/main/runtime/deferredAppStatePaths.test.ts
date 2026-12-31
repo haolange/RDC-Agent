@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe('app state paths after startup', () => {
   it('resolves paths at first use, never during construction', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-state-paths-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-state-paths-'));
     roots.push(root);
     const getPaths = vi.spyOn(appPathService, 'getAppStatePaths');
     const hooks = new HookEngine();

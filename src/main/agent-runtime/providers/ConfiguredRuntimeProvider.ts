@@ -47,7 +47,7 @@ function resolveRuntimeBaseUrl(
   return requestBaseUrl ?? leaseBaseUrl;
 }
 
-const CONFIGURED_PROVIDER_API = 'rdc-agent-configured-provider';
+const CONFIGURED_PROVIDER_API = 'gpu-agent-configured-provider';
 
 type ConfiguredProvider = LLMProviderConfig;
 
@@ -187,8 +187,8 @@ function createProviderStrategy(
         baseUrl: provider.baseUrl,
         headers: {
           ...connectionHeaders,
-          'HTTP-Referer': 'https://rdcagent.local',
-          'X-Title': 'RDC-Agent',
+          'HTTP-Referer': 'https://gpuagent.local',
+          'X-Title': 'GPU Agent',
         },
       });
     case 'openai-compatible':

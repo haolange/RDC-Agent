@@ -4,9 +4,9 @@ import { parseJsonValue } from '@shared/utils/jsonValue';
 import { charsToTokens } from '@shared/utils/tokens';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import { assistantMessageText, executeAuxiliaryRequest, type AuxiliaryRequestPurpose } from './AuxiliaryRequest';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { RequestPlan } from '@shared/types/providerCapability';
-import type { ProviderReasoningContract } from '@shared/types/rdcRuntime';
+import type { ProviderReasoningContract } from '@shared/types/gpuRuntime';
 
 /** Why a verdict request ended without a verdict; each review maps these to its own registered error codes. */
 export type VerdictFailureKind = 'invalid' | 'incomplete' | 'timeout' | 'cancelled' | 'context-limit';

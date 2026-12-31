@@ -1,5 +1,5 @@
 import { normalizeHexColor } from './color';
-import { createDefaultChromeThemes, followCurrentRdcDefault, getPresetChrome, isThemePresetId } from './presets';
+import { createDefaultChromeThemes, followCurrentGpuDefault, getPresetChrome, isThemePresetId } from './presets';
 import type {
   ChromeThemesConfig,
   ThemeChromeConfig,
@@ -29,7 +29,7 @@ export function sanitizeThemeChrome(
   variant: ThemeVariant,
   fallback?: ThemeChromeConfig,
 ): ThemeChromeConfig {
-  const base = fallback ?? getPresetChrome('rdc', variant);
+  const base = fallback ?? getPresetChrome('gpu', variant);
   if (!candidate || typeof candidate !== 'object') {
     return {
       ...base,
@@ -40,7 +40,7 @@ export function sanitizeThemeChrome(
   const presetId: ThemePresetId = isThemePresetId(record.presetId) ? record.presetId : base.presetId;
   const contrastRaw =
     typeof record.contrast === 'number' && Number.isFinite(record.contrast) ? record.contrast : base.contrast;
-  return followCurrentRdcDefault(
+  return followCurrentGpuDefault(
     {
       presetId,
       accent: normalizeHexColor(typeof record.accent === 'string' ? record.accent : base.accent, base.accent),

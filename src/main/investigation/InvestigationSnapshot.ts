@@ -49,7 +49,7 @@ import type { InvestigationFiles } from './investigationFiles';
 import type { InvestigationMutationReader } from './investigationArtifactMutations';
 import type { InvestigationRecordChecks } from './investigationRecordChecks';
 import type { InvestigationRecordType } from '@shared/types/renderdocInvestigation';
-import type { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import type { GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import type { SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 
 /** The kinds whose records carry their own id, which an Agent may cite in place of an artifactId. */
@@ -58,7 +58,7 @@ const RECORD_ID_KINDS = ['world_state', 'evidence', 'claim', 'experiment', 'chal
 /** What a snapshot shares with the service that opened it. */
 export interface InvestigationSnapshotHost {
   resolver: SessionArtifactResolver;
-  receiptStore: RdcExecutionReceipts;
+  receiptStore: GpuExecutionReceipts;
   recordChecks: InvestigationRecordChecks;
 }
 

@@ -1,7 +1,7 @@
 import { errorDetail } from '../../../../lib/errorDetail';
 import { contentFromForm, type ResourceFormState } from './scopedResourceForm';
 import { importScopedResource, upsertScopedResource, validateScopedResource } from './runtimeScopeActions';
-import type { RdcRuntimeOverview, ScopedResourceDocument, ScopedResourceKind } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview, ScopedResourceDocument, ScopedResourceKind } from '@shared/types/gpuRuntime';
 
 export const templateResourceId = (kind: ScopedResourceKind): string => `new-${kind}`;
 
@@ -13,7 +13,7 @@ export const normalizeResourceId = (value: string): string =>
     .replace(/^-+|-+$/g, '') || value;
 
 export type SaveScopedResourceOutcome =
-  | { ok: true; overview: RdcRuntimeOverview; id: string }
+  | { ok: true; overview: GpuRuntimeOverview; id: string }
   | { ok: false; messageKey: 'resourceArgsInvalid' | 'resourceIdExists' | 'resourceIdRequired'; message?: string }
   /** `message` is the technical reason (parser or validator text); it only leaves through "Copy details". */
   | { ok: false; messageKey: null; message: string };
@@ -71,7 +71,7 @@ export async function importScopedResourceFromPicker(input: {
   kind: ScopedResourceKind;
   scope: 'user' | 'project';
   projectRoot?: string;
-}): Promise<{ overview: RdcRuntimeOverview; imported: ScopedResourceDocument | null } | null> {
+}): Promise<{ overview: GpuRuntimeOverview; imported: ScopedResourceDocument | null } | null> {
   const result = await importScopedResource({
     kind: input.kind,
     scope: input.scope,

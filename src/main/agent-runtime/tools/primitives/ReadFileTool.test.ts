@@ -12,7 +12,7 @@ afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recur
 
 describe('ReadFileTool', () => {
   it('keeps the digest header within the text output budget', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-file-budget-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-file-budget-'));
     roots.push(root);
     const bytes = Buffer.alloc(READ_FILE_MAX_OUTPUT_BYTES + 1024, 'x');
     await writeFile(path.join(root, 'long.txt'), bytes);
@@ -33,7 +33,7 @@ describe('ReadFileTool', () => {
   });
 
   it('hashes exact whole-file bytes while reading a Unicode line window', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-file-hash-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-file-hash-'));
     roots.push(root);
     const bytes = Buffer.from(`\uFEFF${'甲'.repeat(32768)}\r\n尾\r\n`, 'utf8');
     await writeFile(path.join(root, 'unicode.txt'), bytes);
@@ -59,7 +59,7 @@ describe('ReadFileTool', () => {
   });
 
   it('reads a workspace file with numbered lines', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-file-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-file-'));
     roots.push(root);
     await writeFile(path.join(root, 'sample.txt'), 'alpha\nbeta\ngamma\n', 'utf8');
     const context: ToolExecutionContext = {
@@ -81,7 +81,7 @@ describe('ReadFileTool', () => {
   });
 
   it('rejects paths outside the workspace', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-escape-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-escape-'));
     roots.push(root);
     const context: ToolExecutionContext = {
       workspaceRoot: root,
@@ -96,10 +96,10 @@ describe('ReadFileTool', () => {
   });
 
   it('rejects RenderDoc .rdc captures', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-rdc-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-gpu-'));
     roots.push(root);
-    const rdc = path.join(root, 'WhiteHair.rdc');
-    await writeFile(rdc, Buffer.from('RDOC\0\0\0binary-capture'));
+    const gpu = path.join(root, 'WhiteHair.rdc');
+    await writeFile(gpu, Buffer.from('RDOC\0\0\0binary-capture'));
     const context: ToolExecutionContext = {
       workspaceRoot: root,
       projectRootPath: root,
@@ -113,7 +113,7 @@ describe('ReadFileTool', () => {
   });
 
   it('reads native diagnostic text without mistaking its prefix for a capture', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-log-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-log-'));
     roots.push(root);
     const text = 'RDOC 001234: [12:34:56] runtime.cpp - Log - connected\n';
     await writeFile(path.join(root, 'diagnostic.log'), text, 'utf8');
@@ -129,8 +129,8 @@ describe('ReadFileTool', () => {
   });
 
   it('still refuses session-artifacts even with an absolute path', async () => {
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-ws-'));
-    const sessionRoot = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-session-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-ws-'));
+    const sessionRoot = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-session-'));
     roots.push(workspace, sessionRoot);
     const artifact = path.join(sessionRoot, 'session-artifacts', 'tool-outputs', 'offload.json');
     await mkdir(path.dirname(artifact), { recursive: true });

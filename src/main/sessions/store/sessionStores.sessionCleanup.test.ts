@@ -6,7 +6,7 @@ import { prepareTerminalAppend } from './ConversationTerminalAppend';
 import type { ConversationMessage } from '@shared/types/conversation';
 import type { SessionContextTurnEntry } from '../../agent-runtime/context/SessionContextJournal';
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-cleanup-'));
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-session-cleanup-'));
 afterAll(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
 
 vi.mock('electron', () => ({
@@ -39,37 +39,37 @@ vi.mock('../../runtime/AppPathService', () => {
       getAppStatePaths: () => paths,
       getUserDataRoot: () => tempRoot,
       getRuntimePaths: () => ({ userDataRoot: tempRoot, ...paths }),
-      getProjectRdcPaths: (projectRoot: string) => ({
+      getProjectResourcePaths: (projectRoot: string) => ({
         projectRoot,
-        projectRdcRoot: path.join(projectRoot, '.rdc-agent'),
-        gitignorePath: path.join(projectRoot, '.rdc-agent', '.gitignore'),
-        agentsPath: path.join(projectRoot, '.rdc-agent', 'agents'),
-        skillsPath: path.join(projectRoot, '.rdc-agent', 'skills'),
-        mcpPath: path.join(projectRoot, '.rdc-agent', 'mcp'),
-        hooksPath: path.join(projectRoot, '.rdc-agent', 'hooks'),
-        policiesPath: path.join(projectRoot, '.rdc-agent', 'policies'),
-        knowledgePath: path.join(projectRoot, '.rdc-agent', 'knowledge'),
-        memoryPath: path.join(projectRoot, '.rdc-agent', 'memory'),
-        inputsPath: path.join(projectRoot, '.rdc-agent', 'inputs'),
-        artifactsPath: path.join(projectRoot, '.rdc-agent', 'artifacts'),
+        projectResourceRoot: path.join(projectRoot, '.gpu-agent'),
+        gitignorePath: path.join(projectRoot, '.gpu-agent', '.gitignore'),
+        agentsPath: path.join(projectRoot, '.gpu-agent', 'agents'),
+        skillsPath: path.join(projectRoot, '.gpu-agent', 'skills'),
+        mcpPath: path.join(projectRoot, '.gpu-agent', 'mcp'),
+        hooksPath: path.join(projectRoot, '.gpu-agent', 'hooks'),
+        policiesPath: path.join(projectRoot, '.gpu-agent', 'policies'),
+        knowledgePath: path.join(projectRoot, '.gpu-agent', 'knowledge'),
+        memoryPath: path.join(projectRoot, '.gpu-agent', 'memory'),
+        inputsPath: path.join(projectRoot, '.gpu-agent', 'inputs'),
+        artifactsPath: path.join(projectRoot, '.gpu-agent', 'artifacts'),
       }),
-      initializeProjectRdc: (projectRoot: string) => {
+      initializeProjectResources: (projectRoot: string) => {
         const projectPaths = {
           projectRoot,
-          projectRdcRoot: path.join(projectRoot, '.rdc-agent'),
-          gitignorePath: path.join(projectRoot, '.rdc-agent', '.gitignore'),
-          agentsPath: path.join(projectRoot, '.rdc-agent', 'agents'),
-          skillsPath: path.join(projectRoot, '.rdc-agent', 'skills'),
-          mcpPath: path.join(projectRoot, '.rdc-agent', 'mcp'),
-          hooksPath: path.join(projectRoot, '.rdc-agent', 'hooks'),
-          policiesPath: path.join(projectRoot, '.rdc-agent', 'policies'),
-          knowledgePath: path.join(projectRoot, '.rdc-agent', 'knowledge'),
-          memoryPath: path.join(projectRoot, '.rdc-agent', 'memory'),
-          inputsPath: path.join(projectRoot, '.rdc-agent', 'inputs'),
-          artifactsPath: path.join(projectRoot, '.rdc-agent', 'artifacts'),
+          projectResourceRoot: path.join(projectRoot, '.gpu-agent'),
+          gitignorePath: path.join(projectRoot, '.gpu-agent', '.gitignore'),
+          agentsPath: path.join(projectRoot, '.gpu-agent', 'agents'),
+          skillsPath: path.join(projectRoot, '.gpu-agent', 'skills'),
+          mcpPath: path.join(projectRoot, '.gpu-agent', 'mcp'),
+          hooksPath: path.join(projectRoot, '.gpu-agent', 'hooks'),
+          policiesPath: path.join(projectRoot, '.gpu-agent', 'policies'),
+          knowledgePath: path.join(projectRoot, '.gpu-agent', 'knowledge'),
+          memoryPath: path.join(projectRoot, '.gpu-agent', 'memory'),
+          inputsPath: path.join(projectRoot, '.gpu-agent', 'inputs'),
+          artifactsPath: path.join(projectRoot, '.gpu-agent', 'artifacts'),
         };
         for (const dir of [
-          projectPaths.projectRdcRoot,
+          projectPaths.projectResourceRoot,
           projectPaths.agentsPath,
           projectPaths.skillsPath,
           projectPaths.mcpPath,

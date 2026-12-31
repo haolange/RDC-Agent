@@ -126,7 +126,7 @@ describe('shellTrailer', () => {
 
 describe('ShellTool', () => {
   it('runs a cross-platform echo and reports trailer exit 0', { timeout: 30_000 }, async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-shell-tool-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-shell-tool-'));
     roots.push(root);
     const context: ToolExecutionContext = {
       workspaceRoot: root,
@@ -134,10 +134,10 @@ describe('ShellTool', () => {
       projectId: null,
       sessionId: null,
     };
-    const command = currentHost().isWindows ? 'Write-Output hello-rdc' : 'printf %s hello-rdc';
+    const command = currentHost().isWindows ? 'Write-Output hello-gpu' : 'printf %s hello-gpu';
     const result = await shellTool.execute('s1', { command, timeout: 20_000 }, undefined, undefined, context);
     const text = result.content[0]?.type === 'text' ? result.content[0].text : '';
-    expect(text).toContain('hello-rdc');
+    expect(text).toContain('hello-gpu');
     expect(text).not.toContain('AGENT_SHELL_');
     expect(result.isError).not.toBe(true);
     expect(result.details).toMatchObject({
@@ -148,7 +148,7 @@ describe('ShellTool', () => {
   });
 
   it('keeps a FileSystem trailer for Get-Location / pwd', { timeout: 30_000 }, async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-shell-cwd-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-shell-cwd-'));
     roots.push(root);
     const context: ToolExecutionContext = {
       workspaceRoot: root,
@@ -185,12 +185,12 @@ describe('ShellTool', () => {
     expect(toolValidator.validate(definition, valid)).toEqual(valid);
     expect(toolValidator.validate(definition, { ...valid, timeout: '3000' })).toEqual(valid);
     expect(() => shellTool.validateArgs?.(valid)).not.toThrow();
-    const rdc = { operation: 'rd.core.init', args: {} };
+    const gpu = { operation: 'system.init', args: {} };
     for (const invalid of [
       {},
       { command: '  ' },
-      { rdc },
-      { command: 'echo', rdc },
+      { gpu },
+      { command: 'echo', gpu },
       { command: 'echo', timeout: 'invalid' },
     ]) {
       const params = invalid as Parameters<typeof shellTool.execute>[1];
@@ -207,7 +207,7 @@ describe('ShellTool', () => {
   });
 
   it('persists cwd across calls for the same session and heals an escaped state', { timeout: 30_000 }, async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-shell-persist-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-shell-persist-'));
     roots.push(root);
     const nested = path.join(root, 'nested');
     await mkdir(nested);
@@ -240,7 +240,7 @@ describe('ShellTool', () => {
   });
 
   it('reports a non-zero exit when the user command exits 3', { timeout: 30_000 }, async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-shell-exit-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-shell-exit-'));
     roots.push(root);
     const context: ToolExecutionContext = {
       workspaceRoot: root,
@@ -261,7 +261,7 @@ describe('ShellTool', () => {
 
   it('decodes Windows native OEM stdout without U+FFFD', { timeout: 30_000 }, async () => {
     if (!currentHost().isWindows) return;
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-shell-oem-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-shell-oem-'));
     roots.push(root);
     const context: ToolExecutionContext = {
       workspaceRoot: root,
@@ -283,7 +283,7 @@ describe('ShellTool', () => {
   });
   it('preserves PowerShell Unicode and caller-selected UTF-8 native output', { timeout: 30_000 }, async () => {
     if (!currentHost().isWindows) return;
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-shell-utf8-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-shell-utf8-'));
     roots.push(root);
     const result = await shellTool.execute(
       's-utf8',

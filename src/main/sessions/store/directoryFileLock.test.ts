@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 it('does not remove a lock whose owner is still being written', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-initializing-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-lock-initializing-'));
   roots.push(root);
   const lockPath = path.join(root, '.lock');
   writeFileSync(lockPath, '');
@@ -22,7 +22,7 @@ it('does not remove a lock whose owner is still being written', async () => {
 });
 
 it('does not remove a lock whose owner record names no pid', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-invalid-owner-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-lock-invalid-owner-'));
   roots.push(root);
   const lockPath = path.join(root, '.lock');
   writeFileSync(lockPath, JSON.stringify({ pid: 'dead', birth: '', createdAt: 1 }));
@@ -33,7 +33,7 @@ it('does not remove a lock whose owner record names no pid', async () => {
 });
 
 it('runs the operation once and hands back its own EEXIST instead of taking it for a held lock', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-operation-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-lock-operation-'));
   roots.push(root);
   let runs = 0;
   const operation = async () => {
@@ -48,7 +48,7 @@ it('runs the operation once and hands back its own EEXIST instead of taking it f
 });
 
 it('does not steal an existing recovery marker', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-recovery-held-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-lock-recovery-held-'));
   roots.push(root);
   const dead = spawnSync(process.execPath, ['-e', '']);
   expect(dead.status).toBe(0);
@@ -63,7 +63,7 @@ it('does not steal an existing recovery marker', async () => {
 // Either contender may win once the dead owner's lock is gone; the contract is that one recovers it and the
 // holders never overlap, so each process checks the lock records itself for as long as it holds it.
 it('serializes dead-owner recovery across processes', { timeout: 15_000 }, async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-lock-recovery-race-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-lock-recovery-race-'));
   roots.push(root);
   const dead = spawnSync(process.execPath, ['-e', '']);
   expect(dead.status).toBe(0);

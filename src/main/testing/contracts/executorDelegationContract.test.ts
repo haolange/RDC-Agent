@@ -1,15 +1,15 @@
 /**
- * Executor delegation against a controlled RDC-Tool sample: the built-in Executor profile receives a delegated lease
- * through SubagentRunner, freezes its child binding from that lease, runs native `rdc` operations serially on the
+ * Executor delegation against a controlled GPU Tool sample: the built-in Executor profile receives a delegated lease
+ * through SubagentRunner, freezes its child binding from that lease, runs native `gpu` operations serially on the
  * borrowed replay, and hands the replay back. Receipts live with the root session's replay incarnation, so the parent
  * reverts what the child left applied; an exit that is not confirmed isolates the parent. A read-only Executor lent a
- * planning Mission's replay observes it through `rdc`, which returns the replay to its entry event.
+ * planning Mission's replay observes it through `gpu`, which returns the replay to its entry event.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
+import { DEFAULT_GPU_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
 import { SessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { delegatedArtifactReferences } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { shellInvocationService } from '../../tools/ShellInvocationService';
@@ -19,32 +19,32 @@ import {
   type TurnHandle,
 } from '../../agent-runtime/orchestration/TurnCoordinator';
 import { wireSubagentRunner } from '../subagentRunnerDoubles';
-import { createRdcTool } from '../../agent-runtime/orchestration/RdcTool';
-import { executeRdcOperation } from '../../rdc/executeRdcOperation';
-import { readRdcHostControls } from '../../rdc/RdcHostControls';
-import { setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
-import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { createGpuTool } from '../../agent-runtime/orchestration/GpuTool';
+import { executeGpuOperation } from '../../gpu-tool/executeGpuOperation';
+import { readGpuHostControls } from '../../gpu-tool/GpuHostControls';
+import { setGpuInteractionLock } from '../../gpu-tool/GpuOperationCoordinator';
+import { freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import {
   outstandingInterventions,
-  RdcExecutionReceipts,
+  GpuExecutionReceipts,
   receiptsForReplay,
-  rdcExecutionReceipts,
-} from '../../rdc/RdcExecutionReceipts';
+  gpuExecutionReceipts,
+} from '../../gpu-tool/GpuExecutionReceipts';
 import {
-  assertRdcContextLeaseOwnership,
-  clearRdcContextLeases,
-  getRdcContextLease,
-  setRdcRuntimeContextForSession,
-} from '../../rdc/RdcRuntimeContextRegistry';
+  assertGpuContextLeaseOwnership,
+  clearGpuContextLeases,
+  getGpuContextLease,
+  setGpuRuntimeContextForSession,
+} from '../../gpu-tool/GpuRuntimeContextRegistry';
 import type { ToolExecutionContext } from '../../agent-runtime/agent/AgentTool';
 import type { DelegationCapsule } from '../../agent-runtime/orchestration/delegationCapsule';
-import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
+import type { GpuOperationDefinition } from '../../gpu-tool/GpuOperationCatalog';
 
 const native = vi.hoisted(() => ({
   activeEvent: 11,
   execute: vi.fn(),
   observe: vi.fn(async () => undefined),
-  receipts: null as import('../../rdc/RdcExecutionReceipts').RdcExecutionReceipts | null,
+  receipts: null as import('../../gpu-tool/GpuExecutionReceipts').GpuExecutionReceipts | null,
 }));
 
 vi.mock('electron', () => ({
@@ -81,8 +81,8 @@ vi.mock('../../settings/agent-manifests/AgentManifestService', async () => {
   };
   return { agentManifestService: { getEffectiveProfiles: () => [executor] } };
 });
-vi.mock('../../rdc/RdcCliInvokerService', () => ({ rdcCliInvokerService: { executeCLI: native.execute } }));
-vi.mock('../../rdc/RdcSessionService', () => ({ rdcSessionService: { observeAgentOperation: native.observe } }));
+vi.mock('../../gpu-tool/GpuCliInvokerService', () => ({ gpuCliInvokerService: { executeCLI: native.execute } }));
+vi.mock('../../gpu-tool/GpuSessionService', () => ({ gpuSessionService: { observeAgentOperation: native.observe } }));
 vi.mock('../../agent-runtime/attachments/ToolImagePreviewStore', () => ({
   recordToolImagePreview: async (input: { fileName: string; mimeType: string }) => ({
     previewId: 'preview',
@@ -90,11 +90,11 @@ vi.mock('../../agent-runtime/attachments/ToolImagePreviewStore', () => ({
     mimeType: input.mimeType,
   }),
 }));
-vi.mock('../../rdc/RdcExecutionReceipts', async (original) => ({
-  ...(await original<typeof import('../../rdc/RdcExecutionReceipts')>()),
-  rdcExecutionReceipts: {
+vi.mock('../../gpu-tool/GpuExecutionReceipts', async (original) => ({
+  ...(await original<typeof import('../../gpu-tool/GpuExecutionReceipts')>()),
+  gpuExecutionReceipts: {
     prepare: () => native.receipts!.prepare(),
-    write: (...args: Parameters<RdcExecutionReceipts['write']>) => native.receipts!.write(...args),
+    write: (...args: Parameters<GpuExecutionReceipts['write']>) => native.receipts!.write(...args),
     list: (sessionId: string) => native.receipts!.list(sessionId),
     listEach: (sessionId: string) => native.receipts!.listEach(sessionId),
   },
@@ -120,11 +120,11 @@ const budget = {
 const replayOperation = (
   name: string,
   effects: string[],
-  evidenceKind: RdcOperationDefinition['evidence_kind'],
+  evidenceKind: GpuOperationDefinition['evidence_kind'],
   properties: Record<string, unknown> = {},
-): RdcOperationDefinition => ({
+): GpuOperationDefinition => ({
   name,
-  namespace: name.split('.')[1]!,
+  namespace: name.split('.')[0]!,
   description: name,
   input_schema: {
     type: 'object',
@@ -140,20 +140,20 @@ const replayOperation = (
   execution_budget: budget,
 });
 const catalog = [
-  replayOperation('rd.perf.get_event_durations', ['replay_position'], 'measurement'),
-  replayOperation('rd.shader.replace_constant', ['shader_replacement'], 'intervention', {
+  replayOperation('metric.get_event_durations', ['replay_position'], 'measurement'),
+  replayOperation('shader.replace_constant', ['shader_replacement'], 'intervention', {
     expected_source_hash: { type: 'string' },
   }),
-  replayOperation('rd.shader.revert_replacement', ['shader_replacement'], 'rollback', {
+  replayOperation('shader.revert_replacement', ['shader_replacement'], 'rollback', {
     replacement_id: { type: 'string' },
   }),
-  replayOperation('rd.debug.pixel_history', ['replay_position'], null, {
+  replayOperation('shader_debug.pixel_history', ['replay_position'], null, {
     x: { type: 'integer' },
     y: { type: 'integer' },
   }),
-  replayOperation('rd.event.set_active', ['replay_position'], null, { event_id: { type: 'integer' } }),
+  replayOperation('event.set_active', ['replay_position'], null, { event_id: { type: 'integer' } }),
   {
-    ...replayOperation('rd.export.texture', ['replay_position', 'artifact_write'], 'measurement', {
+    ...replayOperation('export.texture', ['replay_position', 'artifact_write'], 'measurement', {
       texture_id: { type: 'string' },
       output_path: { type: 'string' },
     }),
@@ -164,40 +164,40 @@ const ONE_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64',
 );
-const cli = { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'controlled-rdc' };
+const cli = { ...DEFAULT_GPU_CLI_INVOKER, enabled: true, command: 'controlled-gpu' };
 const SOURCE_HASH = 'a'.repeat(64);
 
 /** Observations the controlled sample answers: pixel history selects the event it reads, an export writes its file. */
 function observation(operation: string, args: Record<string, unknown>): Record<string, unknown> | undefined {
-  if (operation === 'rd.debug.pixel_history') {
+  if (operation === 'shader_debug.pixel_history') {
     native.activeEvent = 40;
     return { modifications: [{ event_id: 40, passed: true }] };
   }
-  if (operation === 'rd.event.set_active') {
+  if (operation === 'event.set_active') {
     native.activeEvent = Number(args.event_id);
     return { active_event_id: native.activeEvent };
   }
-  if (operation === 'rd.export.texture') {
+  if (operation === 'export.texture') {
     writeFileSync(String(args.output_path), ONE_PIXEL_PNG);
     return { saved_path: args.output_path };
   }
   return undefined;
 }
 
-/** The controlled RDC-Tool sample: each operation answers with the canonical envelope it publishes. */
+/** The controlled GPU Tool sample: each operation answers with the canonical envelope it publishes. */
 function answer(operation: string, args: Record<string, unknown>) {
   const data =
     observation(operation, args) ??
-    (operation === 'rd.session.get_context'
+    (operation === 'session.get_context'
       ? {
           context_id: CONTEXT,
           current_session_id: REPLAY,
           runtime: { active_event_id: native.activeEvent },
           sessions: [{ session_id: REPLAY, capture_file_id: CAPTURE, shader_replacements: [] }],
         }
-      : operation === 'rd.perf.get_event_durations'
+      : operation === 'metric.get_event_durations'
         ? { event_durations: [{ event_id: 11, duration_us: 2 }] }
-        : operation === 'rd.shader.replace_constant'
+        : operation === 'shader.replace_constant'
           ? {
               replacement_id: 'replacement-1',
               status: 'applied',
@@ -225,7 +225,7 @@ function capsule(): DelegationCapsule {
     inputArtifactRefs: [],
     outputRequirements: 'Return the signed receipts',
     budget: { maxToolCalls: 8, maxWallTimeMs: 60_000 },
-    domainExtensions: { rdc: { requiresLease: true } },
+    domainExtensions: { gpu: { requiresLease: true } },
   };
 }
 
@@ -251,18 +251,18 @@ function executionContext(sessionId: string, turnId: string, agentId: string): T
     sessionId,
     turnId,
     agentId,
-    rdcBinding: freezeRdcTurnBinding(cli, catalog, assertRdcContextLeaseOwnership({ sessionId, projectId: PROJECT })),
+    gpuBinding: freezeGpuTurnBinding(cli, catalog, assertGpuContextLeaseOwnership({ sessionId, projectId: PROJECT })),
   };
 }
 
 async function delegate(
-  childTurn: (childSessionId: string, excludeRdcLeaseTools?: boolean) => Promise<string>,
+  childTurn: (childSessionId: string, excludeGpuLeaseTools?: boolean) => Promise<string>,
   parent: { agentId: string; accessCeiling: 'full' | 'read-only' } = { agentId: 'general', accessCeiling: 'full' },
 ) {
   const runner = wireSubagentRunner({
     sendProfileMessage: async (agentId, _content, options) => {
       expect(agentId).toBe('executor');
-      return childTurn(options!.sessionId!, options!.excludeRdcLeaseTools);
+      return childTurn(options!.sessionId!, options!.excludeGpuLeaseTools);
     },
     systemPromptForAgent: () => 'controlled',
     getActiveTurn: () => null,
@@ -283,18 +283,18 @@ let directory = '';
 beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'executor-delegation-'));
   const resolver = new SessionArtifactResolver({ resolveSessionPath: (id) => (id === ROOT ? directory : null) });
-  native.receipts = new RdcExecutionReceipts(resolver, () => 'controlled-signing-key');
+  native.receipts = new GpuExecutionReceipts(resolver, () => 'controlled-signing-key');
   native.activeEvent = 11;
   native.execute.mockReset();
   native.execute.mockImplementation(async (_command: string, args: string[]) =>
     answer(args[0]!, JSON.parse(args[2]!) as Record<string, unknown>),
   );
   native.observe.mockClear();
-  setRdcRuntimeContextForSession(
+  setGpuRuntimeContextForSession(
     ROOT,
     {
       contextId: CONTEXT,
-      runtimeOwner: 'rdc-agent',
+      runtimeOwner: 'gpu-agent',
       ownerLeaseId: 'root-lease',
       backend: 'local',
       replaySessionId: REPLAY,
@@ -303,35 +303,35 @@ beforeEach(() => {
     },
     { projectId: PROJECT },
   );
-  setRdcInteractionLock(ROOT, ROOT_TURN, true);
+  setGpuInteractionLock(ROOT, ROOT_TURN, true);
 });
 afterEach(() => {
-  setRdcInteractionLock(ROOT, ROOT_TURN, false);
-  clearRdcContextLeases();
+  setGpuInteractionLock(ROOT, ROOT_TURN, false);
+  clearGpuContextLeases();
   vi.restoreAllMocks();
   rmSync(directory, { recursive: true, force: true });
 });
 
-describe('Executor delegation on a controlled RDC sample', () => {
+describe('Executor delegation on a controlled GPU sample', () => {
   it('runs native operations on the borrowed replay and leaves its signed change for the parent to revert', async () => {
-    const rootLease = getRdcContextLease(ROOT)!;
-    const result = await delegate(async (child, excludeRdcLeaseTools) => {
-      expect(excludeRdcLeaseTools).toBe(false);
-      expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })).toBeNull();
+    const rootLease = getGpuContextLease(ROOT)!;
+    const result = await delegate(async (child, excludeGpuLeaseTools) => {
+      expect(excludeGpuLeaseTools).toBe(false);
+      expect(assertGpuContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })).toBeNull();
       const context = executionContext(child, 'executor-turn', 'executor');
-      expect(context.rdcBinding!.identity).toMatchObject({ ownerSessionId: child, delegatedFrom: ROOT });
-      const controls = readRdcHostControls(
+      expect(context.gpuBinding!.identity).toMatchObject({ ownerSessionId: child, delegatedFrom: ROOT });
+      const controls = readGpuHostControls(
         {
           sessionId: child,
           projectId: PROJECT,
           contextId: CONTEXT,
-          leaseVersion: context.rdcBinding!.identity!.version,
+          leaseVersion: context.gpuBinding!.identity!.version,
         },
         context,
       );
       expect(controls).toMatchObject({ replayIsolation: { available: true, turnId: 'executor-turn' } });
       const run = async (operation: string, args: Record<string, unknown>, call: string) => {
-        const result = await executeRdcOperation(
+        const result = await executeGpuOperation(
           { operation, args, experimentId: 'experiment' },
           call,
           undefined,
@@ -340,9 +340,9 @@ describe('Executor delegation on a controlled RDC sample', () => {
         if (result.isError) throw new Error(result.details.code);
         return result;
       };
-      const baseline = await run('rd.perf.get_event_durations', {}, 'baseline');
+      const baseline = await run('metric.get_event_durations', {}, 'baseline');
       expect(baseline.details!.replayState).toEqual({ activeReplacements: [] });
-      const change = await run('rd.shader.replace_constant', { expected_source_hash: SOURCE_HASH }, 'intervention');
+      const change = await run('shader.replace_constant', { expected_source_hash: SOURCE_HASH }, 'intervention');
       const granted = delegatedArtifactReferences(child)!.map((ref) => ref.uri);
       expect(granted).toEqual(expect.arrayContaining([baseline.details!.receipt!.uri, change.details!.receipt!.uri]));
       return 'applied one change';
@@ -362,15 +362,15 @@ describe('Executor delegation on a controlled RDC sample', () => {
     );
 
     // The replay returns unchanged in identity; the parent sees the change the child left and reverts it.
-    expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
+    expect(assertGpuContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
     const parent = executionContext(ROOT, ROOT_TURN, 'general');
-    const pending = outstandingInterventions(receiptsForReplay(rdcExecutionReceipts, parent.rdcBinding!.identity!));
+    const pending = outstandingInterventions(receiptsForReplay(gpuExecutionReceipts, parent.gpuBinding!.identity!));
     expect(pending.map((receipt) => receipt.evidence)).toEqual([
       { kind: 'intervention', replacementId: 'replacement-1' },
     ]);
-    const rollback = await executeRdcOperation(
+    const rollback = await executeGpuOperation(
       {
-        operation: 'rd.shader.revert_replacement',
+        operation: 'shader.revert_replacement',
         args: { replacement_id: 'replacement-1' },
         experimentId: 'experiment',
       },
@@ -382,29 +382,29 @@ describe('Executor delegation on a controlled RDC sample', () => {
     expect(rollback.details!.replayState).toEqual({
       activeReplacements: [{ replacementId: 'replacement-1', experimentId: 'experiment' }],
     });
-    expect(outstandingInterventions(receiptsForReplay(rdcExecutionReceipts, parent.rdcBinding!.identity!))).toEqual([]);
+    expect(outstandingInterventions(receiptsForReplay(gpuExecutionReceipts, parent.gpuBinding!.identity!))).toEqual([]);
     expect(native.execute.mock.calls.map((call) => (call[1] as string[])[0])).toEqual([
-      'rd.session.get_context',
-      'rd.perf.get_event_durations',
-      'rd.shader.replace_constant',
-      'rd.shader.revert_replacement',
+      'session.get_context',
+      'metric.get_event_durations',
+      'shader.replace_constant',
+      'shader.revert_replacement',
     ]);
   });
 
   it("lends a planning Mission's replay to a read-only Executor that observes but cannot run native operations", async () => {
-    const rootLease = getRdcContextLease(ROOT)!;
+    const rootLease = getGpuContextLease(ROOT)!;
     const result = await delegate(
-      async (child, excludeRdcLeaseTools) => {
-        expect(excludeRdcLeaseTools).toBe(false);
-        expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })).toBeNull();
+      async (child, excludeGpuLeaseTools) => {
+        expect(excludeGpuLeaseTools).toBe(false);
+        expect(assertGpuContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })).toBeNull();
         const context = executionContext(child, 'executor-turn', 'executor');
-        expect(context.rdcBinding!.identity).toMatchObject({ ownerSessionId: child, delegatedFrom: ROOT });
+        expect(context.gpuBinding!.identity).toMatchObject({ ownerSessionId: child, delegatedFrom: ROOT });
         await expect(
-          executeRdcOperation({ operation: 'rd.perf.get_event_durations', args: {} }, 'read', undefined, {
+          executeGpuOperation({ operation: 'metric.get_event_durations', args: {} }, 'read', undefined, {
             ...context,
             accessCeiling: 'read-only',
           }),
-        ).rejects.toMatchObject({ code: 'RDC_EXECUTION_DENIED' });
+        ).rejects.toMatchObject({ code: 'GPU_EXECUTION_DENIED' });
         return 'observed the open capture';
       },
       { agentId: 'debugger', accessCeiling: 'read-only' },
@@ -412,11 +412,11 @@ describe('Executor delegation on a controlled RDC sample', () => {
 
     expect(result).toMatchObject({ status: 'complete', text: 'observed the open capture' });
     expect(native.execute).not.toHaveBeenCalled();
-    expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
+    expect(assertGpuContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
   });
 
-  it('lets the read-only Executor observe the lent replay through rdc and returns it to its entry event', async () => {
-    const rootLease = getRdcContextLease(ROOT)!;
+  it('lets the read-only Executor observe the lent replay through gpu and returns it to its entry event', async () => {
+    const rootLease = getGpuContextLease(ROOT)!;
     const result = await delegate(
       async (child) => {
         const context = {
@@ -424,7 +424,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
           accessCeiling: 'read-only' as const,
           visionInputMode: 'native' as const,
         };
-        const probe = createRdcTool(child, PROJECT, {
+        const probe = createGpuTool(child, PROJECT, {
           access: 'observe',
           operations: 'observe',
           discovery: 'observe',
@@ -432,10 +432,10 @@ describe('Executor delegation on a controlled RDC sample', () => {
         });
         const observe = (operation: string, args: Record<string, unknown>, call: string) =>
           probe.execute(call, { operation, args }, undefined, undefined, context);
-        const history = await observe('rd.debug.pixel_history', { x: 4, y: 2 }, 'history');
+        const history = await observe('shader_debug.pixel_history', { x: 4, y: 2 }, 'history');
         expect(history.isError).not.toBe(true);
         expect(native.activeEvent).toBe(11);
-        const texture = await observe('rd.export.texture', { texture_id: 'albedo' }, 'texture');
+        const texture = await observe('export.texture', { texture_id: 'albedo' }, 'texture');
         expect(texture.content[1]).toEqual({
           type: 'image',
           data: ONE_PIXEL_PNG.toString('base64'),
@@ -447,17 +447,17 @@ describe('Executor delegation on a controlled RDC sample', () => {
     );
 
     expect(result).toMatchObject({ status: 'complete', text: 'observed the lent replay' });
-    expect(native.execute.mock.calls.map((call) => (call[1] as string[])[0])).toContain('rd.event.set_active');
+    expect(native.execute.mock.calls.map((call) => (call[1] as string[])[0])).toContain('event.set_active');
     expect(native.observe).not.toHaveBeenCalled();
     expect(native.receipts!.list(ROOT)).toEqual([]);
-    expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
+    expect(assertGpuContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })?.version).toBe(rootLease.version);
   });
 
   it('isolates the parent replay when the child exit is not confirmed', async () => {
     vi.spyOn(shellInvocationService, 'hasUnconfirmedProcesses').mockReturnValue(true);
     const result = await delegate(async (child) => {
-      await executeRdcOperation(
-        { operation: 'rd.perf.get_event_durations', args: {} },
+      await executeGpuOperation(
+        { operation: 'metric.get_event_durations', args: {} },
         'read',
         undefined,
         executionContext(child, 'executor-turn', 'executor'),
@@ -465,7 +465,7 @@ describe('Executor delegation on a controlled RDC sample', () => {
       return 'read once';
     });
     expect(result).toMatchObject({ status: 'complete', text: 'read once' });
-    expect(assertRdcContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })).toBeNull();
-    expect(getRdcContextLease(ROOT)?.quarantineCause).toMatchObject({ code: 'RDC_RECOVERY_CHILD_EXIT_UNCONFIRMED' });
+    expect(assertGpuContextLeaseOwnership({ sessionId: ROOT, projectId: PROJECT })).toBeNull();
+    expect(getGpuContextLease(ROOT)?.quarantineCause).toMatchObject({ code: 'GPU_RECOVERY_CHILD_EXIT_UNCONFIRMED' });
   });
 });

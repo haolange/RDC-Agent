@@ -41,8 +41,8 @@
       "accountScope": "public-api"
     },
     {
-      "id": "rdc-agent:longcat:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:longcat:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "longcat"
@@ -73,7 +73,7 @@
       "surface": "longcat"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:longcat:0",
+  "defaultFactSourceId": "gpu-agent:longcat:0",
   "connectionSchema": {
     "fields": [
       {

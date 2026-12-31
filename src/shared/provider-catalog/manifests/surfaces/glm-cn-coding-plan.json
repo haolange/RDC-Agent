@@ -32,8 +32,8 @@
       "surface": "glm-cn-coding-plan"
     },
     {
-      "id": "rdc-agent:glm-cn-coding-plan:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:glm-cn-coding-plan:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "glm-cn-coding-plan"
@@ -55,7 +55,7 @@
       "surface": "glm-cn-coding-plan"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:glm-cn-coding-plan:0",
+  "defaultFactSourceId": "gpu-agent:glm-cn-coding-plan:0",
   "connectionSchema": {
     "fields": [
       {
@@ -237,7 +237,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:glm-cn-coding-plan:0",
+      "factSourceId": "gpu-agent:glm-cn-coding-plan:0",
       "fieldFactSourceIds": {
         "modelId": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
         "controls.reasoning": "provider-docs:glm-cn-coding-plan:models-2026-09-22",
@@ -376,7 +376,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:glm-cn-coding-plan:0"
+      "factSourceId": "gpu-agent:glm-cn-coding-plan:0"
     }
   ],
   "recommendedModels": [

@@ -1,40 +1,40 @@
 import { ipcMain } from 'electron';
 import { projectWorkspaceStore } from '../sessions/store/sessionStores';
-import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
+import { gpuCliInvokerService } from '../gpu-tool/GpuCliInvokerService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
-import { detectRdcInstallations, resolveRdcInstallation } from '../rdc/RdcInstallationService';
+import { detectGpuInstallations, resolveGpuInstallation } from '../gpu-tool/GpuInstallationService';
 import { settingsService } from '../settings/settings-core/SettingsService';
-import { parseRdcNativeResult } from '../rdc/RdcNativeProtocol';
+import { parseGpuNativeResult } from '../gpu-tool/GpuNativeProtocol';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
-import { RdcInstallationArgsSchema } from './validation/rdcInstallationSchemas';
+import { GpuInstallationArgsSchema } from './validation/gpuInstallationSchemas';
 import type { WorkbenchIpcContext } from './workbenchContext';
 
 export function registerToolEvidenceHandlers(context: WorkbenchIpcContext): void {
   const { state } = context;
   ipcMain.handle('tool:detectInstallations', (_event, ...rawArgs: unknown[]) => {
     parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'tool:detectInstallations', maxBytes: 1024 });
-    return detectRdcInstallations(settingsService.snapshot().user.tooling.rdcCli);
+    return detectGpuInstallations(settingsService.snapshot().user.tooling.gpuCli);
   });
   ipcMain.handle('tool:resolveInstallation', (_event, ...rawArgs: unknown[]) => {
-    const [request] = parseIpcArgs(RdcInstallationArgsSchema, rawArgs, {
+    const [request] = parseIpcArgs(GpuInstallationArgsSchema, rawArgs, {
       label: 'tool:resolveInstallation',
       maxBytes: 65536,
     });
-    return resolveRdcInstallation(request);
+    return resolveGpuInstallation(request);
   });
   ipcMain.handle('tool:verifyInstallation', async (_event, ...rawArgs: unknown[]) => {
-    const [request] = parseIpcArgs(RdcInstallationArgsSchema, rawArgs, {
+    const [request] = parseIpcArgs(GpuInstallationArgsSchema, rawArgs, {
       label: 'tool:verifyInstallation',
       maxBytes: 65536,
     });
-    const settings = resolveRdcInstallation(request);
-    const summary = await rdcCliInvokerService.getRuntimeSummary(true, settings);
+    const settings = resolveGpuInstallation(request);
+    const summary = await gpuCliInvokerService.getRuntimeSummary(true, settings);
     if (!summary.cli.available) throw new Error(summary.cli.unavailableReason);
-    parseRdcNativeResult(
-      await rdcCliInvokerService.executeCLI('doctor', ['--json'], { settings }),
+    parseGpuNativeResult(
+      await gpuCliInvokerService.executeCLI('doctor', ['--json'], { settings }),
       undefined,
-      'rdc_tool.doctor',
+      'gpu_tool.doctor',
     );
     return { settings, summary };
   });

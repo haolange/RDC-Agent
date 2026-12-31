@@ -15,7 +15,7 @@ afterEach(() => {
 });
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 function fixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-artifact-text-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-artifact-text-'));
   roots.push(root);
   const resolver = new SessionArtifactResolver({
     resolveSessionPath: (id) => (id === 'owner' ? root : null),

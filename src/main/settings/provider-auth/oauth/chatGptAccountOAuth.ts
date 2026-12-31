@@ -133,7 +133,7 @@ export function startChatGptCallbackServer(
           });
           response.end(
             status.connected
-              ? '<html><body>RDC Agent sign-in complete. You can return to the app.</body></html>'
+              ? '<html><body>GPU Agent sign-in complete. You can return to the app.</body></html>'
               : (status.error ?? status.message ?? 'ChatGPT sign-in failed.'),
           );
         })

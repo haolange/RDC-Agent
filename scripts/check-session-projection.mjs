@@ -84,8 +84,8 @@ for (const required of [
 ]) {
   if (!replay.includes(required)) fail(`Capture replay must gate scope and revisions: ${required}`);
 }
-const runtime = read('src/main/rdc/RdcSessionService.ts');
-if (!runtime.includes('keyOf(scope)') || !runtime.includes('runRdcOperation'))
+const runtime = read('src/main/gpu-tool/GpuSessionService.ts');
+if (!runtime.includes('keyOf(scope)') || !runtime.includes('runGpuOperation'))
   fail('Capture runtime must retain scoped ownership and native serialization');
 
 const lru = read('src/renderer/stores/sessionLru.ts');

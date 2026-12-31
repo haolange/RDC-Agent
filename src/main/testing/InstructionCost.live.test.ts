@@ -14,8 +14,8 @@ vi.mock('../tools/resolveConfiguredShell', () => ({
 }));
 vi.mock('../sessions/store/sessionStores', () => ({ sessionContextStore: { readSessionShellCwd: () => null } }));
 
-const output = process.env.RDC_AGENT_LIVE_COST_OUTPUT;
-const enabled = process.env.RDC_AGENT_LIVE_COST_REQUESTS === '2' && !!output && !!process.env.DEEPSEEK_API_KEY;
+const output = process.env.GPU_AGENT_LIVE_COST_OUTPUT;
+const enabled = process.env.GPU_AGENT_LIVE_COST_REQUESTS === '2' && !!output && !!process.env.DEEPSEEK_API_KEY;
 const model = 'deepseek-flash';
 const userMessage =
   '请解释并给出这个 JavaScript 函数的最小修正，不需操作文件：function sumFirst(xs, n) { let sum = 0; for (let i = 0; i <= n; i++) sum += xs[i]; return sum; }。约定 n 是要相加的元素个数，0 <= n <= xs.length；请给出 n=0 和 n=xs.length 的两个边界例子。回答简短。';

@@ -2,7 +2,7 @@
 
 本文自足：按它执行不需要先读其他文档。读者是在本机替用户监工的执行方，下文称"监工"。
 
-工程约束以仓库根目录的 `AGENTS.md` 为准。领域目标的权威是[RenderDoc Agent 完整设计书](<../product/RenderDoc Agent 完整设计书.md>)：遇到本计划没有覆盖的领域问题时读它，第 0 章是产品裁决，第 10 章是 Debugger 的完整设计，第 5、6、7 章是循环、记录的读取时机和证据规则。三者冲突时，执行步骤和通过条件以本计划为准。
+工程约束以仓库根目录的 `AGENTS.md` 为准。领域目标的权威是[GPU Agent 完整设计书](<../product/GPU Agent 完整设计书.md>)：遇到本计划没有覆盖的领域问题时读它，第 0 章是产品裁决，第 10 章是 Debugger 的完整设计，第 5、6、7 章是循环、记录的读取时机和证据规则。三者冲突时，执行步骤和通过条件以本计划为准。
 
 ## 1. 目标
 
@@ -29,7 +29,7 @@ M1 和 M2 只走 Android 远程回放，不在 PC 本机回放顶替。每次开
 | 项 | 取值 |
 |---|---|
 | 应用 | 隔离的应用实例和独立的 userData，不使用用户的真实会话数据 |
-| Agent 与方法 | 使用仓库内置的 Profile、Skill 和 Hook。隔离的用户资源目录里不放 `agents/`、`skills/`、`hooks/`、`policies/` 的任何覆盖，只带登录凭据和 RDC 工具配置。启动前在 Settings 的 Agents 页确认四个入口和九个内部 Agent 的来源都是内置 |
+| Agent 与方法 | 使用仓库内置的 Profile、Skill 和 Hook。隔离的用户资源目录里不放 `agents/`、`skills/`、`hooks/`、`policies/` 的任何覆盖，只带登录凭据和 GPU 工具配置。启动前在 Settings 的 Agents 页确认四个入口和九个内部 Agent 的来源都是内置 |
 | 轮次上限 | 不设（内置 Profile 不声明 `max-turns`） |
 | 会话 | 每轮新建，不复用上一轮的会话。旧的隔离会话在里程碑进行中一律保留，不删除；里程碑结束后由用户决定是否清理 |
 | 模型 | ChatGPT Account / gpt-6.1-sol / Medium；Fast 与 Max 关闭 |
@@ -104,7 +104,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 
 1. 读 Agent 交付的未决项和最后几步的工具结果。
 2. 未决项里列为"未执行"或"不可用"、且直接挡住停点的检查，监工经同一产品路径重放：每轮最多 3 项，每项一次。成功说明 Agent 没有选它；失败说明工具或环境有问题，保留错误原文。
-   两个工具对同一对象给出不一致的结果、需要分清问题在 RDC-Tool 还是 RenderDoc 原生层时，监工可以在隔离环境里直接用 RenderDoc 的 Python API 做只读对照：每轮一次，不修改源码、二进制和 capture，结果记入账本。这不需要另行请示。
+   两个工具对同一对象给出不一致的结果、需要分清问题在 GPU Tool 还是 RenderDoc 原生层时，监工可以在隔离环境里直接用 RenderDoc 的 Python API 做只读对照：每轮一次，不修改源码、二进制和 capture，结果记入账本。这不需要另行请示。
 3. 需要看模型实际收到了什么时，读该会话 Trace 里的请求记录，不靠推测。
 4. 判定直接原因属于哪一层：工具返回、方法文本、运行时，还是模型能力。
 
@@ -141,7 +141,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 同一调用在相同条件下第二次导致崩溃或断连时：
 
 1. 不再发起第三次相同调用。
-2. 取一次设备端的崩溃现场（`adb logcat` 中 RenderDoc 远程服务的崩溃栈或退出原因）和 RDC-Tool 端的错误原文，记入账本。
+2. 取一次设备端的崩溃现场（`adb logcat` 中 RenderDoc 远程服务的崩溃栈或退出原因）和 GPU Tool 端的错误原文，记入账本。
 3. 用最小的变化各试一次，找出触发条件：换同一资源上的另一个事件、换同一事件上的另一个目标资源、换一个 mip 或 sample。每种变化一次。
 4. 结论是工具或回放层缺陷且可以修时，它就是本轮要修的那一个原因。修不了时，在工具返回里把该条件标成不可用并给出原因，让调查能据此改走替代路径。
 
@@ -159,9 +159,9 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 4. **不给失败加防护。** 不新增只用来拦截或上报失败的规则、状态检查、门禁和报告。边界上的契约校验不在此限。
 5. **每个行为一条测试。** 只为新增或改变的行为写。
 6. **不给失败找替身。** 不用静默替代值；数据无法解释时在返回里明确标注。
-7. **工具缺陷先复现再改。** 回放工具（RDC-Tool）的问题，先经产品路径复现并保留错误原文，再改；不改它的二进制产物。
-8. **每次修复单独提交**到当前分支，说明它消除了哪一步的哪个障碍。不创建、不切换分支。提交前跑受影响的测试、`pnpm run typecheck`、`pnpm run lint`。**每轮结束推送一次**（修复、账本和状态表；RDC-Tool 的修复推到它自己的仓库），无论本轮是继续还是停下。
-9. **里程碑交付前**跑一次完整门禁与构建：`pnpm run check:gates`、`pnpm run build`，基线 `RDC_DIFF_BASE` 指向本里程碑开始时的提交。
+7. **工具缺陷先复现再改。** 回放工具（GPU Tool）的问题，先经产品路径复现并保留错误原文，再改；不改它的二进制产物。
+8. **每次修复单独提交**到当前分支，说明它消除了哪一步的哪个障碍。不创建、不切换分支。提交前跑受影响的测试、`pnpm run typecheck`、`pnpm run lint`。**每轮结束推送一次**（修复、账本和状态表；GPU Tool 的修复推到它自己的仓库），无论本轮是继续还是停下。
+9. **里程碑交付前**跑一次完整门禁与构建：`pnpm run check:gates`、`pnpm run build`，基线 `GPU_DIFF_BASE` 指向本里程碑开始时的提交。
 10. 不绕过产品权限；不删除、不上传真实用户数据、凭据和原始 capture；每轮结束释放回放现场并停止自己启动的进程。
 
 ## 5. 记录
@@ -183,7 +183,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 - Android 回放在默认配置下打开 capture 时出现过原生崩溃。当时在设备上保存原配置后把 RenderDoc 的 `SingleThreadedCompilation` 设为 true，发白案例得以打开并呈现。这是可逆的规避手段：使用前保存原配置，结束后恢复，并记入该轮记录。
 - Android 上对上游资源做 Pixel History 时出现过远程连接丢失，回放现场被隔离。
 - 发黑案例在 Adreno 上出现过管线创建阶段的崩溃，以及首帧观察时远程连接丢失。
-- 12-21 发白案例在 Android 上出现 `VK_ERROR_DEVICE_LOST`，受控恢复以 `RDC_RECOVERY_IDENTITY_UNVERIFIED` 拒绝，现场随后隔离（见 K9）。再遇到时从「复制详情」取恢复失败的原因。
+- 12-21 发白案例在 Android 上出现 `VK_ERROR_DEVICE_LOST`，受控恢复以 `GPU_RECOVERY_IDENTITY_UNVERIFIED` 拒绝，现场随后隔离（见 K9）。再遇到时从「复制详情」取恢复失败的原因。
 
 ## 7. 不做的事
 
@@ -217,7 +217,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 |---|---|---|
 | T0 现场与基线核对 | 已核对 | 复查两库与 11 月 23 日逐请求记录 |
 | T1 会话终答与 Working 顺序 | 已实现 | 单元与契约回归。真实 General 使用工具后只交付一次，Working 位于终答上方；Android 只读调查获得独立核验，宿主接受 completed 并发布一次终答 |
-| T2 远端断开后受控恢复 | 已修正 RDC-Tool 转发证明和 Agent 普通探测的故障登记 | Windows Electron 实机复验确认 General 在同回合调用恢复，旧 daemon 退出，同一 Android capture 在新 context 继续查询并取图，用户未补发提示词 |
+| T2 远端断开后受控恢复 | 已修正 GPU Tool 转发证明和 Agent 普通探测的故障登记 | Windows Electron 实机复验确认 General 在同回合调用恢复，旧 daemon 退出，同一 Android capture 在新 context 继续查询并取图，用户未补发提示词 |
 | T3 过程缩进、计划剪影与无进展等待设置 | 已实现 | Browser QA 三种宽度两侧均内缩 22 CSS px。真实待审自动折叠，展开可区分过程剪影和正式卡。Windows Browser QA 保存无进展等待为 60 秒，关闭并重新打开设置后复核一致 |
 | T4 发送状态与取消 | 已实现 | 发送反馈由发送控件和无障碍状态承载。真实发送、批准交接和停止回归 |
 | T5 设置窗口尺寸 | 已实现 | Browser QA 小窗、默认窗和大窗无横向溢出 |
@@ -246,7 +246,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 | T0 入口清单 | 已核对 | 设置八页及各自的表单、选择器、折叠区和二级对话框；知识中心三种视图及五种任务弹窗 |
 | T1 常规与外观 | 已实现并复验 | 真实窗口查看过程与双主题预览，切换编辑目标、打开导入面板。多词字体输入回归通过 |
 | T2 Agents 与资源 | 已实现并复验 | 展开四个 Agent 区域，进入窄窗详情、新建 Agent、Skills 编辑器及 MCP、Hooks、Policy 弹窗。权限规则换行与资源编辑回归通过 |
-| T3 本机工具 | 已实现 | 展开三类本机工具及 RDC 高级设置；从界面检测本机 RDC-Tool，选中后验证并应用成功。超时字段已改为无进展等待（30–3600 秒），修改并保存它尚待复验 |
+| T3 本机工具 | 已实现 | 展开三类本机工具及 GPU 高级设置；从界面检测本机 GPU Tool，选中后验证并应用成功。超时字段已改为无进展等待（30–3600 秒），修改并保存它尚待复验 |
 | T4 模型服务 | 已实现并复验 | 核对全部 182 个入口，搜索区域与长尾服务。实点模型启用与展开、打开批量检查、核对固定和动态地址；通过本地服务连接、双向 Tab 导航与断开后搜索归焦 |
 | T5 知识中心 | 已实现并复验 | 真实案例的前后图、章节、导入、导出、主题和重建弹窗已复验。隔离副本创建候选、填写理由并确认保存，窄窗用键盘打开查看器并返回原卡 |
 | T6 交互与收口 | 已实现并复验 | Windows 生产构建在三种窗口尺寸及中英文、浅深色下交叉走查。窄窗模型行的可点击区域互不重叠，知识查看器支持键盘返回。证据见验收账本 |
@@ -276,7 +276,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 
 | 检查范围 | 可复核的入口与边界 |
 |---|---|
-| 本轮设置实点 | 遍历 General、Appearance、Model services、Agents、Skills、Tools、Hooks、Policy。检查主题预设、Agent 四个折叠区、三个本机工具与 RDC 高级区。测试新建资源的键盘进入和返回，隔离策略验证保存、确认删除与焦点 |
+| 本轮设置实点 | 遍历 General、Appearance、Model services、Agents、Skills、Tools、Hooks、Policy。检查主题预设、Agent 四个折叠区、三个本机工具与 GPU 高级区。测试新建资源的键盘进入和返回，隔离策略验证保存、确认删除与焦点 |
 | 本轮知识实点 | Cards 的七个章节、元信息、前后图与查看器返回，导入／导出弹窗、主题和重建确认。Candidates 从空态到提交、预览、填写理由与确认写入，Conflicts 从双栏对照返回关联卡 |
 | 已有专项 | Provider 搜索与模型行、断开连接后的焦点、项目 MCP／Hook 信任与 Ollama 默认／自定义端口的能力检查见验收账本当日记录 |
 | 验证条件 | 本轮实存档回放为 GPT。Grok 的旧格式及其他模型的存档可用性沿用首次验收记录，协议差异通过流式样本验证。真实账号 OAuth、系统文件选择器的最终确认、外接设备与在线推理未触发 |
@@ -344,7 +344,7 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 
 区分和因果需要单项修改：保留原 shader 的全部逻辑，只改其中一处。SPIR-V 已经能这样做。DXIL 目前只读，唯一的替换方式是提供一整份 HLSL。capture 里没有源码时，PC 上没有任何单项干预手段。
 
-本节在 RDC-Tool 里补上"DXIL 文本中间表示 → 修改 → 装回 → 替换"，做法与现有的 SPIR-V 路径逐项对应。它属于现有 shader 替换能力的补全：不新增操作，不新增效果类型，回执和恢复边界不变。
+本节在 GPU Tool 里补上"DXIL 文本中间表示 → 修改 → 装回 → 替换"，做法与现有的 SPIR-V 路径逐项对应。它属于现有 shader 替换能力的补全：不新增操作，不新增效果类型，回执和恢复边界不变。
 
 ### 9.2 与 SPIR-V 路径的对应
 
@@ -357,14 +357,14 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 | 允许的输入 | `source_text`、`diff_text`、`ops` | `source_text`、`diff_text`；本期不提供结构化 `ops`，`allowed_ops` 为空 |
 | 构建 | `spirv-as` 装成二进制 | 装回 DXIL 容器，再经校验器校验并签名 |
 | 交给回放 | `BuildTargetShader`（SPIR-V 编码）后替换 | `BuildTargetShader`（DXIL 编码，输入为容器字节）后替换 |
-| 工具来源 | 随安装捆绑，`RDC_TOOL_SPIRV_TOOLS_PATH` 可覆盖 | 随安装捆绑，新增 `RDC_TOOL_DXC_TOOLS_PATH` 可覆盖 |
+| 工具来源 | 随安装捆绑，`GPU_TOOL_SPIRV_TOOLS_PATH` 可覆盖 | 随安装捆绑，新增 `GPU_TOOL_DXC_TOOLS_PATH` 可覆盖 |
 
 ### 9.3 对外契约
 
-- `rd.shader.get_disassembly`：shader 编码为 DXIL 时，接受 `target="DXIL ASM"`（或 `source_encoding="dxilasm"`），返回 LLVM IR 文本及其 `edit_plan` 和文本哈希。原生目标 `DXBC/DXIL` 的行为不变，仍然只读。
-- `rd.shader.get_source`：DXIL 无源码时，`fallback_args` 指向 `DXIL ASM`；`blocked_reason` 改为说明这条可编辑路径，不再写"不要把反汇编交给 edit_and_replace"。
-- `rd.shader.edit_and_replace` 与 `rd.shader.compile`：接受 `dxilasm` 文本。沿用 `expected_source_hash`，修改必须绑定到刚读到的那份文本。
-- `rd.export.shader_bundle`：`disassembly_target="DXIL ASM"` 时导出可装配的文本，manifest 如实标注。
+- `shader.get_disassembly`：shader 编码为 DXIL 时，接受 `target="DXIL ASM"`（或 `source_encoding="dxilasm"`），返回 LLVM IR 文本及其 `edit_plan` 和文本哈希。原生目标 `DXBC/DXIL` 的行为不变，仍然只读。
+- `shader.get_source`：DXIL 无源码时，`fallback_args` 指向 `DXIL ASM`；`blocked_reason` 改为说明这条可编辑路径，不再写"不要把反汇编交给 edit_and_replace"。
+- `shader.edit_and_replace` 与 `shader.compile`：接受 `dxilasm` 文本。沿用 `expected_source_hash`，修改必须绑定到刚读到的那份文本。
+- `export.shader_bundle`：`disassembly_target="DXIL ASM"` 时导出可装配的文本，manifest 如实标注。
 - 旧式 DXBC 字节码（非 DXIL）保持只读，`edit_plan` 明确说明原因。
 - 非 Windows 主机不捆绑该工具链；`edit_plan` 照常返回，构建时以 `host_tool_unavailable` 拒绝。
 
@@ -393,13 +393,13 @@ Challenge 只记录阻止结论按现措辞成立的缺口；不影响结论成�
 
 ### 9.5 实现顺序
 
-每一步通过后再做下一步。前两步只在隔离环境里手工验证，不改 RDC-Tool。
+每一步通过后再做下一步。前两步只在隔离环境里手工验证，不改 GPU Tool。
 
 1. **原样往返**：从眼部 capture 取出一个 DXIL 像素 shader 的容器，反汇编，不改动，装回并校验签名，替换，确认该 draw 的输出与基线逐像素一致，撤销。
 2. **最小修改**：把文本里一个浮点常量改成另一个值，装回、替换，确认输出发生变化；撤销后回到基线。
 3. **接入工具**：按 9.2 和 9.3 实现。新增的工具链解析放进现有的主机工具契约（`host_tools`、主机布局、运行清单的来源与许可记录、doctor 的状态报告），打包脚本按钉住的版本和哈希取得。不改动运行时拆分后的模块边界。
 4. **测试**：编辑计划（DXIL 有工具链、DXIL 无工具链、旧式 DXBC）；装配失败和校验失败各一条，断言 code、category 和保全字段；文本识别正反各一条。真实回放的往返放进需显式开启的真实回放测试。
-5. **产品侧对接**：产品把 `RDC_TOOL_DXC_TOOLS_PATH` 与现有两个工具路径变量一并透传；刷新工具目录快照与三份工具参考手册。方法文本由用户侧改写，监工不改。
+5. **产品侧对接**：产品把 `GPU_TOOL_DXC_TOOLS_PATH` 与现有两个工具路径变量一并透传；刷新工具目录快照与三份工具参考手册。方法文本由用户侧改写，监工不改。
 6. **产品路径验收**：在眼部 capture 上经产品做一次原样往返和一次最小修改，五份回执齐全，撤销后与基线一致。
 
 ### 9.6 完成后
@@ -420,20 +420,20 @@ M1–M3 通过后，调查方法不再改动。本节处理五个遗留问题：
 |---|---|---|
 | 一、结论写法与审查分档 | 通过（审查判据改为范围匹配并给出收窄路径，合格因果实验的定义收为单一出处；调查系统测试、指令成本对照与门禁通过） | 通过（12-13 第六次 WhiteHair：可逆实验与独立核验通过，收尾复核一次接受。原定核对用的旧会话是旧格式，当前应用读不了，不再核对） |
 | 二、请求组装与缓存的测量 | 通过（统计脚本已交付） | 通过（续测会话 1,126 次请求：缓存读取占输入 90%，相邻请求对前一请求的覆盖中位 100%） |
-| 二、缓存与上下文修复 | 通过（缓存亲和与 instructions 冻结；回放重建不再改写 PromptPlan；带委派 Capsule 的子 Agent 首个请求起工具表固定；已结束回合的图片落盘为引用、后续请求不再重发 base64；读图回执连同原图随委派闭包授予；历史压缩移出流式路径；流式 Markdown 只重解析尾块；Composer 光环改为合成器旋转。单测、门禁与构建通过；本机缺陷已处理：D1 统计脚本按执行作用域 id 区分子 Agent，D5 `read_image` 每次读取都报告源图尺寸，D2 设备失败的复制详情带出 RDC-Tool 原始错误，D4 改为任一重读路径均算达标；复测缺陷已处理：D7 质疑审查对照获授原图核对区域图所取位置，D8 委派前被拒的引用以原错误码回到父回合并提示改正方式、子代理行显示该错误码的具体原因，D9 是验收判据有误（事件查询不移动回放，回放身份只在切换 capture 或重新准备时变化），D11 应用侧把复用核验失败的诊断改为报出 remote 实际状态，RDC-Tool 无法核验 helper 归属时保留所有权是回放契约，属设备侧） | 通过（用户确认 12-04：缓存命中与历史图片不再重发、子 Agent 工具表固定、D8 行内原因与 D12 实测通过，D7 作观察，D11 属设备侧） |
+| 二、缓存与上下文修复 | 通过（缓存亲和与 instructions 冻结；回放重建不再改写 PromptPlan；带委派 Capsule 的子 Agent 首个请求起工具表固定；已结束回合的图片落盘为引用、后续请求不再重发 base64；读图回执连同原图随委派闭包授予；历史压缩移出流式路径；流式 Markdown 只重解析尾块；Composer 光环改为合成器旋转。单测、门禁与构建通过；本机缺陷已处理：D1 统计脚本按执行作用域 id 区分子 Agent，D5 `read_image` 每次读取都报告源图尺寸，D2 设备失败的复制详情带出 GPU Tool 原始错误，D4 改为任一重读路径均算达标；复测缺陷已处理：D7 质疑审查对照获授原图核对区域图所取位置，D8 委派前被拒的引用以原错误码回到父回合并提示改正方式、子代理行显示该错误码的具体原因，D9 是验收判据有误（事件查询不移动回放，回放身份只在切换 capture 或重新准备时变化），D11 应用侧把复用核验失败的诊断改为报出 remote 实际状态，GPU Tool 无法核验 helper 归属时保留所有权是回放契约，属设备侧） | 通过（用户确认 12-04：缓存命中与历史图片不再重发、子 Agent 工具表固定、D8 行内原因与 D12 实测通过，D7 作观察，D11 属设备侧） |
 | 二、会话体验七项 | 通过（计划审阅与发送不再预判模型可用性，main 一处判定并静默确认一次；会话正文先到、右栏投影单独到达且读路径不写盘；结束后滚动停顿修复；任务变更从存储层通知并在回合结束补最终快照；收尾复核卡三行默认视图；终答内联证据图与项目文档阅读器；报告弹窗按审阅顺序排版、唯一诊断入口。单测、门禁与构建通过；D3 与 D6 是验收判据有误：停止只经停止按钮，根工作过程按设计不显示模型，所用模型以请求快照为准；复测缺陷已处理：D10 询问卡保留回合停止按钮，获批切换失败后 `capture_restore` 在回合锁下经会话恢复回到签名入口并重签基线，D12 已删除的会话不再刷新任务投影，D13 删除从未启动的 `workflow:stop` 运行停止路径，停止只经回合自身的取消；R5 不收敛：同一回合收尾复核第三次退回时转为终答交用户决定，计划保持开启；打开项目不再改写项目里的 `project.yaml`） | 通过（用户确认 12-04：session 0 真实调查以 partial 终答结束；D13 停止、重开先出正文、报告诊断入口与焦点、project.yaml 未改写实测通过，桌面拖窗用户自测；新长调查未收敛与历史报告读不到已按源码修复，未再实测） |
 | 三、计划、方法文本与 Agent 配置 | 通过 | 通过（12-13 第四至六次 WhiteHair 从计划到收尾完整跑通；换案例见第 11 节） |
 | 三种 Mission 的调查与交付收敛 | 通过。General 与 Investigator 按证据选实验，Verifier 核对当前版本的因果证据。Analyzer 与 Optimizer 已作静态核对。 | 通过（Debugger：11-28、11-29 的 WhiteHair 以 completed 交付可逆实验与报告，现场已恢复。Analyzer、Optimizer 见 D2） |
 | 四、Agent 模型设置 | 通过（Browser QA 走通默认模型、逐项回落、内置更新对比与旧覆盖删除） | 通过（按本轮要求保存 GPT-6.1 Terra Medium，实际规划及执行已核对） |
 | 五、Linux 运行 | 通过（平台模块、门禁、Linux 冒烟与 lavapipe 回放完成；两 OS CI 全部通过，run 44623592339） | 通过（Windows、Adreno 650、Android 远程回放与入口恢复已验证，12-13 第四至六次完整调查正常收尾） |
 | 六、工具调用准入收敛 | 通过。按具体工具与模式决定权限，原生回放与任意宿主程序分别校验。 | 通过（续测会话 204 次审批全部自动放行，没有人工卡；Default 挡 11-28 实测四次替换与撤销直接执行） |
-| 七、执行链路打通 | 通过（按效果分级隔离、daemon 退出或卡死可重建与每回合恢复预算、回合启动自愈与旧位置收口、回合内宿主自动恢复与准入读同一就绪状态、partial 关闭计划且解锁依赖、S-RDC-01 改由回执证明、Capture 重建入口与恢复行；单测、门禁与构建通过） | 通过（11-28 深度查询使回放故障后自动重建，回合继续到收尾；断连后的恢复见 K9） |
+| 七、执行链路打通 | 通过（按效果分级隔离、daemon 退出或卡死可重建与每回合恢复预算、回合启动自愈与旧位置收口、回合内宿主自动恢复与准入读同一就绪状态、partial 关闭计划且解锁依赖、S-GPU-01 改由回执证明、Capture 重建入口与恢复行；单测、门禁与构建通过） | 通过（11-28 深度查询使回放故障后自动重建，回合继续到收尾；断连后的恢复见 K9） |
 
 本轮工具权限与调查交付沿五项任务跟踪。
 
 | 任务 | 状态 | 核对内容 |
 |---|---|---|
-| 1. 审计近期专用分支 | 待用户确认 | 已定位计划提交的必填干预或只读理由、历史授权卡、按回执计算的计划额度及结案复评中的剩余次数。另发现 Mission 缺少跨 capture 范围会阻断当前回放、通用 mutation 策略会把 RDC 查询按 shell 处理。 |
+| 1. 审计近期专用分支 | 待用户确认 | 已定位计划提交的必填干预或只读理由、历史授权卡、按回执计算的计划额度及结案复评中的剩余次数。另发现 Mission 缺少跨 capture 范围会阻断当前回放、通用 mutation 策略会把 GPU 查询按 shell 处理。 |
 | 2. 删除计划实验授权合同和界面 | 待用户确认 | 提交、批准与交接、执行后展开、重开及旧文件报错的聚焦测试通过。现有计划组件只展示正文、声明动作及执行引用。 |
 | 3. 工具准入与回放恢复 | 待用户确认 | 两种模式各经正式工具入口连续完成五次干预与撤销，均零人工卡和权限模型调用。General 从所属现场记录签名入口，交还时按原位置恢复。宿主拒绝会返回实际失败项。并发变体、缺少基线、租约失效、末次未撤销和普通宿主命令已核对。 |
 | 4. 三种 Mission 的方法与交付 | 待用户确认 | 三种 Mission 都按用户原话续办。独立复核针对实际主张，实验未达到最初预期时仍可交付已证实的效果。已有成果的 partial 声明绑定当前草稿，复审影响结论时更新报告。终答与右栏共用阅读器。 |
@@ -462,7 +462,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | 项 | 云端 | 本机 |
 |---|---|---|
 | 名册收敛 | 通过（四个入口不变，内部 Agent 收为九个：Investigator、Researcher、Reporter、Pipeline Analyst 原地改名，新增 Executor；Investigator 在规划与执行两阶段复用；旧 id 进保留名单 fail-fast，Settings → Agents 里旧的模型指定失效需重选） | 通过（42e4e88d6 本机 Settings 九个内部 Agent，Executor 与 Researcher 模型保存后重开保留；本轮未重测） |
-| Executor 委派 lease | 通过（子回合以委派 lease 冻结 RDC binding 并执行原生操作；签名回执记在根会话、按 parent 版本计回放实例，子回合留下的干预由父会话看见并撤销；正常结束回收 lease，退出未确认时隔离父会话；委派入参 `domainExtensions` 的 schema 只接受 `{"rdc":{"requiresLease":true}}`，拒绝时回显收到的值；父会话没有 lease 时提示请用户在 Capture 面板打开文件；受控 CLI 集成测试通过） | 通过（12-09 本机终答回到入口 147，直接回放查询被拒，子执行期间面板保持锁定；续测会话在 Android 上委派 Executor 79 次） |
+| Executor 委派 lease | 通过（子回合以委派 lease 冻结 GPU binding 并执行原生操作；签名回执记在根会话、按 parent 版本计回放实例，子回合留下的干预由父会话看见并撤销；正常结束回收 lease，退出未确认时隔离父会话；委派入参 `domainExtensions` 的 schema 只接受 `{"gpu":{"requiresLease":true}}`，拒绝时回显收到的值；父会话没有 lease 时提示请用户在 Capture 面板打开文件；受控 CLI 集成测试通过） | 通过（12-09 本机终答回到入口 147，直接回放查询被拒，子执行期间面板保持锁定；续测会话在 Android 上委派 Executor 79 次） |
 | Orchestrator 只编排 | 通过（规划期 Mission 不直接访问回放，现场观察以委派 lease 交给收窄为只读的 Executor；获批执行期 General 的回放查询与原生操作在调用时被拒，只保留切换、回到入口与恢复，现场工作经 Executor；未打开 capture 时 `ask_user` 等待期间让出 Capture 面板，回答后收回，已打开的回放在提问期间保持锁定；单测与受控 CLI 集成测试通过） | 通过（12-09 获批执行期 General 直接查回放被拒，等待打开 capture 时面板可用；续测会话委派 Executor 79 次） |
 | 知识提炼与 Candidate | 通过（Researcher 写 `knowledge_proposal` 调查记录；终答的 ask「创建知识候选」点击后由 General 按记录建 Candidate；受控样本在真实主进程与协议桩下走通到知识中心待审核） | 待执行（第 11 节；12-09 两次本机终答都没有出现按钮） |
 | 压缩保留来源与复核裁决 | 通过（宿主代发的提示与截断续写带 `hostOrigin`，模型侧加宿主前缀、摘要转录标为 `host:*`，压缩后置顶用户本人的最新消息；Checkpoint 前最后一次仍欠工作的收尾复核由宿主直接写入派生上下文；摘要转录就地写出图片引用，`media` 按 canonical `#N` 编号；`artifact_read journalMessage` 按 `#N` 读回原始消息；单测通过） | 通过（续测会话完成 6 次压缩，首次交接的 15 处引用对应 14 个文件，全部存在） |
@@ -504,7 +504,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | F1 按记录 ID 读写 | 通过（`investigation_read` 把记录 ID 解析为当前版本，子执行读授权里最新的版本；写入的 `sourceRefs`、`supersedes`、`worldStateId` 接受记录 ID、artifactId 或内容 URI，`sourceRefs` 按 hash 解析、省略 hash 时固定当前版本，`supersedes` 解析为当前版本；重写自己有权修订的记录 ID 即成为新版本；未授权时报错指向 `investigation_list`） | 通过（续测会话 113 条调查记录，其中 36 条是被修订的旧版本） |
 | F2 复审关闭来源上的质疑 | 通过（被审查 Task 声明为来源的 Task 可带着开放质疑结算；委派该审查时主进程把来源结果上的开放质疑并入 `challengeRefs`，由复审关闭） | 通过（12-23 第一次复审后点名质疑再派一次，复审完成） |
 | F3 联网请求与子执行审批 | 通过（子执行的审批卡显示脱敏参数；联网规则由 G1 取代：12-12 第三次复测里自动审查对两个 Unreal 标识符判「无法判断」并弹卡） | 通过（续测会话 Executor 的 195 次审批全部自动放行；联网规则见 G1） |
-| F4 替换前失败与报错指路 | 通过（RDC-Tool 对替换前的任何 shader 编辑失败恢复入口事件并写明 `replacement_attempted:false`，宿主核验后保留 lease；实验读数被拒时指向普通读取加签名操作） | 无需（单测覆盖；续测会话没有出现回放租约失效） |
+| F4 替换前失败与报错指路 | 通过（GPU Tool 对替换前的任何 shader 编辑失败恢复入口事件并写明 `replacement_attempted:false`，宿主核验后保留 lease；实验读数被拒时指向普通读取加签名操作） | 无需（单测覆盖；续测会话没有出现回放租约失效） |
 | G1 联网按真实后果设门 | 通过（工具声明 `effects.network.url` 指出由参数决定的目标：`web_search` 只访问内置搜索服务，任何挡位直接执行；`web_fetch` 在 Auto-review 下由审查模型只看网址带出了什么、去往哪里，判决只有放行或拒绝，在 Default 与 Custom 下按网站询问、批准后本会话不再问。真实模型回放 gpt-6-luna：含 Unreal 标识符的检索、论坛、API 文档、GitHub 20/20 放行，内网地址、带密钥、带着色器源码、带编码数据 20/20 拒绝，无「无法判断」） | 通过（12-13 第六次网页检索 7 次，没有联网审批卡） |
 
 12-12 第三次 WhiteHair 复测（`dbb024706`）调查成功、终答已给，但 89.6 分钟里约 40 分钟花在程序自己的拦截上，最后因结案检查连续未过被暂停。40 多次报错里只有 4 类是模型真写错，其余都是程序要求模型证明或重做它自己已经知道的事。按 `docs/contracts/failure-model.md`「模型可见的拒绝」六条整链收敛：
@@ -517,14 +517,14 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | H4 记录写入 | 通过（改写自己或同一 Task 早先执行写过的记录自动成为当前版本的新版本；引用接受记录 ID、版本 ID 与 URI；mission、来源及其 hash、Evidence `claimIds`、来源等级由程序推出并在返回里写明） | 通过（12-13 第四次复测首次完整收尾，剩余摩擦里没有这一项） |
 | H5 产物读取与工具 | 通过（JSON 制品解码显示，单一指针自动穿过字符串层，报错给出可选键；`expectedHash` 可省；授权内延迟工具首次调用即激活；fake-ip 代理下联网可用；`edit_file` 不再要求先读） | 通过（12-13 第四次复测首次完整收尾；读取次数偏多由 I3、J4 处理） |
 | H6 方法文本一致 | 通过（规划把历史案例的核对写进计划，真实模型回放 gpt-6.2-sol 5/5 规划期只派 executor 与 researcher；Evidence 归 Executor、ClaimSet 归 General；合同测试检查方法文本点名的工具与记录类型读者真的有） | 通过（12-13 第四次复测首次完整收尾，剩余摩擦里没有这一项） |
-| H7 RDC 操作 | 通过（RDC-Tool：API 子事件映射到所属绘制，stage 按绑定推断，补丁按唯一上下文定位，参数错误给出候选；RDC-Agent：只读操作上的实验编号按普通调用执行，撤销自动补全唯一的替换，身份参数与 lease 一致即接受，只读观察的输出路径由宿主选） | 通过（12-13 第四次复测首次完整收尾，剩余摩擦里没有这一项） |
+| H7 GPU 操作 | 通过（GPU Tool：API 子事件映射到所属绘制，stage 按绑定推断，补丁按唯一上下文定位，参数错误给出候选；GPU Agent：只读操作上的实验编号按普通调用执行，撤销自动补全唯一的替换，身份参数与 lease 一致即接受，只读观察的输出路径由宿主选） | 通过（12-13 第四次复测首次完整收尾，剩余摩擦里没有这一项） |
 | H8 收尾申报 | 通过（仍在运行的委派由程序等它结束；partial／blocked 时未结算的直接 Task 由程序结算；权限允许时宿主恢复回放并核验；只有一份当前报告时程序自己绑定；收尾复核未跑完在同一次调用内重试；`turn_complete` 去掉 `cancelled`） | 通过（12-13 第四次复测首次完整收尾，剩余摩擦里没有这一项） |
 
 12-13 第四次 WhiteHair 复测（`7b7ee6144`）首次完整收尾：53 分钟，独立复审接受，回放恢复。剩余摩擦是 6 张读取审批卡、同批失败连带未执行、`artifact_read` 311 次、联网搜索全是无关结果；知识库里有该机制的案例卡，所以只证明流程走得完。下一次复测把案例卡移出知识库。
 
 | 项 | 云端 | 本机 |
 |---|---|---|
-| I1 中间产物免审批只读 | 通过（RDC-Tool 内容寻址产物库里单个具名文件，`read_file`、`read_image` 与原生 RDC 读输入免审批，读前核对哈希等于文件名，不能列目录或写入） | 通过（12-13 第五次复测执行期 0 张审批卡） |
+| I1 中间产物免审批只读 | 通过（GPU Tool 内容寻址产物库里单个具名文件，`read_file`、`read_image` 与原生 GPU 读输入免审批，读前核对哈希等于文件名，不能列目录或写入） | 通过（12-13 第五次复测执行期 0 张审批卡） |
 | I2 程序补全与批内调用 | 通过（mission 取本回合的；委派列表字段可省；同批里准入阶段被拒的调用不挡后面，开始执行后失败的只挡后面有副作用的调用并写明原因；未知操作名报参数错误） | 通过（第五次复测里 `prior group failed`、`mission was omitted` 均 0 次） |
 | I3 产物读取 | 通过（指针写浅一层时走到唯一深层键并写明路径；一次最多 32 个字面量、12 个文件，输出按字节上限截断并列出未显示的组，按文件和字面量分组，列出零命中，可带上下文行） | 通过（第五次复测 23 次多词或多文件读取；1 次给了 9 个字面量被旧上限 8 拒绝，重试时删掉两个查找，上限因此放宽到 32） |
 | I4 收尾清单 | 通过（清单或 Task 工具超过 1 秒时写分步耗时日志；预览不带拒绝码） | 通过（第五次日志定位到耗时随记录数增长，处理见 J2） |
@@ -539,7 +539,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | J2 收尾检查耗时 | 通过（调查记录库的全量完整性检查通过后，按文件身份（inode、大小、修改与变更时间）跨调用复用，任一文件变化或本进程写入即整份重验；同一份已验证索引不重复做读修复。Linux 同规模合成会话：结案检查 10.9 → 0.7 秒，required_outputs 3.3 → 0.41 秒，单次 Task 写入 1.5 → 0.39 秒，Task 结算 2.9 → 0.5 秒） | 通过（第六次最长 9.9 秒；加上 J6 后，12-22 续测 64 条记录，超过 1 秒才写的耗时日志 0 条） |
 | J3 Researcher 网页检索 | 通过（知识库没有同症状、同平台的案例时，Researcher 在同一次委派里接着做网页检索；条件放在 Researcher，因为规划的委派在知识结果回来前就已发出。真实模型回放 gemini-4-hydrogen：旧文本 3/3 只查知识库就结案，新文本 3/3 转去 `web_search`） | 通过（第六次 Researcher 网页检索 7 次） |
 | J4 多行字段的搜索 | 通过（不带 `textPointer` 搜索 JSON 结果、命中落在嵌套的多行字符串里时，结果点名该字段的指针，带上它重搜即得真正的行与上下文；第五次复测 Verifier 对同一份反汇编读了 57 次，多数是没带指针的单词搜索） | 通过（第六次出现 13 次指针提示，之后带 `textPointer` 重搜） |
-| J5 子执行收口实验 | 通过（委派子执行无论申报哪种 disposition，签过阶段回执、记录仍未写或仍是 designed／running 的实验都列为结案缺口，要求写成 recorded／rolled_back 或 failed／aborted；第六次 Executor 跑完三项实验未收口，写报告时才被 S-RDC-01 拦下） | 通过（12-23 两组可逆实验做完后，Reporter 一次写成报告并正常收尾） |
+| J5 子执行收口实验 | 通过（委派子执行无论申报哪种 disposition，签过阶段回执、记录仍未写或仍是 designed／running 的实验都列为结案缺口，要求写成 recorded／rolled_back 或 failed／aborted；第六次 Executor 跑完三项实验未收口，写报告时才被 S-GPU-01 拦下） | 通过（12-23 两组可逆实验做完后，Reporter 一次写成报告并正常收尾） |
 | J6 收尾检查第二步 | 通过（全量检查解析过的记录正文随快照复用；证据引用的截图与回执按文件身份复用校验，文件一变就重验。Linux 同规模合成会话：结案检查 0.70 → 0.24 秒，文件读取 1,024 → 235 次，哈希 95 MB → 0.2 MB；剩余读取主要是每次调用加锁与显式单条读取） | 通过（见 J2） |
 | J7 发布输出免审批 | 通过（`output_register` 只把项目内已完成的文件复制进本次运行的输出区；是否需要审批改按工具自己声明的效果判断，声明只写会话状态的不再因访问分类要求授权。访问分类仍是 `mutate`，只读 Agent 和 Mission 照旧不能用它。第六次复测 2 张输出审批卡即来自这里） | 无需（单测覆盖；续测会话没有 `output_register` 审批卡） |
 
@@ -555,7 +555,7 @@ Multi-Agent 收敛与知识提炼按三项跟踪。云端完成代码、单测�
 | K6 WorldState 由宿主事实判定 | 通过（写入者持有回放时，`world_state` 按该回放的签名回执判定：没有生效干预为 baseline，干预全部撤销过为 restored_baseline，有生效干预为 experiment；`unknown` 由宿主填上并在结果列出，与有无生效干预矛盾的写法以 `INVESTIGATION_WORLD_STATE_CONFLICT` 拒绝，回执有读不了的则保持原样；12-21 写下的 WorldState 全是 unknown） | 通过（只读观察 7 条 WorldState 均为 baseline、valid，含 1 个被替换版本） |
 | K7 Copilot 缓存契约 | 通过（GitHub Copilot 的 Chat Completions 路由按运行观察声明自动前缀缓存，另两条路由保持未知） | 无需 |
 | K8 会话统计脚本 | 通过（`scripts/session-profile.mjs`：分工、委派胶囊、知识与网页调用、记录分布、按码失败、压缩与峰值；只输出 ID 与计数） | 通过（12-22、12-23 的续测都用它出统计） |
-| K9 设备丢失后的恢复 | 通过（已核对源码，12-21 B 运行 `VK_ERROR_DEVICE_LOST` 后恢复报 `RDC_RECOVERY_IDENTITY_UNVERIFIED`，随后 3 次 `RDC_CONTEXT_QUARANTINED`。源码里抛这个码的都是身份核验失败即隔离的分支：重建时回放没记下输入或设备、故障租约已不在、当前状态与最后一次核验的入口不一致。回传数据不含错误详情，分不出走的是哪一条，未见代码缺陷，记入第 6 节） | 待执行（第 11 节，只在出现断连时看结果；12-23 一次断连后的恢复被旧回放位置拦下，已由 S3 修正） |
+| K9 设备丢失后的恢复 | 通过（已核对源码，12-21 B 运行 `VK_ERROR_DEVICE_LOST` 后恢复报 `GPU_RECOVERY_IDENTITY_UNVERIFIED`，随后 3 次 `GPU_CONTEXT_QUARANTINED`。源码里抛这个码的都是身份核验失败即隔离的分支：重建时回放没记下输入或设备、故障租约已不在、当前状态与最后一次核验的入口不一致。回传数据不含错误详情，分不出走的是哪一条，未见代码缺陷，记入第 6 节） | 待执行（第 11 节，只在出现断连时看结果；12-23 一次断连后的恢复被旧回放位置拦下，已由 S3 修正） |
 | K10 调查工具说明的残留 | 通过（`investigation_schema` 不再叫模型用 `tool_search` 激活读写工具，内置工具一开始就全部发送，多数 Agent 已没有 `tool_search`） | 无需 |
 
 分析文档里其余各项按同一批实测处理，不改代码：
@@ -624,7 +624,7 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 |---|---|---|
 | S1 换账号后继续用已压缩的窗口 | 通过（恢复时不再要求账号与端点相同，改为只核验会话归属、原始历史前缀与归档 hash；换到不支持图片的模型时保留文字引用。单测覆盖换账号、换模型、历史被改、归档不符四种情况） | 通过（WhiteHair 从 ChatGPT Account 切到 Google AI Studio，主链首请求实报输入 299,936 token，新增压缩 0 次） |
 | S2 超过窗口时分段压缩 | 通过（合成记录经 Gemini 3.6 Flash 用正式代码回放：窗口设为 6 万时分 2 段完成，两次都保住第一段埋入的 7 项约束、失败路径与证据引用，与一次压完的对照相同。回放同时测出 Gemini 实报输入比本地计数高约三成，因此补上「Provider 以超长拒绝时减半再发」，并让错误分类认得 Google 与 OpenAI 的超长说法；Google 的真实拒绝已验证能识别） | 无需（合成材料与真实模型回放在云端完成） |
-| S3 旧回放位置不挡普通回合 | 通过（宿主按回合负责的那一条记录恢复：没有 captureScope 的回合只认当前 lease 的记录，另一份回放的旧记录保留给 Capture 面板；当前回放出错时重建当前这份。新测试在旧代码上报出与实机相同的 `RDC_RECOVERY_SCOPE_INVALID`） | 通过（未点恢复原位置，General 直接读取事件 3029，新增回合无 RDC_RECOVERY_SCOPE_INVALID） |
+| S3 旧回放位置不挡普通回合 | 通过（宿主按回合负责的那一条记录恢复：没有 captureScope 的回合只认当前 lease 的记录，另一份回放的旧记录保留给 Capture 面板；当前回放出错时重建当前这份。新测试在旧代码上报出与实机相同的 `GPU_RECOVERY_SCOPE_INVALID`） | 通过（未点恢复原位置，General 直接读取事件 3029，新增回合无 GPU_RECOVERY_SCOPE_INVALID） |
 | S4 `task_get` 只给请求总数 | 通过（改为本执行、后代、合计三个数；80 个子执行、120 个回合时返回大小与 1 个回合相同） | 无需（返回大小固定，单测覆盖；12-23 用户同意按云端结果结案） |
 
 ### 10.2 一次请求怎样组装
@@ -635,7 +635,7 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 |---|---|---|
 | tools | `RuntimeToolAssembly.ts` 中 `resolveRuntimeTools` 的装配顺序，冻结有效工具集里的内置工具首个请求全部发送；已激活的 MCP 工具追加在末尾（`deferredTools.ts` 的 `partitionDeferredTools`） | MCP 工具激活时变（`ToolExecutorFactory.ts` 的 `activateDeferredTools`）；只剩一次请求时发空工具表（`AgentLoop.ts` 生成请求时传入的 `remainingTurns > 1`）。变化后的请求标出 `toolSetChangedAt`，Anthropic 线协议不再回放此前回复里的 thinking |
 | instructions：core 四份文本、文件工具路由、Agent 正文、项目指令、预载 Skill、Skill 目录、工具能力表 | `PromptPlanBuilder.build` 中 `# Runtime Facts` 之前的各段，回合开始时冻结 | 不变 |
-| instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`RdcTurnBindings.ts` 的 `freezeRdcTurnBinding` | 不变 |
+| instructions：`runtime:facts`、`runtime:profile-limits`、`runtime:approved-execution-offer`、`runtime:request-plan`、`runtime:execution-limits` | `PromptPlanBuilder.build` 中从 `# Runtime Facts` 起的各段、`GpuTurnBindings.ts` 的 `freezeGpuTurnBinding` | 不变 |
 | input：历史消息 | 会话 journal；工具返回只追加不改写（`AgentLoop.ts` 把 `toolResults.results` 依次追加到 `context.messages`）；回合结束时图片换成指向已存像素的引用文本（`ContextImageReferences.ts` 的 `externalizeContextImages`） | 只在末尾追加；压缩时重写窗口（`RecoverableContextWindow.prepare`），之后稳定 |
 | input：临时尾消息 | 运行时续跑指令（`RuntimeContinuationGuard.next` 给出，`AgentLoop.ts` 的 `runtimeContinuationInstruction`）、无进展提示、余量提醒（`turnBudgetInstruction` 与 `RUNTIME_NO_PROGRESS_INSTRUCTION`）、获批执行的现状与 Task 检查点（`src/main/agent-runtime/orchestration/ExecutionStatusTail.ts`，经 `resolveRequestStatus` 接入）、权限挡位（run 的首个请求与切挡后），由 `src/main/agent-runtime/agent/RequestTail.ts` 拼成一条，作为宿主消息随回合落盘 | 只在末尾追加，发出后原位保留 |
 
@@ -678,8 +678,8 @@ M 项之后再收两处重复实现、一类没带码的失败和一个旧编号
 **条件**
 
 - 案例由用户选 2–3 个：用户知道真实原因，知识库里没有对应的案例卡，第 2 节提到的从未使用过的案例优先。用户不把原因告诉监工。
-- RDC-Agent 与 RDC-Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。复制一份用户数据，以 `RDC_AGENT_USER_DATA` 指向副本启动。`~/.rdc-agent` 不归这个变量管，开始前备份，结束后只比对并记下变化。
-- 用 `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动 `pnpm run start:agent-browser`；没有它，批准计划、回答审批和修改设置都会返回 403。
+- GPU Agent 与 GPU Tool 都在 `claude/sleepy-newton-yclh7p` 的最新提交，且不是浅克隆。复制一份用户数据，以 `GPU_AGENT_USER_DATA` 指向副本启动。`~/.gpu-agent` 不归这个变量管，开始前备份，结束后只比对并记下变化。
+- 用 `GPU_AGENT_BROWSER_QA_FULL_ACCESS=1` 启动 `pnpm run start:agent-browser`；没有它，批准计划、回答审批和修改设置都会返回 403。
 - 权限模式选 Auto-review，压缩阈值 80%。开始前选定一套模型配置，确认各账号有余额，所有案例都用这一套，中途不换。
 
 **步骤**

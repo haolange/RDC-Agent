@@ -1,12 +1,12 @@
 import { appPathService } from '../runtime/AppPathService';
 import { hookEngine, type HookContext, type HookExecutionResult } from './HookEngine';
-import type { HookEvent } from '@shared/types/rdcRuntime';
+import type { HookEvent } from '@shared/types/gpuRuntime';
 
 export async function runRuntimeHooks(
   event: HookEvent,
   context: Omit<HookContext, 'event'>,
 ): Promise<HookExecutionResult[]> {
-  hookEngine.load(appPathService.getUserRdcPaths().hooksPath, context.projectRoot);
+  hookEngine.load(appPathService.getUserResourcePaths().hooksPath, context.projectRoot);
   return hookEngine.trigger(event, { ...context, event });
 }
 

@@ -42,9 +42,9 @@ function listArtifactFiles(dir, prefix = '') {
         if (hasDistribution) continue; // Public checksum list must not reference local-only unpacked files.
         // --dir packs: hash the primary executable inside unpacked trees.
         const candidates = [
-          path.join(absolute, 'RdcAgent.exe'),
-          path.join(absolute, 'RdcAgent'),
-          path.join(absolute, 'RdcAgent.app', 'Contents', 'MacOS', 'RdcAgent'),
+          path.join(absolute, 'GpuAgent.exe'),
+          path.join(absolute, 'GpuAgent'),
+          path.join(absolute, 'GpuAgent.app', 'Contents', 'MacOS', 'GpuAgent'),
         ];
         for (const candidate of candidates) {
           if (existsSync(candidate) && statSync(candidate).isFile()) {

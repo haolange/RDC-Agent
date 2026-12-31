@@ -151,7 +151,7 @@ export const useSettingsModal = (open: boolean, settings: AppSettings) => {
 
   const dirty = useSettingsDirty(settings, {
     tools: {
-      rdcCli: modalState.rdcCliDraft,
+      gpuCli: modalState.gpuCliDraft,
       codeInterpreter: modalState.codeInterpreterDraft,
       shell: modalState.shellDraft,
     },

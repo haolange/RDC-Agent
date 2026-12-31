@@ -7,7 +7,7 @@ import { composeConversation, type MessagePiece } from './contextCompositionConv
 import { finalizeComposition, type CompositionDraft } from './contextCompositionDraft';
 import type { ContextNode } from '@shared/types/contextComposition';
 import type { ContextCategoryId, ContextUsageBreakdownEntry } from '@shared/types/session';
-import type { PromptSegment, RequestCompositionFacts } from '@shared/types/rdcRuntime';
+import type { PromptSegment, RequestCompositionFacts } from '@shared/types/gpuRuntime';
 
 export interface CompositionTool {
   name: string;

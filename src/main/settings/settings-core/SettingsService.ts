@@ -145,7 +145,7 @@ export class SettingsService {
     if (this.connections?.states === states && this.connections.secretsRevision === secretStorageService.revision) {
       return this.connections;
     }
-    const { providers, orphanProviderIds } = composeProviders(states, appPathService.getUserRdcRoot());
+    const { providers, orphanProviderIds } = composeProviders(states, appPathService.getUserResourceRoot());
     const list = deepFreeze(providers);
     this.connections = {
       states,
@@ -198,7 +198,7 @@ export class SettingsService {
     if (!provider || !provider.authModeOptions?.includes('api-key')) {
       return '';
     }
-    return getResolvedProviderSecret(provider.id, provider.secretRef, appPathService.getUserRdcRoot());
+    return getResolvedProviderSecret(provider.id, provider.secretRef, appPathService.getUserResourceRoot());
   }
 
   hasProviderSecret(providerId: string): { hasSecret: boolean; maskedPreview?: string } {
@@ -215,7 +215,7 @@ export class SettingsService {
     if (!provider) {
       return {};
     }
-    const workspaceRoot = appPathService.getUserRdcRoot();
+    const workspaceRoot = appPathService.getUserResourceRoot();
     const values: Record<string, string> = { ...(provider.connectionValues ?? {}) };
     for (const field of provider.connectionSchema?.fields ?? []) {
       if (field.kind !== 'secret') {
@@ -236,7 +236,7 @@ export class SettingsService {
     const provider = this.providerConnections.get(providerId);
     return secretStorageService.getSecret(
       getProviderAccountSecretRef(providerId, provider?.authAccountIds?.account, 'oauth'),
-      appPathService.getUserRdcRoot(),
+      appPathService.getUserResourceRoot(),
     );
   }
 
@@ -244,7 +244,7 @@ export class SettingsService {
   runtimeProviderConfig(providerId: string): LLMProviderConfig | undefined {
     const provider = this.providerConnections.get(providerId);
     if (!provider?.enabled || !provider.isConfigured || provider.status !== 'verified') return undefined;
-    const workspaceRoot = appPathService.getUserRdcRoot();
+    const workspaceRoot = appPathService.getUserResourceRoot();
     const accountCredential =
       provider.authMode === 'account'
         ? resolveAccountRuntimeCredential(provider, workspaceRoot)
@@ -274,7 +274,7 @@ export class SettingsService {
   /** Commits one provider's user state and returns it composed; other stored providers stay as they were. */
   commitProvider(entry: LlmProviderEntry): LlmProviderEntry {
     const { user } = this.snapshot();
-    const state = toUserProviderState(entry, appPathService.getUserRdcRoot());
+    const state = toUserProviderState(entry, appPathService.getUserResourceRoot());
     this.store.commit({ ...user, providers: withProviderState(user.providers, entry.id, state) });
     const committed = this.providerConnections.get(entry.id);
     if (!committed) throw new Error(`Provider ${entry.id} disappeared after commit.`);

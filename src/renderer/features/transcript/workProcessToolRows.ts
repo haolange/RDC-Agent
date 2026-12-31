@@ -51,7 +51,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const rawResult = call.error || call.resultPreview;
   const parsedResult = parsePreview(rawResult);
   const ruleReceipt = hasRuleReceipt(call, rawResult);
-  const restore = toolName === 'rdc' && toRecord(parsePreview(call.argsPreview))?.action === 'capture_restore';
+  const restore = toolName === 'gpu' && toRecord(parsePreview(call.argsPreview))?.action === 'capture_restore';
   // The approval card states what is asked; the refusal the call returned meanwhile adds nothing to it.
   const suppressApprovalPreview = Boolean(approval) && isApprovalRequiredResult(parsedResult);
   const toolStatus = deriveToolStatus(call, parsedResult);
@@ -67,7 +67,7 @@ const buildToolRow = (call: ConversationToolCall, t: LocalizedTranslator): WorkP
   const unwrapped =
     suppressApprovalPreview ||
     ruleReceipt ||
-    toolName === 'rdc' ||
+    toolName === 'gpu' ||
     call.error ||
     toolName === 'turn_complete' ||
     toolName === 'present_ui'
@@ -144,7 +144,7 @@ function hasRuleReceipt(call: ConversationToolCall, rawResult?: string): boolean
   return (
     call.approval?.status === 'approved' &&
     call.approval.reviewMethod === 'rule' &&
-    (rawResult?.startsWith('RULE_APPROVED:') === true || (call.toolName === 'rdc' && Boolean(call.delegatedRequest)))
+    (rawResult?.startsWith('RULE_APPROVED:') === true || (call.toolName === 'gpu' && Boolean(call.delegatedRequest)))
   );
 }
 
@@ -160,12 +160,12 @@ function toolRowFailure(
   const failure = extractDiagnosticCaption(result, raw, previewLines) || undefined;
   if (failure?.startsWith('the replay this turn was bound to has been rebuilt or replaced'))
     return t('chat.replayBindingChanged');
-  if (toolName !== 'rdc') return toolFailureCaption(toolName, failure, t);
+  if (toolName !== 'gpu') return toolFailureCaption(toolName, failure, t);
   if (call.approval?.status === 'rejected') return undefined;
   return humanizeError(
     readNestedString(toRecord(result) ?? {}, ['error', 'code']) || raw,
     t,
-    'errors.RDC_NATIVE_FAILURE',
+    'errors.GPU_NATIVE_FAILURE',
   );
 }
 

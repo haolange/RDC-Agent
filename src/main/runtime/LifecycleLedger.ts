@@ -152,7 +152,7 @@ export const LifecycleRecordSchema = z.union([
   }),
   z.strictObject({
     ...header,
-    kind: z.literal('rdc_operation'),
+    kind: z.literal('gpu_operation'),
     phase: z.literal('started'),
     sessionId: id.optional(),
     contextId: id.optional(),
@@ -161,7 +161,7 @@ export const LifecycleRecordSchema = z.union([
   }),
   z.strictObject({
     ...header,
-    kind: z.literal('rdc_operation'),
+    kind: z.literal('gpu_operation'),
     phase: z.literal('terminal'),
     sessionId: id.optional(),
     contextId: id.optional(),

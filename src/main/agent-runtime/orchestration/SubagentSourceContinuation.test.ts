@@ -71,9 +71,9 @@ const delegatingTurn = (): TurnHandle =>
 it.each(['wait', 'background'] as const)(
   'returns the exact missing delegation source to the parent in %s mode',
   async (mode) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-missing-source-'));
-    const originalUserData = process.env.RDC_AGENT_USER_DATA;
-    process.env.RDC_AGENT_USER_DATA = root;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-missing-source-'));
+    const originalUserData = process.env.GPU_AGENT_USER_DATA;
+    process.env.GPU_AGENT_USER_DATA = root;
     try {
       const projectRoot = path.join(root, 'project');
       fs.mkdirSync(projectRoot);
@@ -135,17 +135,17 @@ it.each(['wait', 'background'] as const)(
       });
       expect(sendProfileMessage).not.toHaveBeenCalled();
     } finally {
-      if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-      else process.env.RDC_AGENT_USER_DATA = originalUserData;
+      if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+      else process.env.GPU_AGENT_USER_DATA = originalUserData;
       fs.rmSync(root, { recursive: true, force: true });
     }
   },
 );
 
 it('returns a tool image cited without its read to the parent with the way to correct it', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-unreceipted-image-'));
-  const originalUserData = process.env.RDC_AGENT_USER_DATA;
-  process.env.RDC_AGENT_USER_DATA = root;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-unreceipted-image-'));
+  const originalUserData = process.env.GPU_AGENT_USER_DATA;
+  process.env.GPU_AGENT_USER_DATA = root;
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);
@@ -183,16 +183,16 @@ it('returns a tool image cited without its read to the parent with the way to co
     });
     expect(sendProfileMessage).not.toHaveBeenCalled();
   } finally {
-    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
 it('does not promote a child exception into a trusted source-grant failure', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-child-source-error-'));
-  const originalUserData = process.env.RDC_AGENT_USER_DATA;
-  process.env.RDC_AGENT_USER_DATA = root;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-child-source-error-'));
+  const originalUserData = process.env.GPU_AGENT_USER_DATA;
+  process.env.GPU_AGENT_USER_DATA = root;
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);
@@ -230,8 +230,8 @@ it('does not promote a child exception into a trusted source-grant failure', asy
     });
     expect(JSON.stringify(result)).not.toContain('child-private-text');
   } finally {
-    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
@@ -243,9 +243,9 @@ it.each([
 ] as const)(
   'continues a $firstDisposition independent review with new raw evidence in $mode mode',
   async ({ mode, firstDisposition }) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-source-continuation-'));
-    const originalUserData = process.env.RDC_AGENT_USER_DATA;
-    process.env.RDC_AGENT_USER_DATA = root;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-source-continuation-'));
+    const originalUserData = process.env.GPU_AGENT_USER_DATA;
+    process.env.GPU_AGENT_USER_DATA = root;
     try {
       const projectRoot = path.join(root, 'project');
       fs.mkdirSync(projectRoot);
@@ -466,17 +466,17 @@ it.each([
       expect(await registry.listExecutions(generator.id)).toHaveLength(1);
       expect(sendProfileMessage).toHaveBeenCalledTimes(2);
     } finally {
-      if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-      else process.env.RDC_AGENT_USER_DATA = originalUserData;
+      if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+      else process.env.GPU_AGENT_USER_DATA = originalUserData;
       fs.rmSync(root, { recursive: true, force: true });
     }
   },
 );
 
 it('grants every delegation the evidence its granted records depend on', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-closure-'));
-  const originalUserData = process.env.RDC_AGENT_USER_DATA;
-  process.env.RDC_AGENT_USER_DATA = root;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-review-closure-'));
+  const originalUserData = process.env.GPU_AGENT_USER_DATA;
+  process.env.GPU_AGENT_USER_DATA = root;
   const readAll = vi.spyOn(InvestigationSnapshot.prototype, 'graphRecords');
   try {
     const projectRoot = path.join(root, 'project');
@@ -555,16 +555,16 @@ it('grants every delegation the evidence its granted records depend on', async (
     expect(review).toContain('Review material, current versions, already counted as read (2)');
   } finally {
     readAll.mockRestore();
-    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
 it('tells the parent which dependencies the grant left out', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-review-omitted-'));
-  const originalUserData = process.env.RDC_AGENT_USER_DATA;
-  process.env.RDC_AGENT_USER_DATA = root;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-review-omitted-'));
+  const originalUserData = process.env.GPU_AGENT_USER_DATA;
+  process.env.GPU_AGENT_USER_DATA = root;
   const readAll = vi.spyOn(InvestigationSnapshot.prototype, 'graphRecords');
   try {
     const projectRoot = path.join(root, 'project');
@@ -618,16 +618,16 @@ it('tells the parent which dependencies the grant left out', async () => {
     expect(projected.notGranted).toEqual([`${related.at(-1)!.uri} (limit)`]);
   } finally {
     readAll.mockRestore();
-    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
 it('returns what a failed child had already written, so the parent can build on it', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-child-failed-'));
-  const originalUserData = process.env.RDC_AGENT_USER_DATA;
-  process.env.RDC_AGENT_USER_DATA = root;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-child-failed-'));
+  const originalUserData = process.env.GPU_AGENT_USER_DATA;
+  process.env.GPU_AGENT_USER_DATA = root;
   try {
     const projectRoot = path.join(root, 'project');
     fs.mkdirSync(projectRoot);
@@ -664,8 +664,8 @@ it('returns what a failed child had already written, so the parent can build on 
     const projected = JSON.parse((result.content[0] as { text: string }).text) as { writtenBeforeStop?: string[] };
     expect(projected.writtenBeforeStop).toEqual([written]);
   } finally {
-    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

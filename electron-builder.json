@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "com.rdc-agent.app",
-  "productName": "RDC-Agent",
-  "copyright": "Copyright © 2026 RDC-Agent Contributors",
+  "appId": "com.gpu-agent.app",
+  "productName": "GPU Agent",
+  "copyright": "Copyright © 2026 GPU Agent Contributors",
   "directories": {
     "output": "release",
     "buildResources": "resources"
@@ -22,8 +22,8 @@
       "filter": ["*.mjs"]
     },
     {
-      "from": "resources/brand/rdc-agent-logo.png",
-      "to": "brand/rdc-agent-logo.png"
+      "from": "resources/brand/gpu-agent-logo.png",
+      "to": "brand/gpu-agent-logo.png"
     }
   ],
   "forceCodeSigning": false,
@@ -37,7 +37,7 @@
   },
   "electronDist": "node_modules/electron/dist",
   "win": {
-    "executableName": "RdcAgent",
+    "executableName": "GpuAgent",
     "target": [
       {
         "target": "nsis",

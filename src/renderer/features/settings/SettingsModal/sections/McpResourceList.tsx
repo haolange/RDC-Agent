@@ -3,7 +3,7 @@ import { useI18n } from '../../../../i18n';
 import { Switch } from '../../../../ui/Switch';
 import { PlainButton } from '../../../../ui/PlainButton';
 import { formFromContent } from './scopedResourceForm';
-import type { ScopedResourceDocument } from '@shared/types/rdcRuntime';
+import type { ScopedResourceDocument } from '@shared/types/gpuRuntime';
 import type { ReactNode } from 'react';
 
 /** MCP servers as rows of name · status · switch; how a server is reached lives in its 诊断. */

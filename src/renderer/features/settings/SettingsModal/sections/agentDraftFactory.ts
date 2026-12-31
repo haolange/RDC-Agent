@@ -35,7 +35,7 @@ export const createNewAgent = (
     name,
     description: t('settings.agentDefaultDescription'),
     argumentHint: t('settings.agentDefaultArgumentHint'),
-    target: 'rdc-agent',
+    target: 'gpu-agent',
     icon: 'spark',
     accent: '#33d1ff',
     disableModelInvocation: false,

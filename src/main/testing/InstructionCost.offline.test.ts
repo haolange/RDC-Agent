@@ -143,10 +143,10 @@ describe('offline complete PromptPlan comparison', () => {
     () => {
       headSources.clear();
       headSkillFiles = undefined;
-      baselineHead = execFileSync('git', ['rev-parse', process.env.RDC_AGENT_OFFLINE_COST_BASE ?? 'HEAD'], {
+      baselineHead = execFileSync('git', ['rev-parse', process.env.GPU_AGENT_OFFLINE_COST_BASE ?? 'HEAD'], {
         encoding: 'utf8',
       }).trim();
-      const root = mkdtempSync(path.join(tmpdir(), 'rdc-prompt-cost-'));
+      const root = mkdtempSync(path.join(tmpdir(), 'gpu-prompt-cost-'));
       mkdirSync(path.join(root, 'prompts'));
       for (const file of ['identity-collaboration.md', 'agent-loop.md', 'tool-evidence.md', 'completion.md'])
         writeFileSync(path.join(root, 'prompts', file), source('resources/agent-runtime/prompts/' + file, 'before'));
@@ -191,7 +191,7 @@ describe('offline complete PromptPlan comparison', () => {
               .filter((segment) => ['core-contract', 'agent-profile', 'preloaded-skill'].includes(segment.kind))
               .map((segment) => segment.content)
               .join('\n');
-            expect(resident).not.toMatch(/RDC|RenderDoc|Checkpoint/);
+            expect(resident).not.toMatch(/GPU|RenderDoc|Checkpoint/);
             expect(resident).toContain('执行获批的 Mission 计划时');
             expect(resident).toContain('必需的工作、独立审查、相关 Challenge 和现场恢复都闭合后才声明 completed');
           }
@@ -212,12 +212,12 @@ describe('offline complete PromptPlan comparison', () => {
         });
         const report = {
           baseline: baselineHead,
-          note: 'The baseline is HEAD unless RDC_AGENT_OFFLINE_COST_BASE names another commit. Full system PromptPlan with identical tools and empty external context; estimates are not billed tokens. No LLM requests.',
+          note: 'The baseline is HEAD unless GPU_AGENT_OFFLINE_COST_BASE names another commit. Full system PromptPlan with identical tools and empty external context; estimates are not billed tokens. No LLM requests.',
           rows,
         };
         console.info(JSON.stringify(report));
-        if (process.env.RDC_AGENT_OFFLINE_COST_OUTPUT)
-          writeFileSync(process.env.RDC_AGENT_OFFLINE_COST_OUTPUT, JSON.stringify(report, null, 2));
+        if (process.env.GPU_AGENT_OFFLINE_COST_OUTPUT)
+          writeFileSync(process.env.GPU_AGENT_OFFLINE_COST_OUTPUT, JSON.stringify(report, null, 2));
       } finally {
         rootSpy.mockRestore();
         rmSync(root, { recursive: true, force: true });

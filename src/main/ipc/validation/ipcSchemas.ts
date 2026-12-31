@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { WebSearchSettingsSchema } from '@shared/web-search/webSearchSettingsSchema';
 import { REASONING_SELECTIONS, type ReasoningSelection } from '@shared/types/modelCapability';
 import { DELIVERABLE_POLICIES, INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
-import { RDC_NO_PROGRESS_TIMEOUT_RANGE_MS } from '@shared/constants/appSettingsDefaults';
+import { GPU_NO_PROGRESS_TIMEOUT_RANGE_MS } from '@shared/constants/appSettingsDefaults';
 import { ipcId, ipcNonEmptyString, ipcString } from './IpcPayloadGuard';
 
 export const MemoryScopeSchema = z.enum(['user', 'project']);
@@ -53,7 +53,7 @@ const settingsString = (max: number) => z.string().max(max);
 const themeChromePatch = z
   .object({
     presetId: z
-      .enum(['rdc', 'absolutely', 'ayu', 'catppuccin', 'dracula', 'everforest', 'github', 'gruvbox', 'linear'])
+      .enum(['gpu', 'absolutely', 'ayu', 'catppuccin', 'dracula', 'everforest', 'github', 'gruvbox', 'linear'])
       .optional(),
     accent: settingsString(32).optional(),
     surface: settingsString(32).optional(),
@@ -123,7 +123,7 @@ const profilePatch = z
 
 const toolingPatch = z
   .object({
-    rdcCli: z
+    gpuCli: z
       .object({
         enabled: z.boolean().optional(),
         command: settingsString(4096).optional(),
@@ -133,8 +133,8 @@ const toolingPatch = z
         noProgressTimeoutMs: z
           .number()
           .int()
-          .min(RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.min)
-          .max(RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.max)
+          .min(GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.min)
+          .max(GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.max)
           .optional(),
       })
       .strict()

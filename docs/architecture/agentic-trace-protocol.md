@@ -1,10 +1,10 @@
 # Agentic Trace Protocol
 
-Agentic Trace is the current message-flow and run-projection contract for RDC-Agent.
+Agentic Trace is the current message-flow and run-projection contract for GPU Agent.
 
 ## Sources
 
-The projection has no store of its own. `TraceService` reads its sources once per build and never writes: the session record, `TraceStateStore` (active branch), the session's runs and its conversation history, which `RightRailProjectionService` turns into `RightPanelViewModel` together with tasks, Investigation Artifacts, outputs and the RDC context. There is no trace event log and no read-time backfill; the message's `workTrace` that the runtime appends during the turn is the one record of what happened.
+The projection has no store of its own. `TraceService` reads its sources once per build and never writes: the session record, `TraceStateStore` (active branch), the session's runs and its conversation history, which `RightRailProjectionService` turns into `RightPanelViewModel` together with tasks, Investigation Artifacts, outputs and the GPU context. There is no trace event log and no read-time backfill; the message's `workTrace` that the runtime appends during the turn is the one record of what happened.
 
 ## Shared Types
 
@@ -40,7 +40,7 @@ Trace APIs:
 
 ## Renderer
 
-Renderer presentation 由 `ConversationThread`（`src/renderer/features/transcript`）、`SessionRightRail`（`src/renderer/features/right-rail`）及 renderer registry cards 构建。 Renderer code consumes projected state; it does not reconstruct raw trace storage or execute RDC tools.
+Renderer presentation 由 `ConversationThread`（`src/renderer/features/transcript`）、`SessionRightRail`（`src/renderer/features/right-rail`）及 renderer registry cards 构建。 Renderer code consumes projected state; it does not reconstruct raw trace storage or execute GPU tools.
 
 ## Verification
 
@@ -54,7 +54,7 @@ Use `pnpm run check:qa-ids` for `trace-*` ids that Browser QA addresses, `pnpm r
 
 `RightRailProjectionService` collects only explicit, user-recognizable output files through `SessionArtifactSource`.
 
-- `output_register` is the only agent path into this lane: it accepts a completed file inside the active project, rejects `.rdc-agent/inputs` and escaping paths, copies it into the owning run, and registers the copy.
+- `output_register` is the only agent path into this lane: it accepts a completed file inside the active project, rejects `.gpu-agent/inputs` and escaping paths, copies it into the owning run, and registers the copy.
 - `ArtifactStore` may remain the backend registration mechanism, but the renderer contract exposes only user-facing sources: `report`, `evidence`, `image`, `document`, `data`, or `other`.
 - The projection does not surface live or frozen session plans, does not scan arbitrary action payload paths, and does not expose internal producer names such as artifact store, run report, or action output.
 - Plan review lives on the transcript / Composer gate, not this lane.
@@ -66,12 +66,12 @@ Use `pnpm run check:qa-ids` for `trace-*` ids that Browser QA addresses, `pnpm r
 
 `RightPanelViewModel.context` is intentionally not a generic group list.
 
-- It retains `task` and `rdc` submodels as main-owned projection data, while the renderer presents them in different top-level areas: Context consumes only `task` resources, and Capture consumes `rdc` in every selected session: an absent input is rendered as its explicit empty state.
+- It retains `task` and `gpu` submodels as main-owned projection data, while the renderer presents them in different top-level areas: Context consumes only `task` resources, and Capture consumes `gpu` in every selected session: an absent input is rendered as its explicit empty state.
 - `task` supplies concrete frozen-turn resources from Prompt segments and successful tool-result resource refs, plus attachments/uploads and important references; it is not a project/session/profile inventory.
 - Generic tool names and configured-but-unused Skill/MCP entries never enter this lane, and renderer does not parse preview text to reconstruct them.
-- `rdc` owns capture selection, Replay Device, open/preview/refresh/copy/clear, and compact diagnostics. contextId, replaySessionId, captureId, captureFileId, lease/runtime owner, remoteId, and remote status stay in the owner-scoped projection for agent consumption rather than rail inventory.
+- `gpu` owns capture selection, Replay Device, open/preview/refresh/copy/clear, and compact diagnostics. contextId, replaySessionId, captureId, captureFileId, lease/runtime owner, remoteId, and remote status stay in the owner-scoped projection for agent consumption rather than rail inventory.
 - Diagnostics are deduplicated and actionable.
 - It does not include CLI catalog summaries, tool counts, or namespace inventory.
 - Every context or capture event uses the `{ projectId, sessionId, payload }` envelope.
 - The main process returns `null` without an owning scope; renderer caches background payloads by scope and projects only the active one.
-- Non-owner sessions do not inherit an RDC snapshot.
+- Non-owner sessions do not inherit a GPU snapshot.

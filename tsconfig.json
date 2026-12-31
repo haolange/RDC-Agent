@@ -23,6 +23,6 @@
     },
     "types": ["node"]
   },
-  "include": ["src/**/*", "designs/rdc-agent-design-system/**/*.tsx", "designs/rdc-agent-design-system/**/*.ts"],
+  "include": ["src/**/*", "designs/gpu-agent-design-system/**/*.tsx", "designs/gpu-agent-design-system/**/*.ts"],
   "exclude": ["node_modules", "dist", "release"]
 }

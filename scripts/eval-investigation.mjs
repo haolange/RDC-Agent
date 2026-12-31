@@ -262,7 +262,7 @@ function gradeSession(directory, minScore) {
 
 /** The faux turn commits its session into a temporary directory, graded like a real one and then removed. */
 function runFaux() {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-eval-faux-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-eval-faux-'));
   try {
     const run = spawnSync(
       process.execPath,
@@ -270,7 +270,7 @@ function runFaux() {
       {
         cwd: repoRoot,
         encoding: 'utf8',
-        env: { ...process.env, RDC_EVAL_FAUX_OUT: directory, RDC_EVAL_TASKS: path.resolve(taskFile) },
+        env: { ...process.env, GPU_EVAL_FAUX_OUT: directory, GPU_EVAL_TASKS: path.resolve(taskFile) },
         timeout: 120_000,
       },
     );
@@ -324,7 +324,7 @@ function selfTest() {
     console.error('[eval] evidence grading self-test failed', { cited, dangling });
     return false;
   }
-  const required = [{ name: 'rdc', args: { operation: 'rd.event.get_action_tree' } }];
+  const required = [{ name: 'gpu', args: { operation: 'event.get_action_tree' } }];
   const turn = (isError) => [
     {
       messages: [
@@ -334,8 +334,8 @@ function selfTest() {
             {
               type: 'toolCall',
               id: 't1',
-              name: 'rdc',
-              arguments: { operation: 'rd.event.get_action_tree', args: {} },
+              name: 'gpu',
+              arguments: { operation: 'event.get_action_tree', args: {} },
             },
           ],
         },

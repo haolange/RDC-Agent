@@ -48,7 +48,7 @@ requireText(
 const traceTypes = read('src/shared/types/trace.ts');
 for (const requiredContract of [
   'task: TaskContextPanelViewModel;',
-  'rdc: RdcContextPanelViewModel;',
+  'gpu: GpuContextPanelViewModel;',
   "export type TraceArtifactSource = 'report' | 'evidence' | 'image' | 'document' | 'data' | 'other';",
   'export interface InvestigationArtifactRow',
   'contentHash: string;',
@@ -74,7 +74,7 @@ const docs = {
   uiSpec: read('docs/ui/workbench-and-transcript.md'),
   traceProtocol: read('docs/architecture/agentic-trace-protocol.md'),
   sessionProjectionContract: read('docs/contracts/session-projection.md'),
-  specDrivenDevelopment: read('docs/architecture/rdc-runtime.md'),
+  specDrivenDevelopment: read('docs/architecture/gpu-runtime.md'),
   agents: read('AGENTS.md'),
 };
 for (const [source, requiredTextValue, label] of [
@@ -83,7 +83,7 @@ for (const [source, requiredTextValue, label] of [
   [docs.traceProtocol, '## Outputs lane', 'trace output projection contract'],
   [docs.traceProtocol, '## Context and Capture lanes', 'trace context projection contract'],
   [docs.sessionProjectionContract, '## Right Rail scoped payloads', 'session projection scope contract'],
-  [docs.specDrivenDevelopment, '## Right Rail projection', 'RDC right rail contract'],
+  [docs.specDrivenDevelopment, '## Right Rail projection', 'GPU right rail contract'],
   [docs.agents, '## Right Rail single-track gate', 'AGENTS right rail gate'],
 ]) {
   requireText(source, requiredTextValue, `missing ${label}`);

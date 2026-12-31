@@ -6,7 +6,7 @@ import { readProjectDocument } from './ConversationDocumentReader';
 
 const roots: string[] = [];
 function project() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-document-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-document-'));
   roots.push(base);
   const root = path.join(base, 'project');
   fs.mkdirSync(path.join(root, 'docs', 'reports'), { recursive: true });

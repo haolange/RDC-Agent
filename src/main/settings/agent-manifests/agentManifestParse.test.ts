@@ -5,11 +5,9 @@ const wrap = (frontmatter: string, body = 'instructions') => `---\n${frontmatter
 
 describe('strict agent manifest parse', () => {
   it.each([
-    'tools: [rdcProbe]',
-    'skills: [rdc-tool-shell]',
-    'handoffs:\n  - {label: Go, agent: general, prompt: Run., requiredToolIds: [rdc_probe]}',
-    'handoffs:\n  - {label: Go, agent: general, prompt: Run., requiredSkillIds: [rdc-tool-shell]}',
-  ])('rejects retired RDC references and names the manifest with %s', (field) => {
+    'tools: [event.get_action_tree]',
+    'handoffs:\n  - {label: Go, agent: general, prompt: Run., requiredToolIds: [shader_debug.start]}',
+  ])('rejects operation names used as tools and names the manifest with %s', (field) => {
     const parsed = parseAgentMarkdownStrict(wrap(field), 'review.agent.md', 'review', 't', false);
     expect(parsed.ok || parsed.reason).toContain('review.agent.md');
   });

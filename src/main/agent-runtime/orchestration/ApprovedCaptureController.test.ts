@@ -2,30 +2,35 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { bindRdcTurn, freezeRdcTurnBinding, getRdcTurnBinding, type RdcLeaseIdentity } from '../../rdc/RdcTurnBindings';
-import { noteRdcProcessIdentity } from '../../rdc/RdcProcessIdentity';
-import { RdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
-import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
+import {
+  bindGpuTurn,
+  freezeGpuTurnBinding,
+  getGpuTurnBinding,
+  type GpuLeaseIdentity,
+} from '../../gpu-tool/GpuTurnBindings';
+import { noteGpuProcessIdentity } from '../../gpu-tool/GpuProcessIdentity';
+import { GpuLifecycleReceipts } from '../../gpu-tool/GpuLifecycleReceipts';
+import { resolveGpuToolCapabilities } from '../../gpu-tool/GpuToolCapabilities';
 import { createInvestigationHarness } from '../../testing/investigationTestFixtures';
 import { TaskRegistry } from '../tasks/TaskRegistry';
 import { FileTaskStore } from '../tasks/TaskStore';
 import { TurnHandle } from './TurnCoordinator';
 import { ApprovedCaptureController } from './ApprovedCaptureController';
-import { createRdcTool } from './RdcTool';
+import { createGpuTool } from './GpuTool';
 import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
-import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
+import type { GpuLifecyclePoint, GpuLifecycleReceipt } from '../../gpu-tool/GpuLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { LifecycleEvent } from '../../runtime/LifecycleLedger';
 
 const cli = {
   enabled: true,
-  command: 'rdc',
+  command: 'gpu',
   argsPrefix: [],
   workingDirectory: '',
   env: {},
   noProgressTimeoutMs: 300_000,
 };
-function point(inputId: string, eventId: number): RdcLifecyclePoint {
+function point(inputId: string, eventId: number): GpuLifecyclePoint {
   const n = inputId === 'a' ? 1 : 2;
   return {
     inputId,
@@ -52,15 +57,15 @@ function point(inputId: string, eventId: number): RdcLifecyclePoint {
 function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture') {
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
   turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
-  let current: RdcLifecyclePoint | null = point('a', 42);
+  let current: GpuLifecyclePoint | null = point('a', 42);
   // The owning lease the binding froze; a test that models a rebuilt replay moves it with `rebind`. A turn without a
   // plan is given a controller only over a replay it owns.
-  let lease: RdcLeaseIdentity | null = entry === 'direct' ? leaseOf(current) : null;
-  const firstBinding = freezeRdcTurnBinding(cli, [], lease);
-  bindRdcTurn(turn.runtimePlan, firstBinding);
+  let lease: GpuLeaseIdentity | null = entry === 'direct' ? leaseOf(current) : null;
+  const firstBinding = freezeGpuTurnBinding(cli, [], lease);
+  bindGpuTurn(turn.runtimePlan, firstBinding);
   let quarantined: { contextId: string; leaseVersion: number } | null = null;
   let sequence = 1;
-  const receipts: RdcLifecycleReceipt[] = [];
+  const receipts: GpuLifecycleReceipt[] = [];
   const ledger: LifecycleEvent[] = [];
   const host: ApprovedCaptureHost = {
     assertPlan: vi.fn(),
@@ -90,7 +95,7 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
     recoveryGuard: vi.fn(() => () => {}),
     joinRecoveryChild: vi.fn(async () => {}),
     inspectRecovery: vi.fn(async (original) => ({
-      cause: { operation: 'rd.test', argsFingerprint: 'e'.repeat(64), code: 'native_failure' },
+      cause: { operation: 'test.run', argsFingerprint: 'e'.repeat(64), code: 'native_failure' },
       observed: {
         source: 'daemon' as const,
         daemon: { state: 'alive' as const, ...original.native.processIdentity.daemon },
@@ -111,8 +116,8 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
     }),
     reprepare: vi.fn(async (previous) => {
       const plan = { ...previous.plan, fingerprint: String(++sequence).repeat(24) } as EffectiveRuntimePlan;
-      const binding = freezeRdcTurnBinding(cli, [], lease);
-      bindRdcTurn(plan, binding);
+      const binding = freezeGpuTurnBinding(cli, [], lease);
+      bindGpuTurn(plan, binding);
       return { plan, prompt: previous.prompt, binding };
     }),
     appendEpoch: vi.fn(async (epoch) => {
@@ -161,27 +166,27 @@ function fixture(entry: 'direct' | 'mission' | 'cross-capture' = 'cross-capture'
     turn,
     host,
     receipts,
-    setCurrent: (value: RdcLifecyclePoint | null) => {
+    setCurrent: (value: GpuLifecyclePoint | null) => {
       current = value;
     },
     quarantine: (value: { contextId: string; leaseVersion: number } | null) => {
       quarantined = value;
     },
-    rebind: (value: RdcLifecyclePoint) => {
+    rebind: (value: GpuLifecyclePoint) => {
       lease = leaseOf(value);
     },
-    /** Observation through a binding that no longer owns the replay fails, as `readRdcSwitchSnapshot` does. */
+    /** Observation through a binding that no longer owns the replay fails, as `readGpuSwitchSnapshot` does. */
     strictSnapshot: () => {
       const observe = host.snapshot;
       host.snapshot = vi.fn(async (binding, signal) => {
-        if (!sameLease(binding.identity, lease)) throw new Error('RDC_SWITCH_BINDING_CHANGED: stale binding.');
+        if (!sameLease(binding.identity, lease)) throw new Error('GPU_SWITCH_BINDING_CHANGED: stale binding.');
         return observe(binding, signal);
       });
     },
   };
 }
 
-function leaseOf(value: RdcLifecyclePoint): RdcLeaseIdentity {
+function leaseOf(value: GpuLifecyclePoint): GpuLeaseIdentity {
   return {
     contextId: value.native.contextId,
     version: value.native.leaseVersion,
@@ -189,18 +194,18 @@ function leaseOf(value: RdcLifecyclePoint): RdcLeaseIdentity {
     runtimeContext: { captureFileId: value.native.captureFileId, replaySessionId: value.native.replaySessionId },
   };
 }
-function sameLease(left: RdcLeaseIdentity | null, right: RdcLeaseIdentity | null): boolean {
+function sameLease(left: GpuLeaseIdentity | null, right: GpuLeaseIdentity | null): boolean {
   return left === null || right === null
     ? left === right
     : left.contextId === right.contextId && left.version === right.version;
 }
 
 it.each(['direct', 'mission'] as const)(
-  'restores the signed entry via rdc on a %s turn without cross-capture scope',
+  'restores the signed entry via gpu on a %s turn without cross-capture scope',
   async (entry) => {
     const f = fixture(entry);
-    const { resolver, sessionPath } = createInvestigationHarness('rdc-entry-', { sessionId: 's' });
-    const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+    const { resolver, sessionPath } = createInvestigationHarness('gpu-entry-', { sessionId: 's' });
+    const receipts = new GpuLifecycleReceipts(resolver, () => 'fixture-key');
     f.host.writeReceipt = (receipt) => receipts.write(receipt);
     const ctx = {
       sessionId: 's',
@@ -210,10 +215,10 @@ it.each(['direct', 'mission'] as const)(
       accessCeiling: 'full' as const,
       projectRootPath: '.',
       workspaceRoot: '.',
-      rdcBinding: getRdcTurnBinding(f.turn.runtimePlan!),
+      gpuBinding: getGpuTurnBinding(f.turn.runtimePlan!),
       captureControl: f.controller,
     };
-    const tool = createRdcTool('s', 'p', {
+    const tool = createGpuTool('s', 'p', {
       access: 'mutate',
       operations: 'none',
       discovery: 'full',
@@ -228,7 +233,7 @@ it.each(['direct', 'mission'] as const)(
       f.setCurrent(point('a', 17));
       expect(await f.controller.recordTerminalRestoration()).toBe(false);
       const denied = await tool.execute('other', { action: 'capture_select', inputId: 'b' }, undefined, undefined, ctx);
-      expect(denied.details).toMatchObject({ code: 'RDC_CAPTURE_NOT_APPROVED' });
+      expect(denied.details).toMatchObject({ code: 'GPU_CAPTURE_NOT_APPROVED' });
       const restored = await tool.execute('back', { action: 'capture_restore' }, undefined, undefined, ctx);
       expect(restored.details).toMatchObject({
         changed: true,
@@ -239,7 +244,7 @@ it.each(['direct', 'mission'] as const)(
       expect(receipts.pending('s', 'p')).toBeNull();
       f.setCurrent(point('b', 17));
       const drifted = await tool.execute('drifted', { action: 'capture_restore' }, undefined, undefined, ctx);
-      expect(drifted.details).toMatchObject({ code: 'RDC_RESTORE_OWNER_INVALID' });
+      expect(drifted.details).toMatchObject({ code: 'GPU_RESTORE_OWNER_INVALID' });
       expect(f.host.open).not.toHaveBeenCalled();
       expect(f.host.close).not.toHaveBeenCalled();
     } finally {
@@ -271,7 +276,7 @@ it('switches only approved captures, records epochs, and restores the original e
   const f = fixture();
   await f.controller.initialize();
   await expect(f.controller.select('unapproved')).rejects.toThrow(
-    /RDC_CAPTURE_NOT_APPROVED.*input unapproved is not in the approved plan\. Planned inputs: a, b/,
+    /GPU_CAPTURE_NOT_APPROVED.*input unapproved is not in the approved plan\. Planned inputs: a, b/,
   );
   expect(f.host.open).not.toHaveBeenCalled();
   expect(await f.controller.select('b')).toMatchObject({ changed: true, current: { inputId: 'b' } });
@@ -301,15 +306,15 @@ it('refuses active replacements and suppresses a repeated failed transition with
   changed.native.replacementCount = 1;
   f.setCurrent(changed);
   await expect(f.controller.select('b')).rejects.toThrow(
-    /RDC_SWITCH_REPLACEMENTS_ACTIVE.*1 shader replacement\(s\) are active.*rd\.shader\.revert_replacement/,
+    /GPU_SWITCH_REPLACEMENTS_ACTIVE.*1 shader replacement\(s\) are active.*shader\.revert_replacement/,
   );
   expect(f.host.open).not.toHaveBeenCalled();
   f.setCurrent(point('a', 42));
-  vi.mocked(f.host.open).mockRejectedValueOnce(new Error('RDC_OPEN_FAILED: native replay failed'));
-  await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
-  await expect(f.controller.select('b')).rejects.toThrow('RDC_SWITCH_REPEATED_FAILURE');
+  vi.mocked(f.host.open).mockRejectedValueOnce(new Error('GPU_OPEN_FAILED: native replay failed'));
+  await expect(f.controller.select('b')).rejects.toThrow('GPU_OPEN_FAILED');
+  await expect(f.controller.select('b')).rejects.toThrow('GPU_SWITCH_REPEATED_FAILURE');
   expect(f.host.open).toHaveBeenCalledTimes(1);
-  expect(f.receipts.at(-1)).toMatchObject({ event: 'failed', code: 'RDC_OPEN_FAILED' });
+  expect(f.receipts.at(-1)).toMatchObject({ event: 'failed', code: 'GPU_OPEN_FAILED' });
   expect(f.turn.runtimeEpochs).toHaveLength(0);
 });
 
@@ -319,14 +324,14 @@ it('restores the signed entry through session recovery after a failed switch clo
   vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
     onStopped('context-a');
     f.setCurrent(null);
-    throw new Error('RDC_OPEN_FAILED: replaying hardware is incompatible with the capture');
+    throw new Error('GPU_OPEN_FAILED: replaying hardware is incompatible with the capture');
   });
-  await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+  await expect(f.controller.select('b')).rejects.toThrow('GPU_OPEN_FAILED');
   // With the entry closed and nothing opened, the host cannot verify any replay position until it is recovered.
   const observe = f.host.snapshot;
   let recovered = false;
   f.host.snapshot = vi.fn(async (binding, signal) => {
-    if (!recovered) throw new Error('RDC_SWITCH_STATE_UNVERIFIED: no replay is open.');
+    if (!recovered) throw new Error('GPU_SWITCH_STATE_UNVERIFIED: no replay is open.');
     return observe(binding, signal);
   });
   const reopened = point('a', 42);
@@ -411,8 +416,8 @@ it('does not claim a reopened empty-target entry was restored if its observed po
     f.setCurrent(reopened);
   });
   vi.mocked(f.host.restorePosition).mockResolvedValueOnce();
-  await expect(f.controller.restore()).rejects.toThrow('RDC_RESTORE_UNCONFIRMED');
-  expect(f.receipts.at(-1)).toMatchObject({ event: 'failed', code: 'RDC_RESTORE_UNCONFIRMED' });
+  await expect(f.controller.restore()).rejects.toThrow('GPU_RESTORE_UNCONFIRMED');
+  expect(f.receipts.at(-1)).toMatchObject({ event: 'failed', code: 'GPU_RESTORE_UNCONFIRMED' });
   expect(f.host.quarantineChanged).toHaveBeenCalled();
 });
 
@@ -421,7 +426,7 @@ it('exposes an immutable signed baseline only to the owning full-access General 
   const owner = { sessionId: 's', projectId: 'p', turnId: 't', agentId: 'general', accessCeiling: 'full' } as const;
   expect(f.controller.restorationBaselineFor(owner)).toEqual({
     available: false,
-    reason: 'RDC_INITIAL_STATE_UNVERIFIED',
+    reason: 'GPU_INITIAL_STATE_UNVERIFIED',
   });
   await f.controller.initialize();
   const baseline = f.controller.restorationBaselineFor(owner);
@@ -464,7 +469,7 @@ it('distinguishes a verified empty baseline from an initialization failure', asy
   await expect(failed.controller.initialize()).rejects.toThrow('signing failed');
   expect(failed.controller.restorationBaselineFor(owner)).toEqual({
     available: false,
-    reason: 'RDC_INITIAL_STATE_UNVERIFIED',
+    reason: 'GPU_INITIAL_STATE_UNVERIFIED',
   });
 });
 
@@ -500,7 +505,7 @@ it('records a same-input recovery epoch with the signed admission decision', asy
     { event: 'baseline', original: { inputId: 'a' } },
     {
       event: 'intent',
-      recovery: { cause: { operation: 'rd.test', code: 'native_failure' }, observed: { daemon: { pid: 10 } } },
+      recovery: { cause: { operation: 'test.run', code: 'native_failure' }, observed: { daemon: { pid: 10 } } },
     },
     { event: 'daemon-stopped', contextId: 'context-a' },
     { event: 'transition', restored: false, from: { inputId: 'a' }, to: { inputId: 'a' } },
@@ -535,14 +540,14 @@ it('verifies the entry position after recovery without claiming a terminal recei
 it('does not reopen when the permission or verification guard fails', async () => {
   const f = fixture();
   await f.controller.initialize();
-  vi.mocked(f.host.inspectRecovery).mockRejectedValueOnce(new Error('RDC_RECOVERY_IDENTITY_UNVERIFIED'));
+  vi.mocked(f.host.inspectRecovery).mockRejectedValueOnce(new Error('GPU_RECOVERY_IDENTITY_UNVERIFIED'));
   await f.controller.prepareRecovery(1);
-  await expect(f.controller.recover()).rejects.toThrow('RDC_RECOVERY_IDENTITY_UNVERIFIED');
+  await expect(f.controller.recover()).rejects.toThrow('GPU_RECOVERY_IDENTITY_UNVERIFIED');
   expect(f.host.reopenAfterFailure).not.toHaveBeenCalled();
   vi.mocked(f.host.recoveryGuard).mockReturnValueOnce(() => {
-    throw new Error('RDC_RECOVERY_PERMISSION_CHANGED');
+    throw new Error('GPU_RECOVERY_PERMISSION_CHANGED');
   });
-  await expect(f.controller.prepareRecovery(1)).rejects.toThrow('RDC_RECOVERY_PERMISSION_CHANGED');
+  await expect(f.controller.prepareRecovery(1)).rejects.toThrow('GPU_RECOVERY_PERMISSION_CHANGED');
   expect(f.receipts.map((value) => value.event)).toEqual(['baseline']);
 });
 
@@ -558,17 +563,17 @@ it('has the host recover an earlier plan position or a faulted replay before sig
 
   const faulted = fixture();
   vi.mocked(faulted.host.sessionFaulted).mockReturnValueOnce(true);
-  vi.mocked(faulted.host.recoverSession).mockRejectedValueOnce(new Error('RDC_RECOVERY_PROCESS_UNEXPLAINED'));
+  vi.mocked(faulted.host.recoverSession).mockRejectedValueOnce(new Error('GPU_RECOVERY_PROCESS_UNEXPLAINED'));
   // A recovery that fails ends the turn before any tool runs; nothing is signed.
-  await expect(faulted.controller.initialize()).rejects.toThrow('RDC_RECOVERY_PROCESS_UNEXPLAINED');
+  await expect(faulted.controller.initialize()).rejects.toThrow('GPU_RECOVERY_PROCESS_UNEXPLAINED');
   expect(faulted.host.snapshot).not.toHaveBeenCalled();
   expect(faulted.receipts).toHaveLength(0);
-  expect(() => faulted.controller.assertLiveAccess()).toThrow('RDC_INITIAL_STATE_UNVERIFIED');
+  expect(() => faulted.controller.assertLiveAccess()).toThrow('GPU_INITIAL_STATE_UNVERIFIED');
 });
 
 const onLease =
   (lease?: { contextId: string; leaseVersion: number }) =>
-  (entry: { original: RdcLifecyclePoint | null }): boolean =>
+  (entry: { original: GpuLifecyclePoint | null }): boolean =>
     !lease ||
     (entry.original?.native.contextId === lease.contextId && entry.original.native.leaseVersion === lease.leaseVersion);
 
@@ -597,9 +602,9 @@ it.each(['faulted', 'pending'] as const)(
   'moves an approved execution onto the replay its start-of-turn recovery rebuilt (%s replay)',
   async (cause) => {
     const f = fixture();
-    const { resolver, sessionPath } = createInvestigationHarness('rdc-start-rebuild-', { sessionId: 's' });
-    const taskDir = mkdtempSync(path.join(tmpdir(), 'rdc-start-rebuild-tasks-'));
-    const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+    const { resolver, sessionPath } = createInvestigationHarness('gpu-start-rebuild-', { sessionId: 's' });
+    const taskDir = mkdtempSync(path.join(tmpdir(), 'gpu-start-rebuild-tasks-'));
+    const receipts = new GpuLifecycleReceipts(resolver, () => 'fixture-key');
     const registry = new TaskRegistry(
       new FileTaskStore(taskDir, {
         verifyRuntimeEpoch: async (epoch) => {
@@ -608,7 +613,7 @@ it.each(['faulted', 'pending'] as const)(
         },
       }),
     );
-    const written: RdcLifecycleReceipt[] = [];
+    const written: GpuLifecycleReceipt[] = [];
     f.host.writeReceipt = (receipt) => (written.push(receipt), receipts.write(receipt));
     f.host.appendEpoch = async (epoch) => {
       await registry.appendRuntimeEpochForTurn(f.turn.turnId, f.turn.generation, epoch);
@@ -645,7 +650,7 @@ it.each(['faulted', 'pending'] as const)(
       await f.controller.initialize();
 
       expect(f.host.reprepare).toHaveBeenCalledOnce();
-      expect(getRdcTurnBinding(f.turn.runtimePlan!)?.identity).toMatchObject({ contextId: 'context-a-rebuilt' });
+      expect(getGpuTurnBinding(f.turn.runtimePlan!)?.identity).toMatchObject({ contextId: 'context-a-rebuilt' });
       expect(f.turn.taskPreparation.runtimeFingerprint).toBe(f.turn.runtimePlan!.fingerprint);
       expect((await registry.getExecution(execution.id))?.runtimeEpochs).toEqual([
         expect.objectContaining({
@@ -677,7 +682,7 @@ it('leaves a replay rebuilt at the start of a turn without an approved plan to t
     f.rebind(rebuilt);
   });
   // Without an execution offer the turn cannot record a runtime epoch, so it does not move to the new replay.
-  await expect(f.controller.initialize()).rejects.toThrow('RDC_REPLAY_REBUILT_NEXT_TURN');
+  await expect(f.controller.initialize()).rejects.toThrow('GPU_REPLAY_REBUILT_NEXT_TURN');
   expect(f.host.reprepare).not.toHaveBeenCalled();
   expect(f.receipts).toHaveLength(0);
 });
@@ -685,8 +690,8 @@ it('leaves a replay rebuilt at the start of a turn without an approved plan to t
 describe('a turn without a capture scope beside an entry an earlier turn left on another replay', () => {
   it('works on the open replay and leaves that entry for the person to restore', async () => {
     const f = fixture('direct');
-    const { resolver, sessionPath } = createInvestigationHarness('rdc-older-entry-', { sessionId: 's' });
-    const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+    const { resolver, sessionPath } = createInvestigationHarness('gpu-older-entry-', { sessionId: 's' });
+    const receipts = new GpuLifecycleReceipts(resolver, () => 'fixture-key');
     const older = point('b', 42);
     older.native.contextId = 'context-before-restart';
     const unresolved = receipts.write({
@@ -736,7 +741,7 @@ describe('a turn without a capture scope beside an entry an earlier turn left on
       f.setCurrent(rebuilt);
       f.rebind(rebuilt);
     });
-    await expect(f.controller.initialize()).rejects.toThrow('RDC_REPLAY_REBUILT_NEXT_TURN');
+    await expect(f.controller.initialize()).rejects.toThrow('GPU_REPLAY_REBUILT_NEXT_TURN');
     expect(f.host.recoverSession).toHaveBeenCalledExactlyOnceWith(null);
   });
 });
@@ -745,15 +750,15 @@ it('lets a quarantined lease recover first, then restores the entry position on 
   const f = fixture();
   await f.controller.initialize();
   f.quarantine({ contextId: 'context-a', leaseVersion: 1 });
-  await expect(f.controller.restore()).rejects.toThrow('RDC_CONTEXT_QUARANTINED');
-  expect(() => f.controller.assertLiveAccess()).toThrow('RDC_CONTEXT_QUARANTINED');
+  await expect(f.controller.restore()).rejects.toThrow('GPU_CONTEXT_QUARANTINED');
+  expect(() => f.controller.assertLiveAccess()).toThrow('GPU_CONTEXT_QUARANTINED');
   expect(() => f.controller.assertLiveAccess(true)).not.toThrow();
   await f.controller.prepareRecovery(1);
   await f.controller.recover();
   expect(await f.controller.restore()).toMatchObject({ changed: true });
   const [restored, binding] = vi.mocked(f.host.restorePosition).mock.calls.at(-1)!;
   expect(restored.native.eventId).toBe(42);
-  expect(binding).toBe(getRdcTurnBinding(f.turn.runtimePlan!));
+  expect(binding).toBe(getGpuTurnBinding(f.turn.runtimePlan!));
   expect(f.receipts.at(-1)).toMatchObject({
     event: 'position-restored',
     from: { native: { contextId: 'context-a-reopened' } },
@@ -763,7 +768,7 @@ it('lets a quarantined lease recover first, then restores the entry position on 
 it('continues an earlier unresolved chain when a new turn meets its quarantined lease', async () => {
   const f = fixture();
   const owner = { sessionId: 's', projectId: 'p', turnId: 't', agentId: 'general', accessCeiling: 'full' } as const;
-  const capabilities = resolveRdcToolCapabilities({
+  const capabilities = resolveGpuToolCapabilities({
     agentId: 'general',
     accessCeiling: 'full',
     delegated: false,
@@ -771,26 +776,26 @@ it('continues an earlier unresolved chain when a new turn meets its quarantined 
     orchestratorOnly: true,
     captureScope: true,
   })!;
-  const tool = createRdcTool('s', 'p', capabilities);
+  const tool = createGpuTool('s', 'p', capabilities);
   const call = (action: 'capture_recover' | 'capture_restore') =>
     tool.execute(action, { action }, undefined, undefined, {
       ...owner,
       projectRootPath: '.',
       workspaceRoot: '.',
-      rdcBinding: getRdcTurnBinding(f.turn.runtimePlan!),
+      gpuBinding: getGpuTurnBinding(f.turn.runtimePlan!),
       captureControl: f.controller,
     });
   f.quarantine({ contextId: 'context-a', leaseVersion: 1 });
   vi.mocked(f.host.pendingRecord).mockReturnValue(pendingRecord());
   await f.controller.initialize();
   expect(f.host.snapshot).not.toHaveBeenCalled();
-  expect(() => f.controller.assertLiveAccess()).toThrow('RDC_CONTEXT_QUARANTINED');
+  expect(() => f.controller.assertLiveAccess()).toThrow('GPU_CONTEXT_QUARANTINED');
   expect(f.controller.restorationBaselineFor(owner)).toMatchObject({
     available: true,
     original: { native: { eventId: 42 } },
     receipt: { uri: 'session://tool-outputs/earlier.json' },
   });
-  expect((await call('capture_restore')).details).toMatchObject({ code: 'RDC_CONTEXT_QUARANTINED' });
+  expect((await call('capture_restore')).details).toMatchObject({ code: 'GPU_CONTEXT_QUARANTINED' });
   await f.controller.prepareRecovery(1);
   expect((await call('capture_recover')).isError).not.toBe(true);
   expect(f.host.reprepare).toHaveBeenCalledOnce();
@@ -822,7 +827,7 @@ it('recovers from the latest process identity a successful result reported, not 
     daemon: { pid: 10, start_generation: 'windows-filetime:1' },
     worker: { pid: 12, start_generation: 'windows-filetime:3' },
   };
-  noteRdcProcessIdentity('context-a', reported);
+  noteGpuProcessIdentity('context-a', reported);
   await f.controller.prepareRecovery(1);
   await f.controller.recover();
   expect(f.host.inspectRecovery).toHaveBeenCalledWith(
@@ -839,7 +844,7 @@ it('refuses an unexplained process change without reopening, signing or spending
   const f = fixture();
   await f.controller.initialize();
   vi.mocked(f.host.inspectRecovery).mockResolvedValueOnce({
-    cause: { operation: 'rd.test', argsFingerprint: 'e'.repeat(64), code: 'worker_stuck' },
+    cause: { operation: 'test.run', argsFingerprint: 'e'.repeat(64), code: 'worker_stuck' },
     observed: {
       source: 'daemon',
       daemon: { state: 'alive', pid: 10, start_generation: 'windows-filetime:1' },
@@ -848,13 +853,13 @@ it('refuses an unexplained process change without reopening, signing or spending
     },
     classification: {
       decision: 'quarantined',
-      code: 'RDC_RECOVERY_PROCESS_UNEXPLAINED',
+      code: 'GPU_RECOVERY_PROCESS_UNEXPLAINED',
       reason: 'a worker change has no confirmed exit receipt of the verified worker.',
     },
     attempts: 1,
   });
   await f.controller.prepareRecovery(1);
-  await expect(f.controller.recover()).rejects.toThrow('RDC_RECOVERY_PROCESS_UNEXPLAINED');
+  await expect(f.controller.recover()).rejects.toThrow('GPU_RECOVERY_PROCESS_UNEXPLAINED');
   expect(f.host.reopenAfterFailure).not.toHaveBeenCalled();
   expect(f.receipts.map((value) => value.event)).toEqual(['baseline']);
   expect(f.ledger).toEqual([
@@ -864,7 +869,7 @@ it('refuses an unexplained process change without reopening, signing or spending
       step: 'classified',
       decision: 'quarantined',
       reason: 'attempt 2 of 2: a worker change has no confirmed exit receipt of the verified worker.',
-      errorCode: 'RDC_RECOVERY_PROCESS_UNEXPLAINED',
+      errorCode: 'GPU_RECOVERY_PROCESS_UNEXPLAINED',
     },
   ]);
 });
@@ -884,11 +889,11 @@ it('records what a rebuild lost with the old process without claiming a rollback
     start_generation: 'windows-filetime:2',
     reason: 'no_progress',
     traceId: 'trace',
-    requestId: 'rdc-agent-1',
+    requestId: 'gpu-agent-1',
     stackLogPath: '/state/worker.log',
   };
   vi.mocked(f.host.inspectRecovery).mockResolvedValueOnce({
-    cause: { operation: 'rd.debug.run_to', argsFingerprint: 'e'.repeat(64), code: 'worker_stuck' },
+    cause: { operation: 'shader_debug.run_to', argsFingerprint: 'e'.repeat(64), code: 'worker_stuck' },
     observed: {
       source: 'daemon',
       daemon: { state: 'alive', pid: 10, start_generation: 'windows-filetime:1' },
@@ -918,9 +923,9 @@ it('records what a rebuild lost with the old process without claiming a rollback
 
 it('restores signed entry after failed switch with real TaskRegistry epoch verification and running direct execution', async () => {
   const f = fixture();
-  const { resolver, sessionPath } = createInvestigationHarness('rdc-r1-', { sessionId: 's' });
-  const taskDir = mkdtempSync(path.join(tmpdir(), 'rdc-r1-tasks-'));
-  const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+  const { resolver, sessionPath } = createInvestigationHarness('gpu-r1-', { sessionId: 's' });
+  const taskDir = mkdtempSync(path.join(tmpdir(), 'gpu-r1-tasks-'));
+  const receipts = new GpuLifecycleReceipts(resolver, () => 'fixture-key');
   const taskStore = new FileTaskStore(taskDir, {
     verifyRuntimeEpoch: async (epoch, preparation) => {
       try {
@@ -962,19 +967,19 @@ it('restores signed entry after failed switch with real TaskRegistry epoch verif
     f.turn.taskPreparation = directExecution.preparation!;
 
     await f.controller.initialize();
-    const initialBinding = getRdcTurnBinding(f.turn.runtimePlan!);
+    const initialBinding = getGpuTurnBinding(f.turn.runtimePlan!);
 
     vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
       onStopped('context-a');
       f.setCurrent(null);
-      throw new Error('RDC_OPEN_FAILED: hardware memory type incompatible');
+      throw new Error('GPU_OPEN_FAILED: hardware memory type incompatible');
     });
-    await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+    await expect(f.controller.select('b')).rejects.toThrow('GPU_OPEN_FAILED');
 
     const observe = f.host.snapshot;
     let recovered = false;
     f.host.snapshot = vi.fn(async (binding, signal) => {
-      if (!recovered) throw new Error('RDC_SWITCH_BINDING_CHANGED: no replay is open.');
+      if (!recovered) throw new Error('GPU_SWITCH_BINDING_CHANGED: no replay is open.');
       return observe(binding, signal);
     });
     const reopened = point('a', 42);
@@ -1001,7 +1006,7 @@ it('restores signed entry after failed switch with real TaskRegistry epoch verif
     await expect(f.controller.restore()).resolves.toMatchObject({ changed: true });
     const updatedExecution = await registry.getExecution(directExecution.id);
     expect(updatedExecution?.runtimeEpochs).toHaveLength(1);
-    expect(getRdcTurnBinding(f.turn.runtimePlan!)).not.toBe(initialBinding);
+    expect(getGpuTurnBinding(f.turn.runtimePlan!)).not.toBe(initialBinding);
     await expect(f.controller.restorationStatus()).resolves.toMatchObject({
       restored: true,
       current: { native: { contextId: 'context-a-recovered' } },
@@ -1031,9 +1036,9 @@ it('quarantines the reopened lease without half-committing when recovery fails m
     vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
       onStopped('context-a');
       f.setCurrent(null);
-      throw new Error('RDC_OPEN_FAILED: hardware memory type incompatible');
+      throw new Error('GPU_OPEN_FAILED: hardware memory type incompatible');
     });
-    await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+    await expect(f.controller.select('b')).rejects.toThrow('GPU_OPEN_FAILED');
 
     const reopened = point('a', 42);
     reopened.native.contextId = 'context-a-reopened';
@@ -1046,8 +1051,8 @@ it('quarantines the reopened lease without half-committing when recovery fails m
       f.quarantine({ contextId: reopened.native.contextId, leaseVersion: reopened.native.leaseVersion });
     });
     if (failAt === 'reprepare') {
-      vi.mocked(f.host.reprepare).mockRejectedValueOnce(new Error('RDC_REPREPARE_OWNER_INVALID'));
-      await expect(f.controller.restore()).rejects.toThrow('RDC_REPREPARE_OWNER_INVALID');
+      vi.mocked(f.host.reprepare).mockRejectedValueOnce(new Error('GPU_REPREPARE_OWNER_INVALID'));
+      await expect(f.controller.restore()).rejects.toThrow('GPU_REPREPARE_OWNER_INVALID');
     } else {
       vi.mocked(f.host.appendEpoch).mockRejectedValueOnce(new Error('TASK_EXECUTION_REQUIREMENTS: rejected'));
       await expect(f.controller.restore()).rejects.toThrow('TASK_EXECUTION_REQUIREMENTS');
@@ -1061,7 +1066,7 @@ it('quarantines the reopened lease without half-committing when recovery fails m
     expect(f.turn.runtimePlan).toBe(initialPlan);
     expect(f.controller.readiness()).toEqual({
       state: 'blocked',
-      code: 'RDC_CONTEXT_QUARANTINED',
+      code: 'GPU_CONTEXT_QUARANTINED',
       exit: 'agent-recover',
     });
   }
@@ -1069,8 +1074,8 @@ it('quarantines the reopened lease without half-committing when recovery fails m
 
 it('keeps pending baseline consistent on repeated restore calls and skips the epoch when recovery kept the binding', async () => {
   const f = fixture();
-  const { resolver, sessionPath } = createInvestigationHarness('rdc-r1-repeat-', { sessionId: 's' });
-  const receipts = new RdcLifecycleReceipts(resolver, () => 'fixture-key');
+  const { resolver, sessionPath } = createInvestigationHarness('gpu-r1-repeat-', { sessionId: 's' });
+  const receipts = new GpuLifecycleReceipts(resolver, () => 'fixture-key');
   f.host.writeReceipt = (receipt) => receipts.write(receipt);
   f.host.pendingRecord = () => receipts.pending('s', 'p');
   try {
@@ -1078,9 +1083,9 @@ it('keeps pending baseline consistent on repeated restore calls and skips the ep
     vi.mocked(f.host.open).mockImplementationOnce(async (_destination, _binding, _signal, onStopped) => {
       onStopped('context-a');
       f.setCurrent(null);
-      throw new Error('RDC_OPEN_FAILED: incompatible');
+      throw new Error('GPU_OPEN_FAILED: incompatible');
     });
-    await expect(f.controller.select('b')).rejects.toThrow('RDC_OPEN_FAILED');
+    await expect(f.controller.select('b')).rejects.toThrow('GPU_OPEN_FAILED');
 
     const reopened = point('a', 42);
     reopened.native.contextId = 'context-a-reopened';

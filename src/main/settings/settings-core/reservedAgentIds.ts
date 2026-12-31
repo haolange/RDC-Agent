@@ -2,7 +2,7 @@
 const RESERVED_TOP_LEVEL_IDS = ['ask', 'plan', 'edit'] as const;
 const RESERVED_SPECIALIST_IDS = [
   'ask_agent',
-  'rdc-debugger',
+  'gpu-debugger',
   'triage_agent',
   'capture_repro_agent',
   'pass_graph_pipeline_agent',

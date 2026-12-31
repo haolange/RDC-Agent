@@ -5,7 +5,7 @@ import type {
   ConversationToolResourceRef,
   ConversationWorkBlock,
 } from '@shared/types/conversation';
-import type { PromptSegment } from '@shared/types/rdcRuntime';
+import type { PromptSegment } from '@shared/types/gpuRuntime';
 import type { TaskContextResource } from '@shared/types/trace';
 
 const collectToolRefs = (

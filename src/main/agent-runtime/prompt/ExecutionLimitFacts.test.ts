@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveAgentMaxTurns } from '../agent/ExecutionLimits';
 import { applyExecutionLimitFacts } from './ExecutionLimitFacts';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 
 const base: PromptPlan = {
   id: 'plan',

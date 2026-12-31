@@ -32,20 +32,20 @@ describe('SecretStorageService fail-closed', () => {
   let restoreHome: () => void = () => undefined;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-secrets-'));
-    previousUserData = process.env.RDC_AGENT_USER_DATA;
-    process.env.RDC_AGENT_USER_DATA = path.join(root, 'app-data');
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-secrets-'));
+    previousUserData = process.env.GPU_AGENT_USER_DATA;
+    process.env.GPU_AGENT_USER_DATA = path.join(root, 'app-data');
     restoreHome = isolateHome(root);
-    electronMock.userDataRoot = process.env.RDC_AGENT_USER_DATA;
+    electronMock.userDataRoot = process.env.GPU_AGENT_USER_DATA;
     electronMock.encryptionAvailable = true;
-    fs.mkdirSync(process.env.RDC_AGENT_USER_DATA, { recursive: true });
+    fs.mkdirSync(process.env.GPU_AGENT_USER_DATA, { recursive: true });
     vi.resetModules();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    if (previousUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = previousUserData;
+    if (previousUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = previousUserData;
     restoreHome();
     fs.rmSync(root, { recursive: true, force: true });
   });

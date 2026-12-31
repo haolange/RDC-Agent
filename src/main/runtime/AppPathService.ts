@@ -5,8 +5,8 @@ import { app } from 'electron';
 import { defaultAppDataDir } from '../platform/paths';
 import { resolveCanonicalUserDataPath } from './userDataPath';
 
-export interface UserRdcPaths {
-  userRdcRoot: string;
+export interface UserResourcePaths {
+  userResourceRoot: string;
   configPath: string;
   instructionsPath: string;
   agentsPath: string;
@@ -16,12 +16,12 @@ export interface UserRdcPaths {
   policiesPath: string;
   knowledgePath: string;
   memoryPath: string;
-  rdcIntermediateRoot: string;
+  gpuIntermediateRoot: string;
 }
 
-export interface ProjectRdcPaths {
+export interface ProjectResourcePaths {
   projectRoot: string;
-  projectRdcRoot: string;
+  projectResourceRoot: string;
   gitignorePath: string;
   agentsPath: string;
   skillsPath: string;
@@ -54,12 +54,12 @@ export interface AppStatePaths {
  * Canonical aggregate used by main-process services that need both User Scope
  * resources and application-internal state paths.
  */
-export interface RuntimePaths extends UserRdcPaths, AppStatePaths {
+export interface RuntimePaths extends UserResourcePaths, AppStatePaths {
   settingsPath: string;
 }
 
 const CONFIG_FILE_NAME = 'config.json';
-const LOG_FILE_NAME = 'rdc-agent.log';
+const LOG_FILE_NAME = 'gpu-agent.log';
 const PROJECT_GITIGNORE = ['inputs/', 'artifacts/', 'memory/', 'runtime/', 'replay/', 'replay.lock', ''].join('\n');
 const sanitizePathSegment = (value: string): string => value.replace(/[^a-zA-Z0-9_-]/g, '-');
 const normalizePath = (targetPath: string): string => path.resolve(targetPath);
@@ -69,21 +69,21 @@ export class AppPathService {
 
   private getUserDataRoot(): string {
     const appDataRoot = app?.getPath?.('appData') || defaultAppDataDir();
-    return resolveCanonicalUserDataPath(process.env.RDC_AGENT_USER_DATA, appDataRoot);
+    return resolveCanonicalUserDataPath(process.env.GPU_AGENT_USER_DATA, appDataRoot);
   }
 
-  private isolatedUserRdcRoot: string | null = null;
+  private isolatedUserResourceRoot: string | null = null;
 
   /**
    * The disposable Browser QA instance keeps its user resources inside its own temporary userData, so it never reads
-   * or writes the machine's ~/.rdc-agent. Set once at startup, before anything reads a path.
+   * or writes the machine's ~/.gpu-agent. Set once at startup, before anything reads a path.
    */
-  isolateUserRdcRoot(root: string): void {
-    this.isolatedUserRdcRoot = normalizePath(root);
+  isolateUserResourceRoot(root: string): void {
+    this.isolatedUserResourceRoot = normalizePath(root);
   }
 
-  getUserRdcRoot(): string {
-    return this.isolatedUserRdcRoot ?? normalizePath(path.join(os.homedir(), '.rdc-agent'));
+  getUserResourceRoot(): string {
+    return this.isolatedUserResourceRoot ?? normalizePath(path.join(os.homedir(), '.gpu-agent'));
   }
 
   /**
@@ -115,20 +115,20 @@ export class AppPathService {
     return path.join(this.getBuiltinAgentRuntimeRoot(), 'hooks');
   }
 
-  getUserRdcPaths(): UserRdcPaths {
-    const userRdcRoot = this.getUserRdcRoot();
+  getUserResourcePaths(): UserResourcePaths {
+    const userResourceRoot = this.getUserResourceRoot();
     return {
-      userRdcRoot,
-      configPath: path.join(userRdcRoot, CONFIG_FILE_NAME),
-      instructionsPath: path.join(userRdcRoot, 'RDC.md'),
-      agentsPath: path.join(userRdcRoot, 'agents'),
-      skillsPath: path.join(userRdcRoot, 'skills'),
-      mcpPath: path.join(userRdcRoot, 'mcp'),
-      hooksPath: path.join(userRdcRoot, 'hooks'),
-      policiesPath: path.join(userRdcRoot, 'policies'),
-      knowledgePath: path.join(userRdcRoot, 'knowledge'),
-      memoryPath: path.join(userRdcRoot, 'memory'),
-      rdcIntermediateRoot: path.join(userRdcRoot, 'rdc-tool-intermediate'),
+      userResourceRoot,
+      configPath: path.join(userResourceRoot, CONFIG_FILE_NAME),
+      instructionsPath: path.join(userResourceRoot, 'GPU.md'),
+      agentsPath: path.join(userResourceRoot, 'agents'),
+      skillsPath: path.join(userResourceRoot, 'skills'),
+      mcpPath: path.join(userResourceRoot, 'mcp'),
+      hooksPath: path.join(userResourceRoot, 'hooks'),
+      policiesPath: path.join(userResourceRoot, 'policies'),
+      knowledgePath: path.join(userResourceRoot, 'knowledge'),
+      memoryPath: path.join(userResourceRoot, 'memory'),
+      gpuIntermediateRoot: path.join(userResourceRoot, 'gpu-tool-intermediate'),
     };
   }
 
@@ -151,35 +151,35 @@ export class AppPathService {
     };
   }
 
-  getProjectRdcPaths(projectRoot: string): ProjectRdcPaths {
+  getProjectResourcePaths(projectRoot: string): ProjectResourcePaths {
     const resolvedProjectRoot = normalizePath(projectRoot);
-    const projectRdcRoot = path.join(resolvedProjectRoot, '.rdc-agent');
+    const projectResourceRoot = path.join(resolvedProjectRoot, '.gpu-agent');
     return {
       projectRoot: resolvedProjectRoot,
-      projectRdcRoot,
-      gitignorePath: path.join(projectRdcRoot, '.gitignore'),
-      agentsPath: path.join(projectRdcRoot, 'agents'),
-      skillsPath: path.join(projectRdcRoot, 'skills'),
-      mcpPath: path.join(projectRdcRoot, 'mcp'),
-      hooksPath: path.join(projectRdcRoot, 'hooks'),
-      policiesPath: path.join(projectRdcRoot, 'policies'),
-      knowledgePath: path.join(projectRdcRoot, 'knowledge'),
-      memoryPath: path.join(projectRdcRoot, 'memory'),
-      plansPath: path.join(projectRdcRoot, 'plans'),
-      inputsPath: path.join(projectRdcRoot, 'inputs'),
-      artifactsPath: path.join(projectRdcRoot, 'artifacts'),
-      replayPath: path.join(projectRdcRoot, 'replay'),
+      projectResourceRoot,
+      gitignorePath: path.join(projectResourceRoot, '.gitignore'),
+      agentsPath: path.join(projectResourceRoot, 'agents'),
+      skillsPath: path.join(projectResourceRoot, 'skills'),
+      mcpPath: path.join(projectResourceRoot, 'mcp'),
+      hooksPath: path.join(projectResourceRoot, 'hooks'),
+      policiesPath: path.join(projectResourceRoot, 'policies'),
+      knowledgePath: path.join(projectResourceRoot, 'knowledge'),
+      memoryPath: path.join(projectResourceRoot, 'memory'),
+      plansPath: path.join(projectResourceRoot, 'plans'),
+      inputsPath: path.join(projectResourceRoot, 'inputs'),
+      artifactsPath: path.join(projectResourceRoot, 'artifacts'),
+      replayPath: path.join(projectResourceRoot, 'replay'),
     };
   }
 
   initializeRuntime(): RuntimePaths {
     const paths = this.getRuntimePaths();
-    const memoKey = `${paths.userRdcRoot}\u0000${paths.appStateRoot}`;
+    const memoKey = `${paths.userResourceRoot}\u0000${paths.appStateRoot}`;
     if (this.runtimeInitMemo?.key === memoKey) {
       return this.runtimeInitMemo.paths;
     }
     const directories = [
-      paths.userRdcRoot,
+      paths.userResourceRoot,
       paths.agentsPath,
       paths.skillsPath,
       paths.mcpPath,
@@ -203,10 +203,10 @@ export class AppPathService {
     return paths;
   }
 
-  initializeProjectRdc(projectRoot: string): ProjectRdcPaths {
-    const paths = this.getProjectRdcPaths(projectRoot);
+  initializeProjectResources(projectRoot: string): ProjectResourcePaths {
+    const paths = this.getProjectResourcePaths(projectRoot);
     [
-      paths.projectRdcRoot,
+      paths.projectResourceRoot,
       paths.agentsPath,
       paths.skillsPath,
       paths.mcpPath,
@@ -233,7 +233,7 @@ export class AppPathService {
   }
 
   getRuntimePaths(): RuntimePaths {
-    const user = this.getUserRdcPaths();
+    const user = this.getUserResourcePaths();
     const state = this.getAppStatePaths();
     return {
       ...user,

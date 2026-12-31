@@ -8,10 +8,10 @@ import { AppError } from '@shared/errors/appError';
 import { UNRESOLVED_BLOCKERS } from '@shared/types/unresolvedWork';
 import { isEphemeralScopeId, isSubagentScopeId, isTransientScopeId } from '@shared/utils/executionScope';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
-import { assertRdcContextLeaseOwnership, getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
-import { rdcSessionService } from '../../rdc/RdcSessionService';
+import { assertGpuContextLeaseOwnership, getGpuContextLease } from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { gpuSessionService } from '../../gpu-tool/GpuSessionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
-import { readRdcHostControls } from '../../rdc/RdcHostControls';
+import { readGpuHostControls } from '../../gpu-tool/GpuHostControls';
 import { debuggerLlmService } from '../context/DebuggerLlmService';
 import { TURN_COMPLETION_SHAPE, TURN_RESULT_FIELDS } from './turnCompletionContract';
 import { CompletionChecklistError, collectCompletionGaps } from './TurnCompletionChecklist';
@@ -372,19 +372,19 @@ function unavailableReplayContext(
   projectId: string | null | undefined,
   canRecover: boolean,
 ) {
-  const lease = sessionId ? getRdcContextLease(sessionId) : null;
+  const lease = sessionId ? getGpuContextLease(sessionId) : null;
   const requiresRecovery =
     !!lease && lease.ownerSessionId === sessionId && lease.ownerProjectId === projectId && !!lease.quarantineReason;
   const note = requiresRecovery
     ? 'Replay needs controlled recovery. Use the owning turn’s recoveryAction if available. If runtimeRecovery reported a blocked exit, follow its code and keep the earlier evidence. For an operator recovery, finish the turn first; Restore original position in Capture becomes available after the turn releases control.'
     : sessionId
       ? 'The capture is not open in this session. Ask the user to select the capture and click Open in the Capture section. Preserve the confirmed goal; do not describe internal leases or diagnose a rendering cause.'
-      : 'RDC replay identity requires an owning sessionId (no global fallback).';
+      : 'GPU replay identity requires an owning sessionId (no global fallback).';
   return {
     available: false,
     requiresRecovery,
     ...(requiresRecovery && canRecover
-      ? { recoveryAction: { tool: 'rdc', arguments: { action: 'capture_recover' } } }
+      ? { recoveryAction: { tool: 'gpu', arguments: { action: 'capture_recover' } } }
       : {}),
     note,
   };
@@ -437,7 +437,7 @@ export function createRuntimeContextTool(
     name: 'runtime_context',
     label: 'Runtime Context',
     description:
-      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session also sees usage: its latest request's context by category (occupancy is a fraction of promptBudgetTokens) and this run's totals. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, rdc contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. The owning General sees captureRestoration once the host signs the entry before live work. This baseline preserves the original position. Use the available rdc schema for live work or delegate it when unavailable. Offline children omit rdc and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
+      "Read this execution's session, scope, working directory, and live permission mode and revision. The owning session also sees usage: its latest request's context by category (occupancy is a fraction of promptBudgetTokens) and this run's totals. The owning session can see registered capture IDs and its selected device for a plan. When it owns a capture lease, gpu contains replay identity, captureContentSha256, artifact capacity, and frozen CLI deadline controls. The owning General sees captureRestoration once the host signs the entry before live work. This baseline preserves the original position. Use the available gpu schema for live work or delegate it when unavailable. Offline children omit gpu and the baseline. Capacity is a point-in-time snapshot, not a future reservation.",
     pollable: true,
     parameters: {
       type: 'object',
@@ -447,7 +447,7 @@ export function createRuntimeContextTool(
     spec: RUNTIME_CONTEXT_TOOL_SPEC,
     async execute(_toolCallId, _args, _signal, _onUpdate, executionContext) {
       const identity = executionIdentity(sessionId ?? null, projectId ?? null, executionContext?.workspaceRoot ?? null);
-      if (executionContext?.excludeRdcLeaseTools) {
+      if (executionContext?.excludeGpuLeaseTools) {
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(identity, null, 2) }],
           details: { available: true },
@@ -467,7 +467,7 @@ export function createRuntimeContextTool(
           : null;
       const state =
         ownedProject && sessionId && projectId
-          ? rdcSessionService.snapshotReplayForSession({ sessionId, projectId })
+          ? gpuSessionService.snapshotReplayForSession({ sessionId, projectId })
           : null;
       const capturePlanning = ownedProject
         ? {
@@ -481,13 +481,13 @@ export function createRuntimeContextTool(
             devicePreparation: state?.preparation.phase ?? 'idle',
           }
         : null;
-      const lease = assertRdcContextLeaseOwnership({
+      const lease = assertGpuContextLeaseOwnership({
         sessionId,
         projectId,
       });
       const runtimeContext = lease?.runtimeContext ?? null;
       if (!runtimeContext || !lease) {
-        const rdc = unavailableReplayContext(sessionId, projectId, canRecover);
+        const gpu = unavailableReplayContext(sessionId, projectId, canRecover);
         return {
           content: [
             {
@@ -497,21 +497,21 @@ export function createRuntimeContextTool(
                   ...identity,
                   capturePlanning,
                   ...captureRestoration,
-                  rdc,
+                  gpu,
                 },
                 null,
                 2,
               ),
             },
           ],
-          details: { available: false, requiresRecovery: rdc.requiresRecovery },
+          details: { available: false, requiresRecovery: gpu.requiresRecovery },
         };
       }
       const ownerSessionId = lease.delegatedFrom ?? sessionId;
       const scope = ownerSessionId && projectId ? { sessionId: ownerSessionId, projectId } : null;
-      const opened = scope ? rdcSessionService.snapshotOpenedCaptureForSession(scope) : null;
+      const opened = scope ? gpuSessionService.snapshotOpenedCaptureForSession(scope) : null;
       const binding = scope
-        ? rdcSessionService
+        ? gpuSessionService
             .listBindingsForProject(scope.projectId)
             .find(
               (item) =>
@@ -542,12 +542,12 @@ export function createRuntimeContextTool(
                 ...identity,
                 capturePlanning,
                 ...captureRestoration,
-                rdc: {
+                gpu: {
                   ...runtimeIdentity,
                   captureContentSha256,
                   hostControls:
                     sessionId && projectId
-                      ? readRdcHostControls(
+                      ? readGpuHostControls(
                           {
                             sessionId,
                             projectId,

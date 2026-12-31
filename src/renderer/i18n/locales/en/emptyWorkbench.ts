@@ -1,5 +1,5 @@
 export const enEmptyWorkbench = {
-  'emptyWorkbench.toolsLabel': 'RDC-Agent specialists',
+  'emptyWorkbench.toolsLabel': 'GPU Agent specialists',
   'emptyWorkbench.noProjectTitle': 'Analyze a RenderDoc capture',
   'emptyWorkbench.noProjectSubtitle':
     'Create a project and import a .rdc file to inspect draw calls and pixel changes.',

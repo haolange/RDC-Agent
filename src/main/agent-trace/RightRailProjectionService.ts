@@ -1,13 +1,13 @@
 import { createSessionTaskStore } from '../agent-runtime/tasks/sessionTaskStore';
 import { TaskRegistry } from '../agent-runtime/tasks/TaskRegistry';
-import { rdcSessionService } from '../rdc/RdcSessionService';
+import { gpuSessionService } from '../gpu-tool/GpuSessionService';
 import { listSessionArtifactSources } from '../reports/SessionArtifactSource';
 import { projectWorkspaceStore } from '../sessions/store/sessionStores';
 import { requestSnapshotStore } from '../agent-runtime/prompt';
 import { mapRightRailInvestigationArtifacts } from './rightRailInvestigationArtifacts';
 import { collectSessionTaskContextResources } from './rightRailTaskContextResources';
 import {
-  buildRdcContext,
+  buildGpuContext,
   buildTaskContext,
   mapRightRailOutputs,
   mapRightRailTasks,
@@ -45,11 +45,11 @@ export class RightRailProjectionService {
       mapRightRailInvestigationArtifacts(sessionId),
     ]);
     const project = projectWorkspaceStore.getProjectById(session.projectId);
-    const openedCapture = rdcSessionService.snapshotOpenedCaptureForSession({
+    const openedCapture = gpuSessionService.snapshotOpenedCaptureForSession({
       projectId: session.projectId,
       sessionId,
     });
-    const contextSnapshot = rdcSessionService.snapshotContextForSession({ projectId: session.projectId, sessionId });
+    const contextSnapshot = gpuSessionService.snapshotContextForSession({ projectId: session.projectId, sessionId });
     const tasks = mapRightRailTasks(sessionId, input.branchId, taskSnapshot.tasks, taskSnapshot.executions);
     const outputs = mapRightRailOutputs({
       sessionId,
@@ -73,7 +73,7 @@ export class RightRailProjectionService {
     // full capture hash for every trace update. Opening and plan approval
     // independently verify the selected input's current identity.
     const projectInputs = project?.inputs ?? [];
-    const rdc = buildRdcContext({
+    const gpu = buildGpuContext({
       openedCapture,
       contextSnapshot,
       availableCaptures: projectInputs.map((capture) => ({
@@ -87,7 +87,7 @@ export class RightRailProjectionService {
       tasks,
       artifacts,
       outputs,
-      context: { task, rdc },
+      context: { task, gpu },
     };
   }
 }

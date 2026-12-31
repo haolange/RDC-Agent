@@ -56,7 +56,7 @@ const RUNTIME_TOOL_ALIASES: Record<string, string> = {
   mcp: 'mcp',
   runtimeContext: 'runtime_context',
   runtime_context: 'runtime_context',
-  rdc: 'rdc',
+  gpu: 'gpu',
   tool_search: 'tool_search',
   delete_file: 'delete_file',
   move_file: 'move_file',

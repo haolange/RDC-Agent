@@ -12,25 +12,16 @@ import {
 } from './PolicyCompiler';
 
 describe('PolicyCompiler', () => {
-  it.each([
-    'rd.event.search_actions',
-    'rd_example_observe',
-    'rdc_tool.tools.list',
-    'rdc-tool.tools.describe',
-    'rdc_tool.tools.search',
-    'capture_select',
-    'capture_restore',
-    'capture_recover',
-    'rdc_probe',
-    'rdcProbe',
-    'shell.rdc',
-  ])('rejects retired RDC key %s and identifies its source', (key) => {
-    for (const raw of [{ deniedTools: [key] }, { approvalFloorByTool: { [key]: 'user' } }]) {
-      expect(() => compilePolicySources([{ sourcePath: 'team.policy.yml', raw }])).toThrow(
-        'team.policy.yml has an unsupported RDC rule "' + key + '"',
-      );
-    }
-  });
+  it.each(['event.search_actions', 'shader_debug.start'])(
+    'rejects the operation name %s as a tool key and identifies its source',
+    (key) => {
+      for (const raw of [{ deniedTools: [key] }, { approvalFloorByTool: { [key]: 'user' } }]) {
+        expect(() => compilePolicySources([{ sourcePath: 'team.policy.yml', raw }])).toThrow(
+          'team.policy.yml names the GPU Tool operation "' + key + '"',
+        );
+      }
+    },
+  );
 
   it('defaults to one child level without capping explicit policy limits', () => {
     expect(compileFixturePolicy({}).maxChildDepth).toBe(1);
@@ -39,15 +30,15 @@ describe('PolicyCompiler', () => {
   });
 
   it('takes the strictest explicit child depth across enabled policies', () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-policy-depth-user-'));
-    const userRoot = path.join(home, '.rdc-agent');
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-policy-depth-user-'));
+    const userRoot = path.join(home, '.gpu-agent');
     const restoreHome = isolateHome(home);
-    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-policy-depth-project-'));
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-policy-depth-project-'));
     try {
       fs.mkdirSync(path.join(userRoot, 'policies'), { recursive: true });
-      fs.mkdirSync(path.join(projectRoot, '.rdc-agent', 'policies'), { recursive: true });
+      fs.mkdirSync(path.join(projectRoot, '.gpu-agent', 'policies'), { recursive: true });
       const userFile = path.join(userRoot, 'policies', 'user.policy.yml');
-      const projectFile = path.join(projectRoot, '.rdc-agent', 'policies', 'project.policy.yml');
+      const projectFile = path.join(projectRoot, '.gpu-agent', 'policies', 'project.policy.yml');
       fs.writeFileSync(userFile, 'limits:\n  maxChildDepth: 3\n');
       fs.writeFileSync(projectFile, 'limits:\n  maxChildDepth: 2\n');
       expect(compileEffectivePolicy(projectRoot).maxChildDepth).toBe(2);
@@ -88,10 +79,10 @@ describe('PolicyCompiler', () => {
       }).contextCompactionPercent,
     ).toBe(70);
 
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-policy-user-'));
-    const userRoot = path.join(home, '.rdc-agent');
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-policy-user-'));
+    const userRoot = path.join(home, '.gpu-agent');
     const restoreHome = isolateHome(home);
-    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-policy-project-'));
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-policy-project-'));
     try {
       fs.mkdirSync(path.join(userRoot, 'policies'), { recursive: true });
       fs.writeFileSync(
@@ -99,16 +90,16 @@ describe('PolicyCompiler', () => {
         'limits:\n  contextCompactionPercent: 80\n',
         'utf8',
       );
-      fs.mkdirSync(path.join(projectRoot, '.rdc-agent', 'policies'), { recursive: true });
+      fs.mkdirSync(path.join(projectRoot, '.gpu-agent', 'policies'), { recursive: true });
       fs.writeFileSync(
-        path.join(projectRoot, '.rdc-agent', 'policies', 'project.policy.yml'),
+        path.join(projectRoot, '.gpu-agent', 'policies', 'project.policy.yml'),
         'limits:\n  contextCompactionPercent: 70\n',
         'utf8',
       );
       expect(compileEffectivePolicy(projectRoot).contextCompactionPercent).toBe(70);
 
       fs.writeFileSync(
-        path.join(projectRoot, '.rdc-agent', 'policies', 'project.policy.yml'),
+        path.join(projectRoot, '.gpu-agent', 'policies', 'project.policy.yml'),
         'limits:\n  contextCompactionPercent: 90\n',
         'utf8',
       );
@@ -121,10 +112,10 @@ describe('PolicyCompiler', () => {
   });
 
   it('filters disabled policies before restrictive merge', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-policy-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-policy-'));
     const restoreHome = isolateHome(root);
     try {
-      const policies = path.join(root, '.rdc-agent', 'policies');
+      const policies = path.join(root, '.gpu-agent', 'policies');
       fs.mkdirSync(policies, { recursive: true });
       fs.writeFileSync(
         path.join(policies, '01-disabled.policy.yml'),

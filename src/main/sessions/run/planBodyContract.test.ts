@@ -17,7 +17,7 @@ const previousTemplatePlan = {
     '## 候选方向与选择依据',
     '| 解释 | 预测 | 区分检查 |\n|---|---|---|\n| 深度偏移过小 | 增大偏移后条纹消失 | 修改偏移常量 |\n| 采样精度不足 | 换高精度格式后条纹消失 | 对照读数 |',
     '## 执行策略与依赖',
-    '先完成 Task `task_1795001979310_9f3a2b1c`，再委派审查。入口回执 `rdc-lifecycle-8391ac0f-4168-403c-bc10-1ac266f518d3.json`。',
+    '先完成 Task `task_1795001979310_9f3a2b1c`，再委派审查。入口回执 `gpu-lifecycle-8391ac0f-4168-403c-bc10-1ac266f518d3.json`。',
     '## 决策与循环',
     '审查指出缺口时补证；战略失效时保存 Checkpoint。',
     '## 交付与重新对齐',
@@ -44,7 +44,7 @@ const readerFacingPlan = {
     '## Execution references',
     '- 锚点 Evidence `invart-0113088f6739-1795001979310`（cross-validated），来源 `session://tool-outputs/call_e2bb2bd081ad47049847df097cd733dc.json`，sha256 `657c8c1a897a4c09790edf25c02ec5bc3ef0b57e3c776567eb2bd2a326bd4627`。',
     '- 历史卡片 `session://investigation/records/claim-7.json`。',
-    '- 前置 Task `task_1795001979310_9f3a2b1c`；入口回执 `rdc-lifecycle-8391ac0f-4168-403c-bc10-1ac266f518d3.json`。',
+    '- 前置 Task `task_1795001979310_9f3a2b1c`；入口回执 `gpu-lifecycle-8391ac0f-4168-403c-bc10-1ac266f518d3.json`。',
   ].join('\n'),
 };
 

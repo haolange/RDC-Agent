@@ -4,7 +4,7 @@ import type { KnowledgeCardType, KnowledgeRelationKind, KnowledgeScope } from '.
 
 /**
  * Vertical Session Artifact schema for RenderDoc investigation.
- * Namespace `rdc.investigation` — Session Artifact only.
+ * Namespace `gpu.investigation` — Session Artifact only.
  * Do not write these fields into TaskRecord / AgentManifestDefinition / ConversationMessage.
  */
 

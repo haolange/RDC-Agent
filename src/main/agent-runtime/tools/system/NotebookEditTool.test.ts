@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 it('refuses to edit a notebook whose cells are not nbformat cells and leaves it unchanged', async () => {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-notebook-')));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-notebook-')));
   roots.push(root);
   const notebook = path.join(root, 'analysis.ipynb');
   const original = JSON.stringify({ cells: [{ cell_type: 'code', source: 7 }], nbformat: 4 });

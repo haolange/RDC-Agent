@@ -11,7 +11,7 @@ import { resolveConfiguredShell } from '../../tools/resolveConfiguredShell';
 import { sessionContextStore } from '../../sessions/store/sessionStores';
 import { resolveAgentMaxTurns } from '../agent/ExecutionLimits';
 import { applyRequestPlanFacts } from './RequestPlanFacts';
-import type { PromptPlan, PromptSegment, ResourceScope, SkillMetadata } from '@shared/types/rdcRuntime';
+import type { PromptPlan, PromptSegment, ResourceScope, SkillMetadata } from '@shared/types/gpuRuntime';
 import type { EffectiveAgentProfile, SkillLoadResult } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { ScopedInstructionResolution } from '../../runtime/scopedResourceTypes';
 import type { ExecutionOffer } from '../../sessions/run/executionOffer';

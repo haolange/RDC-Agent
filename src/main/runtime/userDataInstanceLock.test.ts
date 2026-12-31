@@ -9,12 +9,12 @@ describe('userData instance lock', () => {
   let tempRoot = '';
 
   beforeEach(() => {
-    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-agent-lock-test-'));
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-agent-lock-test-'));
   });
 
   afterEach(() => {
     const resolvedTemp = path.resolve(tempRoot);
-    const expectedPrefix = `${path.resolve(os.tmpdir())}${path.sep}rdc-agent-lock-test-`;
+    const expectedPrefix = `${path.resolve(os.tmpdir())}${path.sep}gpu-agent-lock-test-`;
     if (resolvedTemp.startsWith(expectedPrefix)) {
       fs.rmSync(resolvedTemp, { recursive: true, force: true });
     }

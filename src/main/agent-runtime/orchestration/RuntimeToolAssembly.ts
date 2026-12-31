@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { ceilingAllowsAccess } from '@shared/constants/toolAccess';
-import { isRdcLeaseToolName } from '@shared/constants/rdcLeaseTools';
+import { isGpuLeaseToolName } from '@shared/constants/gpuLeaseTools';
 import { INVESTIGATION_DELIVERABLES } from '@shared/types/renderdocInvestigation';
 
 import { agentToolAccess, toolToDefinition } from '../agent/AgentTool';
@@ -17,7 +17,7 @@ import { createInvestigationTools } from '../../investigation/InvestigationTools
 import { createPresentUiTool } from '../../investigation/surface/PresentUiTool';
 import { toolFailure } from '../../runtime/toolFailure';
 import { expandCanonicalToolToken, isToolAllowedByFrozenAllowlist, normalizeToolName } from './RuntimeToolPolicy';
-import { createRdcTool } from './RdcTool';
+import { createGpuTool } from './GpuTool';
 import { createTaskRuntimeTools as assembleTaskRuntimeTools } from './TaskRuntimeTools';
 import { createRuntimeContextTool, createTurnCompletionTool } from './TurnControlTools';
 import {
@@ -87,9 +87,9 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     agentId: AgentRole,
     toolName: string,
     frozenToolAllowlist?: readonly string[],
-    excludeRdcLeaseTools?: boolean,
+    excludeGpuLeaseTools?: boolean,
   ): boolean {
-    if (excludeRdcLeaseTools && isRdcLeaseToolName(toolName)) {
+    if (excludeGpuLeaseTools && isGpuLeaseToolName(toolName)) {
       return false;
     }
     return isToolAllowedByFrozenAllowlist(toolName, agentId, frozenToolAllowlist ?? []);
@@ -247,8 +247,8 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     mcpPoolKey?: string | null,
     options?: RuntimeToolOptions,
   ): ResolvedRuntimeTools {
-    const excludeRdcLeaseTools =
-      options?.excludeRdcLeaseTools === true || turnHandle?.runtimePlan?.excludeRdcLeaseTools === true;
+    const excludeGpuLeaseTools =
+      options?.excludeGpuLeaseTools === true || turnHandle?.runtimePlan?.excludeGpuLeaseTools === true;
     const excludeSubagent = options?.excludeSubagent === true || turnHandle?.runtimePlan?.excludeSubagent === true;
     const availableTools = new Map<string, AgentTool>();
     for (const tool of getPrimitiveTools()) {
@@ -283,7 +283,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
       }
     });
     availableTools.set(turnCompletionTool.name, turnCompletionTool);
-    const capabilities = excludeRdcLeaseTools ? null : options?.rdcCapabilities;
+    const capabilities = excludeGpuLeaseTools ? null : options?.gpuCapabilities;
     const ownerProjectId = projectId ?? turnHandle?.eventSink?.projectId ?? null;
     const runtimeContextTool = createRuntimeContextTool(
       sessionId,
@@ -293,7 +293,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     availableTools.set(runtimeContextTool.name, runtimeContextTool);
     const accessCeiling = options?.accessCeiling ?? turnHandle?.runtimePlan?.accessCeiling;
     if (capabilities) {
-      const tool = createRdcTool(sessionId, ownerProjectId, capabilities);
+      const tool = createGpuTool(sessionId, ownerProjectId, capabilities);
       availableTools.set(tool.name, tool as unknown as AgentTool);
     }
     for (const tool of this.createWorkbenchTools(agentId, sessionId, turnHandle)) {
@@ -320,7 +320,7 @@ export class RuntimeToolAssembly implements RuntimeToolResolver, RuntimeToolPoli
     for (const tool of availableTools.values()) {
       if (accessCeiling && !ceilingAllowsAccess(accessCeiling, agentToolAccess(tool))) continue;
       if (!this.matchesToolAllowlist(tool.name, toolAllowlist)) continue;
-      if (!this.isAllowedForRuntime(agentId, tool.name, toolAllowlist, excludeRdcLeaseTools)) continue;
+      if (!this.isAllowedForRuntime(agentId, tool.name, toolAllowlist, excludeGpuLeaseTools)) continue;
       const normalized = normalizeToolName(tool.name);
       if (!toolMap.has(normalized)) {
         toolMap.set(normalized, tool);

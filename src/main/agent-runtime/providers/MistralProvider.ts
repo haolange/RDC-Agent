@@ -114,7 +114,7 @@ export class MistralProvider implements ProviderStrategy {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
-        'User-Agent': 'RDC-Agent',
+        'User-Agent': 'GPU Agent',
         ...this.defaultHeaders,
         ...requestPlanHeaders(options.requestPlan),
       },

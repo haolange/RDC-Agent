@@ -182,13 +182,13 @@ export function createSettingsModalActions({
       {
         op: 'tooling',
         value: {
-          rdcCli: modalState.rdcCliDraft,
+          gpuCli: modalState.gpuCliDraft,
           codeInterpreter: modalState.codeInterpreterDraft,
           shell: modalState.shellDraft,
         },
       },
     ]);
-    modalState.setRdcCliDraft(nextSettings.tooling.rdcCli);
+    modalState.setGpuCliDraft(nextSettings.tooling.gpuCli);
     modalState.setCodeInterpreterDraft(nextSettings.tooling.codeInterpreter);
     modalState.setShellDraft(nextSettings.tooling.shell);
   };

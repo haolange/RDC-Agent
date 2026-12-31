@@ -40,11 +40,11 @@ describe('CompactionHostFacts', () => {
   it('renders authoritative task status, capture identity, and deduped failure counts from full journal prefix', () => {
     const journal: AgentMessage[] = [
       { role: 'user', content: 'diagnose', timestamp: 1 },
-      toolError('rdc', 'RDC_NATIVE_FAILURE', 'Switch blocked on device', 2, {
-        runtimeRecovery: { status: 'blocked', code: 'RDC_CAPTURE_OPEN_FAILED', exit: 'ask-user' },
+      toolError('gpu', 'GPU_NATIVE_FAILURE', 'Switch blocked on device', 2, {
+        runtimeRecovery: { status: 'blocked', code: 'GPU_CAPTURE_OPEN_FAILED', exit: 'ask-user' },
       }),
-      toolError('shell', 'RDC_NATIVE_FAILURE', 'stdout named RDC_SHADER_TIMEOUT during trace', 3),
-      toolError('shell', 'RDC_NATIVE_FAILURE', 'second failure', 4),
+      toolError('shell', 'GPU_NATIVE_FAILURE', 'stdout named GPU_SHADER_TIMEOUT during trace', 3),
+      toolError('shell', 'GPU_NATIVE_FAILURE', 'second failure', 4),
       uncodedToolError('read_file', 'recorded before results carried a code: OLD_TEXT_CODE', 5),
     ];
     const facts = buildCompactionHostFacts({
@@ -63,17 +63,17 @@ describe('CompactionHostFacts', () => {
         signedEntryInputId: 'black-hair',
         signedEntryContextId: 'ctx-entry',
         matchesSignedEntry: false,
-        readiness: { state: 'blocked', code: 'RDC_CONTEXT_QUARANTINED', exit: 'agent-recover' },
+        readiness: { state: 'blocked', code: 'GPU_CONTEXT_QUARANTINED', exit: 'agent-recover' },
       },
       journalMessages: journal,
     });
 
     expect(facts).toContain('task-1 | Inspect dark hair pixel | blocked | waiting on incompatible capture');
     expect(facts).toContain(
-      'Capture: context=ctx-1 | replay=rep-1 | input=white-hair | signedEntry=black-hair | signedEntryMatch=no | readiness=blocked | exit=agent-recover (RDC_CONTEXT_QUARANTINED)',
+      'Capture: context=ctx-1 | replay=rep-1 | input=white-hair | signedEntry=black-hair | signedEntryMatch=no | readiness=blocked | exit=agent-recover (GPU_CONTEXT_QUARANTINED)',
     );
-    expect(facts).toContain('rdc | RDC_CAPTURE_OPEN_FAILED | exit=ask-user | count=1 | refs=#1..#1');
-    expect(facts).toContain('shell | RDC_NATIVE_FAILURE | exit=- | count=2 | refs=#2..#3');
+    expect(facts).toContain('gpu | GPU_CAPTURE_OPEN_FAILED | exit=ask-user | count=1 | refs=#1..#1');
+    expect(facts).toContain('shell | GPU_NATIVE_FAILURE | exit=- | count=2 | refs=#2..#3');
     expect(facts).toContain('read_file | UNCODED | exit=- | count=1 | refs=#4..#4');
   });
 
@@ -120,7 +120,7 @@ describe('CompactionHostFacts', () => {
     expect(cleanWithTask).not.toContain('Tool failures');
 
     const manyFailures: AgentMessage[] = Array.from({ length: 25 }, (_, i) =>
-      toolError('rdc', ERROR_CODES[i]!, `Failed ${i}`, i + 1),
+      toolError('gpu', ERROR_CODES[i]!, `Failed ${i}`, i + 1),
     );
     const manyTasks: TaskRecord[] = Array.from({ length: 200 }, (_, i) =>
       makeTask({

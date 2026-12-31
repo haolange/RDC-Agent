@@ -22,7 +22,7 @@
     "argsKey": "[]",
     "result": {
      "version": "0.6.0-rc.12",
-     "productName": "rdc-agent",
+     "productName": "gpu-agent",
      "systemTheme": "dark",
      "previousInstance": null
     }
@@ -58,7 +58,7 @@
        "namespace": "system",
        "severity": "info",
        "title": "App ready",
-       "summary": "RDC Agent 主进程已启动。",
+       "summary": "GPU Agent 主进程已启动。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -72,8 +72,8 @@
        "scope": "app",
        "namespace": "system",
        "severity": "success",
-       "title": "RDC-Tool CLI invoker ready",
-       "summary": "RDC-Tool CLI invoker 诊断已加载。",
+       "title": "GPU Tool CLI invoker ready",
+       "summary": "GPU Tool CLI invoker 诊断已加载。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -340,9 +340,9 @@
        "name": "visual-diff-project",
        "rootPath": "/visual-diff\\visual-diff-project",
        "slug": "visual-diff-project",
-       "resourcePath": "/visual-diff\\visual-diff-project\\.rdc-agent",
-       "knowledgePath": "/visual-diff\\visual-diff-project\\.rdc-agent\\knowledge",
-       "inputsPath": "/visual-diff\\visual-diff-project\\.rdc-agent\\inputs",
+       "resourcePath": "/visual-diff\\visual-diff-project\\.gpu-agent",
+       "knowledgePath": "/visual-diff\\visual-diff-project\\.gpu-agent\\knowledge",
+       "inputsPath": "/visual-diff\\visual-diff-project\\.gpu-agent\\inputs",
        "inputs": [],
        "inputsUpdatedAt": 1797019667339,
        "createdAt": 1797019612285,
@@ -362,9 +362,9 @@
       "name": "visual-diff-project",
       "rootPath": "/visual-diff\\visual-diff-project",
       "slug": "visual-diff-project",
-      "resourcePath": "/visual-diff\\visual-diff-project\\.rdc-agent",
-      "knowledgePath": "/visual-diff\\visual-diff-project\\.rdc-agent\\knowledge",
-      "inputsPath": "/visual-diff\\visual-diff-project\\.rdc-agent\\inputs",
+      "resourcePath": "/visual-diff\\visual-diff-project\\.gpu-agent",
+      "knowledgePath": "/visual-diff\\visual-diff-project\\.gpu-agent\\knowledge",
+      "inputsPath": "/visual-diff\\visual-diff-project\\.gpu-agent\\inputs",
       "inputs": [],
       "inputsUpdatedAt": 1797019667339,
       "createdAt": 1797019612285,
@@ -719,7 +719,7 @@
           }
          ]
         },
-        "rdc": {
+        "gpu": {
          "capture": null,
          "availableCaptures": [],
          "runtime": {},

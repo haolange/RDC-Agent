@@ -4,7 +4,7 @@ import { AppError } from '@shared/errors/appError';
 import { bareInvestigationHash } from '@shared/types/renderdocInvestigation';
 import { formatSurfaceLink, parseSurfaceLink } from '@shared/types/surface';
 import { isSubagentScopeId } from '@shared/utils/executionScope';
-import { rdcExecutionReceipts, type RdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
+import { gpuExecutionReceipts, type GpuExecutionReceipts } from '../../gpu-tool/GpuExecutionReceipts';
 import {
   grantDelegatedOutput,
   delegatedArtifactOwner,
@@ -29,13 +29,13 @@ import type { ChatSurfaceReadResult } from '@shared/types/investigationVisualRep
 export interface ChatSurfaceDeps {
   service: InvestigationArtifactService;
   resolver: SessionArtifactResolver;
-  receipts: RdcExecutionReceipts;
+  receipts: GpuExecutionReceipts;
 }
 
 const DEFAULT_DEPS: ChatSurfaceDeps = {
   service: investigationArtifactService,
   resolver: sessionArtifactResolver,
-  receipts: rdcExecutionReceipts,
+  receipts: gpuExecutionReceipts,
 };
 
 const CHAT_SURFACE = surfaceSchema('chat');

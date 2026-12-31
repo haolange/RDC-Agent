@@ -12,7 +12,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 async function fixture() {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-gate-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-gate-'));
   roots.push(root);
   await writeFile(path.join(root, 'file.txt'), 'before');
   const context: ToolExecutionContext = {

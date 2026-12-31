@@ -1,35 +1,35 @@
 import { getElectronApi } from '../../../../platform/getElectronApi';
-import type { RdcRuntimeOverview } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview } from '@shared/types/gpuRuntime';
 
-const rdcRuntime = () => getElectronApi()?.rdcRuntime;
+const gpuRuntime = () => getElectronApi()?.gpuRuntime;
 
 export async function validateScopedResource(
-  request: Parameters<NonNullable<ReturnType<typeof rdcRuntime>>['validateResource']>[0],
+  request: Parameters<NonNullable<ReturnType<typeof gpuRuntime>>['validateResource']>[0],
 ) {
-  return rdcRuntime()?.validateResource(request);
+  return gpuRuntime()?.validateResource(request);
 }
 
 export async function upsertScopedResource(
-  request: Parameters<NonNullable<ReturnType<typeof rdcRuntime>>['upsertResource']>[0],
+  request: Parameters<NonNullable<ReturnType<typeof gpuRuntime>>['upsertResource']>[0],
 ) {
-  return getElectronApi()?.rdcRuntime.upsertResource(request);
+  return getElectronApi()?.gpuRuntime.upsertResource(request);
 }
 
 export async function deleteScopedResource(
-  kind: Parameters<NonNullable<ReturnType<typeof rdcRuntime>>['deleteResource']>[0],
-  scope: Parameters<NonNullable<ReturnType<typeof rdcRuntime>>['deleteResource']>[1],
+  kind: Parameters<NonNullable<ReturnType<typeof gpuRuntime>>['deleteResource']>[0],
+  scope: Parameters<NonNullable<ReturnType<typeof gpuRuntime>>['deleteResource']>[1],
   id: string,
   projectRoot?: string,
-): Promise<RdcRuntimeOverview | undefined> {
-  return getElectronApi()?.rdcRuntime.deleteResource(kind, scope, id, projectRoot);
+): Promise<GpuRuntimeOverview | undefined> {
+  return getElectronApi()?.gpuRuntime.deleteResource(kind, scope, id, projectRoot);
 }
 
 export async function revealResourceLocation(sourcePath: string): Promise<void> {
-  await rdcRuntime()?.revealResource(sourcePath);
+  await gpuRuntime()?.revealResource(sourcePath);
 }
 
 export async function importScopedResource(
-  request: Parameters<NonNullable<ReturnType<typeof rdcRuntime>>['importResource']>[0],
+  request: Parameters<NonNullable<ReturnType<typeof gpuRuntime>>['importResource']>[0],
 ) {
-  return rdcRuntime()?.importResource(request);
+  return gpuRuntime()?.importResource(request);
 }

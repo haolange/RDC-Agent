@@ -253,7 +253,7 @@ it.each([
 });
 
 it.each([
-  { tool: 'rdc', arguments: { operation: 'rd.shader.edit_and_replace', args: {} } },
+  { tool: 'gpu', arguments: { operation: 'shader.edit_and_replace', args: {} } },
   { tool: 'edit_file', arguments: { path: 'a.txt' } },
 ])('refuses to dispatch an ineligible $tool action', async (action) => {
   await expect(executePermissionReview({ ...input, action })).rejects.toThrow('PERMISSION_REVIEW_UNAVAILABLE');

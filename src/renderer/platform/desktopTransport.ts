@@ -2,7 +2,7 @@ import type { RendererEventCallback, RendererApiTransport, DesktopIpc } from '@s
 import type { RendererEventChannel } from '@shared/renderer-api/channels';
 
 /**
- * The desktop transport over the preload's `rdcIpc`. Listener identity is kept here, in the renderer's realm, so
+ * The desktop transport over the preload's `gpuIpc`. Listener identity is kept here, in the renderer's realm, so
  * `off(channel, callback)` removes exactly the subscription `on(channel, callback)` made.
  */
 export function createDesktopTransport(ipc: DesktopIpc): RendererApiTransport {

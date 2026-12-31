@@ -29,8 +29,8 @@
       "surface": "bailian"
     },
     {
-      "id": "rdc-agent:bailian:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:bailian:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "bailian"
@@ -44,7 +44,7 @@
       "surface": "bailian"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:bailian:0",
+  "defaultFactSourceId": "gpu-agent:bailian:0",
   "connectionSchema": {
     "fields": [
       {

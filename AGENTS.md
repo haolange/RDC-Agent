@@ -2,7 +2,7 @@
 
 ## 范围
 
-本文件约束在 `RDC-Agent` 仓库内工作的编码 Agent：怎样交付、怎样改代码、怎样验证、怎样汇报，以及本仓库的专属硬约束。
+本文件约束在 `GPU Agent` 仓库内工作的编码 Agent：怎样交付、怎样改代码、怎样验证、怎样汇报，以及本仓库的专属硬约束。
 
 本仓库是面向 RenderDoc `.rdc` capture 的 Electron 桌面应用，代码分布在 `src/main`、`src/preload`、`src/renderer`、`src/shared`。本文件与系统、平台安全规则或用户本轮明确指令冲突时，以更高优先级指令为准。仓库内部文档冲突时，产品边界、架构边界和验证门禁以 `ARCHITECTURE.md` 为准，再同步修正其他文档。
 
@@ -27,9 +27,9 @@
 
 ### 2.1 Boundary Contract + Happy Path + Fail-Fast
 
-- **边界校验一次**。在系统入口、外部输入和跨模块边界做严格的契约校验（schema validation、type guard、assert）。本仓库的边界是：IPC handler、preload 暴露的 API、模型 tool 入参、RDC-Tool CLI 返回、磁盘读回的持久记录、Provider 响应。解析出的 JSON 用 zod schema 校验（或 `@shared/utils/jsonValue` 的 `parseJsonValue`），不写 `JSON.parse(...) as T`；ESLint 在生产代码里拒绝这种 cast，只放行 `as unknown`。
+- **边界校验一次**。在系统入口、外部输入和跨模块边界做严格的契约校验（schema validation、type guard、assert）。本仓库的边界是：IPC handler、preload 暴露的 API、模型 tool 入参、GPU Tool CLI 返回、磁盘读回的持久记录、Provider 响应。解析出的 JSON 用 zod schema 校验（或 `@shared/utils/jsonValue` 的 `parseJsonValue`），不写 `JSON.parse(...) as T`；ESLint 在生产代码里拒绝这种 cast，只放行 `as unknown`。
 - **内部信任契约**。边界之内的核心路径直接信任已校验的数据，不重复判空，不写推测性的防御分支。
-- **异常就失败或重置**。错误路径用 fail-fast、transaction rollback、generation／lease 失效或外层状态重置处理。本仓库已有的原语优先复用：调查记录的事务提交、Task execution 的 generation、RDC lease 的 quarantine 与受控恢复、capture 入口位置恢复。
+- **异常就失败或重置**。错误路径用 fail-fast、transaction rollback、generation／lease 失效或外层状态重置处理。本仓库已有的原语优先复用：调查记录的事务提交、Task execution 的 generation、GPU lease 的 quarantine 与受控恢复、capture 入口位置恢复。
 - **不写 silent fallback**。不为了"不报错"吞掉异常、返回空值或替换成默认值。数据无法解释时在返回里显式标注，不伪造。
 - **失败按三类处理**（`docs/contracts/failure-model.md`）：Security 类 fail-closed；Integrity 类保留可验证的子集并明示缺口；Availability 类按该契约的表重试或恢复。表里没有的重试和兜底不加。
 - **一处修正优先于逐项加判断**。准备给多种情形分别加分支时，先找到负责该行为的那一处，让这些情形自然正确。只有需求、契约或已复现的问题要求区别对待时才单设分支。
@@ -45,7 +45,7 @@
 - `main / preload / renderer / shared` 联动：角色、阶段、IPC、共享类型的改动须同时核对 runtime 与 UI，并覆盖调用方、数据结构、序列化与配置、状态释放和配套测试。
 - 新路径替代旧路径时，同步处理入口、配置、类型、UI、测试和文档，旧路径**当场删除**。不保留 legacy／deprecated alias、兼容 shim、双写双读、平行实现或 feature flag。
 - 确实无法当场替换旧路径时，说明具体约束并按用户明确决定执行，不自行留下双轨。
-- **持久化格式不带版本号**：应用写下的文件（设置、trust、目录缓存、会话与 run 记录、Task、调查、知识索引与状态等）不写 `schemaVersion` 一类格式标记。格式变更即 fail-fast：严格 schema 拒绝旧文件或旧目录布局，错误点名该文件或目录（`STORAGE_CORRUPT` / `STORAGE_SCHEMA`），原件保留。不做运行时迁移、兼容读取或自动重建，也不写转换工具；用户编写的资源（`.agent.md` 等）同样如此，不符合当前格式的文件判无效并点名，由用户自行修改或删除。设置文件在启动时最先读取，失败提示要求删除整个数据目录与设置文件后重启；数据目录外的知识库文件由用户按报错的文件名清理。跨程序的公开协议（RDC-Tool 信封与目录的 `schema_version`）和外部名称（第三方包、外部 API、模型 ID）保留各自的版本号。`check:legacy-residue` 拒绝 `src/` 里的格式版本字段、带版本号的标识符、自有 id 与文件名，白名单只收外部名称。
+- **持久化格式不带版本号**：应用写下的文件（设置、trust、目录缓存、会话与 run 记录、Task、调查、知识索引与状态等）不写 `schemaVersion` 一类格式标记。格式变更即 fail-fast：严格 schema 拒绝旧文件或旧目录布局，错误点名该文件或目录（`STORAGE_CORRUPT` / `STORAGE_SCHEMA`），原件保留。不做运行时迁移、兼容读取或自动重建，也不写转换工具；用户编写的资源（`.agent.md` 等）同样如此，不符合当前格式的文件判无效并点名，由用户自行修改或删除。设置文件在启动时最先读取，失败提示要求删除整个数据目录与设置文件后重启；数据目录外的知识库文件由用户按报错的文件名清理。跨程序的公开协议（GPU Tool 信封与目录的 `schema_version`）和外部名称（第三方包、外部 API、模型 ID）保留各自的版本号。`check:legacy-residue` 拒绝 `src/` 里的格式版本字段、带版本号的标识符、自有 id 与文件名，白名单只收外部名称。
 
 ### 2.4 版本控制与环境红线
 
@@ -92,7 +92,7 @@
 - **工具参数**。修改工具定义时，对照模型实际收到的定义、`tool_search` 返回的参数和本地准入结果。用同一组合法与非法入参验证嵌套字段和动态键的边界。区分参数校验失败与执行合同未满足。
 - **验收同一对象的全部入口**。变更默认动作时，从创建、浏览、发送后与历史重开分别核对实际入口。遇到作用相同的浮层，追到已有组件和它的焦点、层级、内容边界。有展开层的组件逐层打开检查，包括 `<details>` 和子代理里的嵌套步骤，运行中与结束后各看一次。
 - **验收交互过程**。涉及保存、刷新或动效时，核对点击前、等待中、完成后的位置、焦点和滚动。加入一次迟到响应或失败的代表场景，确认最新意图及回退行为。
-- **Zero Fake-Pass**。不用 mock、硬编码打桩、跳过编译、注释报错代码或旧缓存结果冒充当前代码路径通过。受控 fixture、真实模型请求、真实 RDC 回放是三种不同的证据，互不替代。改动使原有验证失效后重新跑通。门禁以退出码判定，批量运行时逐条记录，不凭输出末尾推断通过。
+- **Zero Fake-Pass**。不用 mock、硬编码打桩、跳过编译、注释报错代码或旧缓存结果冒充当前代码路径通过。受控 fixture、真实模型请求、真实 GPU 回放是三种不同的证据，互不替代。改动使原有验证失效后重新跑通。门禁以退出码判定，批量运行时逐条记录，不凭输出末尾推断通过。
 - **失败先判对错**。测试失败时对照权威合同判断代码、测试或环境哪一方有误。不为通过测试恢复已撤回的行为，不删除仍有效的负向约束。
 - **格式**。Prettier 拥有代码与样式的排版（`.prettierrc.json`：120 列、单引号、分号、两空格缩进、尾逗号、LF）：
   - `pnpm run lint` 在 ESLint 之后执行 `check:format`（`prettier --check`），`check:gates` 也串联它，CI `build` 的 lint 与门禁步骤因此都校验格式；改完代码运行 `pnpm run format`，不手工对齐，也不为排版写 ESLint 规则。
@@ -130,7 +130,7 @@
 | 右栏 | 另加 `pnpm run check:right-rail` |
 | 跨层（main / preload / renderer / shared） | 另加 `pnpm test`、`pnpm run check:contracts`、`pnpm run test:coverage`、`pnpm run check:coverage-ratchet`、`pnpm run check:gates`、`pnpm run build` |
 | 提交前 | `git diff --check` 检查未暂存改动，`git diff --cached --check` 检查待提交内容 |
-| 提交后、推送前 | 设 `RDC_DIFF_BASE` 为本轮起点提交，运行 `pnpm run check:git-diff` 和 `pnpm run check:secrets` |
+| 提交后、推送前 | 设 `GPU_DIFF_BASE` 为本轮起点提交，运行 `pnpm run check:git-diff` 和 `pnpm run check:secrets` |
 | 发布配置 | 只有改动发布配置时才执行 `pnpm run pack` |
 | 宿主相关行为（`src/main/platform`） | 另加 `pnpm run check:host-platform`；Linux 单元测试由 CI `build` 运行，Windows 由 CI `windows-unit` 运行 |
 | 渲染结果（renderer 样式、组件、布局） | 另加差分渲染，见下文「差分渲染」 |
@@ -156,7 +156,7 @@
 | 类型、lint 与格式 | `typecheck`、`lint`（含 `check:format`）、`check:format`、`format` |
 | 门禁总线 | `check:gates` |
 | `check:gates` 串联的仓库与架构门禁 | `check:readme-version`、`check:format`、`check:bundle-deps`、`check:indexed-access`、`check:lint-ratchets`、`check:module-graph`、`check:function-budgets`、`check:repository-hygiene`、`check:architecture`、`check:qa-ids`、`check:legacy-residue`、`check:acceptance-ledger`、`check:release-config`、`check:identity`、`check:secrets` |
-| `check:gates` 串联的领域与 UI 门禁 | `check:work-process-tool-coverage`、`check:agent-runtime`、`check:tool-system`、`check:session-projection`、`check:right-rail`、`check:knowledge-system`、`check:investigation-system`、`check:provider-system`、`check:design-tokens`、`check:ui-contract`、`check:renderer-structure`、`check:rdc-tool-guides`、`check:session-profile` |
+| `check:gates` 串联的领域与 UI 门禁 | `check:work-process-tool-coverage`、`check:agent-runtime`、`check:tool-system`、`check:session-projection`、`check:right-rail`、`check:knowledge-system`、`check:investigation-system`、`check:provider-system`、`check:design-tokens`、`check:ui-contract`、`check:renderer-structure`、`check:gpu-tool-guides`、`check:session-profile` |
 | 行为门禁（`behaviorChecks.test.ts` 的子集） | `check:work-process`、`check:conversation-branch`、`check:reasoning-delivery`、`check:browser-capability`、`check:settings-agents`、`check:i18n`、`check:appearance`、`check:host-platform` |
 | 聚焦 vitest（随 `test` / `test:coverage` 运行） | `check:contracts`、`check:scoped-resources`、`check:project-instructions`、`check:prompt-plan-snapshot`、`check:skills`、`check:hooks`、`check:memory-policy`、`check:provider-catalog` |
 | CI `build` 单独运行 | `check:coverage-ratchet`、`check:git-diff`、`check:request-cache-profile`、`check:agent-tool-capability` |
@@ -177,8 +177,8 @@
 
 **Browser QA**。默认用一次性 `pnpm run start:agent-browser` 实例。只消费一次 `/qa?qaBootstrap=...`，进入同源 `/app`。不直开 Vite，不把 token 留在 URL。
 
-- 复用本机数据时，先核对 userData、用户资源根和实际项目路径。默认用副本验证写入，确认副本中的项目引用没有指回原件。显式设置 `RDC_AGENT_USER_DATA` 即使指向副本，也会跳过用户资源隔离，仍可能写入 `~/.rdc-agent`。实例锁只保护同一个 userData，活 owner 不回收。结束前停掉本轮启动的 QA 与 Electron 实例。
-- `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` 开放 high-impact 通道，desktop-only 通道仍不可用。按[通道矩阵](docs/architecture/browser-qa-surface.md)区分可验证的界面和桌面能力。没有设备的 Remote／Android 验证记为阻塞。
+- 复用本机数据时，先核对 userData、用户资源根和实际项目路径。默认用副本验证写入，确认副本中的项目引用没有指回原件。显式设置 `GPU_AGENT_USER_DATA` 即使指向副本，也会跳过用户资源隔离，仍可能写入 `~/.gpu-agent`。实例锁只保护同一个 userData，活 owner 不回收。结束前停掉本轮启动的 QA 与 Electron 实例。
+- `GPU_AGENT_BROWSER_QA_FULL_ACCESS=1` 开放 high-impact 通道，desktop-only 通道仍不可用。按[通道矩阵](docs/architecture/browser-qa-surface.md)区分可验证的界面和桌面能力。没有设备的 Remote／Android 验证记为阻塞。
 - `scripts/qa-walkthrough.mjs` 使用受控的 Ollama 响应验证界面。真实模型验收另核对实际 Provider 请求与结果。
 
 ### 交付时的状态
@@ -214,9 +214,9 @@
 |---|---|
 | 产品、工程架构、跨层契约、feature 拆分、验证策略 | `ARCHITECTURE.md` 的 Architecture Principles 与 Authority Map，再读相关 `docs/contracts/*`、`docs/architecture/*` |
 | 运行时、权限、失败模型、投影 | `ARCHITECTURE.md` 与 `docs/contracts/` |
-| RenderDoc 领域目标与三种 Mission 的设计 | `docs/product/RenderDoc Agent 完整设计书.md`（第 0 章为产品裁决） |
+| RenderDoc 领域目标与三种 Mission 的设计 | `docs/product/GPU Agent 完整设计书.md`（第 0 章为产品裁决） |
 | Agent、Skill、Hook、Memory；内置方法文本的撰写规则 | `docs/product/scoped-runtime-resources.md` |
-| RDC 操作契约、lease、回放身份、Android 回执 | `docs/architecture/rdc-runtime.md` 与 `ARCHITECTURE.md` 的 Session Capture 节 |
+| GPU 操作契约、lease、回放身份、Android 回执 | `docs/architecture/gpu-runtime.md` 与 `ARCHITECTURE.md` 的 Session Capture 节 |
 | UI/UX | `DESIGN.md`（原则），`docs/ui/design-system.md`（token 与组件） |
 | 右栏投影 | `ARCHITECTURE.md`「Right Rail Authority」与 `docs/contracts/session-projection.md` |
 
@@ -235,7 +235,7 @@
 - 审批 token 单次使用；凭据经 safeStorage，不可用时 fail-closed。
 - Provider 与模型事实只在 JSON manifest 里，不写进代码或文档。
 - 实验的五份签名回执（baseline、intervention、variant、rollback、restored）缺一不成立。
-- RDC 现场没有全局镜像，只经 owning session 的 lease 访问；规划期的 Mission 与获批执行期的 General 只编排，live 回放查询与操作只由它们以委派 lease 派出的 Executor 执行；切换 capture、回到入口与受控恢复只归 General。
+- GPU 现场没有全局镜像，只经 owning session 的 lease 访问；规划期的 Mission 与获批执行期的 General 只编排，live 回放查询与操作只由它们以委派 lease 派出的 Executor 执行；切换 capture、回到入口与受控恢复只归 General。
 - Mission 只规划，不执行；没有自动回 Mission 的路径。Mission 计划门冻结后，用户点声明按钮进入 General，General 就地终答，用户自行切回 Mission。`handoffs` 只驱动建议行和计划门；不存在 `agent_handoff` 工具。
 - Prompt 调用经 PromptPlan。
 - CSP 不放行 inline style。
@@ -262,7 +262,7 @@ Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture / Interject �
 - **焦点**：`:hover` 配 `:focus-visible`；去掉 outline 时提供等效焦点样式。
 - **新组件**：覆盖所有交互状态，variant 经 CSS 变量控制，不用内联 style。
 - **渲染层分层**由 `pnpm run check:renderer-structure` 与 ESLint `no-restricted-imports` 强制：`ui → lib`；`patterns → ui / lib / stores / hooks / services / i18n`（可读 store，不写 store、不直调 IPC）；`features` 不横向 import 其他 feature，也不 import `app` / `shell`；`stores` / `services` / `hooks` 不 import `features` / `ui` / `patterns`；组件（`.tsx`）不直调 `window.electronAPI` / `getElectronApi`。
-- 视觉参考：`designs/rdc-agent-design-system/index.html`。
+- 视觉参考：`designs/gpu-agent-design-system/index.html`。
 
 ## 9. 产物、依赖与命名
 
@@ -271,23 +271,23 @@ Session 右栏是 Tasks / Artifacts / Outputs / Context / Capture / Interject �
 - `dependencies` 只放 main / preload 在运行时 `require` 的包（electron-vite 把它们外置，electron-builder 随包发出）；只被 renderer 使用的包由 Vite 打进 bundle，放 `devDependencies`，不重复进安装包。
   - 同一个包在锁文件里只留一个版本；传递依赖的分叉与已知漏洞用 `pnpm-workspace.yaml` 的 `overrides` 收敛，并写明原因。
   - `check:bundle-deps`（在 `check:gates` 内）按实际 import 校验这条归属（运行时依赖的必需 peer 算作被使用）；CI `build` 另以 `--entry-chunk` 校验 renderer 入口 chunk 预算。
-- 禁止恢复独立 `cli/`、Playwright `e2e/`、顶层 `test/`、`docs/handover/`（`check:repository-hygiene` 拒绝）。`designs` 只保留 `rdc-agent-design-system`。
+- 禁止恢复独立 `cli/`、Playwright `e2e/`、顶层 `test/`、`docs/handover/`（`check:repository-hygiene` 拒绝）。`designs` 只保留 `gpu-agent-design-system`。
 - 目录、文件、标识符与自有 id 按稳定职责命名，不用 v1/v2、new/old、final 等迭代标签建立并行路径；版本号只出现在外部名称与跨程序公开协议里（见 §2.3「持久化格式不带版本号」）。不提交乱码。
-- 用户资源根固定 `~/.rdc-agent`，项目资源根固定 `<project-root>/.rdc-agent`；不加可配置根、旧目录 fallback、双写或静默迁移。Project Scope 覆盖 agents／skills／MCP／hooks／policies／knowledge／memory；`plans/<sessionId>/` 只在用户点击「保存到项目」时写入。CLI executable、参数前缀、工作目录、环境、超时（RDC 为无进展等待 `noProgressTimeoutMs`）和 secret 是本机边界，project 不得覆盖。
+- 用户资源根固定 `~/.gpu-agent`，项目资源根固定 `<project-root>/.gpu-agent`；不加可配置根、旧目录 fallback、双写或静默迁移。Project Scope 覆盖 agents／skills／MCP／hooks／policies／knowledge／memory；`plans/<sessionId>/` 只在用户点击「保存到项目」时写入。CLI executable、参数前缀、工作目录、环境、超时（GPU 为无进展等待 `noProgressTimeoutMs`）和 secret 是本机边界，project 不得覆盖。
 
 ## 10. 本地整洁
 
 工作区只保留有当前用途的资产。
 
 - **谁创建，谁收口**。本轮的临时目录、测试副本、诊断脚本、日志和 QA 缓存用完即清，包括仓库隐藏目录和系统临时目录；测试和脚本在成功、失败、取消路径都释放自有资源。重复出现的残留，修生成或清理逻辑，不只删现场文件。
-- **少落盘**。分析和临时计算优先用内存或 stdout。不无故复制大型 RDC、重复安装依赖、生成整套发行包、录像或大量截图。
+- **少落盘**。分析和临时计算优先用内存或 stdout。不无故复制大型 .rdc、重复安装依赖、生成整套发行包、录像或大量截图。
 - **删除看边界和所有权**。递归删除前核对绝对路径、Git 跟踪状态、进程占用和链接边界；不沿 junction／symlink 删除其他目录，不回收活进程的锁。真实会话、授权、原始 capture、当前依赖、用户工具配置和尚需恢复的备份不是垃圾。非本轮资产或用途不明的内容，列出依据后按已有授权处理。
 - **证据留最小充分集**。默认保留能复查结论与失败边界的必要来源。用户要求清理全部测试产物时，一并清理本轮截图、录屏和差分渲染目录。验收记录引用可复跑的命令，不引用已删除的文件。
 - **汇报一行**。清理结果只说删了什么、保留了什么及原因。
 
-## 11. RDC 与 Capture 纪律
+## 11. GPU 与 Capture 纪律
 
-- RDC 查询、测量和缩略图沿用冻结的 capture／replay／context 身份。
+- GPU 查询、测量和缩略图沿用冻结的 capture／replay／context 身份。
 - 临时回放位置必须恢复，并由主进程核验；恢复失败则隔离 lease。
 - 能力声明不替代身份检查、实际结果验证和签名回执。
 - 归属 daemon 先释放 context 再 `daemon stop`，以进程回执为准；context clear 不等于 daemon／worker 已退出。

@@ -7,7 +7,7 @@ import { HookEngine } from './HookEngine';
 
 const roots: string[] = [];
 const makeRoot = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-hooks-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-hooks-'));
   roots.push(root);
   return root;
 };
@@ -19,10 +19,10 @@ const emptyBuiltin = () => {
 afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 describe('HookEngine', { timeout: 20_000 }, () => {
-  it('reports a retired matcher and keeps separate shell and rdc hooks active', () => {
+  it('reports a matcher that names an operation and keeps separate shell and gpu hooks active', () => {
     const root = makeRoot();
     const engine = new HookEngine(path.join(root, 'trust.json'));
-    for (const tool of ['shell', 'rdc', 'rdc_probe']) {
+    for (const tool of ['shell', 'gpu', 'event.get_action_tree']) {
       fs.writeFileSync(
         path.join(root, tool + '.hook.yml'),
         YAML.stringify({
@@ -36,17 +36,20 @@ describe('HookEngine', { timeout: 20_000 }, () => {
     }
     engine.load(root, undefined, emptyBuiltin());
     expect(engine.invalidFiles()).toMatchObject([
-      { sourcePath: path.join(root, 'rdc_probe.hook.yml'), reason: expect.stringContaining('rdc_probe') },
+      {
+        sourcePath: path.join(root, 'event.get_action_tree.hook.yml'),
+        reason: expect.stringContaining('event.get_action_tree'),
+      },
     ]);
-    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'rdc')).toBe(true);
+    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'gpu')).toBe(true);
     expect(engine.hasMatchingHooks('tool.before-call', 'general', 'shell')).toBe(true);
-    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'rdc_probe')).toBe(false);
+    expect(engine.hasMatchingHooks('tool.before-call', 'general', 'event.get_action_tree')).toBe(false);
   });
 
   it('requires content-hash trust for project hooks and revokes on change', async () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
     const source = path.join(hooks, 'check.hook.yml');
     const definition = {
@@ -173,7 +176,7 @@ describe('HookEngine', { timeout: 20_000 }, () => {
     const builtin = path.join(root, 'builtin');
     const userHooks = path.join(root, 'user');
     const project = path.join(root, 'project');
-    const projectHooks = path.join(project, '.rdc-agent', 'hooks');
+    const projectHooks = path.join(project, '.gpu-agent', 'hooks');
     fs.mkdirSync(builtin, { recursive: true });
     fs.mkdirSync(userHooks, { recursive: true });
     fs.mkdirSync(projectHooks, { recursive: true });

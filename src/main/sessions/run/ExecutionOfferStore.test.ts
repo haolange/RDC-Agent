@@ -36,7 +36,7 @@ describe('ExecutionOfferStore', () => {
   }
 
   it('writes, reads, overwrites, and clears an offer', async () => {
-    roots.push(await mkdtemp(path.join(os.tmpdir(), 'rdc-execution-offer-')));
+    roots.push(await mkdtemp(path.join(os.tmpdir(), 'gpu-execution-offer-')));
     const store = createStore();
     store.write('sess', offer());
     expect(store.read('sess')?.targetAgentId).toBe('general');

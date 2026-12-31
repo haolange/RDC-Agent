@@ -1,0 +1,189 @@
+{
+ "id": "settings-gpu-advanced",
+ "steps": [
+  {
+   "waitFor": "[data-testid=\"sidebar-user-settings-trigger\"]"
+  },
+  {
+   "click": true,
+   "testId": "sidebar-user-settings-trigger"
+  },
+  {
+   "click": true,
+   "testId": "open-settings-entry"
+  },
+  {
+   "waitFor": "[data-testid=\"settings-nav-tools\"]"
+  },
+  {
+   "click": true,
+   "testId": "settings-nav-tools",
+   "waitMs": 600
+  },
+  {
+   "waitFor": "[data-testid=\"settings-gpu-block\"] > summary"
+  },
+  {
+   "click": true,
+   "selector": "[data-testid=\"settings-gpu-block\"] > summary",
+   "waitMs": 400
+  },
+  {
+   "waitFor": ".settings-gpu-advanced > summary"
+  },
+  {
+   "click": true,
+   "selector": ".settings-gpu-advanced > summary",
+   "waitMs": 400
+  },
+  {
+   "waitFor": "#settings-gpu-no-progress-timeout"
+  }
+ ],
+ "settleMs": 1000,
+ "responses": {
+  "settings:get": [
+   {
+    "ref": "44a24062c7e6f3382cc06912"
+   },
+   {
+    "ref": "44a24062c7e6f3382cc06912"
+   }
+  ],
+  "app:getMeta": [
+   {
+    "result": {
+     "version": "0.6.0-rc.8",
+     "productName": "gpu-agent",
+     "systemTheme": "light"
+    }
+   }
+  ],
+  "runtimeLog:list": [
+   {
+    "result": {
+     "entries": [
+      {
+       "id": "rlog-f04330133f38-1795705209865",
+       "timestamp": 1795705209865,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "info",
+       "title": "App ready",
+       "summary": "GPU Agent 主进程已启动。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "workspaceRoot": "/visual-diff/state"
+       }
+      },
+      {
+       "id": "rlog-ff5ec6198fb0-1795705209924",
+       "timestamp": 1795705209924,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "GPU Tool CLI invoker ready",
+       "summary": "GPU Tool CLI invoker 诊断已加载。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-73534abff63f-1795705209924",
+       "timestamp": 1795705209924,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Services ready",
+       "summary": "主进程服务初始化完成。",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": null
+      },
+      {
+       "id": "rlog-8d550f928464-1795705209941",
+       "timestamp": 1795705209941,
+       "scope": "app",
+       "namespace": "system",
+       "severity": "success",
+       "title": "Browser app session ready",
+       "summary": "浏览器真实会话入口已启动：http://127.0.0.1:5127/app",
+       "sessionId": null,
+       "projectId": null,
+       "runId": null,
+       "raw": {
+        "bridgeUrl": "http://127.0.0.1:5127",
+        "userDataPath": "/visual-diff"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "runtime:getPermissionState": [
+   {
+    "result": {
+     "mode": "default",
+     "revision": 1
+    }
+   }
+  ],
+  "device:list": [
+   {
+    "result": {
+     "revision": 0,
+     "devices": [
+      {
+       "id": "local",
+       "label": "Local",
+       "type": "local",
+       "status": "online",
+       "transport": "local"
+      }
+     ],
+     "discovery": {
+      "status": "idle"
+     }
+    }
+   }
+  ],
+  "settings:getProviderCatalog": [
+   {
+    "ref": "940d6477c7fd25814c9e78e0"
+   }
+  ],
+  "project:list": [
+   {
+    "result": {
+     "projects": []
+    }
+   }
+  ],
+  "gpu-runtime:overview": [
+   {
+    "ref": "8272969585ea56cf10be8606"
+   }
+  ],
+  "mcp:getStatusSummary": [
+   {
+    "result": []
+   }
+  ],
+  "settings:getResolvedShell": [
+   {
+    "result": {
+     "ok": true,
+     "kind": "bash",
+     "version": "5.2.21(1)-release",
+     "versionMajor": 5,
+     "executable": "/bin/bash",
+     "label": "bash"
+    }
+   }
+  ]
+ }
+}

@@ -15,7 +15,7 @@ export class ModelsOverrideService extends EventEmitter {
   private cache: ModelsOverride | null = null;
 
   private getFilePath(): string {
-    return path.join(appPathService.getUserRdcRoot(), MODELS_OVERRIDE_FILE);
+    return path.join(appPathService.getUserResourceRoot(), MODELS_OVERRIDE_FILE);
   }
 
   getOverrides(): ModelsOverride {

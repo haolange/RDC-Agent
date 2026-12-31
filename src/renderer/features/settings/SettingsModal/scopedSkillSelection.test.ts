@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { projectSkillSelection, resolveSkillSelectionRequest } from './scopedSkillSelection';
-import type { SkillSelectionOption } from '@shared/types/rdcRuntime';
+import type { SkillSelectionOption } from '@shared/types/gpuRuntime';
 
 const skill = (id: string, unavailableToAgentIds: string[] = []): SkillSelectionOption => ({
   id,

@@ -40,7 +40,7 @@ export const enControl = {
   'control.rightRail.tasks.reason.parentTurnStopped': 'The parent turn stopped and its tasks finished running.',
   'control.rightRail.tasks.reason.createdTurnStopped': 'The turn stopped before this task could start.',
   'control.rightRail.tasks.reason.interrupted':
-    'Interrupted when RDC-Agent stopped unexpectedly. Recover it explicitly.',
+    'Interrupted when GPU Agent stopped unexpectedly. Recover it explicitly.',
   'control.rightRail.artifacts.empty': 'No investigation records yet',
   'control.rightRail.artifacts.storeDegraded': 'Investigation records are damaged or incomplete.',
   'control.rightRail.outputs.empty': 'No output files yet',

@@ -23,7 +23,7 @@ describe('storageFaultContract: corrupted JSONL', () => {
   });
 
   it('keeps valid records and fails closed on assert (failure-class: integrity)', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-fault-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-fault-'));
     const filePath = path.join(root, 'conversation.jsonl');
     fs.writeFileSync(filePath, '{"id":"a"}\nNOT_JSON\n{"id":"c"}\n', 'utf8');
 
@@ -34,7 +34,7 @@ describe('storageFaultContract: corrupted JSONL', () => {
   });
 
   it('round-trips clean writes without diagnostics', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-clean-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-clean-'));
     const filePath = path.join(root, 'ok.jsonl');
     writeJsonl(filePath, [{ n: 1 }, { n: 2 }]);
     const result = readJsonl(filePath, NumberRecord.parse);
@@ -43,7 +43,7 @@ describe('storageFaultContract: corrupted JSONL', () => {
   });
 
   it('treats a missing file as empty with no diagnostics', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-missing-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-missing-'));
     const filePath = path.join(root, 'absent.jsonl');
     const result = readJsonl(filePath, IdRecord.parse);
     expect(result.records).toEqual([]);
@@ -51,7 +51,7 @@ describe('storageFaultContract: corrupted JSONL', () => {
   });
 
   it('reports an interrupted final append as a torn tail and keeps the complete records readable', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-trunc-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-trunc-'));
     const filePath = path.join(root, 'trunc.jsonl');
     fs.writeFileSync(filePath, '{"id":"ok"}\n{"id":', 'utf8');
     const result = readJsonl(filePath, IdRecord.parse);
@@ -72,7 +72,7 @@ describe('storageFaultContract: StorageIo corrupt JSON', () => {
   });
 
   it('throws STORAGE_CORRUPT on every read and keeps a copy of unrecoverable JSON (failure-class: integrity)', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-corrupt-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-corrupt-'));
     const filePath = path.join(root, 'session.json');
     fs.writeFileSync(filePath, 'not-json', 'utf8');
     expect(() => io.readJson(filePath)).toThrow(/STORAGE_CORRUPT/);
@@ -91,7 +91,7 @@ describe('storageFaultContract: StorageIo corrupt JSON', () => {
   });
 
   it('atomic write survives and leaves no tmp residue', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-atomic-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-atomic-'));
     const filePath = path.join(root, 'run.json');
     io.writeJsonAtomic(filePath, { status: 'running' });
     expect(io.readJson(filePath)).toEqual({ status: 'running' });

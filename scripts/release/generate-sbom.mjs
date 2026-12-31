@@ -78,22 +78,22 @@ const bom = {
     timestamp: new Date().toISOString(),
     component: {
       type: 'application',
-      name: packageJson.name ?? 'rdc-agent',
+      name: packageJson.name ?? 'gpu-agent',
       version: packageJson.version ?? '0.0.0',
       'bom-ref': 'pkg:npm/' + packageJson.name + '@' + packageJson.version,
     },
     tools: [
       {
-        vendor: 'RDC-Agent',
+        vendor: 'GPU Agent',
         name: 'generate-sbom.mjs',
         version: '0.2.0',
       },
     ],
     properties: [
-      { name: 'rdc:gitSha', value: gitSha() },
-      { name: 'rdc:lockfile', value: 'pnpm-lock.yaml' },
-      { name: 'rdc:lockfileSha256', value: lockDigest },
-      { name: 'rdc:platform', value: 'win32' },
+      { name: 'gpu:gitSha', value: gitSha() },
+      { name: 'gpu:lockfile', value: 'pnpm-lock.yaml' },
+      { name: 'gpu:lockfileSha256', value: lockDigest },
+      { name: 'gpu:platform', value: 'win32' },
     ],
   },
   components,

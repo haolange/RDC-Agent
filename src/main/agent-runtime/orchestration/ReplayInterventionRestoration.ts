@@ -1,10 +1,14 @@
 import { AppError, errorCodeOf } from '@shared/errors/appError';
-import { outstandingInterventions, rdcExecutionReceipts, receiptsForReplay } from '../../rdc/RdcExecutionReceipts';
-import { assertRdcBindingOwnership, revertsIntervention, validateRdcArguments } from '../../rdc/RdcOperationPolicy';
-import { RdcOperationInputSchema } from '../../rdc/RdcToolInput';
-import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { outstandingInterventions, gpuExecutionReceipts, receiptsForReplay } from '../../gpu-tool/GpuExecutionReceipts';
+import {
+  assertGpuBindingOwnership,
+  revertsIntervention,
+  validateGpuArguments,
+} from '../../gpu-tool/GpuOperationPolicy';
+import { GpuOperationInputSchema } from '../../gpu-tool/GpuToolInput';
+import { getGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import { isToolDeniedByPolicy } from '../permissions/PolicyCompiler';
-import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
+import type { GpuOperationDefinition } from '../../gpu-tool/GpuOperationCatalog';
 import type { AgentMessage, AssistantMessage, ToolResultMessage } from '../core/types';
 import type { TurnCompletionDeclaration } from './TurnCoordinator';
 import type { AgentTurnRun } from './AgentTurnRunner';
@@ -25,14 +29,14 @@ export function renderRestorationNotice(notice: RestorationNotice): string {
 function failedRollback(
   messages: readonly AgentMessage[],
   change: ReturnType<typeof outstandingInterventions>[number],
-  rollbacks: readonly RdcOperationDefinition[],
+  rollbacks: readonly GpuOperationDefinition[],
 ) {
   const results = new Set(
     messages
       .filter(
         (msg): msg is ToolResultMessage =>
           msg.role === 'toolResult' &&
-          msg.toolName === 'rdc' &&
+          msg.toolName === 'gpu' &&
           msg.isError === true &&
           msg.timestamp >= change.completedAt,
       )
@@ -41,15 +45,15 @@ function failedRollback(
   if (!results.size) return undefined;
   for (const msg of messages.filter((item): item is AssistantMessage => item.role === 'assistant')) {
     for (const call of msg.content) {
-      if (call.type !== 'toolCall' || call.name !== 'rdc' || !results.has(call.id)) continue;
-      const parsed = RdcOperationInputSchema.safeParse(call.arguments);
+      if (call.type !== 'toolCall' || call.name !== 'gpu' || !results.has(call.id)) continue;
+      const parsed = GpuOperationInputSchema.safeParse(call.arguments);
       if (!parsed.success || !('operation' in parsed.data)) continue;
       const { operation, experimentId, args } = parsed.data;
       const tool = rollbacks.find((entry) => entry.name === operation);
       if (!tool || experimentId !== change.experimentId || args.replacement_id !== change.evidence.replacementId)
         continue;
       try {
-        validateRdcArguments({ ...args, session_id: change.replaySessionId }, tool.input_schema);
+        validateGpuArguments({ ...args, session_id: change.replaySessionId }, tool.input_schema);
         return call.id;
       } catch (error) {
         if (!(error instanceof AppError)) throw error;
@@ -73,34 +77,34 @@ export function replayInterventionRestorationFeedback(
   declaration: TurnCompletionDeclaration | null,
 ): RestorationNotice | undefined {
   const plan = run.turnHandle.runtimePlan ?? run.preparedRuntime.effectivePlan;
-  const binding = getRdcTurnBinding(plan);
+  const binding = getGpuTurnBinding(plan);
   const identity = binding?.identity;
   if (
     !identity ||
     identity.ownerSessionId !== run.executionScopeId ||
     plan.accessCeiling !== 'full' ||
-    plan.excludeRdcLeaseTools
+    plan.excludeGpuLeaseTools
   )
     return undefined;
   try {
-    const pending = outstandingInterventions(receiptsForReplay(rdcExecutionReceipts, identity));
+    const pending = outstandingInterventions(receiptsForReplay(gpuExecutionReceipts, identity));
     if (!pending.length) return undefined;
-    assertRdcBindingOwnership({
-      rdcBinding: binding,
+    assertGpuBindingOwnership({
+      gpuBinding: binding,
       sessionId: run.executionScopeId,
       projectId: run.input.projectId ?? plan.projectId,
       turnId: run.turnHandle.turnId,
       accessCeiling: plan.accessCeiling,
-      excludeRdcLeaseTools: plan.excludeRdcLeaseTools,
+      excludeGpuLeaseTools: plan.excludeGpuLeaseTools,
     });
-    const catalog = binding.definitions as readonly RdcOperationDefinition[];
+    const catalog = binding.definitions as readonly GpuOperationDefinition[];
     const directions: string[] = [];
     const unreverted: string[] = [];
     for (const change of pending) {
       const original = catalog.find((tool) => tool.name === change.operation);
       const rollbacks = original && catalog.filter((tool) => revertsIntervention(tool, original));
-      if (!rollbacks?.length || isToolDeniedByPolicy(plan.policy, 'rdc'))
-        throw new AppError('RDC_EXECUTION_DENIED', 'There is no permitted rollback for the outstanding change.');
+      if (!rollbacks?.length || isToolDeniedByPolicy(plan.policy, 'gpu'))
+        throw new AppError('GPU_EXECUTION_DENIED', 'There is no permitted rollback for the outstanding change.');
       const attempted = failedRollback(run.slot?.agent.messages ?? [], change, rollbacks);
       if (attempted && acknowledged(declaration, attempted)) continue;
       unreverted.push(change.evidence.replacementId);
@@ -119,7 +123,7 @@ export function replayInterventionRestorationFeedback(
         }
       : undefined;
   } catch (error) {
-    const code = errorCodeOf(error) ?? 'RDC_RESTORE_UNCONFIRMED';
+    const code = errorCodeOf(error) ?? 'GPU_RESTORE_UNCONFIRMED';
     if (acknowledged(declaration, code)) return undefined;
     return {
       title: 'Replay Restoration Unconfirmed',

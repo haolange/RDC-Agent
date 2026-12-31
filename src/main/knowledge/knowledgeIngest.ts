@@ -173,7 +173,7 @@ function mapScope(environment: Record<string, unknown>): KnowledgeScope {
 }
 
 const FILENAME_TOKEN_RE =
-  /(?:[A-Za-z0-9._\u4e00-\u9fff()-]|（|）)+?\.(?:png|jpe?g|gif|webp|bmp|txt|md|ya?ml|json|hlsl|ush|spv|spirv|bin|rdc|log|diff|csv)\b/gi;
+  /(?:[A-Za-z0-9._\u4e00-\u9fff()-]|（|）)+?\.(?:png|jpe?g|gif|webp|bmp|txt|md|ya?ml|json|hlsl|ush|spv|spirv|bin|gpu|log|diff|csv)\b/gi;
 
 function opaqueAssetId(file: string): string {
   return `asset-${createHash('sha256').update(file, 'utf8').digest('hex').slice(0, 8)}`;

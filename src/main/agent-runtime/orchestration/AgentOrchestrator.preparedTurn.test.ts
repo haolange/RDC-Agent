@@ -20,17 +20,17 @@ vi.mock('../../runtime/AppPathService', async (importOriginal) => {
     ...actual,
     appPathService: new Proxy(actual.appPathService, {
       get(target, prop, receiver) {
-        if (prop === 'getUserRdcPaths') {
+        if (prop === 'getUserResourcePaths') {
           return () => {
-            const paths = target.getUserRdcPaths();
+            const paths = target.getUserResourcePaths();
             return knowledgeFixture.userKnowledgePath
               ? { ...paths, knowledgePath: knowledgeFixture.userKnowledgePath }
               : paths;
           };
         }
-        if (prop === 'getProjectRdcPaths') {
+        if (prop === 'getProjectResourcePaths') {
           return (projectRoot: string) => {
-            const paths = target.getProjectRdcPaths(projectRoot);
+            const paths = target.getProjectResourcePaths(projectRoot);
             return knowledgeFixture.projectKnowledgePath
               ? { ...paths, knowledgePath: knowledgeFixture.projectKnowledgePath }
               : paths;
@@ -248,11 +248,11 @@ describe('AgentOrchestrator prepared turn context', () => {
   });
 
   it('freezes existing user and project knowledge directories onto the plan', async () => {
-    const user = await mkdtemp(path.join(os.tmpdir(), 'rdc-prep-user-'));
-    const project = await mkdtemp(path.join(os.tmpdir(), 'rdc-prep-proj-'));
+    const user = await mkdtemp(path.join(os.tmpdir(), 'gpu-prep-user-'));
+    const project = await mkdtemp(path.join(os.tmpdir(), 'gpu-prep-proj-'));
     tempRoots.push(user, project);
     const userKnowledge = path.join(user, 'knowledge');
-    const projectKnowledge = path.join(project, '.rdc-agent', 'knowledge');
+    const projectKnowledge = path.join(project, '.gpu-agent', 'knowledge');
     await mkdir(userKnowledge, { recursive: true });
     await mkdir(projectKnowledge, { recursive: true });
     knowledgeFixture.userKnowledgePath = userKnowledge;
@@ -274,7 +274,7 @@ describe('AgentOrchestrator prepared turn context', () => {
   });
 
   it('excludes a symlink/junction knowledge root and records a diagnostic', async () => {
-    const tmp = await mkdtemp(path.join(os.tmpdir(), 'rdc-prep-link-'));
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'gpu-prep-link-'));
     tempRoots.push(tmp);
     const real = path.join(tmp, 'real-knowledge');
     const link = path.join(tmp, 'knowledge');

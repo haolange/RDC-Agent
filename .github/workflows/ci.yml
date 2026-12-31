@@ -56,12 +56,12 @@ jobs:
           echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Check gates
         env:
-          RDC_DIFF_BASE: ${{ steps.base.outputs.sha }}
+          GPU_DIFF_BASE: ${{ steps.base.outputs.sha }}
         run: pnpm run check:gates
       # Informational: net growth of production, test and docs lines since the base, in the run summary.
       - name: Growth report
         env:
-          RDC_DIFF_BASE: ${{ steps.base.outputs.sha }}
+          GPU_DIFF_BASE: ${{ steps.base.outputs.sha }}
         run: node scripts/growth-report.mjs
       # The focused check:* vitest scripts (scoped resources, project instructions, prompt plan
       # snapshot, skills, hooks, memory policy, contracts, catalog compiler) run inside
@@ -75,7 +75,7 @@ jobs:
       - run: pnpm run check:request-cache-profile
       - name: Check git diff whitespace
         env:
-          RDC_DIFF_BASE: ${{ steps.base.outputs.sha }}
+          GPU_DIFF_BASE: ${{ steps.base.outputs.sha }}
         run: pnpm run check:git-diff
       - run: pnpm run build
       - name: Renderer entry chunk budget
@@ -120,7 +120,7 @@ jobs:
       # Electron runtime that main-process modules load, as in the other Windows jobs.
       - name: Prepare through Windows wrapper
         shell: cmd
-        run: scripts\start-rdc-agent.cmd --prepare-only
+        run: scripts\start-gpu-agent.cmd --prepare-only
       # The runner's TEMP is an 8.3 short path (RUNNER~1) that realpath expands; tests use the
       # runner's own long-path temp directory instead of relaxing product path checks (AGENTS.md §5).
       - run: pnpm test --project node
@@ -133,7 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      RDC_AGENT_SMOKE_START: '1'
+      GPU_AGENT_SMOKE_START: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -147,7 +147,7 @@ jobs:
           cache: pnpm
       - name: Prepare through POSIX wrapper
         shell: bash
-        run: sh scripts/start-rdc-agent.sh --prepare-only
+        run: sh scripts/start-gpu-agent.sh --prepare-only
       # Ubuntu 24.04 restricts unprivileged user namespaces, which the Electron sandbox needs.
       - name: Allow the Electron sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -191,7 +191,7 @@ jobs:
         shell: bash
         # Both builds render in head's Electron, which the prepare wrapper installs; base only contributes its out/.
         run: |
-          sh scripts/start-rdc-agent.sh --prepare-only
+          sh scripts/start-gpu-agent.sh --prepare-only
           pnpm run build
           git worktree add "$RUNNER_TEMP/base" "${{ steps.base.outputs.sha }}"
           (cd "$RUNNER_TEMP/base" && pnpm install --frozen-lockfile && pnpm run build)
@@ -236,32 +236,32 @@ jobs:
       - name: Prepare through Windows wrapper
         if: runner.os == 'Windows'
         shell: cmd
-        run: scripts\start-rdc-agent.cmd --prepare-only
+        run: scripts\start-gpu-agent.cmd --prepare-only
       - name: Verify conditional Windows prepare
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $output = (& scripts\start-rdc-agent.cmd --prepare-only 2>&1) -join "`n"
+          $output = (& scripts\start-gpu-agent.cmd --prepare-only 2>&1) -join "`n"
           $output
           if ($output -notmatch 'Dependencies are current; skipping pnpm install') { throw 'Second prepare did not skip dependency install.' }
           if ($output -notmatch 'Build outputs are current; skipping build') { throw 'Second prepare did not skip build.' }
-          $expected = [IO.Path]::GetFullPath((Join-Path $HOME '.cache\rdc-agent\pnpm-store'))
+          $expected = [IO.Path]::GetFullPath((Join-Path $HOME '.cache\gpu-agent\pnpm-store'))
           $actual = [IO.Path]::GetFullPath((pnpm store path))
           if (-not $actual.StartsWith($expected, [StringComparison]::OrdinalIgnoreCase)) { throw "Unexpected pnpm store: $actual" }
       - name: Prepare through POSIX wrapper
         if: runner.os != 'Windows'
         shell: bash
-        run: sh scripts/start-rdc-agent.sh --prepare-only
+        run: sh scripts/start-gpu-agent.sh --prepare-only
       - name: Verify conditional POSIX prepare
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          output=$(sh scripts/start-rdc-agent.sh --prepare-only 2>&1)
+          output=$(sh scripts/start-gpu-agent.sh --prepare-only 2>&1)
           printf '%s\n' "$output"
           grep -F 'Dependencies are current; skipping pnpm install.' <<<"$output"
           grep -F 'Build outputs are current; skipping build.' <<<"$output"
           case "$(pnpm store path)" in
-            "$HOME/.cache/rdc-agent/pnpm-store"/*) ;;
+            "$HOME/.cache/gpu-agent/pnpm-store"/*) ;;
             *) echo "Unexpected pnpm store: $(pnpm store path)" >&2; exit 1 ;;
           esac
       - run: pnpm run check:release-config
@@ -274,8 +274,8 @@ jobs:
       matrix:
         full_access: ['0', '1']
     env:
-      RDC_AGENT_SMOKE_START: '1'
-      RDC_AGENT_BROWSER_QA_FULL_ACCESS: ${{ matrix.full_access }}
+      GPU_AGENT_SMOKE_START: '1'
+      GPU_AGENT_BROWSER_QA_FULL_ACCESS: ${{ matrix.full_access }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -309,7 +309,7 @@ jobs:
           cache: pnpm
       - name: Prepare through Windows wrapper
         shell: cmd
-        run: scripts\start-rdc-agent.cmd --prepare-only
+        run: scripts\start-gpu-agent.cmd --prepare-only
       - run: pnpm run pack
       - name: Desktop unpacked health smoke
         run: pnpm run smoke:desktop
@@ -343,7 +343,7 @@ jobs:
           cache: pnpm
       - name: Prepare through Windows wrapper
         shell: cmd
-        run: scripts\start-rdc-agent.cmd --prepare-only
+        run: scripts\start-gpu-agent.cmd --prepare-only
       - run: pnpm run check:release-config
       - run: pnpm exec electron-builder --win --publish never
       - run: pnpm run check:release-package
@@ -351,24 +351,24 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $installer = "release/RDC-Agent-$version-x64-setup.exe"
-          $archive = "release/RDC-Agent-$version-x64.zip"
-          foreach ($file in @($installer, $archive, 'release/win-unpacked/RdcAgent.exe')) {
+          $installer = "release/GPU-Agent-$version-x64-setup.exe"
+          $archive = "release/GPU-Agent-$version-x64.zip"
+          foreach ($file in @($installer, $archive, 'release/win-unpacked/GpuAgent.exe')) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing release artifact: $file" }
           }
-          foreach ($file in @($installer, 'release/win-unpacked/RdcAgent.exe')) {
+          foreach ($file in @($installer, 'release/win-unpacked/GpuAgent.exe')) {
             $signature = Get-AuthenticodeSignature -LiteralPath $file
             if ($signature.Status -ne 'NotSigned') { throw "Expected unsigned executable: $file ($($signature.Status))" }
           }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $archive))
           try {
-            $entries = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)RdcAgent\.exe$' })
-            if ($entries.Count -ne 1) { throw 'ZIP must contain exactly one RdcAgent.exe' }
+            $entries = @($zip.Entries | Where-Object { $_.FullName -match '(^|/)GpuAgent\.exe$' })
+            if ($entries.Count -ne 1) { throw 'ZIP must contain exactly one GpuAgent.exe' }
             $stream = $entries[0].Open()
             try { $zipHash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($stream)) }
             finally { $stream.Dispose() }
-            $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath 'release/win-unpacked/RdcAgent.exe').Hash
+            $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath 'release/win-unpacked/GpuAgent.exe').Hash
             if ($zipHash -ne $exeHash) { throw 'ZIP executable differs from the verified executable' }
           }
           finally { $zip.Dispose() }
@@ -376,7 +376,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          foreach ($file in @("release/RDC-Agent-$version-x64-setup.exe.blockmap", 'release/latest.yml')) {
+          foreach ($file in @("release/GPU-Agent-$version-x64-setup.exe.blockmap", 'release/latest.yml')) {
             if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -ErrorAction Stop }
           }
       - run: pnpm run release:sbom
@@ -387,7 +387,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $assets = @("release/RDC-Agent-$version-x64-setup.exe", "release/RDC-Agent-$version-x64.zip")
+          $assets = @("release/GPU-Agent-$version-x64-setup.exe", "release/GPU-Agent-$version-x64.zip")
           $checksums = @(Get-Content -LiteralPath 'release/SHA256SUMS.txt')
           if ($checksums.Count -ne $assets.Count) { throw 'Unexpected release checksum entries' }
           foreach ($file in $assets) {
@@ -398,5 +398,5 @@ jobs:
             }
           }
           $assets += 'release/SHA256SUMS.txt', 'release/sbom.cdx.json', 'release/sbom.cdx.json.sha256'
-          gh release create "${{ github.ref_name }}" @assets --verify-tag --title "RDC-Agent ${{ github.ref_name }}" --notes-file docs/product/release-notes.md
+          gh release create "${{ github.ref_name }}" @assets --verify-tag --title "GPU Agent ${{ github.ref_name }}" --notes-file docs/product/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

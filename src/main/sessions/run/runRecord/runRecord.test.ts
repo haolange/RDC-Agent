@@ -55,7 +55,7 @@ function runBase() {
 }
 
 async function tempRun() {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-run-record-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-run-record-'));
   roots.push(root);
   const runPath = path.join(root, 'sess', 'runs', 'run_c');
   await mkdir(runPath, { recursive: true });
@@ -167,7 +167,7 @@ describe('current Run persistence', () => {
   });
 
   it('refuses a stage field on the live update path through the strict run schema', async () => {
-    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), 'rdc-run-finalize-'));
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), 'gpu-run-finalize-'));
     roots.push(projectsRoot);
     const sessionPath = path.join(projectsRoot, 'sess');
     const runPath = path.join(sessionPath, 'runs', 'r-final');

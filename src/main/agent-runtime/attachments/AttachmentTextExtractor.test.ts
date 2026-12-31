@@ -61,7 +61,7 @@ describe('AttachmentTextExtractor budget', () => {
   });
 
   it('returns an explicit empty-layer diagnostic for a PDF without text', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-pdf-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-pdf-'));
     const pdfPath = path.join(dir, 'empty.pdf');
     fs.writeFileSync(pdfPath, '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
     const extracted = await extractPdfText(pdfPath, 400);
@@ -71,7 +71,7 @@ describe('AttachmentTextExtractor budget', () => {
   });
 
   it('extracts text from a PDF that has a text layer', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-pdf-text-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-pdf-text-'));
     const pdfPath = path.join(dir, 'hello.pdf');
     fs.writeFileSync(pdfPath, buildTextLayerPdf('Hello PDF text layer'));
     const extracted = await extractPdfText(pdfPath, 400);

@@ -18,7 +18,7 @@ import { createKnowledgeTools } from './KnowledgeTools';
 import type { KnowledgeCardRecord, KnowledgeSpace } from '@shared/types/knowledge';
 
 function tempDir(): string {
-  return mkdtempSync(path.join(tmpdir(), 'rdc-knowledge-'));
+  return mkdtempSync(path.join(tmpdir(), 'gpu-knowledge-'));
 }
 
 function space(rootPath: string): KnowledgeSpace {

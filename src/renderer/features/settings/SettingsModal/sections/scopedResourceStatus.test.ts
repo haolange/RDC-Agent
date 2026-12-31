@@ -5,10 +5,10 @@ import { ClipboardContext } from '../../../../lib/clipboard';
 import { useAppSettingsStore } from '../../../../stores/appSettingsStore';
 import { HooksSettings } from './HooksSettings';
 import { McpServicesPanel } from './McpServicesPanel';
-import type { RdcRuntimeOverview } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview } from '@shared/types/gpuRuntime';
 
 const source = { id: 'review', scope: 'project', sourceHash: 'revision', sourcePath: '/project/review' } as const;
-const overview: RdcRuntimeOverview = {
+const overview: GpuRuntimeOverview = {
   resources: [
     { ...source, kind: 'mcp', content: '{"name":"Review service"}', effectiveStatus: 'effective', diagnostics: [] },
     { ...source, kind: 'hook', content: 'id: review\ncommand: verify', effectiveStatus: 'effective', diagnostics: [] },
@@ -77,7 +77,7 @@ it('keeps Hook receipts copyable while the result shows the actual outcome', asy
   const receipt = { hookId: source.id, status: 'completed', allowed: true, stdout: 'internal output', stderr: '' };
   const failed = { ...receipt, status: 'failed', allowed: true, stderr: 'diagnostic detail' };
   const testHook = vi.fn().mockResolvedValueOnce(receipt).mockResolvedValueOnce(failed);
-  vi.stubGlobal('electronAPI', { rdcRuntime: { testHook } });
+  vi.stubGlobal('electronAPI', { gpuRuntime: { testHook } });
   const copy = vi.fn(async () => true);
   await act(async () =>
     root.render(createElement(ClipboardContext.Provider, { value: copy }, createElement(HooksSettings, props))),

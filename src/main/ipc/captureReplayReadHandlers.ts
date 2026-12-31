@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
-import { replayHistoryStore } from '../rdc/captures/replay/ReplayHistoryStore';
-import { replayLivePreviewStore } from '../rdc/captures/replay/ReplayLivePreviewStore';
+import { replayHistoryStore } from '../gpu-tool/captures/replay/ReplayHistoryStore';
+import { replayLivePreviewStore } from '../gpu-tool/captures/replay/ReplayLivePreviewStore';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { SessionScopeArgsSchema } from './validation/captureDeviceSchemas';

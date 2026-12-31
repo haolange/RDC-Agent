@@ -29,7 +29,7 @@ import { useCaptureActions, type CaptureAction } from './useCaptureActions';
 import { CaptureRecoveryCallout } from './CaptureRecoveryCallout';
 import type { CaptureRecoveryStatus } from '@shared/types/captureReplay';
 import type { CaptureScope } from './capturePanelActions';
-import type { RdcContextPanelViewModel, TaskContextPanelViewModel } from '@shared/types/trace';
+import type { GpuContextPanelViewModel, TaskContextPanelViewModel } from '@shared/types/trace';
 import './CaptureReplay.css';
 
 function visiblePreparation(
@@ -40,7 +40,7 @@ function visiblePreparation(
   return preparation;
 }
 
-function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: RdcContextPanelViewModel }) {
+function ScopedCapturePanel({ scope, capture }: { scope: CaptureScope; capture: GpuContextPanelViewModel }) {
   const { t, language } = useI18n();
   const { state, selection, error: connectionError, actionFailure, reload, receive } = useCaptureReplay(scope);
   const recovery = useCaptureRecovery(scope, state?.revision);
@@ -249,7 +249,7 @@ export function CapturePanel({
   capture,
 }: {
   task: TaskContextPanelViewModel;
-  capture: RdcContextPanelViewModel;
+  capture: GpuContextPanelViewModel;
 }) {
   const { t } = useI18n();
   const scope = useMemo(

@@ -122,13 +122,13 @@ export interface SessionModelWriteRequest {
   clientRevision: number;
 }
 
-/** Explicit project/session ownership for stateful RDC operations and events. */
+/** Explicit project/session ownership for stateful GPU operations and events. */
 export interface SessionScope {
   projectId: string;
   sessionId: string;
 }
 
-/** Every mutable RDC event carries its owning session; unowned state is never projected. */
+/** Every mutable GPU event carries its owning session; unowned state is never projected. */
 export interface SessionScopedPayload<T> extends SessionScope {
   payload: T;
 }
@@ -427,7 +427,7 @@ export interface PreparedTurnContextSummary {
   runtimeDiagnostics?: string[];
 }
 
-export interface RdcRuntimeContext {
+export interface GpuRuntimeContext {
   contextId: string;
   runtimeOwner: string;
   ownerLeaseId: string;
@@ -454,7 +454,7 @@ export interface ContextSnapshot {
   captureDescriptors: CaptureDescriptor[];
   activeCapture: string;
   deviceLabel: string;
-  runtimeContext?: RdcRuntimeContext | null;
+  runtimeContext?: GpuRuntimeContext | null;
 }
 
 export interface OpenedCapturePreview {
@@ -512,7 +512,7 @@ export interface OpenedCaptureState {
   preview?: OpenedCapturePreview | null;
   previewError?: OpenedCapturePreviewError | null;
   previewAttempts?: OpenedCapturePreviewAttempt[];
-  runtimeContext?: RdcRuntimeContext | null;
+  runtimeContext?: GpuRuntimeContext | null;
 }
 
 export interface OpenProjectInputRequest {

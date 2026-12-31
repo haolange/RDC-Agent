@@ -26,8 +26,8 @@ vi.mock('../agent-runtime/tasks/TaskRegistry', () => ({
     }
   },
 }));
-vi.mock('../rdc/RdcSessionService', () => ({
-  rdcSessionService: {
+vi.mock('../gpu-tool/GpuSessionService', () => ({
+  gpuSessionService: {
     snapshotOpenedCaptureForSession: () => null,
     snapshotContextForSession: () => null,
   },
@@ -47,12 +47,12 @@ describe('RightRailProjectionService', () => {
     const session = { sessionId: 'session-a', projectId: 'project-a', title: 'Session', sessionPath: 'D:/session' };
     const input = { session: session as never, branchId: 'branch-a', runs: [], conversations: [] };
     const first = await service.build(input);
-    expect(first.context.rdc.availableCaptures).toEqual([
+    expect(first.context.gpu.availableCaptures).toEqual([
       { inputId: 'input-a', fileName: 'capture.rdc', filePath: 'D:/capture.rdc', sizeBytes: 42 },
     ]);
     state.project.inputs = [];
     const second = await service.build(input);
-    expect(second.context.rdc.availableCaptures).toEqual([]);
+    expect(second.context.gpu.availableCaptures).toEqual([]);
     expect(state.listInputs).not.toHaveBeenCalled();
   });
 });

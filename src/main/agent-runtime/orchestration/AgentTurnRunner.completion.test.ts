@@ -39,12 +39,12 @@ vi.mock('./TurnClosingReview', () => ({
 }));
 
 import { AppError } from '@shared/errors/appError';
-import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
+import { DEFAULT_GPU_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
 import { MissionCompletionError } from '../../investigation/missionCompletionContract';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
-import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
-import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
-import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { gpuExecutionReceipts, type GpuExecutionReceipt } from '../../gpu-tool/GpuExecutionReceipts';
+import { setGpuRuntimeContextForSession } from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { bindGpuTurn, freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import { compileFixturePolicy } from '../../testing/policyFixture';
 import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { TaskRegistry } from '../tasks';
@@ -58,17 +58,17 @@ import type { AgentLoopEvent, AssistantMessage } from '../core/types';
 import type { PreparedAgentRuntime } from './orchestratorTypes';
 import type { AgentSlotRequest } from './AgentSlotFactory';
 import type { TurnCompletionReadinessValidator, TurnCompletionValidator } from '../agent/TurnCompletionValidator';
-import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
+import type { GpuOperationDefinition } from '../../gpu-tool/GpuOperationCatalog';
 
 let userData = '';
-const previousUserData = process.env.RDC_AGENT_USER_DATA;
+const previousUserData = process.env.GPU_AGENT_USER_DATA;
 beforeAll(() => {
   userData = mkdtempSync(path.join(os.tmpdir(), 'turn-completion-'));
-  process.env.RDC_AGENT_USER_DATA = userData;
+  process.env.GPU_AGENT_USER_DATA = userData;
 });
 afterAll(() => {
-  if (previousUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-  else process.env.RDC_AGENT_USER_DATA = previousUserData;
+  if (previousUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+  else process.env.GPU_AGENT_USER_DATA = previousUserData;
   rmSync(userData, { recursive: true, force: true });
 });
 
@@ -572,7 +572,7 @@ describe('Agent turn completion boundary', () => {
     'settles the current replay before a declaration or terminal answer without capture control (handoff %s)',
     async (handoff) => {
       const sessionId = 'completion-owned-intervention-' + handoff;
-      const lease = setRdcRuntimeContextForSession(
+      const lease = setGpuRuntimeContextForSession(
         sessionId,
         {
           contextId: sessionId,
@@ -586,12 +586,12 @@ describe('Agent turn completion boundary', () => {
         { projectId: 'project' },
       )!;
       const operation = {
-        name: 'rd.fixture.change',
+        name: 'fixture.change',
         scope: 'replay',
         effects: ['shader_replacement'],
         evidence_kind: 'intervention',
         prerequisites: [],
-      } as unknown as RdcOperationDefinition;
+      } as unknown as GpuOperationDefinition;
       const change = {
         sessionId,
         experimentId: 'experiment',
@@ -601,19 +601,19 @@ describe('Agent turn completion boundary', () => {
         replaySessionId: 'replay',
         completedAt: 2,
         evidence: { kind: 'intervention', replacementId: 'replacement' },
-      } as RdcExecutionReceipt;
+      } as GpuExecutionReceipt;
       const previous = {
         ...change,
         completedAt: 0,
         experimentId: 'concluded',
         evidence: { kind: 'intervention', replacementId: 'previous' },
-      } as RdcExecutionReceipt;
+      } as GpuExecutionReceipt;
       const rolledBack = {
         ...previous,
         startedAt: 1,
         evidence: { kind: 'rollback', replacementId: 'previous' },
-      } as RdcExecutionReceipt;
-      const signed = vi.spyOn(rdcExecutionReceipts, 'list').mockReturnValue([previous, rolledBack, change]);
+      } as GpuExecutionReceipt;
+      const signed = vi.spyOn(gpuExecutionReceipts, 'list').mockReturnValue([previous, rolledBack, change]);
       const { run, preparedRuntime } = harness(
         sessionId,
         vi.fn(),
@@ -626,10 +626,10 @@ describe('Agent turn completion boundary', () => {
             const declaration = { disposition, evidenceRefs: [] };
             await expect(assertReadiness(turn, declaration)).rejects.toThrow(/Revert replacement in experiment/);
             turn.completionDeclaration = declaration;
-            expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toContain('rd.fixture.restore');
+            expect(await request.beforeTerminalResponse?.({ content: [] } as never)).toContain('fixture.restore');
             expect(turn.completionDeclaration).toBeNull();
           }
-          setRdcRuntimeContextForSession(sessionId, null);
+          setGpuRuntimeContextForSession(sessionId, null);
           const recovery = {
             summary: 'Owning replay is unavailable',
             outputs: {},
@@ -644,11 +644,11 @@ describe('Agent turn completion boundary', () => {
                 resumeWhen: 'Replay is available',
               },
             ],
-            recoveryState: ['RDC_EXECUTION_DENIED: cannot verify restoration on the lost lease'],
+            recoveryState: ['GPU_EXECUTION_DENIED: cannot verify restoration on the lost lease'],
           };
           await expect(
             assertReadiness(turn, { disposition: 'completed', result: recovery, evidenceRefs: [] }),
-          ).rejects.toThrow('RDC_EXECUTION_DENIED');
+          ).rejects.toThrow('GPU_EXECUTION_DENIED');
           await expect(
             assertReadiness(turn, { disposition: 'partial', result: recovery, evidenceRefs: [] }),
           ).resolves.toBeUndefined();
@@ -660,11 +660,11 @@ describe('Agent turn completion boundary', () => {
         projectId: 'project',
         policy: compileFixturePolicy({}),
       };
-      bindRdcTurn(
+      bindGpuTurn(
         preparedRuntime.effectivePlan,
-        freezeRdcTurnBinding(
-          { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'fixture' },
-          [operation, { ...operation, name: 'rd.fixture.restore', evidence_kind: 'rollback' }],
+        freezeGpuTurnBinding(
+          { ...DEFAULT_GPU_CLI_INVOKER, enabled: true, command: 'fixture' },
+          [operation, { ...operation, name: 'fixture.restore', evidence_kind: 'rollback' }],
           lease,
         ),
       );
@@ -677,10 +677,10 @@ describe('Agent turn completion boundary', () => {
       }
       try {
         // The fixture submits a fresh completed answer after the guard. The terminal commit must check again.
-        await expect(run('general')).rejects.toThrow('RDC_RESTORE_UNCONFIRMED');
+        await expect(run('general')).rejects.toThrow('GPU_RESTORE_UNCONFIRMED');
       } finally {
         signed.mockRestore();
-        setRdcRuntimeContextForSession(sessionId, null);
+        setGpuRuntimeContextForSession(sessionId, null);
       }
     },
   );
@@ -730,7 +730,7 @@ describe('Agent turn completion boundary', () => {
       () => undefined,
       async (turn) => {
         const status = vi.fn(async () => {
-          throw new Error('RDC_SWITCH_BINDING_CHANGED: the prepared replay binding is no longer owned.');
+          throw new Error('GPU_SWITCH_BINDING_CHANGED: the prepared replay binding is no longer owned.');
         });
         turn.captureControl = {
           restorationBlock: null,
@@ -760,7 +760,7 @@ describe('Agent turn completion boundary', () => {
         };
         await expect(assertReadiness(turn, partial)).resolves.toBeUndefined();
         expect(partial).toMatchObject({
-          captureRestoreFailures: [{ source: 'status', code: 'RDC_SWITCH_BINDING_CHANGED', exit: 'ask-user' }],
+          captureRestoreFailures: [{ source: 'status', code: 'GPU_SWITCH_BINDING_CHANGED', exit: 'ask-user' }],
         });
         expect(status).toHaveBeenCalledTimes(1);
         await expect(
@@ -768,7 +768,7 @@ describe('Agent turn completion boundary', () => {
             ...partial,
             disposition: 'completed',
           }),
-        ).rejects.toThrow(/RDC_SWITCH_BINDING_CHANGED.*Do not declare completed/s);
+        ).rejects.toThrow(/GPU_SWITCH_BINDING_CHANGED.*Do not declare completed/s);
         turn.captureControl = null;
       },
     );

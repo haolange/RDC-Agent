@@ -22,7 +22,7 @@ describe('PlanReviewStateStore', () => {
   }
 
   it('starts revision 1 and increments until approved starts a new cycle', async () => {
-    roots.push(await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-state-')));
+    roots.push(await mkdtemp(path.join(os.tmpdir(), 'gpu-plan-state-')));
     await mkdir(roots[0]!, { recursive: true });
     const store = createStore();
     const first = store.beginRevision('sess', 'turn-a');
@@ -49,7 +49,7 @@ describe('PlanReviewStateStore', () => {
     expect(nextCycle.revision).toBe(1);
   });
   it('withdraws the approved handoff offer when a revision begins', async () => {
-    roots.push(await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-state-')));
+    roots.push(await mkdtemp(path.join(os.tmpdir(), 'gpu-plan-state-')));
     const clear = vi.spyOn(executionOfferStore, 'clear').mockImplementation(() => undefined);
     try {
       createStore().beginRevision('sess', 'turn-a');
@@ -59,7 +59,7 @@ describe('PlanReviewStateStore', () => {
     }
   });
   it('rejects invalid documents', async () => {
-    roots.push(await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-state-')));
+    roots.push(await mkdtemp(path.join(os.tmpdir(), 'gpu-plan-state-')));
     const store = createStore();
     const file = store.getStatePath('sess')!;
     for (const patch of [{ revision: -2 }, { status: 'nonsense' }, { approvedHandoff: 42 }, { updatedAt: undefined }]) {
@@ -68,7 +68,7 @@ describe('PlanReviewStateStore', () => {
     }
   });
   it('starts a new plan cycle when the owning turn changes', async () => {
-    roots.push(await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-state-')));
+    roots.push(await mkdtemp(path.join(os.tmpdir(), 'gpu-plan-state-')));
     const store = createStore();
     const first = store.beginRevision('sess', 'turn-a');
     const revision = store.beginRevision('sess', 'turn-a');
@@ -79,7 +79,7 @@ describe('PlanReviewStateStore', () => {
     expect(store.read('sess')).toMatchObject({ ownerTurnId: 'turn-b' });
   });
   it('cancels only the matching live review and rejects late decisions without rewriting history', async () => {
-    roots.push(await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-state-')));
+    roots.push(await mkdtemp(path.join(os.tmpdir(), 'gpu-plan-state-')));
     const store = createStore();
     const first = store.beginRevision('sess', 'turn-a');
     expect(store.cancelReview('sess', 'wrong', first.planId, 1)).toBe(false);

@@ -3,22 +3,22 @@ import { Button } from '../../../../ui/Button';
 import { InlineError } from '../../../../ui/InlineError';
 import { errorDetail } from '../../../../lib/errorDetail';
 import { useI18n } from '../../../../i18n';
-import { RdcCliInvokerSettingsFields } from './RdcCliInvokerSettingsFields';
+import { GpuCliInvokerSettingsFields } from './GpuCliInvokerSettingsFields';
 import { CodeInterpreterSettingsFields } from './CodeInterpreterSettingsFields';
 import { ShellSettingsFields } from './ShellSettingsFields';
 import { LocalToolDisclosure } from './LocalToolDisclosure';
 import { WebSearchSettingsFields } from './WebSearchSettingsFields';
 import { useWebSearchSettings } from './useWebSearchSettings';
-import { useRdcInstallation } from './useRdcInstallation';
-import type { AgentShellSettings, CodeInterpreterSettings, RdcCliInvokerSettings } from '@shared/types/settings';
+import { useGpuInstallation } from './useGpuInstallation';
+import type { AgentShellSettings, CodeInterpreterSettings, GpuCliInvokerSettings } from '@shared/types/settings';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 interface ToolsSettingsProps {
-  rdcCliDraft: RdcCliInvokerSettings;
+  gpuCliDraft: GpuCliInvokerSettings;
   codeInterpreterDraft: CodeInterpreterSettings;
   shellDraft: AgentShellSettings;
-  onRdcCliDraftChange: Dispatch<SetStateAction<RdcCliInvokerSettings>>;
+  onGpuCliDraftChange: Dispatch<SetStateAction<GpuCliInvokerSettings>>;
   onCodeInterpreterDraftChange: Dispatch<SetStateAction<CodeInterpreterSettings>>;
   onShellDraftChange: Dispatch<SetStateAction<AgentShellSettings>>;
   onSaveToolsConfig: () => void | Promise<void>;
@@ -27,10 +27,10 @@ interface ToolsSettingsProps {
 }
 
 export const ToolsSettings: React.FC<ToolsSettingsProps> = ({
-  rdcCliDraft,
+  gpuCliDraft,
   codeInterpreterDraft,
   shellDraft,
-  onRdcCliDraftChange,
+  onGpuCliDraftChange,
   onCodeInterpreterDraftChange,
   onShellDraftChange,
   onSaveToolsConfig,
@@ -40,7 +40,7 @@ export const ToolsSettings: React.FC<ToolsSettingsProps> = ({
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [error, setError] = useState('');
   const saving = status === 'saving';
-  const installation = useRdcInstallation(rdcCliDraft, onRdcCliDraftChange);
+  const installation = useGpuInstallation(gpuCliDraft, onGpuCliDraftChange);
   const webSearch = useWebSearchSettings();
 
   const save = async () => {
@@ -90,14 +90,14 @@ export const ToolsSettings: React.FC<ToolsSettingsProps> = ({
       <fieldset disabled={saving} className="settings-local-tool-fields" aria-label={t('settings.localToolsTitle')}>
         <LocalToolDisclosure
           icon="cube"
-          title={t('settings.rdcToolchainTitle')}
-          description={t('settings.rdcToolchainHint')}
-          status={t(rdcCliDraft.enabled ? 'settings.localToolEnabled' : 'settings.disabled')}
-          testId="settings-rdc-block"
+          title={t('settings.gpuToolchainTitle')}
+          description={t('settings.gpuToolchainHint')}
+          status={t(gpuCliDraft.enabled ? 'settings.localToolEnabled' : 'settings.disabled')}
+          testId="settings-gpu-block"
         >
-          <RdcCliInvokerSettingsFields
-            rdcCliDraft={rdcCliDraft}
-            onRdcCliDraftChange={onRdcCliDraftChange}
+          <GpuCliInvokerSettingsFields
+            gpuCliDraft={gpuCliDraft}
+            onGpuCliDraftChange={onGpuCliDraftChange}
             installation={installation}
           />
         </LocalToolDisclosure>

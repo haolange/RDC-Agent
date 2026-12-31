@@ -2,7 +2,7 @@ import { z } from 'zod';
 import manifest from './searchServices.json';
 
 /**
- * The web search services RDC-Agent can call, as facts in `searchServices.json`: where each answers, whether it takes
+ * The web search services GPU Agent can call, as facts in `searchServices.json`: where each answers, whether it takes
  * a key and in which header, and which HTTP statuses mean its quota is spent. The protocol names the adapter in main
  * that speaks to it. The manifest is checked once when this module loads; a malformed one fails at startup.
  */

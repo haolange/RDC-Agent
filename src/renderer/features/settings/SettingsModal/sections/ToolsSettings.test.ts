@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { createDefaultAppSettings } from '@shared/constants/appSettingsDefaults';
 import { translate } from '../../../../i18n/messages';
-import { detectRdcInstallations } from '../../../../platform/rdcInstallation';
+import { detectGpuInstallations } from '../../../../platform/gpuInstallation';
 import { ToolsSettings } from './ToolsSettings';
 vi.mock('../../../../i18n', () => ({
   useI18n: () => ({
@@ -11,7 +11,7 @@ vi.mock('../../../../i18n', () => ({
   }),
 }));
 
-vi.mock('../../../../platform/rdcInstallation', () => ({ detectRdcInstallations: vi.fn() }));
+vi.mock('../../../../platform/gpuInstallation', () => ({ detectGpuInstallations: vi.fn() }));
 
 it('shows save for a changed draft and prevents installation operations from racing a page save', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -21,7 +21,7 @@ it('shows save for a changed draft and prevents installation operations from rac
   const root = createRoot(host);
   let finishDetect!: () => void;
   let finishSave!: () => void;
-  vi.mocked(detectRdcInstallations).mockReturnValue(
+  vi.mocked(detectGpuInstallations).mockReturnValue(
     new Promise((resolve) => {
       finishDetect = () => resolve([]);
     }),
@@ -36,10 +36,10 @@ it('shows save for a changed draft and prevents installation operations from rac
     act(async () =>
       root.render(
         createElement(ToolsSettings, {
-          rdcCliDraft: draft.rdcCli,
+          gpuCliDraft: draft.gpuCli,
           codeInterpreterDraft: draft.codeInterpreter,
           shellDraft: draft.shell,
-          onRdcCliDraftChange: vi.fn(),
+          onGpuCliDraftChange: vi.fn(),
           onCodeInterpreterDraftChange: vi.fn(),
           onShellDraftChange: vi.fn(),
           onSaveToolsConfig: save,
@@ -53,7 +53,7 @@ it('shows save for a changed draft and prevents installation operations from rac
     expect(saveButton()).toBeNull();
     await render(true);
     const detect = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === translate('en', 'settings.rdcDetect'),
+      (button) => button.textContent === translate('en', 'settings.gpuDetect'),
     )!;
     await act(async () => detect.click());
     expect(saveButton()?.disabled).toBe(true);

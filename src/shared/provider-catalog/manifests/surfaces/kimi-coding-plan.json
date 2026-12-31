@@ -24,8 +24,8 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
-      "id": "rdc-agent:kimi-coding-plan:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:kimi-coding-plan:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "kimi-code-models@2026-08-02",
       "observedAt": "2026-08-02",
       "refreshedAt": "2026-08-02T00:00:00+08:00",
@@ -61,7 +61,7 @@
       "accountScope": "surface-specific"
     },
     {
-      "id": "rdc-agent:kimi-probe-denials-20261105",
+      "id": "gpu-agent:kimi-probe-denials-20261105",
       "sourceKind": "runtime-observation",
       "sourceRevision": "User-requested minimal account capability probes@2026-11-05",
       "observedAt": "2026-11-05",
@@ -79,7 +79,7 @@
       "surface": "kimi-coding-plan"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:kimi-coding-plan:0",
+  "defaultFactSourceId": "gpu-agent:kimi-coding-plan:0",
   "connectionSchema": {
     "fields": [
       {
@@ -128,7 +128,7 @@
         "compatibilityGroup": "kimi-coding-plan:AnthropicMessages"
       },
       "headers": {
-        "User-Agent": "RDC-Agent"
+        "User-Agent": "GPU Agent"
       }
     },
     {
@@ -638,7 +638,7 @@
           "entitlement": "unknown"
         }
       ],
-      "factSourceId": "rdc-agent:kimi-coding-plan:0",
+      "factSourceId": "gpu-agent:kimi-coding-plan:0",
       "liveProjection": {
         "entitlementDenialMatchers": [
           {
@@ -816,7 +816,7 @@
           "entitlement": "unknown"
         }
       ],
-      "factSourceId": "rdc-agent:kimi-coding-plan:0",
+      "factSourceId": "gpu-agent:kimi-coding-plan:0",
       "liveProjection": {
         "entitlementDenialMatchers": [
           {
@@ -968,7 +968,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:kimi-coding-plan:0",
+      "factSourceId": "gpu-agent:kimi-coding-plan:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -1103,7 +1103,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:kimi-coding-plan:0",
+      "factSourceId": "gpu-agent:kimi-coding-plan:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -1303,7 +1303,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:kimi-coding-plan:0"
+      "factSourceId": "gpu-agent:kimi-coding-plan:0"
     },
     {
       "modelId": "k3-256k",
@@ -1333,7 +1333,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:kimi-coding-plan:0"
+      "factSourceId": "gpu-agent:kimi-coding-plan:0"
     },
     {
       "modelId": "kimi-for-coding",
@@ -1386,7 +1386,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:kimi-coding-plan:0"
+      "factSourceId": "gpu-agent:kimi-coding-plan:0"
     },
     {
       "modelId": "k3.2-flash",

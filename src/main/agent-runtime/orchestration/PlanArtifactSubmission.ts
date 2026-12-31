@@ -17,9 +17,9 @@ import { assertDeclaredHandoffForPlan } from '../interactions/applyDeclaredHando
 import { composePlanMarkdown, planArtifactWriter, sectionsFromMarkdown } from '../../sessions/run/sessionPlanArtifact';
 import { planReviewStateStore } from '../../sessions/run/PlanReviewStateStore';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
-import { prepareInvestigationPlan } from '../../rdc/prepareInvestigationPlan';
+import { prepareInvestigationPlan } from '../../gpu-tool/prepareInvestigationPlan';
 import { RequiredOutputsSchema, type RequiredOutput } from '../../sessions/run/investigationPlanContract';
-import { rdcSessionService } from '../../rdc/RdcSessionService';
+import { gpuSessionService } from '../../gpu-tool/GpuSessionService';
 import { delegationTraceStore } from '../workTrace/DelegationTraceStore';
 import { settingsService } from '../../settings/settings-core/SettingsService';
 import { toolFailureOf, toolResultMessage } from '../../runtime/toolFailure';
@@ -245,7 +245,7 @@ async function freezePlanInvestigation(submission: PlanSubmission): Promise<Plan
           sessionProjectId: (id) => sessionRecordStore.readSessionRecord(id)?.projectId ?? null,
           project: (id) => projectWorkspaceStore.getProjectById(id),
           replayState: (owner, projectId) =>
-            rdcSessionService.snapshotReplayForSession({ sessionId: owner, projectId }),
+            gpuSessionService.snapshotReplayForSession({ sessionId: owner, projectId }),
         },
       })
     : null;

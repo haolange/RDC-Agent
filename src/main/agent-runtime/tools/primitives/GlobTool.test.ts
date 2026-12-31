@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe('globTool', () => {
   it('matches files under a temporary workspace', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-glob-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-glob-'));
     tempDirs.push(root);
     fs.mkdirSync(path.join(root, 'src'));
     fs.writeFileSync(path.join(root, 'src', 'a.ts'), 'export {};');
@@ -37,7 +37,7 @@ describe('globTool', () => {
   });
 
   it('supports cwd and aborts when signal is aborted', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-glob-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-glob-'));
     tempDirs.push(root);
     fs.mkdirSync(path.join(root, 'nested'));
     fs.writeFileSync(path.join(root, 'nested', 'c.ts'), 'export {};');

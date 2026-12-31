@@ -39,7 +39,7 @@ const event = <T extends AgentEventType>(
 });
 
 it('batches child text without combining distinct provider output items', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   const identity = 'child\u0000\u0000';
   delegationTraceStore.start('owner', {
     parentToolCallId: 'items',
@@ -83,7 +83,7 @@ it('batches child text without combining distinct provider output items', async 
 });
 
 it('stores a single owned child process with revision updates and separate final and parent receipt', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   const id = 'child\u0000execution\u00001';
   delegationTraceStore.start('owner', {
     parentToolCallId: 'parent-call',
@@ -232,7 +232,7 @@ it('stores a single owned child process with revision updates and separate final
 });
 
 it('keeps Task Execution status separate from the child final and rejects stale execution updates', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   const childIdentity = 'child\u0000execution\u00003';
   delegationTraceStore.start('owner', {
     parentToolCallId: 'execution-status',
@@ -267,7 +267,7 @@ it('keeps Task Execution status separate from the child final and rejects stale 
 });
 
 it('exposes a stored failed tool receipt even when the trace preview stops inside JSON', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   const childIdentity = 'child\u0000\u0000';
   const parentToolCallId = 'failed-tool';
   delegationTraceStore.start('owner', {
@@ -336,7 +336,7 @@ it('exposes a stored failed tool receipt even when the trace preview stops insid
 });
 
 it('reads long Unicode final replies in bounded UTF-8 chunks without losing characters', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   const childIdentity = 'child\u0000\u0000';
   delegationTraceStore.start('owner', {
     parentToolCallId: 'unicode',
@@ -368,7 +368,7 @@ it('reads long Unicode final replies in bounded UTF-8 chunks without losing char
 });
 
 it('marks unfinished records interrupted after restart', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   delegationTraceStore.start('owner', {
     parentToolCallId: 'unfinished',
     task: 'Inspect',
@@ -418,7 +418,7 @@ it('marks unfinished records interrupted after restart', async () => {
 });
 
 it('keeps execution failure separate from final reply and rejects cross-execution content', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   const identity = 'child\u0000run\u00002';
   delegationTraceStore.start('owner', {
     parentToolCallId: 'failed',
@@ -459,7 +459,7 @@ it('keeps execution failure separate from final reply and rejects cross-executio
 it.each(['complete', 'failed', 'cancelled'] as const)(
   'settles every owned step before publishing %s and rejects late events',
   async (status) => {
-    fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-terminal-'));
+    fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-terminal-'));
     const call = `terminal-${status}`;
     const identity = 'child\u0000\u0000';
     delegationTraceStore.start('owner', {
@@ -534,7 +534,7 @@ it.each(['complete', 'failed', 'cancelled'] as const)(
 );
 
 it('does not offer an empty final body or misreport a resource limit', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-empty-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-empty-'));
   delegationTraceStore.start('owner', {
     parentToolCallId: 'empty',
     task: 'Inspect',
@@ -552,7 +552,7 @@ it('does not offer an empty final body or misreport a resource limit', async () 
 });
 
 it('refuses a head that still carries a format version instead of reading it as current', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-trace-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-trace-'));
   delegationTraceStore.start('owner', {
     parentToolCallId: 'versioned',
     task: 'Inspect',
@@ -586,7 +586,7 @@ it('refuses a head that still carries a format version instead of reading it as 
 });
 
 it('lists the profiles of delegations that ended, however they ended, and not those still running', async () => {
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-ended-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-ended-'));
   const begin = (callId: string, profile: string) =>
     delegationTraceStore.start('owner', {
       parentToolCallId: callId,

@@ -28,8 +28,8 @@ export function applyProductIcon(): void {
     if (!cached || cached.accent !== accent) {
       if (!source) {
         const logoPath = app.isPackaged
-          ? path.join(process.resourcesPath, 'brand', 'rdc-agent-logo.png')
-          : path.join(app.getAppPath(), 'resources', 'brand', 'rdc-agent-logo.png');
+          ? path.join(process.resourcesPath, 'brand', 'gpu-agent-logo.png')
+          : path.join(app.getAppPath(), 'resources', 'brand', 'gpu-agent-logo.png');
         const original = nativeImage.createFromPath(logoPath);
         if (original.isEmpty()) throw new Error('Product logo missing or invalid: ' + logoPath);
         source = original.resize({ width: 256, height: 256, quality: 'best' });

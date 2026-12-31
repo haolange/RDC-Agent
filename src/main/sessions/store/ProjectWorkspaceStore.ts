@@ -470,7 +470,7 @@ export class ProjectWorkspaceStore {
     this.io.ensureDir(projectPath);
     // A readable copy of the registry entry beside the project's data; the registry stays the record.
     writeFileAtomicLatest(path.join(projectPath, 'project.json'), JSON.stringify(normalizedProject, null, 2));
-    appPathService.initializeProjectRdc(normalizedProject.rootPath);
+    appPathService.initializeProjectResources(normalizedProject.rootPath);
   }
 
   touchProject(projectId: string, lastSessionId?: string | null, updatedAt: number = nowMs()): void {
@@ -546,9 +546,9 @@ export class ProjectWorkspaceStore {
     knowledgePath: string;
     inputsPath: string;
   } {
-    const projectPaths = appPathService.initializeProjectRdc(rootPath);
+    const projectPaths = appPathService.initializeProjectResources(rootPath);
     return {
-      resourcePath: projectPaths.projectRdcRoot,
+      resourcePath: projectPaths.projectResourceRoot,
       knowledgePath: projectPaths.knowledgePath,
       inputsPath: projectPaths.inputsPath,
     };
@@ -565,8 +565,8 @@ export class ProjectWorkspaceStore {
       rootPath = resolvedRoot;
     }
     // Normalizing registry metadata must not recreate an offline or externally removed project.
-    const projectPaths = appPathService.getProjectRdcPaths(rootPath);
-    const resourcePath = projectPaths.projectRdcRoot;
+    const projectPaths = appPathService.getProjectResourcePaths(rootPath);
+    const resourcePath = projectPaths.projectResourceRoot;
     const { knowledgePath, inputsPath } = projectPaths;
     return {
       ...project,

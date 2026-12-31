@@ -13,7 +13,7 @@ export interface RendererApiTransport {
 }
 
 /**
- * The only object the desktop preload exposes (`window.rdcIpc`): declared channels only, plain data only. The renderer
+ * The only object the desktop preload exposes (`window.gpuIpc`): declared channels only, plain data only. The renderer
  * builds the typed API on it, so failures become `RendererIpcError` in the renderer's own realm — an error thrown in
  * the preload would reach the page with its code and params stripped by the context bridge.
  */

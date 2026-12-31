@@ -29,8 +29,8 @@
       "surface": "cline-pass"
     },
     {
-      "id": "rdc-agent:cline-pass:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:cline-pass:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "cline-pass-v2-live-2026-07-23",
       "observedAt": "2026-07-23",
       "refreshedAt": "2026-07-23T00:00:00+08:00",
@@ -38,7 +38,7 @@
       "accountScope": "credential-scoped"
     },
     {
-      "id": "rdc-agent:cline-pass:tools-2026-08-23",
+      "id": "gpu-agent:cline-pass:tools-2026-08-23",
       "sourceKind": "provider-docs",
       "sourceRevision": "cline-pass-openai-tools-passthrough-2026-08-23",
       "observedAt": "2026-08-23",
@@ -55,7 +55,7 @@
       "surface": "cline-pass"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:cline-pass:0",
+  "defaultFactSourceId": "gpu-agent:cline-pass:0",
   "connectionSchema": {
     "fields": [
       {
@@ -150,7 +150,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cline-pass:0",
+      "factSourceId": "gpu-agent:cline-pass:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -225,7 +225,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cline-pass:0",
+      "factSourceId": "gpu-agent:cline-pass:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -303,7 +303,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cline-pass:0",
+      "factSourceId": "gpu-agent:cline-pass:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -379,7 +379,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cline-pass:0",
+      "factSourceId": "gpu-agent:cline-pass:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -455,7 +455,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cline-pass:0",
+      "factSourceId": "gpu-agent:cline-pass:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -468,7 +468,7 @@
         ]
       },
       "fieldFactSourceIds": {
-        "toolCalling": "rdc-agent:cline-pass:tools-2026-08-23"
+        "toolCalling": "gpu-agent:cline-pass:tools-2026-08-23"
       }
     },
     {
@@ -530,7 +530,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cline-pass:0",
+      "factSourceId": "gpu-agent:cline-pass:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -543,7 +543,7 @@
         ]
       },
       "fieldFactSourceIds": {
-        "toolCalling": "rdc-agent:cline-pass:tools-2026-08-23"
+        "toolCalling": "gpu-agent:cline-pass:tools-2026-08-23"
       }
     },
     {
@@ -601,7 +601,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:cline-pass:0",
+      "factSourceId": "gpu-agent:cline-pass:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",

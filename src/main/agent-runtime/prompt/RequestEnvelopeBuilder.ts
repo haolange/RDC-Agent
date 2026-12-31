@@ -1,7 +1,7 @@
 import { generateEventId } from '@shared/utils/id';
 import { redactSecretsDeep } from '../../runtime/secretRedaction';
 import { redactRequestMessages } from './requestSnapshotParts';
-import type { PromptPlan, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import type { PromptPlan, RequestEnvelopeSnapshot } from '@shared/types/gpuRuntime';
 import type { RequestPlan } from '@shared/types/providerCapability';
 
 export interface RequestEnvelopeInput {

@@ -79,7 +79,7 @@
   margin-top: var(--space-2);
 }
 
-/* Finished steps fold into one checked line: 「✓ RDC 工具已就绪 · 模型服务已连接」. */
+/* Finished steps fold into one checked line: 「✓ GPU 工具已就绪 · 模型服务已连接」. */
 .setup-checklist-done {
   display: flex;
   flex-wrap: wrap;

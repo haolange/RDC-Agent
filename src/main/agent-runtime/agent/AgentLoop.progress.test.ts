@@ -863,7 +863,7 @@ it('records a partial only once the closing review accepts it, then takes the re
 
 it('accepts a normal final answer when the declaration binds the exact report', { timeout: 30_000 }, async () => {
   const sessionId = `completion-reference-${randomUUID()}`;
-  const { resolver, service, sessionPath } = createInvestigationHarness('rdc-final-reference-');
+  const { resolver, service, sessionPath } = createInvestigationHarness('gpu-final-reference-');
   const turn = new TurnHandle({ sessionKey: sessionId, turnId: `turn-${randomUUID()}`, generation: 1 });
   try {
     await writeDraft(service, 'world_state', baselineWorld('ws-baseline'), { mission: 'analyzer' });

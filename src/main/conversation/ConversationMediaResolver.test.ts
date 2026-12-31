@@ -9,7 +9,7 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 const roots: string[] = [];
 
 function fixture(): { scope: ConversationMediaScope; project: string; outside: string } {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-media-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-media-'));
   roots.push(base);
   const project = path.join(base, 'project');
   const attachments = path.join(base, 'attachments');

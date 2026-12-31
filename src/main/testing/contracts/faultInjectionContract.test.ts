@@ -26,11 +26,11 @@ import { ConversationHistoryStore } from '../../sessions/store/ConversationHisto
 import { ApprovedCaptureController } from '../../agent-runtime/orchestration/ApprovedCaptureController';
 import { recoverQuarantinedCapture } from '../../agent-runtime/orchestration/RuntimeCaptureRecovery';
 import { TurnHandle } from '../../agent-runtime/orchestration/TurnCoordinator';
-import { parseRdcNativeResult, RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
-import { classifyRecovery } from '../../rdc/RdcRecoveryClassification';
-import { rdcRecoveryObservation, type RdcContextStatus } from '../../rdc/RdcContextStatus';
-import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
-import { liveContextStatus, stuckContextStatus } from '../rdcContextStatusFixture';
+import { parseGpuNativeResult, GpuNativeFailure } from '../../gpu-tool/GpuNativeProtocol';
+import { classifyRecovery } from '../../gpu-tool/GpuRecoveryClassification';
+import { gpuRecoveryObservation, type GpuContextStatus } from '../../gpu-tool/GpuContextStatus';
+import { bindGpuTurn, freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
+import { liveContextStatus, stuckContextStatus } from '../gpuContextStatusFixture';
 
 const childState = vi.hoisted(() => {
   const listeners = new Map<string, (...args: unknown[]) => void>();
@@ -65,7 +65,7 @@ vi.mock('child_process', () => ({
 
 import { ProcessSupervisor } from '../../runtime/ProcessSupervisor';
 import type { ChildProcess } from 'node:child_process';
-import type { RdcLifecyclePoint, RdcLifecycleReceipt } from '../../rdc/RdcLifecycleReceipts';
+import type { GpuLifecyclePoint, GpuLifecycleReceipt } from '../../gpu-tool/GpuLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../../agent-runtime/EffectiveRuntimePlan';
 import type { LifecycleEvent } from '../../runtime/LifecycleLedger';
 import type { AssistantMessage, AssistantMessageEvent } from '../../agent-runtime/core/types';
@@ -193,7 +193,7 @@ describe('faultInjectionContract: StorageIo crash window', () => {
   });
 
   it('never reads a truncated primary as an older or empty value (failure-class: integrity)', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-storage-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-storage-'));
     const filePath = path.join(root, 'session.json');
     io.writeUtf8Atomic(filePath, JSON.stringify({ generation: 1 }, null, 2));
     fs.writeFileSync(filePath, '{truncated-after-rename', 'utf8');
@@ -214,7 +214,7 @@ describe('faultInjectionContract: concurrent write mutex (realpath)', () => {
   it('serializes MemoryStore writes across alias paths of the same real directory', async () => {
     // Cross-process exclusive locking is OS-hard without native flock bindings;
     // in-process realpath mutex is the production MemoryStore boundary we can assert here.
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-mutex-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-mutex-'));
     roots.push(root);
     const alias = path.join(root, 'alias-link');
     try {
@@ -255,7 +255,7 @@ describe('faultInjectionContract: MCP half-packet disconnect', () => {
 
 describe('faultInjectionContract: attachment source replaced after staging', () => {
   it('hashes staged bytes so a later source rewrite cannot change the fingerprint', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-att-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-att-'));
     try {
       const sourcePath = path.join(root, 'source.txt');
       const stagingDir = path.join(root, 'staging');
@@ -288,7 +288,7 @@ describe('faultInjectionContract: attachment source replaced after staging', () 
 });
 
 describe('faultInjectionContract: symlink parent swap', () => {
-  const probeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-symlink-probe-'));
+  const probeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-symlink-probe-'));
   let symlinkAvailable = false;
   let skipReason = '';
   try {
@@ -302,8 +302,8 @@ describe('faultInjectionContract: symlink parent swap', () => {
   }
 
   it.skipIf(!symlinkAvailable)('rejects writes when the parent path is a symlink/reparse point', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-symlink-'));
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-symlink-out-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-symlink-'));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-symlink-out-'));
     try {
       const parent = path.join(root, 'parent');
       fs.mkdirSync(parent);
@@ -321,7 +321,7 @@ describe('faultInjectionContract: symlink parent swap', () => {
 
 describe('faultInjectionContract: renderer/main storage recovery', () => {
   it('re-reads atomically written JSON after a simulated renderer crash', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-renderer-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-renderer-'));
     try {
       const io = new StorageIo();
       const filePath = path.join(root, 'session.json');
@@ -389,16 +389,16 @@ describe('faultInjectionContract: shutdown with active producers', () => {
   });
 });
 
-describe('faultInjectionContract: stuck RDC worker on an approved capture', () => {
+describe('faultInjectionContract: stuck GPU worker on an approved capture', () => {
   const cli = {
     enabled: true,
-    command: 'rdc',
+    command: 'gpu',
     argsPrefix: [],
     workingDirectory: '',
     env: {},
     noProgressTimeoutMs: 30_000,
   };
-  const point = (contextId: string, eventId: number): RdcLifecyclePoint => ({
+  const point = (contextId: string, eventId: number): GpuLifecyclePoint => ({
     inputId: 'a',
     contentSha256: 'a'.repeat(64),
     deviceId: 'device',
@@ -419,10 +419,10 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
       },
     },
   });
-  /** RDC-Tool's canonical worker_stuck failure after its watchdog dumped the stack and stopped the worker tree. */
-  function stuckFailure(): RdcNativeFailure {
+  /** GPU Tool's canonical worker_stuck failure after its watchdog dumped the stack and stopped the worker tree. */
+  function stuckFailure(): GpuNativeFailure {
     try {
-      parseRdcNativeResult(
+      parseGpuNativeResult(
         {
           exitCode: 1,
           stderr: '',
@@ -430,7 +430,7 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
           stdout: JSON.stringify({
             ok: false,
             schema_version: '3.0.0',
-            result_kind: 'rd.debug.run_to',
+            result_kind: 'shader_debug.run_to',
             error: {
               code: 'worker_stuck',
               message: 'no progress for 30000 ms',
@@ -439,33 +439,33 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
                 failure_stage: 'execute',
                 reason: 'no_progress',
                 outcome: 'unknown',
-                operation: 'rd.debug.run_to',
+                operation: 'shader_debug.run_to',
                 worker: { pid: 11, start_generation: 'windows-filetime:2' },
                 worker_exit_confirmed: true,
                 replay_requires_restart: true,
                 stack_log: { path: '/state/worker.log', tail: 'Thread 0x1' },
                 trace_id: 'trace',
-                request_id: 'rdc-agent-1',
+                request_id: 'gpu-agent-1',
                 no_progress_ms: 30_000,
               },
             },
           }),
         },
         undefined,
-        'rd.debug.run_to',
+        'shader_debug.run_to',
       );
     } catch (error) {
-      if (error instanceof RdcNativeFailure) return error;
+      if (error instanceof GpuNativeFailure) return error;
       throw error;
     }
     throw new Error('expected a native failure');
   }
-  function approvedCapture(status: RdcContextStatus) {
+  function approvedCapture(status: GpuContextStatus) {
     const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
     turn.runtimePlan = { fingerprint: '1'.repeat(24) } as EffectiveRuntimePlan;
-    bindRdcTurn(turn.runtimePlan, freezeRdcTurnBinding(cli, [], null));
+    bindGpuTurn(turn.runtimePlan, freezeGpuTurnBinding(cli, [], null));
     let current = point('ctx', 42);
-    const receipts: RdcLifecycleReceipt[] = [];
+    const receipts: GpuLifecycleReceipt[] = [];
     const ledger: LifecycleEvent[] = [];
     const host: ApprovedCaptureHost = {
       assertPlan: () => {},
@@ -484,8 +484,8 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
       recoveryGuard: () => () => {},
       joinRecoveryChild: async () => {},
       inspectRecovery: async (from) => ({
-        cause: { operation: 'rd.debug.run_to', argsFingerprint: 'e'.repeat(64), code: 'worker_stuck' },
-        observed: rdcRecoveryObservation(status, from.native.replaySessionId),
+        cause: { operation: 'shader_debug.run_to', argsFingerprint: 'e'.repeat(64), code: 'worker_stuck' },
+        observed: gpuRecoveryObservation(status, from.native.replaySessionId),
         classification: classifyRecovery({
           verified: from.native.processIdentity,
           replaySessionId: from.native.replaySessionId,
@@ -503,8 +503,8 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
       }),
       reprepare: async (previous) => {
         const plan = { ...previous.plan, fingerprint: '2'.repeat(24) } as EffectiveRuntimePlan;
-        const binding = freezeRdcTurnBinding(cli, [], null);
-        bindRdcTurn(plan, binding);
+        const binding = freezeGpuTurnBinding(cli, [], null);
+        bindGpuTurn(plan, binding);
         return { plan, binding };
       },
       appendEpoch: async () => {},
@@ -537,7 +537,7 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
     const f = approvedCapture(stuckContextStatus());
     await f.control.initialize();
     const error = stuckFailure();
-    expect(error.code).toBe('RDC_OPERATION_STUCK');
+    expect(error.code).toBe('GPU_OPERATION_STUCK');
     expect(error.processFailure?.stack_log?.path).toBe('/state/worker.log');
     const outcome = await recoverQuarantinedCapture({
       control: f.control,
@@ -566,7 +566,7 @@ describe('faultInjectionContract: stuck RDC worker on an approved capture', () =
     await blocked.control.initialize();
     expect(
       await recoverQuarantinedCapture({ control: blocked.control, permissionRevision: 1, runExclusive: exclusive }),
-    ).toMatchObject({ status: 'blocked', code: 'RDC_RECOVERY_PROCESS_UNEXPLAINED', exit: 'restart' });
+    ).toMatchObject({ status: 'blocked', code: 'GPU_RECOVERY_PROCESS_UNEXPLAINED', exit: 'restart' });
     expect(blocked.host.reopenAfterFailure).not.toHaveBeenCalled();
     expect(blocked.receipts.map((receipt) => receipt.event)).toEqual(['baseline']);
   });

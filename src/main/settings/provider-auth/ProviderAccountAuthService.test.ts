@@ -175,13 +175,13 @@ describe('ProviderAccountAuthService Grok sign-in', () => {
     const { shell } = await import('electron');
     const service = new ProviderAccountAuthService();
     mockFetchJson(grokMetadata);
-    process.env.RDC_AGENT_HEADLESS = '1';
+    process.env.GPU_AGENT_HEADLESS = '1';
     try {
       expect((await service.startLogin({ providerId: 'grok-account' })).state).toBe('pending');
       expect(shell.openExternal).not.toHaveBeenCalled();
     } finally {
       service.dispose();
-      delete process.env.RDC_AGENT_HEADLESS;
+      delete process.env.GPU_AGENT_HEADLESS;
     }
   });
 

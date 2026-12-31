@@ -18,10 +18,10 @@ afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recur
 
 describe('AgentManifestService effective builtin snapshot', () => {
   it('loads all builtins without creating or changing user resources', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-seeds-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-seeds-'));
     roots.push(root);
     const agentsPath = path.join(root, 'agents');
-    const instructionsPath = path.join(root, 'RDC.md');
+    const instructionsPath = path.join(root, 'GPU.md');
 
     const settings = agentManifestService.getSettings({ agentsPath, instructionsPath });
 
@@ -71,10 +71,10 @@ describe('AgentManifestService effective builtin snapshot', () => {
   });
 
   it('rejects saving general into debugger.agent.md and does not delete debugger', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-filename-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-filename-'));
     roots.push(root);
     const agentsPath = path.join(root, 'agents');
-    const instructionsPath = path.join(root, 'RDC.md');
+    const instructionsPath = path.join(root, 'GPU.md');
     await mkdir(agentsPath, { recursive: true });
     const debuggerPath = path.join(agentsPath, 'debugger.agent.md');
     await writeFile(debuggerPath, '---\nname: Debugger\n---\nuser copy\n', 'utf8');
@@ -87,7 +87,7 @@ describe('AgentManifestService effective builtin snapshot', () => {
           name: 'General',
           description: 'x',
           argumentHint: '',
-          target: 'rdc-agent',
+          target: 'gpu-agent',
           icon: 'nodes',
           accent: '#33d1ff',
           disableModelInvocation: false,
@@ -109,14 +109,14 @@ describe('AgentManifestService effective builtin snapshot', () => {
   });
 
   it('surfaces project invalid candidates as Settings diagnostics without overriding builtin', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-invalid-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-invalid-'));
     roots.push(root);
     const projectRoot = path.join(root, 'project');
-    const projectAgents = path.join(projectRoot, '.rdc-agent', 'agents');
+    const projectAgents = path.join(projectRoot, '.gpu-agent', 'agents');
     await mkdir(projectAgents, { recursive: true });
     await writeFile(path.join(projectAgents, 'general.agent.md'), 'not a valid manifest\n', 'utf8');
     const settings = agentManifestService.getSettings(
-      { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'RDC.md') },
+      { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'GPU.md') },
       projectRoot,
     );
     const general = settings.definitions.find((definition) => definition.id === 'general');
@@ -133,17 +133,17 @@ describe('AgentManifestService effective builtin snapshot', () => {
   });
 
   it('reports four invalid user files once each and preserves a same-id project diagnostic', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-diagnostics-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-diagnostics-'));
     roots.push(root);
     const agentsPath = path.join(root, 'agents');
     const projectRoot = path.join(root, 'project');
-    const projectAgents = path.join(projectRoot, '.rdc-agent', 'agents');
+    const projectAgents = path.join(projectRoot, '.gpu-agent', 'agents');
     await mkdir(agentsPath, { recursive: true });
     await mkdir(projectAgents, { recursive: true });
     for (const id of ['general', 'debugger', 'analyzer', 'optimizer'])
       await writeFile(path.join(agentsPath, `${id}.agent.md`), 'invalid user manifest', 'utf8');
     const service = agentManifestService;
-    const paths = { agentsPath, instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath, instructionsPath: path.join(root, 'GPU.md') };
     expect(service.resolveEffectiveSnapshot(paths).diagnostics).toHaveLength(4);
     await writeFile(path.join(projectAgents, 'general.agent.md'), 'invalid project manifest', 'utf8');
     const result = service.resolveEffectiveSnapshot(paths, projectRoot);
@@ -159,10 +159,10 @@ describe('AgentManifestService effective builtin snapshot', () => {
   });
 
   it('drops reserved historical ids from effective snapshot and diagnoses both scopes', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-reserved-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-reserved-'));
     roots.push(root);
     const agentsPath = path.join(root, 'user-agents');
-    const projectAgents = path.join(root, 'project', '.rdc-agent', 'agents');
+    const projectAgents = path.join(root, 'project', '.gpu-agent', 'agents');
     await mkdir(agentsPath, { recursive: true });
     await mkdir(projectAgents, { recursive: true });
     await writeFile(
@@ -172,7 +172,7 @@ id: leftover-ask
 name: Leftover Ask
 description: reserved
 argument-hint: x
-target: rdc-agent
+target: gpu-agent
 model: []
 tools:
   - read
@@ -190,7 +190,7 @@ reserved
 name: Plan
 description: reserved
 argument-hint: x
-target: rdc-agent
+target: gpu-agent
 model: []
 tools:
   - read
@@ -203,7 +203,7 @@ reserved
       'utf8',
     );
     const settings = agentManifestService.getSettings(
-      { agentsPath, instructionsPath: path.join(root, 'RDC.md') },
+      { agentsPath, instructionsPath: path.join(root, 'GPU.md') },
       path.join(root, 'project'),
     );
     expect(settings.definitions.map((definition) => definition.id)).not.toContain('ask');

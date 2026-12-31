@@ -95,7 +95,7 @@ function presentation(): SessionTracePresentation {
           agentProfile: 'general',
           resources: [],
         },
-        rdc: {
+        gpu: {
           capture: null,
           availableCaptures: [
             { inputId: 'input', fileName: 'Scene.rdc', filePath: '/captures/Scene.rdc', sizeBytes: 1024 ** 2 },

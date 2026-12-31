@@ -28,7 +28,7 @@ export async function requestPublicText(
   try {
     fetched = await fetchPublic(rawUrl, {
       accept,
-      userAgent: 'RDC-Agent/AskReadonlyWebTool',
+      userAgent: 'GPU-Agent/AskReadonlyWebTool',
       maxResponseBytes: WEB_MAX_SOURCE_BYTES,
       maxRedirects: WEB_MAX_REDIRECTS,
       timeoutMs: WEB_REQUEST_TIMEOUT_MS,

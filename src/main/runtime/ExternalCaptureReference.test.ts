@@ -9,7 +9,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
 });
 async function fixture() {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-external-reference-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'gpu-external-reference-'));
   roots.push(root);
   const file = path.join(root, 'original.rdc');
   await fs.writeFile(file, 'RDOCsmall fixture');
@@ -45,12 +45,12 @@ it('reports a missing original instead of returning empty success', async () => 
   await fs.unlink(file);
   await expect(verifyExternalCaptureReference(input)).rejects.toHaveProperty('code', 'ENOENT');
 });
-it('rejects relative, non-RDC, malformed and incomplete registrations', async () => {
+it('rejects relative, non-RenderDoc, malformed and incomplete registrations', async () => {
   const { file } = await fixture();
   await expect(createExternalCaptureReference('relative.rdc')).rejects.toThrow('INVALID_PATH');
   await expect(createExternalCaptureReference(file + '.txt')).rejects.toThrow('INVALID_PATH');
   await fs.writeFile(file, 'not a capture');
-  await expect(createExternalCaptureReference(file)).rejects.toThrow('INVALID_RDC');
+  await expect(createExternalCaptureReference(file)).rejects.toThrow('CAPTURE_REFERENCE_INVALID_RDC');
   await fs.writeFile(file, 'RDOCsmall fixture');
   const input = await createExternalCaptureReference(file);
   await expect(verifyExternalCaptureReference({ ...input, referenceIdentity: undefined })).rejects.toThrow(

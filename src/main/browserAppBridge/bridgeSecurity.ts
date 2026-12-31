@@ -9,7 +9,7 @@ import { hasRegisteredIpcChannel } from '../ipc/invokeRegistry';
  *
  * Capability (one column of the channel table in channels.ts):
  * - read | mutation: default allow
- * - high-impact: requires RDC_AGENT_BROWSER_QA_FULL_ACCESS=1
+ * - high-impact: requires GPU_AGENT_BROWSER_QA_FULL_ACCESS=1
  * - desktop-only: always denied
  */
 export function isBridgeChannelAllowed(channel: string): boolean {
@@ -20,7 +20,7 @@ export function isBridgeChannelAllowed(channel: string): boolean {
   if (capability === 'desktop-only') {
     return false;
   }
-  if (capability === 'high-impact' && process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS !== '1') {
+  if (capability === 'high-impact' && process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS !== '1') {
     return false;
   }
   return true;
@@ -41,7 +41,7 @@ export function extractBearerToken(authorizationHeader: string | undefined): str
 
 function bridgeCookieName(origin: URL): string {
   // Browsers share cookies between ports on the same host. Each bridge needs its own name.
-  return `rdcBridgeToken-${origin.port || (origin.protocol === 'https:' ? '443' : '80')}`;
+  return `gpuBridgeToken-${origin.port || (origin.protocol === 'https:' ? '443' : '80')}`;
 }
 
 /** Cookie used by short `/qa` entry so the address bar does not retain the bearer token. */

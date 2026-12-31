@@ -1,20 +1,20 @@
-import { RdcExecutionReceipts, rdcExecutionReceipts, type RdcExecutionReceipt } from '../rdc/RdcExecutionReceipts';
-import { rdcDigest } from '../rdc/RdcOperationCatalog';
+import { GpuExecutionReceipts, gpuExecutionReceipts, type GpuExecutionReceipt } from '../gpu-tool/GpuExecutionReceipts';
+import { gpuDigest } from '../gpu-tool/GpuOperationCatalog';
 import { InvestigationError } from './investigationErrors';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 
-function samplingArgsFingerprint(receipt: RdcExecutionReceipt): string {
+function samplingArgsFingerprint(receipt: GpuExecutionReceipt): string {
   if (receipt.evidence.kind !== 'measurement' || receipt.evidence.method !== 'image') return receipt.argsFingerprint;
   const { output_path: outputPath, ...samplingArgs } = receipt.args;
   if (typeof outputPath !== 'string' || !outputPath) throw new Error('image measurement requires an output path');
-  return rdcDigest(samplingArgs);
+  return gpuDigest(samplingArgs);
 }
 
 /** Historical reads do not call this gate. Every new close/report completion does. */
 export function assertExecutionEvidence(
   sessionId: string,
   experiment: ExperimentRecord,
-  receipts: RdcExecutionReceipts = rdcExecutionReceipts,
+  receipts: GpuExecutionReceipts = gpuExecutionReceipts,
 ): void {
   if (experiment.status !== 'recorded' && experiment.status !== 'rolled_back') return;
   try {
@@ -23,12 +23,12 @@ export function assertExecutionEvidence(
     const phases = ['baseline', 'intervention', 'variant', 'rollback', 'restored'] as const;
     const records = phases.map((phase) => receipts.read(sessionId, refs[phase]));
     const [baseline, intervention, variant, rollback, restored] = records;
-    const processFingerprint = rdcDigest(baseline.processIdentity);
+    const processFingerprint = gpuDigest(baseline.processIdentity);
     if (new Set(phases.map((phase) => refs[phase].uri)).size !== phases.length)
       throw new Error('receipts must be distinct');
     for (let i = 0; i < records.length; i++) {
       const record = records[i];
-      if (rdcDigest(record.processIdentity) !== processFingerprint) {
+      if (gpuDigest(record.processIdentity) !== processFingerprint) {
         throw new Error('daemon/worker process generation changed within the experiment');
       }
       if (
@@ -76,8 +76,8 @@ export function assertExecutionEvidence(
   } catch (error) {
     throw new InvestigationError(
       'INVESTIGATION_INVARIANT_VIOLATION',
-      'RDC_EXECUTION_EVIDENCE_REQUIRED: ' + (error instanceof Error ? error.message : String(error)),
-      { invariantId: 'S-RDC-01', details: { experimentId: experiment.experimentId } },
+      'GPU_EXECUTION_EVIDENCE_REQUIRED: ' + (error instanceof Error ? error.message : String(error)),
+      { invariantId: 'S-GPU-01', details: { experimentId: experiment.experimentId } },
     );
   }
 }

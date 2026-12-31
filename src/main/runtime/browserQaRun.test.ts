@@ -9,8 +9,8 @@ describe('Browser QA availability', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it('never runs, nor grants full access, in a packaged build, whatever the environment says', () => {
-    vi.stubEnv('RDC_AGENT_BROWSER_QA', '1');
-    vi.stubEnv('RDC_AGENT_BROWSER_QA_FULL_ACCESS', '1');
+    vi.stubEnv('GPU_AGENT_BROWSER_QA', '1');
+    vi.stubEnv('GPU_AGENT_BROWSER_QA_FULL_ACCESS', '1');
     electron.app.isPackaged = true;
     expect(isBrowserQaRun()).toBe(false);
     expect(isBrowserQaFullAccessRun()).toBe(false);

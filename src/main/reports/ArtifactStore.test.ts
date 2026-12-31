@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 it('reports a damaged artifact store instead of replacing it with an empty one', () => {
-  fixture.runRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-artifact-store-'));
+  fixture.runRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-artifact-store-'));
   expect(artifactStore.list('session', 'run')).toEqual([]);
   fs.writeFileSync(
     path.join(fixture.runRoot, 'artifact_store.json'),
@@ -36,7 +36,7 @@ it('reports a damaged artifact store instead of replacing it with an empty one',
 });
 
 it('records sha256 and rejects symbolic-link artifact targets', () => {
-  fixture.runRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-artifact-store-'));
+  fixture.runRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-artifact-store-'));
   const target = path.join(fixture.runRoot, 'artifacts', 'out.txt');
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, 'hello');

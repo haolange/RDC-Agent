@@ -19,7 +19,7 @@ describe('renderer crash policy', () => {
 
   it('words the native dialog in the committed language with Reload and Quit', () => {
     expect(rendererStartupFailureText('zh-CN', 'crashed')).toMatchObject({
-      message: 'RDC-Agent 的窗口无法启动。',
+      message: 'GPU Agent 的窗口无法启动。',
       buttons: ['重新加载', '退出'],
     });
     const english = rendererStartupFailureText('en', 'load-failed:-6');

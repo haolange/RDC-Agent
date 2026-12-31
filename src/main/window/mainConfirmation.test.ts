@@ -26,7 +26,7 @@ const request = {
   action: 'trust.mcp',
   title: 'Trust a project resource',
   message: 'Let MCP server "docs" start?',
-  detail: '/project/.rdc-agent/mcp/docs.mcp.json',
+  detail: '/project/.gpu-agent/mcp/docs.mcp.json',
   confirmLabel: 'Trust',
   cancelLabel: 'Cancel',
 };
@@ -42,9 +42,9 @@ describe('main-process confirmation', () => {
 
   it('confirms nothing without a window, unless unpackaged Browser QA explicitly runs with full access', async () => {
     await expect(confirmInMainProcess(request)).resolves.toBe(false);
-    vi.stubEnv('RDC_AGENT_BROWSER_QA', '1');
+    vi.stubEnv('GPU_AGENT_BROWSER_QA', '1');
     await expect(confirmInMainProcess(request)).resolves.toBe(false);
-    vi.stubEnv('RDC_AGENT_BROWSER_QA_FULL_ACCESS', '1');
+    vi.stubEnv('GPU_AGENT_BROWSER_QA_FULL_ACCESS', '1');
     electron.isPackaged = true;
     await expect(confirmInMainProcess(request)).resolves.toBe(false);
     electron.isPackaged = false;

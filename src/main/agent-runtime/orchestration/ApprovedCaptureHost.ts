@@ -1,29 +1,29 @@
 import { AppError } from '@shared/errors/appError';
 import { samePath } from '../../platform/paths';
 import {
-  assertRdcContextLeaseOwnership,
+  assertGpuContextLeaseOwnership,
   getDelegatedChildSessionId,
-  getRdcContextLease,
-  registerRdcFault,
-} from '../../rdc/RdcRuntimeContextRegistry';
-import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
-import { rdcLifecycleReceipts, type RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
-import { reopenQuarantinedCapture, verifyOpenReplayPosition } from '../../rdc/RdcCaptureRecovery';
-import { ownsRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
-import { selectedCaptureDeviceId } from '../../rdc/RdcCaptureLifecycle';
-import { replayDeviceService } from '../../rdc/captures/ReplayDeviceService';
-import { rdcSessionService } from '../../rdc/RdcSessionService';
+  getGpuContextLease,
+  registerGpuFault,
+} from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { gpuCliInvokerService } from '../../gpu-tool/GpuCliInvokerService';
+import { gpuLifecycleReceipts, type GpuLifecyclePoint } from '../../gpu-tool/GpuLifecycleReceipts';
+import { reopenQuarantinedCapture, verifyOpenReplayPosition } from '../../gpu-tool/GpuCaptureRecovery';
+import { ownsGpuInteractionLock } from '../../gpu-tool/GpuOperationCoordinator';
+import { selectedCaptureDeviceId } from '../../gpu-tool/GpuCaptureLifecycle';
+import { replayDeviceService } from '../../gpu-tool/captures/ReplayDeviceService';
+import { gpuSessionService } from '../../gpu-tool/GpuSessionService';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { approvedInvestigationContract } from '../../sessions/run/approvedInvestigationContract';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
-import { verifyPlanInput } from '../../rdc/prepareInvestigationPlan';
+import { verifyPlanInput } from '../../gpu-tool/prepareInvestigationPlan';
 import { investigationArtifactService } from '../../investigation/InvestigationArtifactService';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { TaskRegistry, createSessionTaskStore } from '../tasks';
 import { listActiveDelegations } from './DirectTaskTurnLifecycle';
-import { prepareRdcRuntimeEpoch } from './RdcRuntimeReprepare';
-import { joinFaultedRdcChild } from './RdcRecoveryChildren';
+import { prepareGpuRuntimeEpoch } from './GpuRuntimeReprepare';
+import { joinFaultedGpuChild } from './GpuRecoveryChildren';
 import { inspectQuarantinedCapture, sessionRecoveryHost } from './ApprovedCaptureRecovery';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 import type { InvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
@@ -39,7 +39,7 @@ function assertCapturePlan(sessionId: string, projectId: string, { offer, invest
     offer.targetAgentId !== 'general' ||
     (investigation?.captureScope && investigation.captureScope.projectId !== projectId)
   )
-    throw new AppError('RDC_CAPTURE_SCOPE_INVALID', 'the owning General session and project are required.');
+    throw new AppError('GPU_CAPTURE_SCOPE_INVALID', 'the owning General session and project are required.');
   assertApprovedExecutionCurrent(sessionId, 'general', offer);
   const plan = planArtifactWriter.readMarkdown(sessionId, offer.plan.uri, offer.plan.hash);
   if (JSON.stringify(approvedInvestigationContract(offer, plan.investigation)) !== JSON.stringify(investigation))
@@ -57,8 +57,8 @@ export function createApprovedCaptureHost(input: {
   const approved = input.approved;
   const captureScope = approved?.investigation?.captureScope;
   const assertOwningTurn = () => {
-    if (!input.turn.isLive(input.turn.generation) || !ownsRdcInteractionLock(input.sessionId, input.turn.turnId)) {
-      throw new AppError('RDC_CAPTURE_OWNER_INVALID', 'the owning active turn lock is required.');
+    if (!input.turn.isLive(input.turn.generation) || !ownsGpuInteractionLock(input.sessionId, input.turn.turnId)) {
+      throw new AppError('GPU_CAPTURE_OWNER_INVALID', 'the owning active turn lock is required.');
     }
   };
   const assertPlan = () => {
@@ -67,9 +67,9 @@ export function createApprovedCaptureHost(input: {
   };
   const project = () => {
     if (sessionRecordStore.readSession(input.sessionId)?.projectId !== input.projectId)
-      throw new AppError('RDC_CAPTURE_OWNER_INVALID');
+      throw new AppError('GPU_CAPTURE_OWNER_INVALID');
     const value = projectWorkspaceStore.getProjectById(input.projectId);
-    if (!value) throw new AppError('RDC_CAPTURE_PROJECT_MISSING');
+    if (!value) throw new AppError('GPU_CAPTURE_PROJECT_MISSING');
     return value;
   };
   const resolve = async (destination: Destination) => {
@@ -82,55 +82,55 @@ export function createApprovedCaptureHost(input: {
       (captureScope && destination.deviceId !== captureScope.deviceId) ||
       (await verifyPlanInput(value, capture)) !== destination.contentSha256
     )
-      throw new AppError('RDC_APPROVED_CAPTURE_CHANGED', 'the registered input no longer matches its frozen bytes.');
-    const state = rdcSessionService.snapshotReplayForSession(scope);
-    if (selectedCaptureDeviceId(state) !== destination.deviceId) throw new AppError('RDC_APPROVED_DEVICE_CHANGED');
+      throw new AppError('GPU_APPROVED_CAPTURE_CHANGED', 'the registered input no longer matches its frozen bytes.');
+    const state = gpuSessionService.snapshotReplayForSession(scope);
+    if (selectedCaptureDeviceId(state) !== destination.deviceId) throw new AppError('GPU_APPROVED_DEVICE_CHANGED');
     const device = replayDeviceService.getDeviceById(destination.deviceId);
-    if (!device || device.status !== 'online') throw new AppError('RDC_APPROVED_DEVICE_UNAVAILABLE');
+    if (!device || device.status !== 'online') throw new AppError('GPU_APPROVED_DEVICE_UNAVAILABLE');
     assertOwningTurn();
     return { capture, device };
   };
   return {
     assertPlan,
     ...sessionRecoveryHost(scope, input.turn.turnId),
-    prepareReceipts: () => rdcLifecycleReceipts.prepare(),
+    prepareReceipts: () => gpuLifecycleReceipts.prepare(),
     async quiescent(mode) {
       assertOwningTurn();
       if (
         getDelegatedChildSessionId(input.sessionId) ||
         (mode !== 'recovery' && (await listActiveDelegations(input.sessionId)).length)
       ) {
-        throw new AppError('RDC_SWITCH_CHILD_ACTIVE', 'join delegated executions before changing capture.');
+        throw new AppError('GPU_SWITCH_CHILD_ACTIVE', 'join delegated executions before changing capture.');
       }
       const open = await openExperiments(input.sessionId);
       // Recovery cannot wait for the model to close them: they are interrupted by the replay process itself.
       if (open.length && mode !== 'recovery')
         throw new AppError(
-          'RDC_SWITCH_EXPERIMENT_OPEN',
+          'GPU_SWITCH_EXPERIMENT_OPEN',
           `close experiment ${open[0]!.experimentId} before changing capture.`,
         );
       return { openExperiments: open };
     },
     async snapshot(binding, signal) {
-      const state = await rdcSessionService.currentAgentObservation(scope, binding.cli);
+      const state = await gpuSessionService.currentAgentObservation(scope, binding.cli);
       assertOwningTurn();
-      const lease = getRdcContextLease(input.sessionId);
-      const opened = rdcSessionService.snapshotOpenedCaptureForSession(scope);
+      const lease = getGpuContextLease(input.sessionId);
+      const opened = gpuSessionService.snapshotOpenedCaptureForSession(scope);
       if (!lease && !opened && !binding.identity && !state.inputId) return null;
       if (!binding.identity) {
-        throw new AppError('RDC_SWITCH_STATE_UNVERIFIED', 'current replay projection is incomplete or inconsistent.');
+        throw new AppError('GPU_SWITCH_STATE_UNVERIFIED', 'current replay projection is incomplete or inconsistent.');
       }
       const point = await verifyOpenReplayPosition({
         scope,
         state,
         binding,
-        errorCode: 'RDC_SWITCH_STATE_UNVERIFIED',
+        errorCode: 'GPU_SWITCH_STATE_UNVERIFIED',
         signal,
         strictProjection: true,
         assertCurrent: async (destination, openedFilePath) => {
           const resolved = await resolve(destination);
           if (!samePath(openedFilePath, resolved.capture.filePath)) {
-            throw new AppError('RDC_SWITCH_STATE_UNVERIFIED', 'opened capture path differs from the registered input.');
+            throw new AppError('GPU_SWITCH_STATE_UNVERIFIED', 'opened capture path differs from the registered input.');
           }
         },
       });
@@ -143,8 +143,8 @@ export function createApprovedCaptureHost(input: {
     async open(destination, binding, signal, onStopped) {
       const { capture, device } = await resolve(destination);
       assertPlan();
-      const state = rdcSessionService.snapshotReplayForSession(scope);
-      await rdcSessionService.openProjectInput(
+      const state = gpuSessionService.snapshotReplayForSession(scope);
+      await gpuSessionService.openProjectInput(
         { ...scope, inputId: capture.inputId, filePath: capture.filePath, replayDevice: device },
         {
           binding,
@@ -157,21 +157,21 @@ export function createApprovedCaptureHost(input: {
     },
     async close(binding, signal, onStopped) {
       assertPlan();
-      const state = rdcSessionService.snapshotReplayForSession(scope);
+      const state = gpuSessionService.snapshotReplayForSession(scope);
       if (
-        !(await rdcSessionService.clearOpenedCaptureForSession(scope, {
+        !(await gpuSessionService.clearOpenedCaptureForSession(scope, {
           binding,
           signal,
           expectedGeneration: state.generation,
           onDaemonStopped: (receipt) => onStopped(receipt.contextId),
         }))
       )
-        throw new AppError('RDC_RESTORE_CLOSE_UNCONFIRMED');
+        throw new AppError('GPU_RESTORE_CLOSE_UNCONFIRMED');
     },
     async restorePosition(point, binding, signal) {
       assertPlan();
-      const state = rdcSessionService.snapshotReplayForSession(scope);
-      await rdcSessionService.restoreAgentPosition(
+      const state = gpuSessionService.snapshotReplayForSession(scope);
+      await gpuSessionService.restoreAgentPosition(
         {
           ...scope,
           bindingGeneration: state.generation,
@@ -187,11 +187,11 @@ export function createApprovedCaptureHost(input: {
       return () => {
         assertPlan();
         if (runtimePermissionStateService.getSnapshot().revision !== expectedRevision)
-          throw new AppError('RDC_RECOVERY_PERMISSION_CHANGED');
+          throw new AppError('GPU_RECOVERY_PERMISSION_CHANGED');
       };
     },
     async joinRecoveryChild(signal) {
-      await joinFaultedRdcChild(input.sessionId, input.turn, signal);
+      await joinFaultedGpuChild(input.sessionId, input.turn, signal);
     },
     async inspectRecovery(point, binding, signal) {
       assertPlan();
@@ -215,20 +215,20 @@ export function createApprovedCaptureHost(input: {
       assertPlan();
       signal?.throwIfAborted();
       assertOwningTurn();
-      const lease = getRdcContextLease(input.sessionId);
-      if (lease && !assertRdcContextLeaseOwnership(scope)) throw new AppError('RDC_REPREPARE_OWNER_INVALID');
+      const lease = getGpuContextLease(input.sessionId);
+      if (lease && !assertGpuContextLeaseOwnership(scope)) throw new AppError('GPU_REPREPARE_OWNER_INVALID');
       const catalog = lease
-        ? (await rdcCliInvokerService.loadCatalog(previous.binding.cli, true)).tools
+        ? (await gpuCliInvokerService.loadCatalog(previous.binding.cli, true)).tools
         : previous.binding.definitions;
       signal?.throwIfAborted();
-      const after = getRdcContextLease(input.sessionId);
+      const after = getGpuContextLease(input.sessionId);
       if (
         (lease?.version ?? null) !== (after?.version ?? null) ||
         (lease?.contextId ?? null) !== (after?.contextId ?? null)
       ) {
-        throw new AppError('RDC_REPREPARE_OWNER_INVALID', 'lease changed during catalog verification.');
+        throw new AppError('GPU_REPREPARE_OWNER_INVALID', 'lease changed during catalog verification.');
       }
-      return prepareRdcRuntimeEpoch({
+      return prepareGpuRuntimeEpoch({
         ...scope,
         previousPlan: previous.plan,
         previousBinding: previous.binding,
@@ -243,9 +243,9 @@ export function createApprovedCaptureHost(input: {
         epoch,
       );
     },
-    writeReceipt: (receipt) => rdcLifecycleReceipts.write(receipt),
+    writeReceipt: (receipt) => gpuLifecycleReceipts.write(receipt),
     quarantineChanged(previous, failure, force) {
-      const lease = getRdcContextLease(input.sessionId);
+      const lease = getGpuContextLease(input.sessionId);
       if (
         lease &&
         (force ||
@@ -279,10 +279,10 @@ async function openExperiments(
 function registerTransitionFault(
   sessionId: string,
   expectedVersion: number,
-  previous: RdcLifecyclePoint | null,
+  previous: GpuLifecyclePoint | null,
   cause: string,
 ): void {
-  registerRdcFault({
+  registerGpuFault({
     sessionId,
     expectedVersion,
     operation: 'capture_transition',
@@ -292,6 +292,6 @@ function registerTransitionFault(
   });
 }
 
-function destinationOf(point: RdcLifecyclePoint): Destination {
+function destinationOf(point: GpuLifecyclePoint): Destination {
   return { inputId: point.inputId, contentSha256: point.contentSha256, deviceId: point.deviceId };
 }

@@ -29,9 +29,9 @@ it.each([
   ['zh-CN', 'running', '像素历史查询'],
   ['en', 'complete', 'Pixel history'],
 ] as const)('shows the localized RenderDoc target on the collapsed %s step', (locale, status, text) => {
-  const argsPreview = JSON.stringify({ operation: 'rd.texture.get_pixel_history', args: { event_id: 412 } });
+  const argsPreview = JSON.stringify({ operation: 'texture.get_pixel_history', args: { event_id: 412 } });
   const row = createToolRowForPresentation(
-    { id: 'history', toolName: 'rdc', status, startedAt: 1, argsPreview },
+    { id: 'history', toolName: 'gpu', status, startedAt: 1, argsPreview },
     localizedTranslator(locale),
   );
   if (row.type !== 'tool') throw new Error('Expected a tool row');
@@ -39,7 +39,7 @@ it.each([
   const markup = renderToStaticMarkup(createElement(ToolRow, { row }));
   const card = new DOMParser().parseFromString(markup, 'text/html');
   expect(card.querySelector('.work-card-trigger')?.textContent).toContain(text);
-  expect(card.body.textContent).not.toContain('rd.texture.get_pixel_history');
+  expect(card.body.textContent).not.toContain('texture.get_pixel_history');
   expect(row.diagnostics).toContainEqual(expect.objectContaining({ value: argsPreview }));
 });
 
@@ -54,18 +54,18 @@ it('keeps skill identity on the step line and exposes its copyable path only in 
     groupKind: 'runtime',
     family: 'skill',
     toolName: 'skill_read',
-    target: 'rdc-operations',
+    target: 'gpu-operations',
     duration: '',
-    chips: ['rdc-operations'],
-    pathChip: '/skills/rdc-operations/SKILL.md',
+    chips: ['gpu-operations'],
+    pathChip: '/skills/gpu-operations/SKILL.md',
     previewLines: ['Read the tool manual.'],
   };
   const body = renderToStaticMarkup(createElement(CardBody, { row }));
   const detail = renderToStaticMarkup(createElement(FamilyDetail, { row }));
-  expect(inlineSummaryOf(row)).toEqual({ text: 'rdc-operations', code: false });
+  expect(inlineSummaryOf(row)).toEqual({ text: 'gpu-operations', code: false });
   expect(body).not.toContain('work-process-path-chip');
   expect(body).not.toContain('SKILL.md');
-  expect(detail).toContain('/skills/rdc-operations/SKILL.md');
+  expect(detail).toContain('/skills/gpu-operations/SKILL.md');
   expect(detail).toContain('Read the tool manual.');
   expect(detail).toContain('work-process-tool-card-copy');
 });

@@ -29,9 +29,9 @@ const PROPER_NOUNS = new Set([
   'Max',
   'Fast',
   'English',
-  'RDC',
-  'RDC-Tool',
-  'RDC-Agent',
+  'GPU',
+  'GPU Tool',
+  'GPU Agent',
   'RenderDoc',
   'Git',
   'MCP',
@@ -139,7 +139,7 @@ const COPY_ATTRIBUTES = new Set([
   'ariaLabel',
 ]);
 /** Literal JSX text that is not copy: product names and samples that preview a font or a code face. */
-const JSX_TEXT_ALLOWED = new Set(['RDC-Agent', 'float4 color;', 'Aa']);
+const JSX_TEXT_ALLOWED = new Set(['GPU Agent', 'float4 color;', 'Aa']);
 const isTechnicalContext = (node) => {
   for (let parent = node.parent; parent && !ts.isSourceFile(parent); node = parent, parent = parent.parent) {
     if (ts.isThrowStatement(parent)) return true;

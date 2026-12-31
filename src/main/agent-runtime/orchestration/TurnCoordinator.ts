@@ -510,7 +510,7 @@ export class TurnHandle {
 
   /** Abort only a named child; the owning turn and its budget remain live. */
   async abortProducerForRecovery(id: string): Promise<boolean> {
-    if (!this.isLive(this.generation)) throw new AppError('RDC_TURN_NOT_ACTIVE');
+    if (!this.isLive(this.generation)) throw new AppError('GPU_TURN_NOT_ACTIVE');
     const producer = this.producers.get(id);
     if (!producer) return false;
     producer.abort('replay_recovery');

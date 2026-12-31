@@ -6,7 +6,7 @@
  * 命中或在授权范围内直接调用时激活，按激活顺序追加在内置工具之后。
  */
 
-import type { RequestCompositionFacts } from '@shared/types/rdcRuntime';
+import type { RequestCompositionFacts } from '@shared/types/gpuRuntime';
 
 /** MCP 工具名前缀，与 MCPManager.buildPrefixedName / isMCPTool 一致。 */
 export const MCP_TOOL_NAME_PREFIX = 'mcp__';

@@ -5,12 +5,12 @@ import { sessionWorkspaceSchema } from '@shared/types/sessionWorkspace';
 import { AppError } from '@shared/errors/appError';
 import { DEFAULT_AGENT_ID } from '@shared/types/agent';
 import { readValidatedSync, parseJsonWith, writeFileAtomicLatest } from '../runtime/atomicFile';
-import { createSessionWithHooks, removeSessionWithHooks } from '../rdc/sessionLifecycle';
+import { createSessionWithHooks, removeSessionWithHooks } from '../gpu-tool/sessionLifecycle';
 import { conversationService } from '../conversation/ConversationService';
 import { applyDeclaredHandoff } from '../agent-runtime/interactions/applyDeclaredHandoff';
 import { sessionRevisions } from '../sessions/store/SessionRevisionRegistry';
 import { resolveEnabledAgentDefinition } from '../settings/agent-manifests/effectiveAgentSnapshot';
-import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
+import { gpuCliInvokerService } from '../gpu-tool/GpuCliInvokerService';
 import { attachmentStagingService } from '../conversation/AttachmentStagingService';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
@@ -18,7 +18,7 @@ import { traceProjectionRefreshService } from '../agent-runtime/orchestration/Tr
 import { traceStateStore } from '../agent-runtime/orchestration/TraceStateStore';
 import { nativeMessage } from '../window/nativeI18n';
 import { requireExecutableRoute } from '../conversation/ExecutableRoute';
-import { rdcSessionService } from '../rdc/RdcSessionService';
+import { gpuSessionService } from '../gpu-tool/GpuSessionService';
 import { interruptionCauseAt } from '../runtime/previousInstanceDiagnosis';
 import {
   ProjectAddArgsSchema,
@@ -122,7 +122,7 @@ function projectChannels(context: WorkbenchIpcContext): IpcChannelTable {
       await Promise.all(
         sessionRecordStore.listSessions(projectId).map(async (session) => {
           await conversationService.cancelActiveTurn({ sessionId: session.sessionId });
-          await rdcSessionService.clearOpenedCaptureForSession({ projectId, sessionId: session.sessionId });
+          await gpuSessionService.clearOpenedCaptureForSession({ projectId, sessionId: session.sessionId });
         }),
       );
       await projectWorkspaceStore.removeProject(projectId);
@@ -161,7 +161,7 @@ function projectInputChannels(context: WorkbenchIpcContext): IpcChannelTable {
       });
       const result = await dialog.showOpenDialog({
         title: nativeMessage('selectCaptures'),
-        filters: [{ name: nativeMessage('captureFilter'), extensions: ['rdc'] }],
+        filters: [{ name: nativeMessage('captureFilter'), extensions: ['gpu'] }],
         properties: ['openFile', 'multiSelections'],
       });
 
@@ -276,7 +276,7 @@ function sessionLifecycleChannels(context: WorkbenchIpcContext): IpcChannelTable
       const runs = sessionRecordStore.listRuns(id);
       const activeRun = runs.find((run) => ['queued', 'running', 'stopping'].includes(run.status));
       if (activeRun) {
-        rdcCliInvokerService.abortRun(activeRun.runId);
+        gpuCliInvokerService.abortRun(activeRun.runId);
         await context.setRunLifecycleState(id, activeRun.runId, {
           status: 'cancelled',
           stopReason: 'Session removed',

@@ -73,7 +73,7 @@ it.each(['en', 'zh-CN'] as const)(
           onCancel: () => {},
         }),
       );
-    for (const code of ['remote_install_unconfirmed', 'RDC_DEVICE_ACTION_UNCONFIRMED']) {
+    for (const code of ['remote_install_unconfirmed', 'GPU_DEVICE_ACTION_UNCONFIRMED']) {
       const html = render(code, 'retry');
       expect(html).toContain(translate(language, 'device.issue.installUnconfirmed'));
       expect(html).toContain(translate(language, 'device.prepare.installUnconfirmed'));

@@ -348,7 +348,7 @@ export function createSkillReadTool(
       type: 'object',
       required: ['skill_id'],
       properties: {
-        skill_id: { type: 'string', description: 'Skill id, for example rdc-context.' },
+        skill_id: { type: 'string', description: 'Skill id, for example gpu-context.' },
         reference: {
           type: 'string',
           description:

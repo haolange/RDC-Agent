@@ -17,7 +17,7 @@ import {
   ARTIFACT_TEXT_SEARCH_MAX_MATCHES,
   type ArtifactTextSearch,
 } from '../../../sessions/artifacts/SessionArtifactTextSearch';
-import { materializeRecordedRdcRequest, type RecordedRequestQualification } from '../../../rdc/RecordedRdcRequest';
+import { materializeRecordedGpuRequest, type RecordedRequestQualification } from '../../../gpu-tool/RecordedGpuRequest';
 import {
   describeMultilineFields,
   type ArtifactJsonTextView,
@@ -162,12 +162,12 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       includeRecordedOperationIndex: {
         type: 'boolean',
         description:
-          'Owning root General only, with expectedHash and a native RDC result anchor: materialize an index of every recorded request for that same operation in this session journal. Reports missing conversation turns, deduplicated call ids, requested args, recorded return errors and available outcome refs. Not a complete native execution inventory. Read the returned separate URI/hash; reviewer requires a separate exact-reference grant. Mutually exclusive with includeRecordedRequest.',
+          'Owning root General only, with expectedHash and a native GPU result anchor: materialize an index of every recorded request for that same operation in this session journal. Reports missing conversation turns, deduplicated call ids, requested args, recorded return errors and available outcome refs. Not a complete native execution inventory. Read the returned separate URI/hash; reviewer requires a separate exact-reference grant. Mutually exclusive with includeRecordedRequest.',
       },
       includeRecordedRequest: {
         type: 'boolean',
         description:
-          'Opt-in for owning root General only, with expectedHash: materialize the original model RDC request from the committed session journal as a separately hash-bound artifact. Requests in the active turn are not committed yet and cannot be recovered by retrying this lookup during that turn. This is requested-argument provenance, not native execution/default resolution or an experiment receipt. Child/Skeptic access remains limited to explicitly granted artifact URI/hash; no journal access.',
+          'Opt-in for owning root General only, with expectedHash: materialize the original model GPU request from the committed session journal as a separately hash-bound artifact. Requests in the active turn are not committed yet and cannot be recovered by retrying this lookup during that turn. This is requested-argument provenance, not native execution/default resolution or an experiment receipt. Child/Skeptic access remains limited to explicitly granted artifact URI/hash; no journal access.',
       },
       uri: {
         type: 'string',
@@ -301,9 +301,9 @@ export const artifactReadTool: AgentTool<ArtifactReadParams, ArtifactReadDetails
       const body = result.text ?? '';
       const recordedRequest =
         params.includeRecordedOperationIndex === true
-          ? await materializeRecordedRdcRequest(context, params.uri, scope.expectedHash, undefined, true)
+          ? await materializeRecordedGpuRequest(context, params.uri, scope.expectedHash, undefined, true)
           : params.includeRecordedRequest === true
-            ? await materializeRecordedRdcRequest(context, params.uri, scope.expectedHash)
+            ? await materializeRecordedGpuRequest(context, params.uri, scope.expectedHash)
             : undefined;
       if (result.imageData || (body && (!result.search || result.search.returnedMatches > 0)))
         recordDelegatedContentRead(context.sessionId, result.uri, result.hash);

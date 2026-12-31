@@ -40,7 +40,7 @@ const ISSUE_KEYS: Record<string, TranslationKey> = {
   adb_device_query_failed: 'device.issue.deviceUnavailable',
   adb_device_invalid_response: 'device.issue.deviceUnavailable',
   remote_install_unconfirmed: 'device.issue.installUnconfirmed',
-  RDC_DEVICE_ACTION_UNCONFIRMED: 'device.issue.installUnconfirmed',
+  GPU_DEVICE_ACTION_UNCONFIRMED: 'device.issue.installUnconfirmed',
 };
 
 export function DevicePreparationStatus({

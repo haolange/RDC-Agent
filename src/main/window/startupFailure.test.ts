@@ -12,8 +12,8 @@ import {
   settingsStartupFailureText,
 } from './startupFailure';
 
-const FILE = '/home/user/.rdc-agent/config.json';
-const DATA = '/home/user/.config/RDC-Agent';
+const FILE = '/home/user/.gpu-agent/config.json';
+const DATA = '/home/user/.config/GPU Agent';
 
 afterEach(() => {
   electron.locale = 'en-US';
@@ -24,13 +24,13 @@ afterEach(() => {
 it('asks for the whole data directory and the settings file to be deleted, in the system language', () => {
   const chinese = settingsStartupFailureText('zh-CN', FILE, DATA);
   expect(chinese.message).toContain('数据格式已变更');
-  expect(chinese.detail).toContain(`请删除整个数据目录和设置文件，然后重新启动 RDC-Agent：\n${DATA}\n${FILE}`);
-  expect(settingsStartupFailureText('zh-TW', FILE, DATA).title).toBe('RDC-Agent 无法启动');
+  expect(chinese.detail).toContain(`请删除整个数据目录和设置文件，然后重新启动 GPU Agent：\n${DATA}\n${FILE}`);
+  expect(settingsStartupFailureText('zh-TW', FILE, DATA).title).toBe('GPU Agent 无法启动');
   const english = settingsStartupFailureText('fr-FR', FILE, DATA);
-  expect(english.title).toBe('RDC-Agent cannot start');
+  expect(english.title).toBe('GPU Agent cannot start');
   expect(english.message).toContain('data format has changed');
   expect(english.detail).toContain(
-    `Delete the whole data directory and the settings file, then start RDC-Agent again:\n${DATA}\n${FILE}`,
+    `Delete the whole data directory and the settings file, then start GPU Agent again:\n${DATA}\n${FILE}`,
   );
 });
 
@@ -41,7 +41,7 @@ it('shows a native error box naming the userData directory on the desktop', () =
   expect(electron.showMessageBoxSync).toHaveBeenCalledWith(
     expect.objectContaining({
       type: 'error',
-      title: 'RDC-Agent 无法启动',
+      title: 'GPU Agent 无法启动',
       detail: expect.stringContaining(`${DATA}\n${FILE}`),
     }),
   );
@@ -63,7 +63,7 @@ it('names the unreadable application record and data directory in the desktop er
   expect(electron.showMessageBoxSync).toHaveBeenCalledWith(
     expect.objectContaining({
       type: 'error',
-      message: 'RDC-Agent 无法读取本地数据文件。',
+      message: 'GPU Agent 无法读取本地数据文件。',
       detail: expect.stringContaining(`${registry}\n${DATA}`),
     }),
   );

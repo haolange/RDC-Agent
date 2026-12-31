@@ -14,7 +14,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 function fixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-artifact-search-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-artifact-search-'));
   roots.push(root);
   const resolver = new SessionArtifactResolver({
     resolveSessionPath: (id) => (id === 'owner' ? root : null),

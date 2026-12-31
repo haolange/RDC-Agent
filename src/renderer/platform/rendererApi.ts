@@ -6,13 +6,13 @@ import { getElectronApi } from './getElectronApi';
 export { browserAppBridgeInstalled } from './browserAppBridge/BrowserAppBridge';
 
 /**
- * Builds `window.electronAPI` once, before the app renders: on the desktop preload's `rdcIpc`, or on the Browser QA
+ * Builds `window.electronAPI` once, before the app renders: on the desktop preload's `gpuIpc`, or on the Browser QA
  * bridge when the page is served by it.
  */
 export function installRendererApi(): void {
   if (typeof window === 'undefined' || getElectronApi()) return;
-  if (window.rdcIpc) {
-    window.electronAPI = createRendererApi(window.rdcIpc.platform, createDesktopTransport(window.rdcIpc));
+  if (window.gpuIpc) {
+    window.electronAPI = createRendererApi(window.gpuIpc.platform, createDesktopTransport(window.gpuIpc));
     return;
   }
   installBrowserAppBridge();

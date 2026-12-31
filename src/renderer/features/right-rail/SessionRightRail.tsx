@@ -15,7 +15,7 @@ import { RightRailEmptyState as EmptyState } from './RightRailEmptyState';
 import { RightRailOutputList } from './RightRailOutputList';
 import { RightRailTaskList } from './RightRailTaskList';
 import { TurnSteeringPanel } from './TurnSteeringPanel';
-import type { RdcContextPanelViewModel, TaskContextPanelViewModel } from '@shared/types/trace';
+import type { GpuContextPanelViewModel, TaskContextPanelViewModel } from '@shared/types/trace';
 
 type RailTab = 'tasks' | 'artifacts' | 'outputs' | 'context' | 'capture' | 'steering';
 
@@ -59,7 +59,7 @@ export const SessionRightRail: React.FC = () => {
   const artifacts = rightPanel?.artifacts ?? { rows: [], totalCount: 0, storeDegraded: false };
   const outputs = rightPanel?.outputs ?? { current: [], previous: [] };
   const taskContext: TaskContextPanelViewModel | undefined = rightPanel?.context.task;
-  const captureContext: RdcContextPanelViewModel | undefined = rightPanel?.context.rdc;
+  const captureContext: GpuContextPanelViewModel | undefined = rightPanel?.context.gpu;
   const hasArtifacts = artifacts.totalCount > 0;
   const outputCount = outputs.current.length + outputs.previous.length;
   const hasTaskContext = Boolean(taskContext?.resources.length);

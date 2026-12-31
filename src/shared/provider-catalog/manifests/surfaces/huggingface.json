@@ -23,8 +23,8 @@
   "catalogOwnership": "user-managed",
   "factSources": [
     {
-      "id": "rdc-agent:huggingface:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:huggingface:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "huggingface"
@@ -46,7 +46,7 @@
       "surface": "huggingface"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:huggingface:0",
+  "defaultFactSourceId": "gpu-agent:huggingface:0",
   "connectionSchema": {
     "fields": [
       {

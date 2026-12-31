@@ -28,8 +28,8 @@ export async function listenGrokCallback(
     }
     flow.exchanging = true;
     void complete(code)
-      .then(() => reply(200, 'Grok sign-in complete. Return to RDC-Agent.'))
-      .catch(() => reply(400, 'Grok sign-in failed. Return to RDC-Agent for details.'))
+      .then(() => reply(200, 'Grok sign-in complete. Return to GPU Agent.'))
+      .catch(() => reply(400, 'Grok sign-in failed. Return to GPU Agent for details.'))
       .finally(() => {
         server.close();
         clearTimeout(flow.timeout);

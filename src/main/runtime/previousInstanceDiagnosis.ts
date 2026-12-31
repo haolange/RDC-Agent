@@ -118,7 +118,7 @@ export function diagnosePreviousInstanceFromDisk(staleOwner: UserDataInstanceLoc
   try {
     crashDumps = listCrashDumps(crashDirectory());
   } catch (error) {
-    console.error('[RDC-Agent] crash files could not be listed for the previous-launch diagnosis:', error);
+    console.error('[GPU Agent] crash files could not be listed for the previous-launch diagnosis:', error);
   }
   return diagnosePreviousInstance({
     staleOwner,

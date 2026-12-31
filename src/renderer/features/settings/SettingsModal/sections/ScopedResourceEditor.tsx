@@ -9,7 +9,7 @@ import { SettingsField } from '../parts';
 import { HookResourceFields, McpResourceFields } from './ScopedResourceKindFields';
 import { templateResourceId } from './runtimeScopeMutations';
 import { resourceDisplayName, type ResourceFormState } from './scopedResourceForm';
-import type { ScopedResourceKind } from '@shared/types/rdcRuntime';
+import type { ScopedResourceKind } from '@shared/types/gpuRuntime';
 import type { ScopeNotice } from './useScopedResourceForm';
 
 const kindLabelKey = (kind: ScopedResourceKind): TranslationKey => `settings.kind.${kind}` as TranslationKey;

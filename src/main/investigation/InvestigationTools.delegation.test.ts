@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { delegatedContentReads, grantDelegatedArtifactAccess } from '../sessions/artifacts/DelegatedArtifactAccess';
-import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { seedExecutionEvidence } from '../testing/investigationExecutionFixtures';
 import {
   baselineWorld,
@@ -39,7 +39,7 @@ describe('delegated investigation writes', () => {
       summary: 'Planned comparison',
       record: design,
     }));
-    const store = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+    const store = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
     seedExecutionEvidence(store, sessionId, 'another-trial');
     const openIntervention = async () =>
       collectInvestigationClosingFacts(await service.snapshot(sessionId)).experiments.find(
@@ -358,7 +358,7 @@ describe('delegated investigation writes', () => {
     const { resolver, service, sessionId } = createInvestigationHarness();
     await writeDraft(service, 'world_state', baselineWorld('measured-base'));
     await writeDraft(service, 'claim', hypothesisClaim('measured-base'));
-    const refs = seedExecutionEvidence(new RdcExecutionReceipts(resolver, () => 'test-receipt-key'), sessionId, 'ran');
+    const refs = seedExecutionEvidence(new GpuExecutionReceipts(resolver, () => 'test-receipt-key'), sessionId, 'ran');
     const release = grantDelegatedArtifactAccess(
       'executor-child',
       sessionId,
@@ -420,7 +420,7 @@ describe('delegated investigation writes', () => {
     });
     const design = await writeDraft(service, 'experiment', plan);
     const refs = seedExecutionEvidence(
-      new RdcExecutionReceipts(resolver, () => 'test-receipt-key'),
+      new GpuExecutionReceipts(resolver, () => 'test-receipt-key'),
       sessionId,
       'designed-run',
     );

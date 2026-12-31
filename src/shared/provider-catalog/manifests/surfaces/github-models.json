@@ -24,7 +24,7 @@
   "catalogOwnership": "provider-managed",
   "factSources": [
     {
-      "id": "rdc-agent:github-models:0",
+      "id": "gpu-agent:github-models:0",
       "sourceKind": "provider-docs",
       "sourceRevision": "github-models-api-2026-03-10",
       "refreshedAt": "2026-07-15",

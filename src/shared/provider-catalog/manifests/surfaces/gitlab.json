@@ -31,8 +31,8 @@
       "surface": "gitlab"
     },
     {
-      "id": "rdc-agent:gitlab:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:gitlab:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "gitlab"
@@ -53,7 +53,7 @@
       "surface": "gitlab"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:gitlab:0",
+  "defaultFactSourceId": "gpu-agent:gitlab:0",
   "connectionSchema": {
     "primarySecretFieldId": "GITLAB_TOKEN",
     "endpointTemplate": "https://gitlab.com",
@@ -150,7 +150,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-opus-4-8",
@@ -208,7 +208,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-opus-4-7",
@@ -266,7 +266,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-2-codex",
@@ -323,7 +323,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-fable-5",
@@ -381,7 +381,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-5",
@@ -439,7 +439,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-opus-4-6",
@@ -497,7 +497,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-codex",
@@ -554,7 +554,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-4-nano",
@@ -611,7 +611,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-sonnet-4-6",
@@ -669,7 +669,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-sonnet-5",
@@ -727,7 +727,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-4-mini",
@@ -784,7 +784,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-3-codex",
@@ -841,7 +841,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-haiku-4-5",
@@ -898,7 +898,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-2",
@@ -955,7 +955,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     },
     {
       "modelId": "duo-chat-gpt-5-1",
@@ -1012,7 +1012,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:gitlab:0"
+      "factSourceId": "gpu-agent:gitlab:0"
     }
   ],
   "protocolOverrides": [],

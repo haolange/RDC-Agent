@@ -31,8 +31,8 @@
       "surface": "bailian-coding-plan"
     },
     {
-      "id": "rdc-agent:bailian-coding-plan:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:bailian-coding-plan:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "bailian-coding-plan"
@@ -46,7 +46,7 @@
       "surface": "bailian-coding-plan"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:bailian-coding-plan:0",
+  "defaultFactSourceId": "gpu-agent:bailian-coding-plan:0",
   "connectionSchema": {
     "fields": [
       {
@@ -142,7 +142,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:bailian-coding-plan:0",
+      "factSourceId": "gpu-agent:bailian-coding-plan:0",
       "fieldFactSourceIds": {
         "toolCalling": "provider-docs:bailian-coding-plan:2026-12-07",
         "visionInput": "provider-docs:bailian-coding-plan:2026-12-07"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { grantDelegatedArtifactAccess, grantDelegatedOutput } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { seedExecutionEvidence } from '../testing/investigationExecutionFixtures';
 import {
@@ -33,7 +33,7 @@ async function designedRun() {
     baselineRestored: false,
   });
   const design = await writeDraft(service, 'experiment', plan);
-  const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+  const receipts = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
   const refs = seedExecutionEvidence(receipts, sessionId, 'signed-run');
   return { ...harness, design, receipts, refs };
 }

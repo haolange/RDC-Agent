@@ -16,7 +16,7 @@ import { storageCounters } from './storageCounters';
 
 let root: string;
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-atomic-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-atomic-'));
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });

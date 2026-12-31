@@ -59,7 +59,7 @@ let healthMetadata: BrowserHealthMetadata | null = null;
 
 const MAX_JSON_BODY_BYTES = 1 * 1024 * 1024;
 const STAGE_ATTACHMENTS_JSON_BODY_BYTES = 96 * 1024 * 1024;
-const INVOKE_CHANNEL_HEADER = 'x-rdc-invoke-channel';
+const INVOKE_CHANNEL_HEADER = 'x-gpu-invoke-channel';
 
 const contentTypes: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -320,7 +320,7 @@ async function handleRequest(
       200,
       {
         ok: renderer.ok,
-        productName: 'RDC-Agent',
+        productName: 'GPU Agent',
         mode: 'browser-app-session',
         bridgeUrl,
         sameOriginDevProxy: Boolean(options.devRendererUrl),
@@ -441,13 +441,13 @@ export async function startBrowserAppBridge(options: BridgeOptions): Promise<str
   }
 
   if (!isBrowserQaRun()) {
-    throw new Error('Browser app bridge starts only in an unpackaged build with RDC_AGENT_BROWSER_QA=1');
+    throw new Error('Browser app bridge starts only in an unpackaged build with GPU_AGENT_BROWSER_QA=1');
   }
 
-  const preferredPort = options.preferredPort ?? Number(process.env.RDC_AGENT_BROWSER_BRIDGE_PORT || 5127);
+  const preferredPort = options.preferredPort ?? Number(process.env.GPU_AGENT_BROWSER_BRIDGE_PORT || 5127);
   healthMetadata = resolveHealthMetadata(options);
   bridgeToken = createBridgeBearerToken();
-  qaBootstrapToken = process.env.RDC_AGENT_BROWSER_QA_BOOTSTRAP?.trim() || createBridgeBearerToken();
+  qaBootstrapToken = process.env.GPU_AGENT_BROWSER_QA_BOOTSTRAP?.trim() || createBridgeBearerToken();
   activeDevRendererUrl = options.devRendererUrl;
 
   server = createServer((request, response) => {
@@ -497,9 +497,9 @@ export async function startBrowserAppBridge(options: BridgeOptions): Promise<str
   allowedOrigins = resolveBridgeAllowedOrigins(bridgeUrl, options.devRendererUrl);
   (
     globalThis as typeof globalThis & {
-      __RDC_AGENT_BROWSER_BRIDGE_URL__?: string;
+      __GPU_AGENT_BROWSER_BRIDGE_URL__?: string;
     }
-  ).__RDC_AGENT_BROWSER_BRIDGE_URL__ = bridgeUrl;
+  ).__GPU_AGENT_BROWSER_BRIDGE_URL__ = bridgeUrl;
 
   const bootstrap = qaBootstrapToken;
   if (!bootstrap) {
@@ -522,8 +522,8 @@ export async function stopBrowserAppBridge(): Promise<void> {
   activeDevRendererUrl = null;
   allowedOrigins = new Set();
   healthMetadata = null;
-  delete (globalThis as typeof globalThis & { __RDC_AGENT_BROWSER_BRIDGE_URL__?: string })
-    .__RDC_AGENT_BROWSER_BRIDGE_URL__;
+  delete (globalThis as typeof globalThis & { __GPU_AGENT_BROWSER_BRIDGE_URL__?: string })
+    .__GPU_AGENT_BROWSER_BRIDGE_URL__;
   if (!activeServer) {
     return;
   }

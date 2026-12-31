@@ -91,7 +91,7 @@ describe('auto-review admission', () => {
     async (mode) => {
       evaluate.mockReturnValue({
         action: 'auto_review',
-        operation: 'rd.example.change',
+        operation: 'example.change',
         requiresHostChecks: true,
         risk: 'medium',
         temporaryPathRoots: [],
@@ -112,7 +112,7 @@ describe('auto-review admission', () => {
       expect(permit.recheckHostFacts).toThrow('Revert the earlier change first.');
       expect(reviewer).not.toHaveBeenCalled();
       expect(audit.record).toHaveBeenLastCalledWith(
-        expect.objectContaining({ tool: 'admission-flow', operation: 'rd.example.change', approved: false }),
+        expect.objectContaining({ tool: 'admission-flow', operation: 'example.change', approved: false }),
       );
     },
   );
@@ -120,7 +120,7 @@ describe('auto-review admission', () => {
   it('preserves a user floor on the tool and refuses an unmet guard before a card can be answered', async () => {
     evaluate.mockReturnValue({
       action: 'ask_user',
-      operation: 'rd.example.change',
+      operation: 'example.change',
       requiresHostChecks: true,
       risk: 'high',
       temporaryPathRoots: [],

@@ -1,6 +1,6 @@
 import { charsToTokens } from '@shared/utils/tokens';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
-import type { PromptPlan, PromptSegment } from '@shared/types/rdcRuntime';
+import type { PromptPlan, PromptSegment } from '@shared/types/gpuRuntime';
 
 /** Replace a volatile main-owned fact before preparation freezes the prompt. */
 export function applyRuntimeFact(

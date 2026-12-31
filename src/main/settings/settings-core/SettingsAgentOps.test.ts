@@ -37,7 +37,7 @@ const draft = (id = 'general'): AgentManifestDraft => ({
   name: id,
   description: '',
   argumentHint: '',
-  target: 'rdc-agent',
+  target: 'gpu-agent',
   icon: 'message-orbit',
   accent: '#33d1ff',
   disableModelInvocation: false,

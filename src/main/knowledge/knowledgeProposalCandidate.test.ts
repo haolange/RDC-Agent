@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 async function proposalSession() {
-  const { service, resolver, sessionId, sessionPath } = createInvestigationHarness('rdc-proposal-candidate-');
+  const { service, resolver, sessionId, sessionPath } = createInvestigationHarness('gpu-proposal-candidate-');
   ownedDirectories.push(sessionPath);
   await writeDraft(service, 'world_state', baselineWorld('distill-world'));
   const claim = await writeDraft(service, 'claim', observedClaim('distill-world', 'distill-claim'));
@@ -68,7 +68,7 @@ async function proposalSession() {
       ],
     },
   }));
-  const storeRoot = mkdtempSync(path.join(tmpdir(), 'rdc-proposal-store-'));
+  const storeRoot = mkdtempSync(path.join(tmpdir(), 'gpu-proposal-store-'));
   ownedDirectories.push(storeRoot);
   const candidates = createDisposableCandidateService(storeRoot);
   const query = {

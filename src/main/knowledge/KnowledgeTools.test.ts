@@ -42,7 +42,7 @@ const queryResult: KnowledgeQueryResult = {
 
 function createTools(
   candidates: KnowledgeCandidateService = createDisposableCandidateService(
-    mkdtempSync(path.join(tmpdir(), 'rdc-knowledge-tools-')),
+    mkdtempSync(path.join(tmpdir(), 'gpu-knowledge-tools-')),
   ),
 ) {
   const query = {
@@ -202,7 +202,7 @@ describe('KnowledgeTools', () => {
   });
 
   it('returns directly usable image arguments only inside the frozen Knowledge read scope', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'rdc-knowledge-image-ref-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'gpu-knowledge-image-ref-'));
     const knowledge = path.join(root, 'knowledge');
     mkdirSync(knowledge);
     const imagePath = path.join(knowledge, 'reference.png');
@@ -253,7 +253,7 @@ describe('KnowledgeTools', () => {
   it.each(['missing.png', '../private.png', 'linked/private.png', 'absolute'])(
     'does not emit image read arguments for an invalid declared path: %s',
     async (declared) => {
-      const root = mkdtempSync(path.join(tmpdir(), 'rdc-knowledge-image-boundary-'));
+      const root = mkdtempSync(path.join(tmpdir(), 'gpu-knowledge-image-boundary-'));
       const knowledge = path.join(root, 'knowledge'),
         outside = path.join(root, 'outside');
       mkdirSync(knowledge);
@@ -295,7 +295,7 @@ describe('KnowledgeTools', () => {
   );
 
   it('creates a session candidate only after explicit intent and never as verified/promoted', async () => {
-    const candidates = createDisposableCandidateService(mkdtempSync(path.join(tmpdir(), 'rdc-knowledge-tools-')));
+    const candidates = createDisposableCandidateService(mkdtempSync(path.join(tmpdir(), 'gpu-knowledge-tools-')));
     const writeSpy = vi.fn();
     const { byName } = createTools(candidates);
     const denied = await byName.knowledge_candidate_create.execute('c6', {

@@ -6,7 +6,7 @@ vi.mock('./DirectTaskTurnLifecycle', async (importOriginal) => ({
   listActiveDelegations: vi.fn(async () => []),
 }));
 
-import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { bindGpuTurn, freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import {
   containsAnswerSurface,
@@ -23,7 +23,7 @@ import { createTurnCompletionTool } from './TurnControlTools';
 
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
 import type { ApprovedCaptureHost } from './ApprovedCaptureHostContract';
-import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
+import type { GpuLifecyclePoint } from '../../gpu-tool/GpuLifecycleReceipts';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
 import type { AgentTurnRun } from './AgentTurnRunner';
 import type { ClosingReviewGate } from './ClosingReviewGate';
@@ -95,7 +95,7 @@ describe('approved goal closing check', () => {
       executionScopeId: 'closing-guard',
       preparedRuntime: { effectivePlan: {} },
     } as unknown as AgentTurnRun;
-    await expect(recordTerminalReplayRestoration(run)).rejects.toThrow('RDC_RESTORE_UNCONFIRMED');
+    await expect(recordTerminalReplayRestoration(run)).rejects.toThrow('GPU_RESTORE_UNCONFIRMED');
     turn.closingReview = { pausedForUser: true } as unknown as ClosingReviewGate;
     await expect(recordTerminalReplayRestoration(run)).resolves.toBeUndefined();
   });
@@ -118,17 +118,17 @@ function captureControllerHarness(options?: {
   turn.runtimePlan = {
     fingerprint: '1'.repeat(24),
     accessCeiling: 'full',
-    policy: { deniedTools: options?.mayRestore ? [] : ['rdc'], approval: 'none', approvalFloorByTool: {} },
+    policy: { deniedTools: options?.mayRestore ? [] : ['gpu'], approval: 'none', approvalFloorByTool: {} },
   } as unknown as EffectiveRuntimePlan;
   const cli = {
     enabled: true,
-    command: 'rdc',
+    command: 'gpu',
     argsPrefix: [],
     workingDirectory: '',
     env: {},
     noProgressTimeoutMs: 300_000,
   };
-  bindRdcTurn(turn.runtimePlan, freezeRdcTurnBinding(cli, [], null));
+  bindGpuTurn(turn.runtimePlan, freezeGpuTurnBinding(cli, [], null));
   const entryPoint = {
     inputId: 'a',
     contentSha256: 'a'.repeat(64),
@@ -150,7 +150,7 @@ function captureControllerHarness(options?: {
       },
     },
   };
-  let current: RdcLifecyclePoint | null = structuredClone(entryPoint);
+  let current: GpuLifecyclePoint | null = structuredClone(entryPoint);
   let quarantined = options?.quarantined ?? null;
   const host: ApprovedCaptureHost = {
     assertPlan: vi.fn(),
@@ -202,7 +202,7 @@ function captureControllerHarness(options?: {
       const notice = await restorationFeedback(declaration, { restore });
       return notice && renderRestorationNotice(notice);
     },
-    setCurrent: (value: RdcLifecyclePoint | null) => {
+    setCurrent: (value: GpuLifecyclePoint | null) => {
       current = value;
     },
     setQuarantined: (value: typeof quarantined) => {
@@ -223,7 +223,7 @@ const sampleBlockedDeclaration = (
     unresolved: [
       {
         gap: 'Entry capture position cannot be restored',
-        attempted: 'Called rdc capture_restore',
+        attempted: 'Called gpu capture_restore',
         blocker: 'external',
         resumeWhen: 'User restores capture in Capture panel',
       },
@@ -249,7 +249,7 @@ describe('host capture restoration at turn_complete', () => {
     const h = captureControllerHarness({ agentId: 'general', mayRestore: true });
     await drift(h);
     const declaration = sampleBlockedDeclaration('partial');
-    await expect(h.feedback(declaration)).resolves.toContain('Use rdc capture_restore');
+    await expect(h.feedback(declaration)).resolves.toContain('Use gpu capture_restore');
     expect(h.host.restorePosition).not.toHaveBeenCalled();
     await expect(h.feedback(declaration, true)).resolves.toBeUndefined();
     expect(h.host.restorePosition).toHaveBeenCalledOnce();
@@ -266,7 +266,7 @@ describe('host capture restoration at turn_complete', () => {
     const observer = captureControllerHarness({ agentId: 'debugger', mayRestore: true });
     await drift(observer);
     await expect(observer.feedback(sampleBlockedDeclaration('partial'), true)).resolves.toContain(
-      'Use rdc capture_restore',
+      'Use gpu capture_restore',
     );
     expect(denied.host.restorePosition).toHaveBeenCalledOnce();
     expect(observer.host.restorePosition).not.toHaveBeenCalled();
@@ -286,13 +286,13 @@ describe('capture restoration guard exits (R2)', () => {
     await expect(h.controller.restore()).rejects.toThrow('TASK_EXECUTION_REQUIREMENTS');
 
     vi.mocked(h.host.snapshot).mockRejectedValueOnce(
-      new Error('RDC_SWITCH_BINDING_CHANGED: prepared replay binding changed'),
+      new Error('GPU_SWITCH_BINDING_CHANGED: prepared replay binding changed'),
     );
     const decl = sampleBlockedDeclaration('blocked');
     await expect(h.feedback(decl)).resolves.toBeUndefined();
     expect(decl.captureRestoreFailures).toEqual([
       { source: 'restore', code: 'TASK_EXECUTION_REQUIREMENTS', exit: 'ask-user' },
-      { source: 'status', code: 'RDC_SWITCH_BINDING_CHANGED', exit: 'ask-user' },
+      { source: 'status', code: 'GPU_SWITCH_BINDING_CHANGED', exit: 'ask-user' },
     ]);
   });
 
@@ -308,13 +308,13 @@ describe('capture restoration guard exits (R2)', () => {
     await expect(h.controller.restore()).rejects.toThrow('TASK_EXECUTION_REQUIREMENTS');
 
     vi.mocked(h.host.snapshot).mockRejectedValueOnce(
-      new Error('RDC_SWITCH_BINDING_CHANGED: prepared replay binding changed'),
+      new Error('GPU_SWITCH_BINDING_CHANGED: prepared replay binding changed'),
     );
     const rejection = await h.feedback(sampleBlockedDeclaration('completed'));
     expect(rejection).toContain('# Capture Restoration Unconfirmed');
     expect(rejection).toContain('Checked:');
     expect(rejection).toContain('TASK_EXECUTION_REQUIREMENTS (exit: ask-user)');
-    expect(rejection).toContain('RDC_SWITCH_BINDING_CHANGED (exit: ask-user)');
+    expect(rejection).toContain('GPU_SWITCH_BINDING_CHANGED (exit: ask-user)');
     expect(rejection).toContain('Declare blocked or partial with result.unresolved');
     expect(rejection).toContain('Do not declare completed');
   });
@@ -324,16 +324,16 @@ describe('capture restoration guard exits (R2)', () => {
     const q = captureControllerHarness();
     await q.controller.initialize();
     q.setQuarantined({ contextId: 'context-a', leaseVersion: 1 });
-    await expect(q.controller.restore()).rejects.toThrow('RDC_CONTEXT_QUARANTINED');
+    await expect(q.controller.restore()).rejects.toThrow('GPU_CONTEXT_QUARANTINED');
     const qFeedback = await q.feedback(sampleBlockedDeclaration('blocked'));
-    expect(qFeedback).toContain('RDC_CONTEXT_QUARANTINED (exit: agent-recover)');
+    expect(qFeedback).toContain('GPU_CONTEXT_QUARANTINED (exit: agent-recover)');
     expect(qFeedback).toContain('can be lifted inside this turn');
 
     // 2. Agent-liftable restore prerequisites
     for (const code of [
-      'RDC_SWITCH_CHILD_ACTIVE',
-      'RDC_SWITCH_EXPERIMENT_OPEN',
-      'RDC_SWITCH_REPLACEMENTS_ACTIVE',
+      'GPU_SWITCH_CHILD_ACTIVE',
+      'GPU_SWITCH_EXPERIMENT_OPEN',
+      'GPU_SWITCH_REPLACEMENTS_ACTIVE',
     ] as const) {
       const h = captureControllerHarness();
       await h.controller.initialize();
@@ -355,7 +355,7 @@ describe('capture restoration guard exits (R2)', () => {
     const drifted = (await h.host.snapshot(null as never))!;
     drifted.native.eventId = 7;
     h.setCurrent(drifted);
-    vi.mocked(h.host.snapshot).mockRejectedValue(new Error('RDC_SWITCH_BINDING_CHANGED: stale binding'));
+    vi.mocked(h.host.snapshot).mockRejectedValue(new Error('GPU_SWITCH_BINDING_CHANGED: stale binding'));
 
     // 1. Unliftable blocked declaration carries host-recorded codes into turn_complete output
     const acceptGate = {
@@ -383,10 +383,10 @@ describe('capture restoration guard exits (R2)', () => {
     const acceptedResult = await tool.execute('call-ok', sampleBlockedDeclaration('blocked') as never);
     expect(acceptedResult.details).toMatchObject({
       disposition: 'blocked',
-      captureRestoreFailures: [{ source: 'status', code: 'RDC_SWITCH_BINDING_CHANGED', exit: 'ask-user' }],
+      captureRestoreFailures: [{ source: 'status', code: 'GPU_SWITCH_BINDING_CHANGED', exit: 'ask-user' }],
     });
     expect((acceptedResult.content[0] as { type: 'text'; text: string }).text).toContain(
-      'Host-recorded capture restoration block: status: RDC_SWITCH_BINDING_CHANGED (exit: ask-user).',
+      'Host-recorded capture restoration block: status: GPU_SWITCH_BINDING_CHANGED (exit: ask-user).',
     );
     await expect(
       recordTerminalReplayRestoration({ turnHandle: h.turn } as unknown as AgentTurnRun),
@@ -409,7 +409,7 @@ describe('capture restoration guard exits (R2)', () => {
     }
     const paused = tool.execute('refuse-limit', sampleBlockedDeclaration('completed') as never);
     await expect(paused).rejects.toThrow(CLOSING_PAUSE_INSTRUCTION);
-    await expect(paused).rejects.toThrow('[capture_restore] RDC_RESTORE_UNCONFIRMED');
+    await expect(paused).rejects.toThrow('[capture_restore] GPU_RESTORE_UNCONFIRMED');
     expect(named).toEqual([['capture_restore'], ['capture_restore'], ['capture_restore']]);
   });
 });

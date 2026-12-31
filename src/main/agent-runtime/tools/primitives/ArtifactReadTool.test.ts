@@ -8,7 +8,7 @@ const { read, recordedRequest, decodeImage, archivedMessage } = vi.hoisted(() =>
 }));
 vi.mock('./archivedJournalMessage', () => ({ readArchivedJournalMessage: archivedMessage }));
 vi.mock('electron', () => ({ nativeImage: { createFromBuffer: decodeImage } }));
-vi.mock('../../../rdc/RecordedRdcRequest', () => ({ materializeRecordedRdcRequest: recordedRequest }));
+vi.mock('../../../gpu-tool/RecordedGpuRequest', () => ({ materializeRecordedGpuRequest: recordedRequest }));
 
 // A page read is the checked load and then the page over it; `read` stands for both, asked of the loaded artifact.
 vi.mock('../../../sessions/artifacts/SessionArtifactResolver', () => ({

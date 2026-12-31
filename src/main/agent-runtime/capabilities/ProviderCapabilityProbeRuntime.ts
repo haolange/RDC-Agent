@@ -7,7 +7,7 @@ import { resolveAgentRouteCapability } from './RouteCapabilityResolver';
 import type { AssistantMessage } from '../core/types';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 import type { LlmModelCapabilityProbeRequest, LlmProviderEntry } from '@shared/types/settings';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 const PROBE_MAX_OUTPUT_TOKENS = 64;
 
 export interface CapabilityProbeExecution {

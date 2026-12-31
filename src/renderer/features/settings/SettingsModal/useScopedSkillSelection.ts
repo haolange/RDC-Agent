@@ -14,7 +14,7 @@ export function useScopedSkillSelection(scope: SkillSelectionScope) {
   // Include the current project even in user scope so switching workspace supersedes the read in flight.
   const read = useAsyncValue(
     enabled ? JSON.stringify([scope, currentProjectRoot ?? null, revision]) : null,
-    async () => (await window.electronAPI.rdcRuntime.getOverview(projectRoot)).skillSelection,
+    async () => (await window.electronAPI.gpuRuntime.getOverview(projectRoot)).skillSelection,
   );
   const catalog = read.status === 'ready' ? read.value : null;
   const error =

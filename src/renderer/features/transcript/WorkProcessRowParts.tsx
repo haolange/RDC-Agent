@@ -23,7 +23,7 @@ import { useScopedWorkDisclosure } from './ScopedWorkDisclosure';
 import { usePlanReader } from './PlanReaderHost';
 import { isTrackActivity } from './workProcessTrack';
 import { toolHeadline } from './workProcessHeadline';
-import { useRdcProgressSlots } from './RdcProgressLine';
+import { useGpuProgressSlots } from './GpuProgressLine';
 import type { Translator } from '../../i18n/messages';
 
 const PlanReadAction: React.FC<{ plan: NonNullable<ToolRowModel['planReview']> }> = ({ plan }) => {
@@ -144,7 +144,7 @@ export const ToolRow: React.FC<ToolRowProps> = (props) =>
 const ToolCard: React.FC<ToolRowProps> = ({ row, diagnosticsAction, density = 'normal', grouped = false }) => {
   const { t } = useI18n();
   const statusLabel = toolStatusLabel(row, t);
-  const progress = useRdcProgressSlots(row.id, row.status === 'running');
+  const progress = useGpuProgressSlots(row.id, row.status === 'running');
   const diagnostics = progress.facts ? [...(row.diagnostics ?? []), ...progress.facts] : row.diagnostics;
   const canExpand = hasToolDetails(row, Boolean(diagnostics || diagnosticsAction));
   const web = row.family === 'web';

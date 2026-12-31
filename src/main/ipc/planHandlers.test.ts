@@ -33,7 +33,7 @@ vi.mock('../sessions/store/sessionStores', () => ({
     return new StorageIo();
   },
 }));
-vi.mock('../runtime/AppPathService', () => ({ appPathService: { getProjectRdcPaths: mocks.paths } }));
+vi.mock('../runtime/AppPathService', () => ({ appPathService: { getProjectResourcePaths: mocks.paths } }));
 vi.mock('../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi.fn() } }));
 vi.mock('../conversation/ConversationService', () => ({
   conversationService: {
@@ -63,10 +63,10 @@ let root: string;
 const invoke = (channel: string, args: unknown) => mocks.handlers.get(channel)!(null, args);
 beforeEach(() => {
   vi.clearAllMocks();
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-plan-ipc-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-plan-ipc-'));
   context.state.currentSessionId = 's';
   mocks.location.mockReturnValue({ project: { rootPath: root } });
-  mocks.paths.mockReturnValue({ plansPath: path.join(root, '.rdc-agent', 'plans') });
+  mocks.paths.mockReturnValue({ plansPath: path.join(root, '.gpu-agent', 'plans') });
   mocks.read.mockReturnValue({
     markdown: '# Old body\n',
     hash: request.expectedHash,

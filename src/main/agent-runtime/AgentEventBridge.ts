@@ -6,7 +6,7 @@ import { AppError } from '@shared/errors/appError';
 
 import { assertNever } from '@shared/utils/assertNever';
 import { generateEventId, nowMs } from '@shared/utils/id';
-import { isRdcProgressUpdate } from '../rdc/RdcOperationProgress';
+import { isGpuProgressUpdate } from '../gpu-tool/GpuOperationProgress';
 import { recordedFailureCode } from '../runtime/toolFailure';
 import { toSharedThinkingArtifact } from './reasoning/ReasoningArtifacts';
 import type {
@@ -281,14 +281,14 @@ function translateToolExecutionEnd(
 }
 
 /**
- * Only an RDC operation's progress crosses over, as the ephemeral `tool.progress`; other partial results (a shell's
+ * Only a GPU operation's progress crosses over, as the ephemeral `tool.progress`; other partial results (a shell's
  * live output) stay inside the tool. Progress never reaches the model: it sees the final result only.
  */
 function translateToolProgress(
   event: Extract<AgentLoopEvent, { type: 'tool_execution_update' }>,
   context: AgentEventBridgeContext,
 ): AgentEvent | null {
-  if (!isRdcProgressUpdate(event.partialResult)) return null;
+  if (!isGpuProgressUpdate(event.partialResult)) return null;
   return buildSharedAgentEvent(
     'tool.progress',
     { toolCallId: event.toolCallId, toolName: event.toolName, progress: { ...event.partialResult.progress } },

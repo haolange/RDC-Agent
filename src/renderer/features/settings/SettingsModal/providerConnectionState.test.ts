@@ -16,7 +16,7 @@ function vertexProvider(): LlmProviderEntry {
     protocol: 'GoogleVertexGemini',
     models: [],
     connectionValues: {
-      GOOGLE_VERTEX_PROJECT: 'rdc-project',
+      GOOGLE_VERTEX_PROJECT: 'gpu-project',
       GOOGLE_VERTEX_LOCATION: 'us-central1',
     },
     hasStoredConnectionSecrets: { GOOGLE_VERTEX_ACCESS_TOKEN: true },
@@ -44,7 +44,7 @@ describe('providerConnectionState', () => {
     const provider = vertexProvider();
     const draft = createProviderConnectionDraft(provider);
     expect(draft.connectionValues).toMatchObject({
-      GOOGLE_VERTEX_PROJECT: 'rdc-project',
+      GOOGLE_VERTEX_PROJECT: 'gpu-project',
       GOOGLE_VERTEX_LOCATION: 'us-central1',
       GOOGLE_VERTEX_ACCESS_TOKEN: '',
     });
@@ -60,7 +60,7 @@ describe('providerConnectionState', () => {
     draft.connectionValues.GOOGLE_VERTEX_LOCATION = 'europe-west4';
     expect(getConnectionDraftSignature(draft)).not.toBe(before);
     expect(projectEndpointTemplate(draft.baseUrl, draft.connectionValues)).toBe(
-      'https://europe-west4-aiplatform.googleapis.com/v1/projects/rdc-project',
+      'https://europe-west4-aiplatform.googleapis.com/v1/projects/gpu-project',
     );
     draft.connectionValues.GOOGLE_VERTEX_PROJECT = '';
     expect(isConnectionDraftComplete(provider, draft)).toBe(false);

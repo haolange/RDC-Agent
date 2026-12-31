@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe('faultInjectionContract: main crash storage recovery', () => {
   it('keeps atomically written JSON after the writer process exits uncleanly', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-main-crash-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-main-crash-'));
     roots.push(root);
     const filePath = path.join(root, 'projects.json');
     const worker = path.join(root, 'writer.cjs');
@@ -47,7 +47,7 @@ process.exit(1);
   });
 
   it('keeps the previous durable JSON when the process dies before rename', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-fault-pre-rename-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-fault-pre-rename-'));
     roots.push(root);
     const filePath = path.join(root, 'projects.json');
     const io = new StorageIo();

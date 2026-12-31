@@ -1,16 +1,16 @@
-import { RdcExecutionReceipts, type RdcExecutionReceipt } from '../rdc/RdcExecutionReceipts';
-import { rdcDigest } from '../rdc/RdcOperationCatalog';
+import { GpuExecutionReceipts, type GpuExecutionReceipt } from '../gpu-tool/GpuExecutionReceipts';
+import { gpuDigest } from '../gpu-tool/GpuOperationCatalog';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
 
 /** Signed fixture results model a successful native A-B-A; never a production evidence source. */
-export function executionReceiptFixtures(sessionId: string, experimentId: string): RdcExecutionReceipt[] {
+export function executionReceiptFixtures(sessionId: string, experimentId: string): GpuExecutionReceipt[] {
   return ['baseline', 'intervention', 'variant', 'rollback', 'restored'].map((phase, index) => {
     const operation =
       phase === 'intervention'
-        ? 'rd.shader.edit_and_replace'
+        ? 'shader.edit_and_replace'
         : phase === 'rollback'
-          ? 'rd.shader.revert_replacement'
-          : 'rd.perf.get_event_durations';
+          ? 'shader.revert_replacement'
+          : 'metric.get_event_durations';
     const args: Record<string, unknown> = {
       session_id: 'replay-fixture',
       ...(phase === 'rollback' ? { replacement_id: 'replacement-fixture' } : {}),
@@ -44,9 +44,9 @@ export function executionReceiptFixtures(sessionId: string, experimentId: string
             : { kind: 'measurement', method: 'event_durations', conditionsFingerprint: 'b'.repeat(64), values: [2] },
       operation,
       args,
-      argsFingerprint: rdcDigest(args),
+      argsFingerprint: gpuDigest(args),
       result,
-      resultHash: rdcDigest(result),
+      resultHash: gpuDigest(result),
       startedAt: index * 10,
       completedAt: index * 10 + 1,
       exitCode: 0,
@@ -54,10 +54,10 @@ export function executionReceiptFixtures(sessionId: string, experimentId: string
   });
 }
 export function seedExecutionEvidence(
-  store: RdcExecutionReceipts,
+  store: GpuExecutionReceipts,
   sessionId: string,
   experimentId: string,
-  transform?: (records: RdcExecutionReceipt[]) => void,
+  transform?: (records: GpuExecutionReceipt[]) => void,
 ): NonNullable<ExperimentRecord['executionEvidence']> {
   const records = executionReceiptFixtures(sessionId, experimentId);
   transform?.(records);

@@ -29,8 +29,8 @@ function generatedFile(label: string) {
   if (/^image-[a-f0-9]{8,}\.png$/i.test(name)) return 'image';
   if (/^subagent-(?:subagent-|execution_)[\da-f_-]{12,}\.json$/i.test(name)) return 'agent';
   if (/^invart-[\da-f-]{12,}\.json$/i.test(name)) return 'artifact';
-  if (/^rdc-receipt-[\da-f-]{36}\.json$/i.test(name)) return 'receipt';
-  if (/^rdc-lifecycle-[\da-f-]{36}\.json$/i.test(name)) return 'replay';
+  if (/^gpu-receipt-[\da-f-]{36}\.json$/i.test(name)) return 'receipt';
+  if (/^gpu-lifecycle-[\da-f-]{36}\.json$/i.test(name)) return 'replay';
   return null;
 }
 

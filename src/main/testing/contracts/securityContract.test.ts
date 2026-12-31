@@ -26,8 +26,8 @@ describe('securityContract: browser bridge', () => {
   });
 
   it('exposes read/mutation/high-impact channels with FULL_ACCESS, never desktop-only', () => {
-    const previousFullAccess = process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS;
-    process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS = '1';
+    const previousFullAccess = process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS;
+    process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS = '1';
     try {
       for (const channel of RENDERER_INVOKE_CHANNELS) {
         const capability = resolveBridgeChannelCapability(channel);
@@ -38,8 +38,8 @@ describe('securityContract: browser bridge', () => {
         }
       }
     } finally {
-      if (previousFullAccess === undefined) delete process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS;
-      else process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS = previousFullAccess;
+      if (previousFullAccess === undefined) delete process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS;
+      else process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS = previousFullAccess;
     }
   });
 

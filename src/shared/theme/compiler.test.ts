@@ -32,16 +32,16 @@ describe('preset contrast', () => {
     ).toBeGreaterThanOrEqual(TEXT_CONTRAST);
   });
 
-  it('moves only the default RDC values that missed AA', () => {
-    const rdc = THEME_PRESET_CATALOG[0];
-    const dark = compileThemeChrome(rdc.dark, 'dark');
+  it('moves only the default GPU values that missed AA', () => {
+    const gpu = THEME_PRESET_CATALOG[0];
+    const dark = compileThemeChrome(gpu.dark, 'dark');
     expect(dark['--color-focus-ring']).toBe(dark['--color-accent-500']);
     expect([dark['--color-text-secondary'], dark['--color-info'], dark['--color-error']]).toEqual([
       '197 197 197',
       '56 189 248',
       '255 138 128',
     ]);
-    const light = compileThemeChrome(rdc.light, 'light');
+    const light = compileThemeChrome(gpu.light, 'light');
     // Declared fixes: the accent focus ring read 2.5:1 and the sky-blue info 1.7:1 on the light chrome.
     expect([light['--color-accent-500'], light['--color-focus-ring']]).toEqual(['27 157 204', '24 140 181']);
     expect(light['--color-info']).toBe('5 110 156');
@@ -55,7 +55,7 @@ describe('preset contrast', () => {
 });
 
 const chrome = {
-  presetId: 'rdc' as const,
+  presetId: 'gpu' as const,
   accent: '#33d1ff',
   surface: '#101418',
   ink: '#e8eef5',
@@ -128,15 +128,15 @@ describe('theme compiler', () => {
   });
 });
 
-describe('neutral RDC default', () => {
-  it('moves a stored RDC chrome still on the retired blue-grey default to the neutral one, and keeps edits', () => {
+describe('neutral GPU default', () => {
+  it('moves a stored GPU chrome still on the retired blue-grey default to the neutral one, and keeps edits', () => {
     const retired = sanitizeThemeChrome(
-      { presetId: 'rdc', accent: '#33d1ff', surface: '#0F1115', ink: '#f4f6f8', contrast: 45 },
+      { presetId: 'gpu', accent: '#33d1ff', surface: '#0F1115', ink: '#f4f6f8', contrast: 45 },
       'dark',
     );
     expect([retired.surface, retired.ink, retired.accent]).toEqual(['#141414', '#f0f0f0', '#33d1ff']);
     const edited = sanitizeThemeChrome(
-      { presetId: 'rdc', accent: '#33d1ff', surface: '#101418', ink: '#f4f6f8', contrast: 45 },
+      { presetId: 'gpu', accent: '#33d1ff', surface: '#101418', ink: '#f4f6f8', contrast: 45 },
       'dark',
     );
     expect(edited.surface).toBe('#101418');

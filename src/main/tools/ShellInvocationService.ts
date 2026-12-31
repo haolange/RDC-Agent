@@ -69,7 +69,7 @@ export class ShellInvocationService {
       return {
         exitCode: 2,
         stdout: '',
-        stderr: 'RDC-Tool CLI command is not configured.',
+        stderr: 'GPU Tool CLI command is not configured.',
         duration_ms: nowMs() - startTime,
       };
     }

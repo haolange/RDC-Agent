@@ -13,7 +13,7 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'rdc-csp-dev-styles',
+      name: 'gpu-csp-dev-styles',
       apply: 'serve',
       enforce: 'post',
       transform(code, id) {

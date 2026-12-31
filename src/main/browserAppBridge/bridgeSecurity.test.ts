@@ -24,7 +24,7 @@ describe('browserAppBridge security', () => {
   beforeEach(() => {
     hasRegisteredIpcChannelMock.mockReset();
     hasRegisteredIpcChannelMock.mockReturnValue(true);
-    delete process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS;
+    delete process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS;
   });
 
   it('creates a 256-bit bearer token', () => {
@@ -42,10 +42,10 @@ describe('browserAppBridge security', () => {
 
   it('reads an HttpOnly strict bridge auth cookie set by /qa entry', () => {
     const origin = 'http://127.0.0.1:5127';
-    expect(resolveBridgeCookieToken('rdcBridgeToken-5127=abc%2F123; other=1', origin)).toBe('abc/123');
+    expect(resolveBridgeCookieToken('gpuBridgeToken-5127=abc%2F123; other=1', origin)).toBe('abc/123');
     expect(resolveBridgeCookieToken('other=1', origin)).toBeNull();
     const cookie = buildBridgeAuthCookie('secret', origin);
-    expect(cookie).toContain('rdcBridgeToken-5127=secret');
+    expect(cookie).toContain('gpuBridgeToken-5127=secret');
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Strict');
     expect(buildBridgeAuthCookie('secret', 'https://127.0.0.1:5127')).toContain('Secure');
@@ -76,8 +76,8 @@ describe('browserAppBridge security', () => {
     for (const channel of [
       'command:execute',
       'settings:patch',
-      'rdc-runtime:trustMcp',
-      'rdc-runtime:revokeMcp',
+      'gpu-runtime:trustMcp',
+      'gpu-runtime:revokeMcp',
       'memory:issueApprovalToken',
       'device:prepare',
       'conversation:answerPlanReview',
@@ -86,12 +86,12 @@ describe('browserAppBridge security', () => {
     ]) {
       expect(isBridgeChannelAllowed(channel), channel).toBe(false);
     }
-    process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS = '1';
+    process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS = '1';
     for (const channel of [
       'command:execute',
       'settings:patch',
-      'rdc-runtime:trustMcp',
-      'rdc-runtime:revokeMcp',
+      'gpu-runtime:trustMcp',
+      'gpu-runtime:revokeMcp',
       'memory:issueApprovalToken',
       'device:prepare',
       'conversation:answerPlanReview',

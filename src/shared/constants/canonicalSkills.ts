@@ -9,11 +9,11 @@ export const GENERAL_SKILL_IDS = [
   'simplify',
   'remember',
   'surface-composition',
-  'rdc-context',
-  'rdc-operations',
-  'debugger-rdc-tools',
-  'analyzer-rdc-tools',
-  'optimizer-rdc-tools',
+  'gpu-context',
+  'gpu-operations',
+  'debugger-gpu-tools',
+  'analyzer-gpu-tools',
+  'optimizer-gpu-tools',
 ] as const;
 
 export const MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS = [
@@ -52,11 +52,11 @@ export type SkillCallEntry = 'agent.md-skills' | 'task-matched-or-explicit';
 export type CanonicalSkillLane = 'general' | 'mission-knowledge-coordinator';
 
 /** Operation knowledge: shared CLI rules plus one manual for each Mission. Never an execution grant. */
-export const RDC_OPERATION_MANUAL_SKILL_IDS = [
-  'rdc-operations',
-  'debugger-rdc-tools',
-  'analyzer-rdc-tools',
-  'optimizer-rdc-tools',
+export const GPU_OPERATION_MANUAL_SKILL_IDS = [
+  'gpu-operations',
+  'debugger-gpu-tools',
+  'analyzer-gpu-tools',
+  'optimizer-gpu-tools',
 ] as const;
 
 export const SKILL_ARMED_BY_PROFILE: Record<string, readonly string[]> = {

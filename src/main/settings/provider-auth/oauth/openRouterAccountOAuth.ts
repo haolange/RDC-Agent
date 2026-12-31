@@ -103,7 +103,7 @@ export function startOpenRouterCallbackServer(
             return;
           }
           response.writeHead(200, { 'Content-Type': 'text/html' });
-          response.end('<html><body>RDC Agent OpenRouter sign-in complete. You can return to the app.</body></html>');
+          response.end('<html><body>GPU Agent OpenRouter sign-in complete. You can return to the app.</body></html>');
         })
         .catch((error) => {
           flow.error = error instanceof Error ? error.message : String(error);

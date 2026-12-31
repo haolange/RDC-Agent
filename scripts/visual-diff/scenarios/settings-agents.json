@@ -45,7 +45,7 @@
     "argsKey": "[]",
     "result": {
      "version": "0.6.0-rc.12",
-     "productName": "rdc-agent",
+     "productName": "gpu-agent",
      "systemTheme": "light",
      "previousInstance": null
     }
@@ -81,7 +81,7 @@
        "namespace": "system",
        "severity": "info",
        "title": "App ready",
-       "summary": "RDC Agent 主进程已启动。",
+       "summary": "GPU Agent 主进程已启动。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -95,8 +95,8 @@
        "scope": "app",
        "namespace": "system",
        "severity": "success",
-       "title": "RDC-Tool CLI invoker ready",
-       "summary": "RDC-Tool CLI invoker 诊断已加载。",
+       "title": "GPU Tool CLI invoker ready",
+       "summary": "GPU Tool CLI invoker 诊断已加载。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -189,7 +189,7 @@
     }
    }
   ],
-  "rdc-runtime:overview": [
+  "gpu-runtime:overview": [
    {
     "ref": "5df68882c05a49aef2762702"
    },

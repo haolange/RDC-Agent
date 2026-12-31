@@ -1,14 +1,14 @@
 # Agent Manifest 与模型选择
 
-RDC-Agent 以 `.agent.md` 作为 agent 行为配置的唯一产品入口。Settings UI 读取和写入同一组文件，因此用户可以通过 GUI 或 Markdown 配置 agent。每个 Agent 用哪个模型和推理档位不在 `.agent.md` 里，而在用户设置：默认值在 Settings → 模型服务的「模型分工」，逐 Agent 覆盖在 Settings → Agents（见「模型选择」）。
+GPU Agent 以 `.agent.md` 作为 agent 行为配置的唯一产品入口。Settings UI 读取和写入同一组文件，因此用户可以通过 GUI 或 Markdown 配置 agent。每个 Agent 用哪个模型和推理档位不在 `.agent.md` 里，而在用户设置：默认值在 Settings → 模型服务的「模型分工」，逐 Agent 覆盖在 Settings → Agents（见「模型选择」）。
 
 ## Manifest 位置
 
 Agent manifests 按 scope 解析，优先级 `builtin < user < project`，整资源替换：
 
 - builtin：`resources/agent-runtime/agents/*.agent.md`
-- user：`~/.rdc-agent/agents/*.agent.md`
-- project：`<project-root>/.rdc-agent/agents/*.agent.md`
+- user：`~/.gpu-agent/agents/*.agent.md`
+- project：`<project-root>/.gpu-agent/agents/*.agent.md`
 
 四个用户入口（`general` / `debugger` / `analyzer` / `optimizer`）+ 八个内部 builtin（`user-invocable: false`）：investigator、executor、researcher、reporter、verifier、structure-analyst、shader-analyst、pixel-analyst；user/project 可覆盖任一 builtin id 或新增合法自定义 id。旧的 custom-manifest fallback 已禁止；合法的自定义 id 按上述优先级解析（见 ARCHITECTURE 裁决 A）。保留 id 包括 ask/plan/edit、历史 S0 specialist id 与已退役的内部 id（generator、knowledge-scout、report-writer、pass-analyst、pipeline-analyst、resource-analyst）（见 `src/main/settings/settings-core/reservedAgentIds.ts`），禁止使用：剔出 effective snapshot 并诊断 `AGENT_ID_RESERVED_HISTORICAL`。运行时不写 user seed。设置中编辑内置 Agent 时采用 copy-on-write，向 User scope 保存整份声明；编辑 Project 覆写写回 Project scope。删除覆写后恢复下层声明。
 
@@ -67,16 +67,16 @@ Composer 与 orchestrator 的切换列表来自 `enabled && userInvocable` 为�
 
 ## 模型选择
 
-模型只存用户设置 `~/.rdc-agent/config.json` 的 `agentModels`（必有段，未设置时为空绑定）：`default` 是默认模型与推理档位，`byAgent[agentId]` 可只设模型或只设档位，缺的字段逐项取默认。可选的 `review` 是自动审查使用的模型与档位，同样逐项回落到默认，在 Settings → 模型服务「模型分工」的「自动审查模型」一行编辑（默认模型与下面的收尾复核模型也在这一组）；它随回合冻结，从不沿用被审回合的模型，见 [`../contracts/permissions.md`](../contracts/permissions.md)「自动审查」。可选的 `closingReview` 是获批调查收尾复核使用的模型与档位，在「收尾复核模型」一行编辑：它从不回落到默认模型；未设置时沿用本次执行的模型与档位，只设档位时用执行的模型按该档位重新规划，设了模型则用该模型（未设档位时取模型默认）。它同样随回合冻结，设了却无法规划时获批执行在准备阶段失败，不借用其它模型，见 [`../contracts/runtime-kernel.md`](../contracts/runtime-kernel.md)「收尾复核」。项目不能指定模型。子执行按目标 Agent 解析，不继承父会话。Settings 改动立即生效于下一次请求。
+模型只存用户设置 `~/.gpu-agent/config.json` 的 `agentModels`（必有段，未设置时为空绑定）：`default` 是默认模型与推理档位，`byAgent[agentId]` 可只设模型或只设档位，缺的字段逐项取默认。可选的 `review` 是自动审查使用的模型与档位，同样逐项回落到默认，在 Settings → 模型服务「模型分工」的「自动审查模型」一行编辑（默认模型与下面的收尾复核模型也在这一组）；它随回合冻结，从不沿用被审回合的模型，见 [`../contracts/permissions.md`](../contracts/permissions.md)「自动审查」。可选的 `closingReview` 是获批调查收尾复核使用的模型与档位，在「收尾复核模型」一行编辑：它从不回落到默认模型；未设置时沿用本次执行的模型与档位，只设档位时用执行的模型按该档位重新规划，设了模型则用该模型（未设档位时取模型默认）。它同样随回合冻结，设了却无法规划时获批执行在准备阶段失败，不借用其它模型，见 [`../contracts/runtime-kernel.md`](../contracts/runtime-kernel.md)「收尾复核」。项目不能指定模型。子执行按目标 Agent 解析，不继承父会话。Settings 改动立即生效于下一次请求。
 
 Composer 和计划面板选择「按 Agent 配置」时，模型与推理档位取自当前 Agent，交接后取自执行 Agent。手调参数仅当前 Agent 有效，重选跟随会重置。明确选择模型时，按目标模型支持的档位恢复该路由的手调值或沿用可用偏好，不支持时取目标模型默认值。覆盖和参数一起保留在会话中，首次发送前使用草稿。只有跟随 Agent 时才提示其配置的档位不可用。都未配置时提示选择模型。
 
 ## Tool Tokens
 
-Manifest 的工具名是 canonical token，以 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 为准（`src/shared/constants/agentToolTokens.ts`），每组工具只有一个 token；也可以直接写具体工具 id、`mcp__*` 或以 `*` 结尾的通配。其他名字诊断为未知 token，整份判无效。Session 身份经 `runtimeContext` token 展开为 `runtime_context` 工具；RDC 能力由 `rdc` 声明。回合装配时根据角色、有效天花板、委派与现场绑定裁剪能力。只声明 `shell` 的 Profile 只能使用命令工具，不能借此申请回放租约。
+Manifest 的工具名是 canonical token，以 `CANONICAL_TOOL_TOKEN_EXPANSIONS` 为准（`src/shared/constants/agentToolTokens.ts`），每组工具只有一个 token；也可以直接写具体工具 id、`mcp__*` 或以 `*` 结尾的通配。其他名字诊断为未知 token，整份判无效。Session 身份经 `runtimeContext` token 展开为 `runtime_context` 工具；GPU 能力由 `gpu` 声明。回合装配时根据角色、有效天花板、委派与现场绑定裁剪能力。只声明 `shell` 的 Profile 只能使用命令工具，不能借此申请回放租约。
 
 Tasks 能力由 route 与冻结工具集决定，不是独立 profile：只读 route 仅注入 `task_list` / `task_get`；可写 route 仅在冻结工具集确实包含 mutation 工具时才宣称可写（`task_create` / `task_update` / `task_stop`）。text-only route 不接收 tool schemas，Prompt 不得模仿或反复搜索不可用的 Tasks 工具。`askUser` token 仍是用户询问工具。`debugger` / `analyzer` / `optimizer` 是 Mission Planning Orchestrator；`general` 是 Execution Orchestrator。Mission 为 plan-only（见裁决 J）；General 在 policy 允许时可使用 `shell` / `write` / `edit` / `runtimeContext`。ask/plan/edit **不是**现行 agent 身份。
 
-## Plan 输出与 RDC 操作
+## Plan 输出与 GPU 操作
 
 `plan_artifact` 人机门、execution offer 与声明交接见 `ARCHITECTURE.md` 裁决 D 与 J；Open `.rdc`、预览与关闭等固定原生操作及其边界见 `ARCHITECTURE.md` 裁决 J 与 [`docs/contracts/runtime-kernel.md`](../contracts/runtime-kernel.md)。

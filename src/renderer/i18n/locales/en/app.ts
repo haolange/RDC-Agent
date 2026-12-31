@@ -5,7 +5,7 @@ export const enApp = {
   'app.dismissNotice': 'Dismiss',
   'app.retry': 'Retry',
   'app.copyDetails': 'Copy details',
-  'app.rendererFailureTitle': "RDC-Agent's window stopped working",
+  'app.rendererFailureTitle': "GPU Agent's window stopped working",
   'app.rendererFailureCrashed':
     'It stopped twice in a short time, so it was not reopened automatically. Your sessions are saved; reload to try again.',
   'app.rendererFailureException':
@@ -39,7 +39,7 @@ export const enApp = {
   'app.error.actionFailed': "That didn't go through. Try again.",
   'app.error.loadFailed': "Couldn't load this. Try again shortly.",
   'app.error.saveFailed': "Couldn't save. Your changes are kept.",
-  'app.loadingShell': 'Loading RDC-Agent workbench…',
+  'app.loadingShell': 'Loading GPU Agent workbench…',
   'app.leftSidebarExpand': 'Expand left sidebar',
   'app.leftSidebarCollapse': 'Collapse left sidebar',
   'app.rightPanelExpand': 'Expand right panel',

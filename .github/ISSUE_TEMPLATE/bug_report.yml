@@ -1,5 +1,5 @@
 name: Bug report
-description: Report an RDC-Agent bug
+description: Report a GPU Agent bug
 body:
   - type: markdown
     attributes:
@@ -13,7 +13,7 @@ body:
   - type: input
     id: tool
     attributes:
-      label: RDC-Tool version
+      label: GPU Tool version
     validations:
       required: true
   - type: input

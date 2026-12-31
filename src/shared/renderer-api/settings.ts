@@ -13,21 +13,21 @@ export function createMemoryApi(transport: RendererApiTransport): MemoryApi {
   };
 }
 
-export function createRdcRuntimeApi(transport: RendererApiTransport): ElectronAPI['rdcRuntime'] {
+export function createGpuRuntimeApi(transport: RendererApiTransport): ElectronAPI['gpuRuntime'] {
   return {
     getOverview: (projectRoot) =>
-      transport.invoke('rdc-runtime:overview', ...(projectRoot === undefined ? [] : [projectRoot])),
-    validateResource: (request) => transport.invoke('rdc-runtime:validate', request),
-    upsertResource: (request) => transport.invoke('rdc-runtime:upsert', request),
-    importResource: (request) => transport.invoke('rdc-runtime:import', request),
+      transport.invoke('gpu-runtime:overview', ...(projectRoot === undefined ? [] : [projectRoot])),
+    validateResource: (request) => transport.invoke('gpu-runtime:validate', request),
+    upsertResource: (request) => transport.invoke('gpu-runtime:upsert', request),
+    importResource: (request) => transport.invoke('gpu-runtime:import', request),
     deleteResource: (kind, scope, id, projectRoot) =>
-      transport.invoke('rdc-runtime:delete', kind, scope, id, ...(projectRoot === undefined ? [] : [projectRoot])),
-    revealResource: (sourcePath) => transport.invoke('rdc-runtime:reveal', sourcePath),
-    trustHook: (projectRoot, hookId) => transport.invoke('rdc-runtime:trustHook', projectRoot, hookId),
-    revokeHook: (projectRoot, hookId) => transport.invoke('rdc-runtime:revokeHook', projectRoot, hookId),
-    trustMcp: (projectRoot, descriptorId) => transport.invoke('rdc-runtime:trustMcp', projectRoot, descriptorId),
-    revokeMcp: (projectRoot, descriptorId) => transport.invoke('rdc-runtime:revokeMcp', projectRoot, descriptorId),
-    testHook: (event, projectRoot, hookId) => transport.invoke('rdc-runtime:testHook', event, projectRoot, hookId),
+      transport.invoke('gpu-runtime:delete', kind, scope, id, ...(projectRoot === undefined ? [] : [projectRoot])),
+    revealResource: (sourcePath) => transport.invoke('gpu-runtime:reveal', sourcePath),
+    trustHook: (projectRoot, hookId) => transport.invoke('gpu-runtime:trustHook', projectRoot, hookId),
+    revokeHook: (projectRoot, hookId) => transport.invoke('gpu-runtime:revokeHook', projectRoot, hookId),
+    trustMcp: (projectRoot, descriptorId) => transport.invoke('gpu-runtime:trustMcp', projectRoot, descriptorId),
+    revokeMcp: (projectRoot, descriptorId) => transport.invoke('gpu-runtime:revokeMcp', projectRoot, descriptorId),
+    testHook: (event, projectRoot, hookId) => transport.invoke('gpu-runtime:testHook', event, projectRoot, hookId),
   };
 }
 

@@ -4,7 +4,7 @@
  * HostDescriptor from here. Tests inject another host with describeHost().
  */
 
-/** Runtime target in the RDC-Tool naming, for example `windows-x64` or `linux-x64`. */
+/** Runtime target in the GPU Tool naming, for example `windows-x64` or `linux-x64`. */
 export type HostTarget = 'windows-x64' | 'linux-x64' | (string & {});
 
 export interface HostDescriptor {

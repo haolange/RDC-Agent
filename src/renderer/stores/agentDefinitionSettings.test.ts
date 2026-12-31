@@ -14,7 +14,7 @@ const definition = (label: string): AgentManifestDefinition => ({
   name: 'Ask',
   description: '',
   argumentHint: '',
-  target: 'rdc-agent',
+  target: 'gpu-agent',
   icon: 'message-orbit',
   accent: '#33d1ff',
   disableModelInvocation: false,

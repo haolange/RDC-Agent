@@ -16,7 +16,7 @@ describe('PlanArtifactWriter', () => {
   });
 
   async function fixture() {
-    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), 'rdc-plan-artifact-'));
+    const projectsRoot = await mkdtemp(path.join(os.tmpdir(), 'gpu-plan-artifact-'));
     roots.push(projectsRoot);
     const sessionPath = path.join(projectsRoot, 'sess');
     await mkdir(sessionPath, { recursive: true });

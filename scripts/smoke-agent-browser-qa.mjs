@@ -7,8 +7,8 @@
  *   2) pnpm run smoke:agent-browser
  *
  * Optional env:
- *   RDC_AGENT_SMOKE_BRIDGE_URL=http://127.0.0.1:5127
- *   RDC_AGENT_SMOKE_START=1  — spawn start:agent-browser and wait for /qa log line
+ *   GPU_AGENT_SMOKE_BRIDGE_URL=http://127.0.0.1:5127
+ *   GPU_AGENT_SMOKE_START=1  — spawn start:agent-browser and wait for /qa log line
  */
 
 import { spawn } from 'node:child_process';
@@ -20,9 +20,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
-const DEFAULT_BASE = process.env.RDC_AGENT_SMOKE_BRIDGE_URL?.trim() || 'http://127.0.0.1:5127';
-const START = process.env.RDC_AGENT_SMOKE_START === '1';
-const TIMEOUT_MS = Number(process.env.RDC_AGENT_SMOKE_TIMEOUT_MS || 120_000);
+const DEFAULT_BASE = process.env.GPU_AGENT_SMOKE_BRIDGE_URL?.trim() || 'http://127.0.0.1:5127';
+const START = process.env.GPU_AGENT_SMOKE_START === '1';
+const TIMEOUT_MS = Number(process.env.GPU_AGENT_SMOKE_TIMEOUT_MS || 120_000);
 
 function fail(message) {
   console.error(`[smoke:agent-browser] ${message}`);
@@ -49,7 +49,7 @@ async function assertQaSurface(baseUrl, qaUrl) {
   const setCookie = qa.response.headers.get('set-cookie') || '';
   const bridgeAddress = new URL(baseUrl);
   const port = bridgeAddress.port || (bridgeAddress.protocol === 'https:' ? '443' : '80');
-  if (!setCookie.startsWith(`rdcBridgeToken-${port}=`)) {
+  if (!setCookie.startsWith(`gpuBridgeToken-${port}=`)) {
     fail('GET /qa missing the auth cookie for this bridge port');
     return null;
   }
@@ -154,14 +154,14 @@ async function assertQaSurface(baseUrl, qaUrl) {
 }
 
 /**
- * Starts a disposable Browser QA instance: no RDC_AGENT_USER_DATA, so the launcher creates a temporary userData and
- * the main process keeps the user resource root inside it. The machine's real userData and ~/.rdc-agent stay untouched.
+ * Starts a disposable Browser QA instance: no GPU_AGENT_USER_DATA, so the launcher creates a temporary userData and
+ * the main process keeps the user resource root inside it. The machine's real userData and ~/.gpu-agent stay untouched.
  */
 async function waitForBridgeFromChild() {
   const env = { ...process.env };
-  delete env.RDC_AGENT_USER_DATA;
-  delete env.RDC_AGENT_USE_CANONICAL_USERDATA;
-  const child = spawn(process.execPath, [path.join(repoRoot, 'scripts/launch-rdc-agent.mjs'), '--mode', 'browser'], {
+  delete env.GPU_AGENT_USER_DATA;
+  delete env.GPU_AGENT_USE_CANONICAL_USERDATA;
+  const child = spawn(process.execPath, [path.join(repoRoot, 'scripts/launch-gpu-agent.mjs'), '--mode', 'browser'], {
     cwd: repoRoot,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -246,7 +246,7 @@ async function stopChildTree(child) {
 async function removeSmokeUserData(smokeUserData) {
   const resolvedTempRoot = path.resolve(tmpdir());
   const resolvedSmokeRoot = path.resolve(smokeUserData);
-  const safePrefix = `${resolvedTempRoot}${path.sep}rdc-agent${path.sep}qa-`;
+  const safePrefix = `${resolvedTempRoot}${path.sep}gpu-agent${path.sep}qa-`;
   if (!resolvedSmokeRoot.startsWith(safePrefix)) {
     fail(`Refusing to clean unexpected smoke userData path: ${resolvedSmokeRoot}`);
     return;
@@ -271,7 +271,7 @@ async function main() {
   let child = null;
   let smokeUserData = null;
   let baseUrl = DEFAULT_BASE.replace(/\/$/, '');
-  let qaUrl = process.env.RDC_AGENT_SMOKE_QA_URL?.trim() || `${baseUrl}/qa`;
+  let qaUrl = process.env.GPU_AGENT_SMOKE_QA_URL?.trim() || `${baseUrl}/qa`;
 
   try {
     if (START) {
@@ -302,13 +302,13 @@ async function main() {
         const probe = await fetch(qaUrl, { redirect: 'manual' });
         if (probe.status !== 302 && probe.status !== 401 && probe.status !== 200) {
           fail(
-            `Bridge not reachable at ${qaUrl} (status ${probe.status}). Start with pnpm run start:agent-browser and use its bootstrap URL, or set RDC_AGENT_SMOKE_START=1.`,
+            `Bridge not reachable at ${qaUrl} (status ${probe.status}). Start with pnpm run start:agent-browser and use its bootstrap URL, or set GPU_AGENT_SMOKE_START=1.`,
           );
           return;
         }
       } catch (error) {
         fail(
-          `Bridge not reachable at ${baseUrl}: ${error instanceof Error ? error.message : String(error)}. Start with pnpm run start:agent-browser, or set RDC_AGENT_SMOKE_START=1.`,
+          `Bridge not reachable at ${baseUrl}: ${error instanceof Error ? error.message : String(error)}. Start with pnpm run start:agent-browser, or set GPU_AGENT_SMOKE_START=1.`,
         );
         return;
       }

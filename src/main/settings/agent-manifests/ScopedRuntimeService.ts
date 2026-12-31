@@ -5,16 +5,16 @@ import { z } from 'zod';
 import { hookEngine } from '../../hooks/HookEngine';
 import { mcpTrustService } from '../settings-core/McpTrustService';
 import { hashScopedResource, scopedResourceResolver } from '../../runtime/ScopedResourceResolver';
-import { assertCurrentRdcReferences } from '../../runtime/rdcResourceIdentifiers';
+import { rejectGpuOperationReferences } from '../../runtime/gpuOperationReferences';
 import { appPathService } from '../../runtime/AppPathService';
 import { projectAgentTrust } from './ProjectAgentTrust';
 import { agentRuntimeConfigService } from './AgentRuntimeConfigService';
 import type {
-  RdcRuntimeOverview,
+  GpuRuntimeOverview,
   ScopedResourceDocument,
   ScopedResourceKind,
   ScopedResourceWriteRequest,
-} from '@shared/types/rdcRuntime';
+} from '@shared/types/gpuRuntime';
 import type { RestrictivePolicy } from '../../runtime/scopedResourceTypes';
 
 const EXTENSIONS: Partial<Record<ScopedResourceKind, string>> = {
@@ -69,9 +69,9 @@ export class ScopedRuntimeService {
   constructor(private readonly hooks = hookEngine) {}
 
   private rootFor(kind: ScopedResourceKind, scope: 'user' | 'project', projectRoot?: string): string {
-    const user = appPathService.getUserRdcPaths();
+    const user = appPathService.getUserResourcePaths();
     const project =
-      scope === 'project' ? appPathService.getProjectRdcPaths(this.requireProject(projectRoot)) : undefined;
+      scope === 'project' ? appPathService.getProjectResourcePaths(this.requireProject(projectRoot)) : undefined;
     const paths = scope === 'user' ? user : project!;
     const map: Partial<Record<ScopedResourceKind, string>> = {
       agent: paths.agentsPath,
@@ -142,11 +142,11 @@ export class ScopedRuntimeService {
     return documents;
   }
 
-  overview(projectRoot?: string): RdcRuntimeOverview {
+  overview(projectRoot?: string): GpuRuntimeOverview {
     appPathService.initializeRuntime();
-    if (projectRoot) appPathService.initializeProjectRdc(projectRoot);
-    const user = appPathService.getUserRdcPaths();
-    const project = projectRoot ? appPathService.getProjectRdcPaths(projectRoot) : undefined;
+    if (projectRoot) appPathService.initializeProjectResources(projectRoot);
+    const user = appPathService.getUserResourcePaths();
+    const project = projectRoot ? appPathService.getProjectResourcePaths(projectRoot) : undefined;
     const hooks = this.hooks.load(user.hooksPath, projectRoot).map((hook) => ({
       id: hook.definition.id,
       scope: hook.scope,
@@ -199,7 +199,7 @@ export class ScopedRuntimeService {
       }
     }
     return {
-      userRoot: user.userRdcRoot,
+      userRoot: user.userResourceRoot,
       ...(projectRoot ? { projectRoot } : {}),
       userPaths: { ...user },
       ...(project ? { projectPaths: { ...project } } : {}),
@@ -213,7 +213,7 @@ export class ScopedRuntimeService {
     };
   }
 
-  trustProjectMcp(projectRoot: string, descriptorId: string): RdcRuntimeOverview {
+  trustProjectMcp(projectRoot: string, descriptorId: string): GpuRuntimeOverview {
     const descriptor = agentRuntimeConfigService.listMcpServers(projectRoot).find((entry) => entry.id === descriptorId);
     if (!descriptor) {
       throw new Error(`MCP descriptor not found: ${descriptorId}`);
@@ -230,7 +230,7 @@ export class ScopedRuntimeService {
     return this.overview(projectRoot);
   }
 
-  revokeProjectMcp(projectRoot: string, descriptorId: string): RdcRuntimeOverview {
+  revokeProjectMcp(projectRoot: string, descriptorId: string): GpuRuntimeOverview {
     mcpTrustService.revoke(projectRoot, descriptorId);
     return this.overview(projectRoot);
   }
@@ -244,13 +244,13 @@ export class ScopedRuntimeService {
         const frontmatter = request.content.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/u)?.[1];
         if (request.kind === 'agent' && frontmatter === undefined) throw new Error('Agent requires YAML frontmatter.');
         const document: unknown = frontmatter === undefined ? {} : YAML.parse(frontmatter);
-        assertCurrentRdcReferences(request.kind, request.id, document, safeId(request.id));
+        rejectGpuOperationReferences(request.kind, request.id, document);
       }
       if (request.kind === 'hook' || request.kind === 'policy')
-        assertCurrentRdcReferences(request.kind, request.id, YAML.parse(request.content));
+        rejectGpuOperationReferences(request.kind, request.id, YAML.parse(request.content));
       if (request.kind === 'policy' && request.scope === 'project' && request.projectRoot) {
         const userPolicyPath = path.join(
-          appPathService.getUserRdcPaths().policiesPath,
+          appPathService.getUserResourcePaths().policiesPath,
           `${safeId(request.id)}.policy.yml`,
         );
         if (fs.existsSync(userPolicyPath)) {

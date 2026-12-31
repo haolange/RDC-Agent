@@ -96,7 +96,7 @@ async function fetchPublicBytes(rawUrl: string): Promise<{ bytes: Uint8Array; mi
   try {
     const { response } = await fetchPublic(rawUrl, {
       accept: 'image/*,*/*;q=0.8',
-      userAgent: 'RDC-Agent/FaviconResolve',
+      userAgent: 'GPU-Agent/FaviconResolve',
       maxResponseBytes: MAX_FAVICON_BYTES,
       maxRedirects: MAX_REDIRECTS,
       timeoutMs: REQUEST_TIMEOUT_MS,
@@ -163,7 +163,7 @@ async function discoverIconUrls(domain: string): Promise<string[]> {
   try {
     const { response, finalUrl } = await fetchPublic(`${httpsOrigin}/`, {
       accept: 'text/html,application/xhtml+xml',
-      userAgent: 'RDC-Agent/FaviconResolve',
+      userAgent: 'GPU-Agent/FaviconResolve',
       maxResponseBytes: MAX_ICON_PAGE_BYTES,
       maxRedirects: MAX_REDIRECTS,
       timeoutMs: REQUEST_TIMEOUT_MS,

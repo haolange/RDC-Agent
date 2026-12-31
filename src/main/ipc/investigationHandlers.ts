@@ -6,7 +6,7 @@ import { InvestigationError, isInvestigationStoreDegraded } from '../investigati
 import { investigationArtifactService } from '../investigation/InvestigationArtifactService';
 import { readInvestigationForRenderer } from '../investigation/rendererRead';
 import { readChatSurface } from '../investigation/surface/chatSurface';
-import { rdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { gpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { executionOfferStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { planArtifactWriter } from '../sessions/run/sessionPlanArtifact';
 import { buildDeveloperReport } from '../reports/developerReport/buildDeveloperReport';
@@ -191,7 +191,7 @@ export function registerInvestigationHandlers(context: WorkbenchIpcContext): voi
 function developerReportSources(sessionId: string): DeveloperReportSources {
   return {
     investigation: investigationArtifactService,
-    figures: { resolver: sessionArtifactResolver, receipts: rdcExecutionReceipts },
+    figures: { resolver: sessionArtifactResolver, receipts: gpuExecutionReceipts },
     approvedOffer: (id) => executionOfferStore.read(id),
     readPlan: (id, uri, hash) => planArtifactWriter.readMarkdown(id, uri, hash).markdown,
     readTasks: () => new TaskRegistry(createSessionTaskStore(sessionId)).readConsistentSnapshot(),

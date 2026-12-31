@@ -7,7 +7,7 @@ import { agentRuntimeConfigService } from '../../settings/agent-manifests/AgentR
 import { promptPlanBuilder, resolvePromptClock } from '../prompt';
 import { combineActiveSkillAllowlists, normalizeToolName } from './RuntimeToolPolicy';
 import type { AgentPermissionSettings } from '@shared/types/settings';
-import type { PromptPlan, PromptSegment } from '@shared/types/rdcRuntime';
+import type { PromptPlan, PromptSegment } from '@shared/types/gpuRuntime';
 import type { RequestPlan } from '@shared/types/providerCapability';
 import type { AgentManifestDefinition } from '@shared/types/agentManifest';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
@@ -56,7 +56,7 @@ export function buildTurnPromptPlan(input: TurnPromptPlanInput): TurnPromptPlan 
   );
   const scopedInstructions = input.projectRootPath
     ? scopedInstructionResolver.resolveForPaths({
-        userInstructionsPath: appPathService.getUserRdcPaths().instructionsPath,
+        userInstructionsPath: appPathService.getUserResourcePaths().instructionsPath,
         projectRoot: input.projectRootPath,
         activePaths,
       })

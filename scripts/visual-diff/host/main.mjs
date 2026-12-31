@@ -122,7 +122,7 @@ function createRecorder(bootstrapUrl) {
       const argsKey = stableArgsKey(args);
       // A handler failure is an answer like any other: the desktop host hands the same error result to the renderer.
       const entry = body.appError
-        ? { argsKey, result: { __rdcIpcError: body.appError } }
+        ? { argsKey, result: { __gpuIpcError: body.appError } }
         : body.success
           ? { argsKey, result: body.result ?? null }
           : { argsKey, error: String(body.error ?? `HTTP ${response.status}`) };
@@ -232,7 +232,7 @@ function createReplayer(responses, respond, theme, options = {}) {
       } finally {
         pending -= 1;
       }
-      if (change?.error) return { __rdcIpcError: change.error };
+      if (change?.error) return { __gpuIpcError: change.error };
       if (change && 'result' in change) return withTheme(change.result, theme);
       if (entry.error) throw new Error(entry.error);
       const result = change?.patch ? patched(entry.result, change.patch) : entry.result;

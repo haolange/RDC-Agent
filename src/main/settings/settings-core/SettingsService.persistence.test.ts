@@ -55,9 +55,9 @@ describe('SettingsService provider persistence', () => {
   let restoreHome: () => void = () => undefined;
 
   beforeEach(() => {
-    previousUserDataEnv = process.env.RDC_AGENT_USER_DATA;
-    userDataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-settings-'));
-    process.env.RDC_AGENT_USER_DATA = userDataRoot;
+    previousUserDataEnv = process.env.GPU_AGENT_USER_DATA;
+    userDataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-settings-'));
+    process.env.GPU_AGENT_USER_DATA = userDataRoot;
     restoreHome = isolateHome(userDataRoot);
     electronMock.userDataRoot = userDataRoot;
     electronMock.encryptionAvailable = true;
@@ -66,15 +66,15 @@ describe('SettingsService provider persistence', () => {
 
   afterEach(() => {
     if (previousUserDataEnv === undefined) {
-      delete process.env.RDC_AGENT_USER_DATA;
+      delete process.env.GPU_AGENT_USER_DATA;
     } else {
-      process.env.RDC_AGENT_USER_DATA = previousUserDataEnv;
+      process.env.GPU_AGENT_USER_DATA = previousUserDataEnv;
     }
     restoreHome();
     fs.rmSync(userDataRoot, { recursive: true, force: true });
   });
 
-  const settingsPathFor = () => path.join(userDataRoot, '.rdc-agent', 'config.json');
+  const settingsPathFor = () => path.join(userDataRoot, '.gpu-agent', 'config.json');
 
   /** Starts a service and returns the settings view the renderer would receive. */
   const started = (service: { initialize(): unknown; settingsView(): SettingsView }): SettingsView => {
@@ -392,7 +392,7 @@ describe('SettingsService provider persistence', () => {
     expect(failure).toBeInstanceOf(SettingsFileError);
     expect(failure).toMatchObject({ code: 'STORAGE_CORRUPT', filePath: settingsPath });
     expect(fs.readFileSync(settingsPath, 'utf8')).toBe(raw);
-    const dataDirectory = path.join(os.tmpdir(), 'rdc-agent-user-data');
+    const dataDirectory = path.join(os.tmpdir(), 'gpu-agent-user-data');
     const text = settingsStartupFailureText(
       'en-US',
       (failure as InstanceType<typeof SettingsFileError>).filePath,
@@ -462,7 +462,7 @@ describe('SettingsService provider persistence', () => {
 
   it('never imports an unkeyed credential', async () => {
     const { secretStorageService } = await import('./SecretStorageService');
-    const workspaceRoot = path.join(userDataRoot, '.rdc-agent');
+    const workspaceRoot = path.join(userDataRoot, '.gpu-agent');
     await writeSettingsFixture({
       providers: { 'chatgpt-account': { authMode: 'account', configuredAuthMode: 'account' } },
     });
@@ -523,7 +523,7 @@ describe('SettingsService provider persistence', () => {
 
   it('stages account-keyed secrets without deleting the source before settings commit', async () => {
     const { secretStorageService } = await import('./SecretStorageService');
-    const workspaceRoot = path.join(userDataRoot, '.rdc-agent');
+    const workspaceRoot = path.join(userDataRoot, '.gpu-agent');
     const sourceRef = secretStorageService.createProviderSecretRef('deepseek');
     const targetRef = secretStorageService.createProviderAccountSecretRef('deepseek', 'account-staged', 'api-key');
     secretStorageService.setSecret(sourceRef, 'sk-staged', workspaceRoot);
@@ -570,7 +570,9 @@ describe('SettingsService provider persistence', () => {
     const secretRef = secretStorageService.createProviderAccountSecretRef('chatgpt-account', 'acct-rotate', 'oauth');
     expect(provider?.models.map((model) => model.id)).toEqual(modelIdsBeforeRotation);
     expect(
-      JSON.parse(secretStorageService.getSecret(secretRef, settings.paths.userRdcRoot)) as { refreshToken: string },
+      JSON.parse(secretStorageService.getSecret(secretRef, settings.paths.userResourceRoot)) as {
+        refreshToken: string;
+      },
     ).toMatchObject({ refreshToken: 'refresh-new' });
   });
 
@@ -816,7 +818,7 @@ describe('SettingsService provider persistence', () => {
     service.update([{ op: 'appearance', value: { theme: 'light' } }]);
     const settings = service.settingsView();
     const provider = service.providerConnections.get('deepseek')!;
-    const filePath = path.join(settings.paths.userRdcRoot, 'config.json');
+    const filePath = path.join(settings.paths.userResourceRoot, 'config.json');
     const before = fs.readFileSync(filePath, 'utf8');
     const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => {
       throw new Error('model preference commit failed');
@@ -835,7 +837,7 @@ describe('SettingsService provider persistence', () => {
         lastSuccessful: { provider },
       });
       expect(fs.readFileSync(filePath, 'utf8')).toBe(before);
-      expect(fs.readdirSync(settings.paths.userRdcRoot).some((name) => name.endsWith('.tmp'))).toBe(false);
+      expect(fs.readdirSync(settings.paths.userResourceRoot).some((name) => name.endsWith('.tmp'))).toBe(false);
     } finally {
       rename.mockRestore();
     }
@@ -901,7 +903,7 @@ describe('SettingsService provider persistence', () => {
 
     service.disconnectProvider('openrouter', 'account');
     expect(service.getProviderOAuthSecret('openrouter')).toBe('');
-    expect(secretStorageService.getSecret(apiSecretRef, initialized.paths.userRdcRoot)).toBe('sk-or-api-key');
+    expect(secretStorageService.getSecret(apiSecretRef, initialized.paths.userResourceRoot)).toBe('sk-or-api-key');
     service.saveProviderConnection(
       'openrouter',
       '',
@@ -1088,17 +1090,17 @@ describe('SettingsService provider persistence', () => {
   });
 
   it.each([30_000, 600_000, 3_600_000])(
-    'preserves an explicit RDC no-progress patience of %ims',
+    'preserves an explicit GPU no-progress patience of %ims',
     async (noProgressTimeoutMs) => {
       const { DEFAULT_TOOLING } = await import('@shared/constants/appSettingsDefaults');
       const settingsPath = await writeSettingsFixture({
-        tooling: { ...DEFAULT_TOOLING, rdcCli: { ...DEFAULT_TOOLING.rdcCli, noProgressTimeoutMs } },
+        tooling: { ...DEFAULT_TOOLING, gpuCli: { ...DEFAULT_TOOLING.gpuCli, noProgressTimeoutMs } },
       });
 
       const { SettingsService } = await import('./SettingsService');
       const runtime = started(new SettingsService());
-      expect(runtime.tooling.rdcCli.noProgressTimeoutMs).toBe(noProgressTimeoutMs);
-      expect(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).tooling.rdcCli.noProgressTimeoutMs).toBe(
+      expect(runtime.tooling.gpuCli.noProgressTimeoutMs).toBe(noProgressTimeoutMs);
+      expect(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).tooling.gpuCli.noProgressTimeoutMs).toBe(
         noProgressTimeoutMs,
       );
     },

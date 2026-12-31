@@ -6,7 +6,7 @@ description-translations:
   zh-CN: 规划编排者：针对错误的渲染结果，把根因的不确定性降到最低。
 argument-hint-translations:
   zh-CN: 错误结果、capture 与期望行为
-target: rdc-agent
+target: gpu-agent
 icon: crosshair-bug
 accent: "#33d1ff"
 disable-model-invocation: false

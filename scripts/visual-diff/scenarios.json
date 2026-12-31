@@ -807,7 +807,7 @@
    "settleMs": 1000
   },
   {
-   "id": "settings-rdc-advanced",
+   "id": "settings-gpu-advanced",
    "steps": [
     {
      "preset": "open-settings"
@@ -821,23 +821,23 @@
      "waitMs": 600
     },
     {
-     "waitFor": "[data-testid=\"settings-rdc-block\"] > summary"
+     "waitFor": "[data-testid=\"settings-gpu-block\"] > summary"
     },
     {
      "click": true,
-     "selector": "[data-testid=\"settings-rdc-block\"] > summary",
+     "selector": "[data-testid=\"settings-gpu-block\"] > summary",
      "waitMs": 400
     },
     {
-     "waitFor": ".settings-rdc-advanced > summary"
+     "waitFor": ".settings-gpu-advanced > summary"
     },
     {
      "click": true,
-     "selector": ".settings-rdc-advanced > summary",
+     "selector": ".settings-gpu-advanced > summary",
      "waitMs": 400
     },
     {
-     "waitFor": "#settings-rdc-no-progress-timeout"
+     "waitFor": "#settings-gpu-no-progress-timeout"
     }
    ],
    "settleMs": 1000
@@ -1306,7 +1306,7 @@
    "settleMs": 1200
   },
   {
-   "id": "working-rdc-progress",
+   "id": "working-gpu-progress",
    "setup": [
     {
      "preset": "ollama"
@@ -1363,10 +1363,10 @@
            "status": "running",
            "toolCalls": [
             {
-             "id": "visual-diff-rdc-call",
-             "toolName": "rdc",
+             "id": "visual-diff-gpu-call",
+             "toolName": "gpu",
              "status": "running",
-             "argsPreview": "{\"operation\": \"rd.texture.get_pixel_history\", \"args\": {\"event_id\": 412, \"x\": 640, \"y\": 360}}",
+             "argsPreview": "{\"operation\": \"texture.get_pixel_history\", \"args\": {\"event_id\": 412, \"x\": 640, \"y\": 360}}",
              "executionStartedAt": {
               "$now": -95000
              },
@@ -1453,10 +1453,10 @@
          ]
         },
         "payload": {
-         "toolCallId": "visual-diff-rdc-call",
-         "toolName": "rdc",
+         "toolCallId": "visual-diff-gpu-call",
+         "toolName": "gpu",
          "progress": {
-          "operation": "rd.texture.get_pixel_history",
+          "operation": "texture.get_pixel_history",
           "state": "running",
           "stage": "pixel_history_replay",
           "progressPct": null,
@@ -1475,7 +1475,7 @@
      "waitMs": 400
     },
     {
-     "waitFor": "[data-testid=\"work-process-rdc-progress\"]"
+     "waitFor": "[data-testid=\"work-process-gpu-progress\"]"
     }
    ],
    "settleMs": 1000

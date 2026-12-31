@@ -12,9 +12,9 @@ import {
 import { readArtifactPage } from '../testing/readArtifactPage';
 
 async function withHarness(run: (harness: ReturnType<typeof createInvestigationHarness>) => Promise<void>) {
-  const harness = createInvestigationHarness('rdc-inv-whole-');
+  const harness = createInvestigationHarness('gpu-inv-whole-');
   const root = realpathSync(harness.sessionPath);
-  if (path.dirname(root) !== realpathSync(tmpdir()) || !path.basename(root).startsWith('rdc-inv-whole-')) {
+  if (path.dirname(root) !== realpathSync(tmpdir()) || !path.basename(root).startsWith('gpu-inv-whole-')) {
     throw new Error('Unexpected fixture cleanup boundary.');
   }
   try {

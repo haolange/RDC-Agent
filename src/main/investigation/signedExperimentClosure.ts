@@ -1,4 +1,4 @@
-import { RECEIPT_URI_PREFIX, rdcExecutionReceipts, type RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { RECEIPT_URI_PREFIX, gpuExecutionReceipts, type GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { delegatedOutputRefs } from '../sessions/artifacts/DelegatedArtifactAccess';
 import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
@@ -17,9 +17,9 @@ export interface OpenSignedExperiment {
 export async function openSignedExperiments(
   childSessionId: string,
   ownerSessionId: string,
-  sources: { service: InvestigationArtifactService; receipts: RdcExecutionReceipts } = {
+  sources: { service: InvestigationArtifactService; receipts: GpuExecutionReceipts } = {
     service: investigationArtifactService,
-    receipts: rdcExecutionReceipts,
+    receipts: gpuExecutionReceipts,
   },
 ): Promise<OpenSignedExperiment[]> {
   const signed = new Set(

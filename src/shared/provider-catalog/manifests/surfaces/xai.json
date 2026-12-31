@@ -48,8 +48,8 @@
       "surface": "xai"
     },
     {
-      "id": "rdc-agent:xai:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:xai:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "xai"
@@ -71,7 +71,7 @@
       "surface": "xai"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:xai:0",
+  "defaultFactSourceId": "gpu-agent:xai:0",
   "connectionSchema": {
     "fields": [
       {
@@ -316,7 +316,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:xai:0",
+      "factSourceId": "gpu-agent:xai:0",
       "fieldFactSourceIds": {
         "defaultBudgetTokens": "provider-docs:xai:review-2026-09-22",
         "cost": "provider-docs:xai:2026-11-24",
@@ -400,7 +400,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:xai:0",
+      "factSourceId": "gpu-agent:xai:0",
       "fieldFactSourceIds": {
         "defaultBudgetTokens": "provider-docs:xai:review-2026-09-22",
         "cost": "provider-docs:xai:2026-11-24",
@@ -487,7 +487,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:xai:0",
+      "factSourceId": "gpu-agent:xai:0",
       "fieldFactSourceIds": {
         "defaultBudgetTokens": "provider-docs:xai:review-2026-09-22",
         "cost": "provider-docs:xai:2026-11-24",

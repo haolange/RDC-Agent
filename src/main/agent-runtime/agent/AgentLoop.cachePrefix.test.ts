@@ -13,7 +13,7 @@ import { promptCacheHeaders } from '../providers/promptCacheWire';
 import { agentLoop, type AgentContext, type AgentLoopConfig } from './AgentLoop';
 import type { AssistantMessage, AssistantMessageEvent, Context, Model, ToolResultMessage } from '../core/types';
 import type { ProviderStrategy } from '../core/ProviderRegistry';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 
 const model: Model = {
   id: 'gpt-test',
@@ -226,7 +226,7 @@ it('keeps every request a byte-identical extension of the previous one, request 
 });
 
 it('sends the same bytes when every request is stored and composed for its context report', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-cache-prefix-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-cache-prefix-'));
   const store = new RequestSnapshotStore(root);
   try {
     const stored = await runInvestigation(async ({ context }) => {

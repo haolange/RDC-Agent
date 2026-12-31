@@ -4,32 +4,32 @@ import path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 /**
- * Runtime verdict replay (docs/architecture/browser-qa-surface.md). With RDC_VERDICT_REPLAY naming a session directory
+ * Runtime verdict replay (docs/architecture/browser-qa-surface.md). With GPU_VERDICT_REPLAY naming a session directory
  * (scripts/replay-verdicts.mjs sets it), this file replays that session and writes the report; otherwise it replays a
  * built-in fixture session and checks the verdicts, including one a changed rule flips.
  */
-const request = process.env.RDC_VERDICT_REPLAY
-  ? (JSON.parse(process.env.RDC_VERDICT_REPLAY) as {
+const request = process.env.GPU_VERDICT_REPLAY
+  ? (JSON.parse(process.env.GPU_VERDICT_REPLAY) as {
       sessionDir: string;
       output: string;
       projectRoot?: string;
-      rdcCatalog?: string;
+      gpuCatalog?: string;
       allTurns?: boolean;
     })
   : null;
 
-const isolated = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-verdict-replay-'));
-// The fixture reads no machine settings: user data and the user's ~/.rdc-agent both live in the temporary directory.
-if (!request) process.env.RDC_AGENT_USER_DATA = path.join(isolated, 'user-data');
+const isolated = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-verdict-replay-'));
+// The fixture reads no machine settings: user data and the user's ~/.gpu-agent both live in the temporary directory.
+if (!request) process.env.GPU_AGENT_USER_DATA = path.join(isolated, 'user-data');
 vi.mock('electron', () => ({ app: { getPath: () => os.tmpdir(), getAppPath: () => process.cwd() } }));
 
 const { appPathService } = await import('../runtime/AppPathService');
-if (!request) appPathService.isolateUserRdcRoot(path.join(isolated, 'home', '.rdc-agent'));
-const { readRdcCatalog, replaySession } = await import('./verdictReplay');
+if (!request) appPathService.isolateUserResourceRoot(path.join(isolated, 'home', '.gpu-agent'));
+const { readGpuCatalog, replaySession } = await import('./verdictReplay');
 
 const projectRoot = path.join(isolated, 'project');
 const sessionDir = path.join(isolated, 'session');
-const policyFile = path.join(projectRoot, '.rdc-agent', 'policies', 'replay.policy.yml');
+const policyFile = path.join(projectRoot, '.gpu-agent', 'policies', 'replay.policy.yml');
 const catalogFile = path.join(isolated, 'tool_catalog.json');
 
 const call = (id: string, name: string, args: Record<string, unknown>) => ({
@@ -84,13 +84,13 @@ beforeAll(() => {
     JSON.stringify({
       tools: [
         {
-          name: 'rd.event.search_actions',
+          name: 'event.search_actions',
           input_schema: { type: 'object', properties: { query: { type: 'object' } }, required: ['query'] },
         },
       ],
     }),
   );
-  // A read-only planner, then the executing Agent: admission, schema, policy, RDC catalog, a completion check that
+  // A read-only planner, then the executing Agent: admission, schema, policy, GPU catalog, a completion check that
   // needs the approved plan, and a tool that failed while it ran.
   const planning = turn(
     'turn-1',
@@ -110,12 +110,12 @@ beforeAll(() => {
     'turn-2',
     'general',
     [
-      call('c4', 'rdc', { operation: 'rd.event.find_nothing', args: {} }),
+      call('c4', 'gpu', { operation: 'event.find_nothing', args: {} }),
       call('c5', 'turn_complete', { disposition: 'completed' }),
       call('c6', 'read_file', { path: 'missing.txt' }),
     ],
     [
-      errorResult('c4', 'rdc', 'TOOL_ARGUMENTS_INVALID', 'unknown operation rd.event.find_nothing'),
+      errorResult('c4', 'gpu', 'TOOL_ARGUMENTS_INVALID', 'unknown operation event.find_nothing'),
       errorResult('c5', 'turn_complete', 'MISSION_COMPLETION_DENIED', 'missing_report'),
       errorResult('c6', 'read_file', 'TOOL_EXECUTION_FAILED', 'ENOENT: no such file'),
     ],
@@ -135,7 +135,7 @@ it.runIf(request)('replays the requested session', () => {
     sessionDir: request!.sessionDir,
     allTurns: request!.allTurns,
     projectRoot: request!.projectRoot ?? null,
-    rdcCatalog: request!.rdcCatalog ? readRdcCatalog(request!.rdcCatalog) : null,
+    gpuCatalog: request!.gpuCatalog ? readGpuCatalog(request!.gpuCatalog) : null,
   });
   fs.writeFileSync(request!.output, JSON.stringify(report, null, 2));
 });
@@ -144,7 +144,7 @@ it.runIf(!request)(
   're-judges recorded refusals with the current rules and reports the ones a rule change flips',
   () => {
     const replay = () =>
-      replaySession({ sessionDir, allTurns: true, projectRoot, rdcCatalog: readRdcCatalog(catalogFile) });
+      replaySession({ sessionDir, allTurns: true, projectRoot, gpuCatalog: readGpuCatalog(catalogFile) });
     const rows = (report: ReturnType<typeof replay>) => Object.fromEntries(report.rows.map((row) => [row.callId, row]));
 
     const current = replay();

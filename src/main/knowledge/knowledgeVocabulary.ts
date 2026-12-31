@@ -48,7 +48,7 @@ export function createKnowledgeTextMatcher(
   const expression = pattern ? new RegExp(pattern, 'gu') : null;
   const fold = (value: string): string => {
     const text = normalizeKnowledgeText(value);
-    return expression ? text.replace(expression, (match) => ` rdcsyngroup${root(first.get(match)!)} `) : text;
+    return expression ? text.replace(expression, (match) => ` gpusyngroup${root(first.get(match)!)} `) : text;
   };
   return (input, query) => {
     const haystack = fold(input);

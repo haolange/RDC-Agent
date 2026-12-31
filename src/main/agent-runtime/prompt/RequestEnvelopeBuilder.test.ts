@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import { RequestEnvelopeBuilder } from './RequestEnvelopeBuilder';
 import type { RequestEnvelopeInput } from './RequestEnvelopeBuilder';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 
 const plan: PromptPlan = {
   id: 'plan',

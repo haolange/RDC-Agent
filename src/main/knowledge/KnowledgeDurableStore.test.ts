@@ -76,7 +76,7 @@ function sourceFingerprint(filePath: string): { hash: string; mtimeMs: number; s
 
 describe('Knowledge durable store', () => {
   it('survives a new service instance after Draft, Candidate, and review writes', async () => {
-    const root = tempRoot('rdc-know-restart-');
+    const root = tempRoot('gpu-know-restart-');
     const first = createDisposableCandidateService(root, {
       now: () => new Date('2026-09-01T00:00:00.000Z'),
       createId: () => 'stable',
@@ -95,7 +95,7 @@ describe('Knowledge durable store', () => {
   });
 
   it('does not steal a live-pid knowledge-state lock', async () => {
-    const root = tempRoot('rdc-know-live-lock-');
+    const root = tempRoot('gpu-know-live-lock-');
     const sessionDir = path.join(root, 'sess-lock');
     mkdirSync(sessionDir, { recursive: true });
     const held = await acquireDirectoryFileLock(sessionDir, {
@@ -121,7 +121,7 @@ describe('Knowledge durable store', () => {
   });
 
   it('refuses a stale revision instead of overwriting', async () => {
-    const store = createSessionScopedKnowledgeStore(tempRoot('rdc-know-rev-'));
+    const store = createSessionScopedKnowledgeStore(tempRoot('gpu-know-rev-'));
     const created = await store.putCandidate('sess-b', { candidate: candidateOf(factCard()) });
     expect(created.revision).toBe(1);
     await expect(
@@ -146,7 +146,7 @@ describe('Knowledge durable store', () => {
   });
 
   it('keeps two independently accommodatable concurrent writes', async () => {
-    const root = tempRoot('rdc-know-conc-');
+    const root = tempRoot('gpu-know-conc-');
     const store = createSessionScopedKnowledgeStore(root);
     const [left, right] = await Promise.all([
       store.putCandidate('sess-c', { candidate: candidateOf(factCard('user:facts/one.md'), 'sess-c') }),
@@ -164,7 +164,7 @@ describe('Knowledge durable store', () => {
   });
 
   it('serializes two node processes writing the same session store', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-know-xproc-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-know-xproc-'));
     roots.push(root);
     const workerPath = path.join(root, 'worker.cjs');
     const registerPath = path.resolve(__dirname, '../../../scripts/register-ts-source.cjs');
@@ -232,7 +232,7 @@ const card = JSON.parse(process.env.KNOW_CARD);
   }, 20_000);
 
   it('refuses a session state that still carries leftover drafts and names the file', async () => {
-    const root = tempRoot('rdc-know-drafts-');
+    const root = tempRoot('gpu-know-drafts-');
     const statePath = path.join(root, 'sess-old', 'knowledge-state.json');
     mkdirSync(path.dirname(statePath), { recursive: true });
     const old = JSON.stringify({ candidates: [], reviews: [], drafts: [] });
@@ -247,12 +247,12 @@ const card = JSON.parse(process.env.KNOW_CARD);
 
 describe('knowledge path ingest', () => {
   it('records source hash/mtime/size and quarantines a mid-read change', async () => {
-    const root = tempRoot('rdc-know-path-');
+    const root = tempRoot('gpu-know-path-');
     const filePath = path.join(root, 'case.yaml');
     const yaml = ['case_id: path-case', 'title: Path case', 'meta:', '  status: fixed', 'symptoms: darker'].join('\n');
     writeFileSync(filePath, yaml, 'utf8');
     const before = sourceFingerprint(filePath);
-    const spaceRoot = tempRoot('rdc-know-path-space-');
+    const spaceRoot = tempRoot('gpu-know-path-space-');
     const importer = createDisposableImportService({ spaceRoot });
     const result = await importer.importToSpace({ spaceId: 'user', filePath });
     expect(result.items[0]?.status).toBe('draft');
@@ -283,7 +283,7 @@ describe('knowledge path ingest', () => {
   });
 
   it('ingests synthetic Chinese-path import fixtures into space drafts only', async () => {
-    const root = tempRoot('rdc-know-fixtures-');
+    const root = tempRoot('gpu-know-fixtures-');
     const cases = [1, 2].map((index) => {
       const filePath = path.join(root, '案例' + index + '.txt');
       writeFileSync(
@@ -303,7 +303,7 @@ describe('knowledge path ingest', () => {
       return filePath;
     });
     const before = cases.map((filePath) => ({ filePath, ...sourceFingerprint(filePath) }));
-    const spaceRoot = tempRoot('rdc-know-fixtures-space-');
+    const spaceRoot = tempRoot('gpu-know-fixtures-space-');
     const importer = createDisposableImportService({ spaceRoot });
     const candidates = createDisposableCandidateService(root);
     for (const [index, filePath] of cases.entries()) {
@@ -343,7 +343,7 @@ describe('knowledge path ingest', () => {
   });
 
   it('quarantines absolute paths and secrets without creating a Draft', async () => {
-    const spaceRoot = tempRoot('rdc-know-q-space-');
+    const spaceRoot = tempRoot('gpu-know-q-space-');
     const importer = createDisposableImportService({ spaceRoot });
     const leaks = ['C:/capture.rdc', 'C:\\capture.rdc', '/var/capture.rdc', '/Users/x/a.rdc'];
     for (const [index, leak] of leaks.entries()) {
@@ -390,7 +390,7 @@ describe('Knowledge write gates', () => {
   }
 
   it('rejects symlink, junction, hardlink, and .. write targets', async () => {
-    const root = tempRoot('rdc-know-gate-');
+    const root = tempRoot('gpu-know-gate-');
     const write = writeService(root);
     await expect(
       write.write({
@@ -430,7 +430,7 @@ describe('Knowledge write gates', () => {
   });
 
   it('rejects a parent junction space root before mkdir', async () => {
-    const root = tempRoot('rdc-know-parent-junc-');
+    const root = tempRoot('gpu-know-parent-junc-');
     const outside = path.join(root, 'outside');
     mkdirSync(outside, { recursive: true });
     const before = readdirSync(outside);
@@ -451,7 +451,7 @@ describe('Knowledge write gates', () => {
   });
 
   it('rejects a write without explicit human confirmation', async () => {
-    const root = tempRoot('rdc-know-confirm-');
+    const root = tempRoot('gpu-know-confirm-');
     const write = writeService(root);
     await expect(
       write.write({
@@ -465,7 +465,7 @@ describe('Knowledge write gates', () => {
 
   it('never treats sourceStatus=fixed as verified', async () => {
     expect(sourceStatusImpliesVerified('fixed')).toBe(false);
-    const root = tempRoot('rdc-know-fixed-');
+    const root = tempRoot('gpu-know-fixed-');
     const write = writeService(root);
     const importer = createDisposableImportService({ spaceRoot: root });
     const result = await importer.importToSpace({
@@ -495,7 +495,7 @@ describe('Knowledge write gates', () => {
   });
 
   it('marks the index revision stale after an external card edit', async () => {
-    const root = tempRoot('rdc-know-stale-');
+    const root = tempRoot('gpu-know-stale-');
     mkdirSync(path.join(root, 'facts'), { recursive: true });
     const cardPath = path.join(root, 'facts', 'sample.md');
     writeFileSync(cardPath, serializeKnowledgeCard(factCard()), 'utf8');

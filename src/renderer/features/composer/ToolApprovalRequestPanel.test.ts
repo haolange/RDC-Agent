@@ -60,9 +60,9 @@ it('shows the RenderDoc action and exact overwrite target without exposing proto
         sessionId: 'session',
         turnId: 'turn',
         approvalId: 'approval',
-        toolName: 'rdc',
+        toolName: 'gpu',
         risk: 'high',
-        question: 'RDC tool access: execute. rd.texture.save_png.\nReplace existing file: D:/review/frame.png',
+        question: 'GPU tool access: execute. texture.save_png.\nReplace existing file: D:/review/frame.png',
       },
     }),
   );
@@ -70,5 +70,5 @@ it('shows the RenderDoc action and exact overwrite target without exposing proto
   expect(markup).toContain('save png');
   expect(markup).toContain('覆盖已有文件 D:/review/frame.png');
   expect(markup).toContain('批准一次');
-  expect(markup).not.toMatch(/RDC tool access|rd\.texture\.save_png|Replace existing file/);
+  expect(markup).not.toMatch(/GPU tool access|texture\.save_png|Replace existing file/);
 });

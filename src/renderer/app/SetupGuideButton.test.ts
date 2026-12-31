@@ -7,7 +7,7 @@ const openModels = vi.hoisted(() => vi.fn());
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('../hooks/useWorkbenchSetup', () => ({
   useWorkbenchSetup: () => [
-    { id: 'rdcTool', done: true, act: vi.fn() },
+    { id: 'gpuTool', done: true, act: vi.fn() },
     { id: 'model', done: false, act: openModels },
     { id: 'project', done: false, act: vi.fn() },
   ],
@@ -31,7 +31,7 @@ it('reopens the setup checklist from the title bar and closes it when a step is 
 
     await act(async () => trigger.click());
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelector('[data-testid="setup-step-rdcTool"]')?.getAttribute('data-state')).toBe('done');
+    expect(document.querySelector('[data-testid="setup-step-gpuTool"]')?.getAttribute('data-state')).toBe('done');
     const action = document.querySelector<HTMLButtonElement>('[data-testid="setup-step-model"] button')!;
 
     await act(async () => action.click());

@@ -47,7 +47,7 @@ export interface InvestigationReadResult {
 }
 
 export interface InvestigationArtifactServiceDeps {
-  receiptStore?: import('../rdc/RdcExecutionReceipts').RdcExecutionReceipts;
+  receiptStore?: import('../gpu-tool/GpuExecutionReceipts').GpuExecutionReceipts;
   resolver?: SessionArtifactResolver;
   now?: () => Date;
   onPersistBoundary?: (

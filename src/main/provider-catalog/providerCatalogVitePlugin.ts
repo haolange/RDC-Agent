@@ -3,9 +3,9 @@ import { compileProviderCatalog, type CompiledProviderCatalog } from './catalogC
 import { listProviderCatalogManifestFiles, loadProviderCatalogManifestInput } from './manifestLoader';
 import type { Plugin } from 'vite';
 
-export const PROVIDER_CATALOG_INDEX_MODULE_ID = 'virtual:rdc-provider-catalog-index';
+export const PROVIDER_CATALOG_INDEX_MODULE_ID = 'virtual:gpu-provider-catalog-index';
 const RESOLVED_PROVIDER_CATALOG_INDEX_MODULE_ID = `\0${PROVIDER_CATALOG_INDEX_MODULE_ID}`;
-const PROVIDER_CATALOG_SURFACE_MODULE_PREFIX = 'virtual:rdc-provider-catalog-surface/';
+const PROVIDER_CATALOG_SURFACE_MODULE_PREFIX = 'virtual:gpu-provider-catalog-surface/';
 
 export function providerCatalogVitePlugin(repoRoot: string): Plugin {
   const manifestRoot = path.join(repoRoot, 'src', 'shared', 'provider-catalog', 'manifests');
@@ -15,7 +15,7 @@ export function providerCatalogVitePlugin(repoRoot: string): Plugin {
     return compiled;
   };
   return {
-    name: 'rdc-provider-catalog',
+    name: 'gpu-provider-catalog',
     resolveId(id) {
       if (id === PROVIDER_CATALOG_INDEX_MODULE_ID) return RESOLVED_PROVIDER_CATALOG_INDEX_MODULE_ID;
       if (id.startsWith(PROVIDER_CATALOG_SURFACE_MODULE_PREFIX)) return `\0${id}`;

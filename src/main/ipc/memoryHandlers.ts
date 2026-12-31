@@ -20,9 +20,9 @@ import type { IpcChannelTable } from './invokeRegistry';
 const storeFor = (scope: 'user' | 'project', projectRoot?: string): MemoryStore => {
   if (scope === 'project') {
     if (!projectRoot) throw new Error('Project scope memory requires a project root.');
-    return new MemoryStore(appPathService.getProjectRdcPaths(projectRoot).memoryPath);
+    return new MemoryStore(appPathService.getProjectResourcePaths(projectRoot).memoryPath);
   }
-  return new MemoryStore(appPathService.getUserRdcPaths().memoryPath);
+  return new MemoryStore(appPathService.getUserResourcePaths().memoryPath);
 };
 
 async function confirmMemoryMutation(

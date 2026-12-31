@@ -63,7 +63,7 @@ export const CodeInterpreterSettingsFields: React.FC<CodeInterpreterSettingsFiel
         <SettingsField
           label={t('settings.codeInterpreterArgs')}
           htmlFor="settings-interpreter-args"
-          description={t('settings.rdcCliArgsPrefixHint')}
+          description={t('settings.gpuCliArgsPrefixHint')}
         >
           <Input
             id="settings-interpreter-args"

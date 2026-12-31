@@ -200,8 +200,7 @@ export class SettingsProviderOps {
     const schema = provider.connectionSchema;
     const primarySecretFieldId = resolvePrimaryConnectionSecretFieldId(schema) ?? 'apiKey';
     const existingHydratedValues = this.host.getProviderConnectionValues(provider.id);
-    const draftHas = (fieldId: string): boolean =>
-      Object.prototype.hasOwnProperty.call(connectionValuesDraft ?? {}, fieldId);
+    const draftHas = (fieldId: string): boolean => Object.hasOwn(connectionValuesDraft ?? {}, fieldId);
     const nextConnectionValues = sanitizeConnectionValues(schema, {
       ...(provider.connectionValues ?? {}),
       ...Object.fromEntries(
@@ -251,6 +250,7 @@ export class SettingsProviderOps {
     }
     const nextPrimarySecretRef = getProviderAccountSecretRef(provider.id, nextAccountId, 'api-key');
     const nextSecretRefs: Record<string, string> = {};
+    const resourceRoot = appPathService.getUserResourceRoot();
     const stagedSecretRefs = new Set<string>();
     const retainedSecretRefs = new Set<string>();
     const previousSecretRefs = new Set<string>([
@@ -274,8 +274,8 @@ export class SettingsProviderOps {
           nextSecretRefs[field.id] = targetRef;
         }
         retainedSecretRefs.add(targetRef);
-        if (credentialChanged || !secretStorageService.hasSecretRecord(targetRef, appPathService.getUserRdcRoot())) {
-          secretStorageService.setSecret(targetRef, plannedSecrets[field.id], appPathService.getUserRdcRoot());
+        if (credentialChanged || !secretStorageService.hasSecretRecord(targetRef, resourceRoot)) {
+          secretStorageService.setSecret(targetRef, plannedSecrets[field.id], resourceRoot);
           stagedSecretRefs.add(targetRef);
         }
       }
@@ -318,13 +318,13 @@ export class SettingsProviderOps {
       const committed = this.host.commitProvider(nextProvider);
       deleteSecretsAfterCommit(
         [...previousSecretRefs].filter((secretRef) => !retainedSecretRefs.has(secretRef)),
-        appPathService.getUserRdcRoot(),
+        resourceRoot,
       );
       return committed;
     } catch (error) {
       deleteSecretsAfterCommit(
         [...stagedSecretRefs].filter((secretRef) => !previousSecretRefs.has(secretRef)),
-        appPathService.getUserRdcRoot(),
+        resourceRoot,
       );
       throw error;
     }
@@ -358,7 +358,7 @@ export class SettingsProviderOps {
       provider.authAccountIds?.account && provider.authAccountIds.account !== activeAccountId
         ? getProviderAccountSecretRef(provider.id, provider.authAccountIds.account, 'oauth')
         : undefined;
-    secretStorageService.setSecret(nextSecretRef, secretPayload, appPathService.getUserRdcRoot());
+    secretStorageService.setSecret(nextSecretRef, secretPayload, appPathService.getUserResourceRoot());
 
     const timestamp = nowIso();
     const nextProvider: LlmProviderEntry = {
@@ -384,7 +384,7 @@ export class SettingsProviderOps {
     };
 
     const committed = this.host.commitProvider(nextProvider);
-    deleteSecretsAfterCommit(previousSecretRef ? [previousSecretRef] : [], appPathService.getUserRdcRoot());
+    deleteSecretsAfterCommit(previousSecretRef ? [previousSecretRef] : [], appPathService.getUserResourceRoot());
     return committed;
   }
 
@@ -407,7 +407,7 @@ export class SettingsProviderOps {
       provider.authAccountIds?.account && provider.authAccountIds.account !== activeAccountId
         ? getProviderAccountSecretRef(provider.id, provider.authAccountIds.account, 'oauth')
         : undefined;
-    secretStorageService.setSecret(nextSecretRef, secretPayload, appPathService.getUserRdcRoot());
+    secretStorageService.setSecret(nextSecretRef, secretPayload, appPathService.getUserResourceRoot());
     const nextProvider: LlmProviderEntry = {
       ...provider,
       authMode: 'account',
@@ -422,7 +422,7 @@ export class SettingsProviderOps {
       oauthRefreshAvailable: accountSummary.oauthRefreshAvailable,
     };
     const committed = this.host.commitProvider(nextProvider);
-    deleteSecretsAfterCommit(previousSecretRef ? [previousSecretRef] : [], appPathService.getUserRdcRoot());
+    deleteSecretsAfterCommit(previousSecretRef ? [previousSecretRef] : [], appPathService.getUserResourceRoot());
     return committed;
   }
 
@@ -464,7 +464,7 @@ export class SettingsProviderOps {
 
     if (authMode !== provider.authMode) {
       const committed = this.host.commitProvider({ ...provider, authAccountIds, hasStoredSecretByAuthMode });
-      deleteSecretsAfterCommit(secretRefToDelete ? [secretRefToDelete] : [], appPathService.getUserRdcRoot());
+      deleteSecretsAfterCommit(secretRefToDelete ? [secretRefToDelete] : [], appPathService.getUserResourceRoot());
       return committed;
     }
 
@@ -491,7 +491,7 @@ export class SettingsProviderOps {
     };
 
     const committed = this.host.commitProvider(nextProvider);
-    deleteSecretsAfterCommit(secretRefToDelete ? [secretRefToDelete] : [], appPathService.getUserRdcRoot());
+    deleteSecretsAfterCommit(secretRefToDelete ? [secretRefToDelete] : [], appPathService.getUserResourceRoot());
     return committed;
   }
 }

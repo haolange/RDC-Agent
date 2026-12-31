@@ -8,7 +8,7 @@ import type {
   ContextPanelViewModel,
   OutputsPanelViewModel,
   TaskRailItem,
-  RdcContextDiagnostic,
+  GpuContextDiagnostic,
   TaskContextResource,
   TraceArtifactRecord,
 } from '@shared/types/trace';
@@ -139,7 +139,7 @@ export function buildTaskContext(input: {
   };
 }
 
-const chooseDiagnosticAction = (summary: string): RdcContextDiagnostic['action'] => {
+const chooseDiagnosticAction = (summary: string): GpuContextDiagnostic['action'] => {
   const normalized = summary.toLowerCase();
   if (normalized.includes('configured') || normalized.includes('settings')) return 'settings';
   if (normalized.includes('unsupported') || normalized.includes('incompatible') || normalized.includes('replay'))
@@ -147,8 +147,8 @@ const chooseDiagnosticAction = (summary: string): RdcContextDiagnostic['action']
   return 'retry';
 };
 
-const dedupeDiagnostics = (items: Array<Omit<RdcContextDiagnostic, 'id' | 'repeatCount'>>): RdcContextDiagnostic[] => {
-  const grouped = new Map<string, RdcContextDiagnostic>();
+const dedupeDiagnostics = (items: Array<Omit<GpuContextDiagnostic, 'id' | 'repeatCount'>>): GpuContextDiagnostic[] => {
+  const grouped = new Map<string, GpuContextDiagnostic>();
   for (const item of items) {
     const key = `${item.code ?? 'unknown'}:${item.summary}`;
     const existing = grouped.get(key);
@@ -156,19 +156,19 @@ const dedupeDiagnostics = (items: Array<Omit<RdcContextDiagnostic, 'id' | 'repea
       existing.repeatCount += 1;
       continue;
     }
-    grouped.set(key, { ...item, id: `rdc:${grouped.size + 1}`, repeatCount: 1 });
+    grouped.set(key, { ...item, id: `gpu:${grouped.size + 1}`, repeatCount: 1 });
   }
   return [...grouped.values()];
 };
 
-export function buildRdcContext(input: {
+export function buildGpuContext(input: {
   openedCapture: OpenedCaptureState | null;
   contextSnapshot: ContextSnapshot | null;
-  availableCaptures: ContextPanelViewModel['rdc']['availableCaptures'];
-}): ContextPanelViewModel['rdc'] {
+  availableCaptures: ContextPanelViewModel['gpu']['availableCaptures'];
+}): ContextPanelViewModel['gpu'] {
   const opened = input.openedCapture;
   const runtimeContext = input.contextSnapshot?.runtimeContext ?? opened?.runtimeContext ?? null;
-  const diagnostics: Array<Omit<RdcContextDiagnostic, 'id' | 'repeatCount'>> = [];
+  const diagnostics: Array<Omit<GpuContextDiagnostic, 'id' | 'repeatCount'>> = [];
   if (opened?.previewError) {
     diagnostics.push({
       code: opened.previewError.code,

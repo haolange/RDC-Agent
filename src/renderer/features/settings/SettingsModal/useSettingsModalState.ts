@@ -5,7 +5,7 @@ import type { AgentManifestDraft } from '@shared/types/agentManifest';
 import type {
   AppSettings,
   LlmProviderEntry,
-  RdcCliInvokerSettings,
+  GpuCliInvokerSettings,
   AgentShellSettings,
   CodeInterpreterSettings,
 } from '@shared/types/settings';
@@ -24,7 +24,7 @@ export const useSettingsModalState = (open: boolean, settings: AppSettings, curr
   const [providerDrafts, setProviderDrafts] = useState<LlmProviderEntry[]>(() =>
     settings.llm.providers.map(cloneProvider),
   );
-  const [rdcCliDraft, setRdcCliDraft] = useState<RdcCliInvokerSettings>(settings.tooling.rdcCli);
+  const [gpuCliDraft, setGpuCliDraft] = useState<GpuCliInvokerSettings>(settings.tooling.gpuCli);
   const [codeInterpreterDraft, setCodeInterpreterDraft] = useState<CodeInterpreterSettings>(
     settings.tooling.codeInterpreter,
   );
@@ -68,7 +68,7 @@ export const useSettingsModalState = (open: boolean, settings: AppSettings, curr
     setAccountDraft(settings.profile);
     const providers = settings.llm.providers.map(cloneProvider);
     setProviderDrafts(providers);
-    setRdcCliDraft(settings.tooling.rdcCli);
+    setGpuCliDraft(settings.tooling.gpuCli);
     setCodeInterpreterDraft(settings.tooling.codeInterpreter);
     setShellDraft(settings.tooling.shell);
     setAgentManifestDrafts(
@@ -90,8 +90,8 @@ export const useSettingsModalState = (open: boolean, settings: AppSettings, curr
     setAccountDraft,
     providerDrafts,
     setProviderDrafts,
-    rdcCliDraft,
-    setRdcCliDraft,
+    gpuCliDraft,
+    setGpuCliDraft,
     codeInterpreterDraft,
     setCodeInterpreterDraft,
     shellDraft,

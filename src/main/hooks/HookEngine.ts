@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import YAML from 'yaml';
 import { errorCodeOf } from '@shared/errors/appError';
-import { assertCurrentRdcReferences } from '../runtime/rdcResourceIdentifiers';
+import { rejectGpuOperationReferences } from '../runtime/gpuOperationReferences';
 import { appPathService } from '../runtime/AppPathService';
 import { scopedResourceResolver } from '../runtime/ScopedResourceResolver';
 import { directoryStamp } from '../runtime/externalInput';
@@ -11,7 +11,7 @@ import { canonicalRealpath } from '../runtime/fileIdentity';
 import { TrustStore, type TrustRecord, type TrustScope } from '../runtime/TrustStore';
 import { resolveHookCwd, resolveHookSpawn } from './hookResolve';
 import { computeHookTrustFingerprint } from './hookTrustFingerprint';
-import type { HookEvent } from '@shared/types/rdcRuntime';
+import type { HookEvent } from '@shared/types/gpuRuntime';
 import type { HookDefinition, HookTrustState } from './hookTypes';
 import type { ScopedResourceCandidate } from '../runtime/scopedResourceTypes';
 
@@ -55,7 +55,7 @@ export interface HookExecutionResult {
 const parseHookFile = (sourcePath: string): HookDefinition => {
   const parsed: unknown = YAML.parse(fs.readFileSync(sourcePath, 'utf8'));
   if (!parsed || typeof parsed !== 'object') throw new Error(`Invalid hook file: ${sourcePath}`);
-  assertCurrentRdcReferences('hook', sourcePath, parsed);
+  rejectGpuOperationReferences('hook', sourcePath, parsed);
   const value = parsed as Partial<HookDefinition>;
   if (!value.id?.trim() || !value.event || !value.command?.trim())
     throw new Error(`Hook requires id, event, and command: ${sourcePath}`);
@@ -141,7 +141,7 @@ export class HookEngine {
       [builtinHooksPath, 'builtin'],
       [userHooksPath, 'user'],
     ];
-    if (projectRoot) directories.push([appPathService.getProjectRdcPaths(projectRoot).hooksPath, 'project']);
+    if (projectRoot) directories.push([appPathService.getProjectResourcePaths(projectRoot).hooksPath, 'project']);
     const stamp = directories
       .map(([root, scope]) => `${scope}\u0000${root}\u0000${directoryStamp(root, isHookFile)}`)
       .join('\n');

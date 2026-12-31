@@ -22,7 +22,7 @@ vi.mock('../../runtime/RuntimeLogService', () => ({ runtimeLogService: { log: vi
 
 beforeEach(() => {
   vi.useFakeTimers();
-  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-cadence-'));
+  fixture.root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-cadence-'));
 });
 
 afterEach(async () => {

@@ -84,7 +84,7 @@ export class BackgroundSubagentService {
         onProviderRequestCommitted?: (requestId: string) => Promise<void> | void;
         beforeProviderRequestMessages?: () => Promise<{
           messages: import('../core/types').Message[];
-          mailboxDeliveries?: import('@shared/types/rdcRuntime').RequestEnvelopeSnapshot['mailboxDeliveries'];
+          mailboxDeliveries?: import('@shared/types/gpuRuntime').RequestEnvelopeSnapshot['mailboxDeliveries'];
           commit?: () => Promise<void>;
         }>;
       },

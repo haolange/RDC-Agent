@@ -113,7 +113,7 @@ function dialogChannels(): IpcChannelTable {
       parseIpcArgs(EmptyArgsSchema, rawArgs, { label: 'dialog:selectRdcFiles', maxBytes: 1024 });
       const result = await dialog.showOpenDialog({
         title: nativeMessage('selectCaptures'),
-        filters: [{ name: nativeMessage('captureFilter'), extensions: ['rdc'] }],
+        filters: [{ name: nativeMessage('captureFilter'), extensions: ['gpu'] }],
         properties: ['openFile', 'multiSelections'],
       });
       return result.canceled ? null : result.filePaths;

@@ -3,12 +3,12 @@
  */
 
 import { BrowserWindow, nativeTheme } from 'electron';
-import { replayDeviceService } from '../rdc/captures/ReplayDeviceService';
+import { replayDeviceService } from '../gpu-tool/captures/ReplayDeviceService';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { sessionRevisions } from '../sessions/store/SessionRevisionRegistry';
 import { runtimeLogService } from '../runtime/RuntimeLogService';
-import { rdcCliInvokerService } from '../rdc/RdcCliInvokerService';
+import { gpuCliInvokerService } from '../gpu-tool/GpuCliInvokerService';
 import { applyProductIcon } from '../window/productIcon';
 import { applyWindowBackgrounds } from '../window/appearanceChrome';
 import { sessionResumeService } from '../sessions/store/SessionResumeService';
@@ -31,7 +31,7 @@ import { registerWebHandlers } from './webHandlers';
 import { registerToolEvidenceHandlers } from './toolEvidenceHandlers';
 import { registerWorkflowHandlers } from './workflowHandlers';
 import { registerTraceHandlers } from './traceHandlers';
-import { registerRdcRuntimeHandlers } from './rdcRuntimeHandlers';
+import { registerGpuRuntimeHandlers } from './gpuRuntimeHandlers';
 import { assertRendererIpcParity, installIpcInvokeRegistry } from './invokeRegistry';
 import type { SessionRecord } from '@shared/types/session';
 import type {
@@ -182,7 +182,7 @@ function registerToolTraceBridge(): void {
     return;
   }
 
-  rdcCliInvokerService.onInvocationTrace((trace) => {
+  gpuCliInvokerService.onInvocationTrace((trace) => {
     runtimeLogService.log({
       scope: state.currentSessionId ? 'session' : 'app',
       namespace: 'tool',
@@ -250,7 +250,7 @@ export function registerIPCHandlers(): void {
   registerSettingsLlmHandlers(context);
   registerWebSearchSettingsHandlers();
   registerTraceHandlers(context);
-  registerRdcRuntimeHandlers();
+  registerGpuRuntimeHandlers();
   assertRendererIpcParity();
   registerNativeThemeBridge();
 }

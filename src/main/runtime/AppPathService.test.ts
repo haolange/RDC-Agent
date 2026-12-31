@@ -12,9 +12,9 @@ describe('AppPathService', () => {
   let root = '';
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-app-path-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-app-path-'));
     electronMock.root = root;
-    delete process.env.RDC_AGENT_USER_DATA;
+    delete process.env.GPU_AGENT_USER_DATA;
   });
 
   afterEach(() => {
@@ -30,8 +30,8 @@ describe('AppPathService', () => {
     const first = service.initializeRuntime();
     const firstCallCount = mkdirSpy.mock.calls.length;
     expect(firstCallCount).toBeGreaterThan(0);
-    expect(first.rdcIntermediateRoot).toBe(path.join(first.userRdcRoot, 'rdc-tool-intermediate'));
-    expect(mkdirSpy.mock.calls.some((call) => String(call[0]).endsWith('rdc-tool-intermediate'))).toBe(false);
+    expect(first.gpuIntermediateRoot).toBe(path.join(first.userResourceRoot, 'gpu-tool-intermediate'));
+    expect(mkdirSpy.mock.calls.some((call) => String(call[0]).endsWith('gpu-tool-intermediate'))).toBe(false);
 
     const second = service.initializeRuntime();
     expect(second).toBe(first);
@@ -40,11 +40,11 @@ describe('AppPathService', () => {
   it('adds replay exclusions to existing project rules without creating an unused replay directory', async () => {
     const { AppPathService } = await import('./AppPathService');
     const service = new AppPathService();
-    fs.mkdirSync(path.join(root, '.rdc-agent'));
-    fs.writeFileSync(path.join(root, '.rdc-agent', '.gitignore'), 'custom-rule/');
-    const paths = service.initializeProjectRdc(root);
-    service.initializeProjectRdc(root);
-    expect(paths.replayPath).toBe(path.join(root, '.rdc-agent', 'replay'));
+    fs.mkdirSync(path.join(root, '.gpu-agent'));
+    fs.writeFileSync(path.join(root, '.gpu-agent', '.gitignore'), 'custom-rule/');
+    const paths = service.initializeProjectResources(root);
+    service.initializeProjectResources(root);
+    expect(paths.replayPath).toBe(path.join(root, '.gpu-agent', 'replay'));
     expect(fs.existsSync(paths.replayPath)).toBe(false);
     const ignore = fs.readFileSync(paths.gitignorePath, 'utf8');
     expect(ignore).toContain('custom-rule/');

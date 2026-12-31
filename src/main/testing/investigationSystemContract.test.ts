@@ -120,7 +120,7 @@ describe('investigation system contract', () => {
     expect(method).toContain('ask「创建知识候选」带上记录链接与 $knowledge-candidate');
     expect(method).toContain('独立审查用 verifier');
     expect(method).toContain('这三项生命周期动作之外，General 不直接查询或操作回放');
-    expect(method).toContain('交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true`');
+    expect(method).toContain('交给 executor，Capsule 带 `domainExtensions.gpu.requiresLease: true`');
     expect(method).toContain('由绑定的 Verifier Task 独立核验');
     expect(readRepo('resources/agent-runtime/agents/researcher.agent.md')).toContain('  - knowledge-retrieval');
     expect(readRepo('resources/agent-runtime/agents/shader-analyst.agent.md')).toContain('  - shader-ir-analysis');
@@ -268,7 +268,7 @@ describe('investigation system contract', () => {
 
   it('investigation.contract.schema.namespace-fields', async () => {
     expect.hasAssertions();
-    expect(INVESTIGATION_NAMESPACE).toBe('rdc.investigation');
+    expect(INVESTIGATION_NAMESPACE).toBe('gpu.investigation');
     const source = readRepo('src/shared/types/renderdocInvestigation.ts');
     expect(source).toMatch(/export (?:interface|type) WorldState/);
     expect(source).toMatch(/export (?:interface|type) EvidenceRecord/);
@@ -601,7 +601,7 @@ describe('investigation system contract', () => {
             ),
             'exp-norestore'),
         }),
-    ).rejects.toThrow(/S-CAUSAL-01|S-RDC-01/);
+    ).rejects.toThrow(/S-CAUSAL-01|S-GPU-01/);
     const forged = await writeDraft(
       service,
       'experiment',
@@ -663,7 +663,7 @@ describe('investigation system contract', () => {
     driftCase.resolver.write(SESSION_ID, driftNote.uri, '{"note":"verify-evidence-drifted"}\n', {
       mimeType: 'application/json',
     });
-    const drifted = /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|S-CAUSAL-01|S-RDC-01/;
+    const drifted = /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|S-CAUSAL-01|S-GPU-01/;
     await expect(async () =>
       (await driftCase.service.snapshot(SESSION_ID)).record(liveCausal.manifest.artifactId),
     ).rejects.toThrow(drifted);
@@ -904,7 +904,7 @@ describe('investigation system contract', () => {
     expect(execution).toMatch(/executionEvidence/);
   });
 
-  it('investigation.contract.s-rdc.positive-negative', async () => {
+  it('investigation.contract.s-gpu.positive-negative', async () => {
     expect.hasAssertions();
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
@@ -917,7 +917,7 @@ describe('investigation system contract', () => {
     const variantClaim = await writeDraft(service, 'claim', observedClaim('ws-var', 'claim-var', ['ev-var']));
     await writeDraft(service, 'world_state', baselineWorld('ws-restored'));
     await writeDraft(service, 'claim', hypothesisClaim('ws-base'));
-    await writeDraft(service, 'evidence', evidenceOf('ws-restored', note, 'ev-rdc'));
+    await writeDraft(service, 'evidence', evidenceOf('ws-restored', note, 'ev-gpu'));
     await expect(
       async () =>
         await writeDraft(
@@ -932,8 +932,8 @@ describe('investigation system contract', () => {
             verifyEvidenceIds: ['ev-does-not-exist'],
           }),
         ),
-    ).rejects.toThrow(/INVESTIGATION_REF_UNRESOLVED|S-RDC-01/);
-    // A ready report relying on a mutated WorldState without a closed isolated experiment fails S-RDC-01 fail-fast.
+    ).rejects.toThrow(/INVESTIGATION_REF_UNRESOLVED|S-GPU-01/);
+    // A ready report relying on a mutated WorldState without a closed isolated experiment fails S-GPU-01 fail-fast.
     await expect(
       async () =>
         await writeReadyReport(service, {
@@ -942,8 +942,8 @@ describe('investigation system contract', () => {
           claimIds: ['claim-var'],
           evidenceIds: ['ev-var'],
         }),
-    ).rejects.toThrow(/S-RDC-01/);
-    // Closing the experiment with verified rollback satisfies S-RDC-01 without generating shadow supersede copies.
+    ).rejects.toThrow(/S-GPU-01/);
+    // Closing the experiment with verified rollback satisfies S-GPU-01 without generating shadow supersede copies.
     await writeDraft(
       service,
       'experiment',
@@ -953,7 +953,7 @@ describe('investigation system contract', () => {
         baselineWorldStateId: 'ws-base',
         variantWorldStateId: 'ws-var',
         restoredWorldStateId: 'ws-restored',
-        verifyEvidenceIds: ['ev-rdc'],
+        verifyEvidenceIds: ['ev-gpu'],
       }),
     );
     expect(
@@ -977,7 +977,7 @@ describe('investigation system contract', () => {
           source: dirtyClaim,
           claimIds: ['claim-dirty'],
         }),
-    ).rejects.toThrow(/S-RDC-01/);
+    ).rejects.toThrow(/S-GPU-01/);
     expect(base.manifest.kind).toBe('world_state');
   });
 
@@ -987,7 +987,7 @@ describe('investigation system contract', () => {
     const profile = readRepo('src/shared/types/agentManifest.ts');
     const message = readRepo('src/shared/types/conversation.ts');
     for (const source of [task, profile, message]) {
-      expect(source).not.toMatch(/worldStateId|claimKind|compactProvenance|rdc\.investigation\.v1/);
+      expect(source).not.toMatch(/worldStateId|claimKind|compactProvenance|gpu\.investigation\.v1/);
     }
     expect(task).toMatch(/export interface TaskRecord/);
     expect(profile).toMatch(/export interface AgentManifestDefinition/);
@@ -1229,7 +1229,7 @@ describe('investigation system contract', () => {
             }),
             { mission: 'optimizer' },
           ),
-      ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
+      ).rejects.toThrow(/S-GPU-01|S-CAUSAL-01|rollback|none/);
     }
     await expect(
       async () =>
@@ -1249,7 +1249,7 @@ describe('investigation system contract', () => {
           }),
           { mission: 'debugger' },
         ),
-    ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
+    ).rejects.toThrow(/S-GPU-01|S-CAUSAL-01|rollback|none/);
     await expect(
       async () =>
         await writeDraft(
@@ -1267,7 +1267,7 @@ describe('investigation system contract', () => {
           }),
           { mission: 'debugger' },
         ),
-    ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|none/);
+    ).rejects.toThrow(/S-GPU-01|S-CAUSAL-01|rollback|none/);
     const legalSource = (await service.snapshot(SESSION_ID)).lookup().getClaim('claim-opt');
     expect(legalSource).toBeTruthy();
     if (!legalSource) throw new Error('expected optimizer hypothesis');
@@ -1319,7 +1319,7 @@ describe('investigation system contract', () => {
           sourceRefs: [{ artifactId: legal.manifest.artifactId, expectedHash: legal.contentHash }],
           status: 'ready',
         })),
-    ).rejects.toThrow(/S-RDC-01|S-CAUSAL-01|rollback|INVESTIGATION_REF_UNRESOLVED|INVESTIGATION_INVARIANT/);
+    ).rejects.toThrow(/S-GPU-01|S-CAUSAL-01|rollback|INVESTIGATION_REF_UNRESOLVED|INVESTIGATION_INVARIANT/);
     const coordinator = readRepo('resources/agent-runtime/skills/optimizer-coordinator/SKILL.md');
     expect(coordinator).toMatch(/\$optimization-experiment/);
     expect(coordinator).toMatch(/A-B-A/);
@@ -1428,7 +1428,7 @@ describe('investigation system contract', () => {
     const profile = readRepo('src/shared/types/agentManifest.ts');
     const message = readRepo('src/shared/types/conversation.ts');
     for (const source of [task, profile, message]) {
-      expect(source).not.toMatch(/INVESTIGATION_DEGRADED|rdc\.investigation\.v1/);
+      expect(source).not.toMatch(/INVESTIGATION_DEGRADED|gpu\.investigation\.v1/);
     }
   });
 
@@ -1532,12 +1532,12 @@ describe('investigation system contract', () => {
         }))(),
     ).resolves.not.toThrow();
     expect(
-      isSkillVisibleToProfile('debugger', 'rdc-operations', ['general', 'debugger', 'analyzer', 'optimizer']),
+      isSkillVisibleToProfile('debugger', 'gpu-operations', ['general', 'debugger', 'analyzer', 'optimizer']),
     ).toBe(true);
-    expect(isSkillVisibleToProfile('debugger', 'debugger-rdc-tools', ['debugger', 'general'])).toBe(true);
-    expect(isSkillVisibleToProfile('debugger', 'optimizer-rdc-tools', ['optimizer', 'general'])).toBe(false);
-    expect(isSkillVisibleToProfile('debugger', 'optimizer-rdc-tools')).toBe(true);
-    expect(isSkillVisibleToProfile('general', 'rdc-operations', ['general', 'debugger', 'analyzer', 'optimizer'])).toBe(
+    expect(isSkillVisibleToProfile('debugger', 'debugger-gpu-tools', ['debugger', 'general'])).toBe(true);
+    expect(isSkillVisibleToProfile('debugger', 'optimizer-gpu-tools', ['optimizer', 'general'])).toBe(false);
+    expect(isSkillVisibleToProfile('debugger', 'optimizer-gpu-tools')).toBe(true);
+    expect(isSkillVisibleToProfile('general', 'gpu-operations', ['general', 'debugger', 'analyzer', 'optimizer'])).toBe(
       true,
     );
     // This integration case commits multiple fsync-backed investigation transactions.

@@ -1,6 +1,6 @@
 import type { ResourceProvenance } from '../../runtime/scopedResourceTypes';
 import type { AgentManifestDefinition } from '@shared/types/agentManifest';
-import type { EffectiveResourceStatus, SkillMetadata } from '@shared/types/rdcRuntime';
+import type { EffectiveResourceStatus, SkillMetadata } from '@shared/types/gpuRuntime';
 import type { MCP_TRANSPORTS } from '@shared/types/mcp';
 
 export interface EffectiveAgentProfile extends AgentManifestDefinition {

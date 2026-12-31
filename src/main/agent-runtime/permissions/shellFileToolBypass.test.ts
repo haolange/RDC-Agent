@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rdcCommandGuard } from '../../rdc/rdcCommandGuard';
+import { gpuCommandGuard } from '../../gpu-tool/gpuCommandGuard';
 import { matchShellFileToolBypass } from './shellFileToolBypass';
 const tools = ['read_file', 'grep', 'glob', 'edit_file', 'write_file'];
 describe('dedicated file routing', () => {
@@ -57,19 +57,19 @@ describe('dedicated file routing', () => {
     expect(matchShellFileToolBypass(command, 'pwsh', tools)).toMatchObject({ code: 'SHELL_FILE_TOOL_BYPASS' });
   });
   it.each([
-    'rdc-tool call rd.x',
-    '& "C:\\Tools\\rdc-tool.cmd" version',
-    'cmd /c rdc-tool.exe version',
+    'gpu-tool call x.run',
+    '& "C:\\Tools\\gpu-tool.cmd" version',
+    'cmd /c gpu-tool.exe version',
     'renderdoccmd capture.rdc',
     '& "C:\\RenderDoc\\renderdoccmd.exe" version',
     'qrenderdoc capture.rdc',
     'python "C:\\Tools\\cli\\run_cli.py" version',
     'py cli/run_cli.py version',
-    'python -m rdc_tool.cli version',
-    'powershell -File C:\\Tools\\scripts\\rdc_bat_launcher.ps1 version',
+    'python -m gpu_tool.cli version',
+    'powershell -File C:\\Tools\\scripts\\gpu_bat_launcher.ps1 version',
   ])('rejects native command bypass %s', (command) => {
-    expect(matchShellFileToolBypass(command, 'pwsh', [], rdcCommandGuard)).toMatchObject({
-      code: 'RDC_VIA_COMMAND_DENIED',
+    expect(matchShellFileToolBypass(command, 'pwsh', [], gpuCommandGuard)).toMatchObject({
+      code: 'GPU_VIA_COMMAND_DENIED',
     });
   });
   it.each([

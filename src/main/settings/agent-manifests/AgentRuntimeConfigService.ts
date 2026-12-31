@@ -6,7 +6,7 @@ import { MCP_TRANSPORTS } from '@shared/types/mcp';
 import { TOP_LEVEL_AGENT_IDS } from '@shared/types/agent';
 import { isSkillVisibleToProfile } from '@shared/constants/canonicalSkills';
 import { deepFreeze } from '@shared/utils/deepFreeze';
-import { assertCurrentRdcReferences } from '../../runtime/rdcResourceIdentifiers';
+import { rejectGpuOperationReferences } from '../../runtime/gpuOperationReferences';
 import { appPathService } from '../../runtime/AppPathService';
 import { fileStamp, StampedValue } from '../../runtime/externalInput';
 import { scopedResourceResolver } from '../../runtime/ScopedResourceResolver';
@@ -17,7 +17,7 @@ import {
   projectOverridesUserExecutable,
 } from '../settings-core/McpTrustService';
 import type { MCPTransport } from './agentRuntimeTypes';
-import type { SkillMetadata, SkillSelectionProjection } from '@shared/types/rdcRuntime';
+import type { SkillMetadata, SkillSelectionProjection } from '@shared/types/gpuRuntime';
 import type { ScopedResourceCandidate } from '../../runtime/scopedResourceTypes';
 import type { SkillLoadResult } from './agentRuntimeTypes';
 import type { AgentRuntimeMcpDescriptor, AgentRuntimeSkillDescriptor } from './agentRuntimeTypes';
@@ -66,7 +66,7 @@ const parseSkill = (skillDir: string, scope: SkillScope): SkillLoadResult | null
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/u.exec(raw);
   const frontmatter = match ? (YAML.parse(match[1]) as Record<string, unknown>) : {};
   const id = toRuntimeId(path.basename(skillDir), 'skill');
-  assertCurrentRdcReferences('skill', sourcePath, frontmatter, id);
+  rejectGpuOperationReferences('skill', sourcePath, frontmatter);
   const name = typeof frontmatter.name === 'string' && frontmatter.name.trim() ? frontmatter.name.trim() : id;
   const description = typeof frontmatter.description === 'string' ? frontmatter.description.trim() : '';
   const allowedTools = Array.isArray(frontmatter['allowed-tools'])
@@ -206,9 +206,9 @@ export class AgentRuntimeConfigService {
     this.ensureScaffold();
     const roots: Array<{ root: string; scope: SkillScope }> = [
       { root: path.join(this.templateRoot(), 'skills'), scope: 'builtin' },
-      { root: appPathService.getUserRdcPaths().skillsPath, scope: 'user' },
+      { root: appPathService.getUserResourcePaths().skillsPath, scope: 'user' },
       ...(projectRoot
-        ? [{ root: appPathService.getProjectRdcPaths(projectRoot).skillsPath, scope: 'project' as const }]
+        ? [{ root: appPathService.getProjectResourcePaths(projectRoot).skillsPath, scope: 'project' as const }]
         : []),
     ];
     const key = JSON.stringify(roots.map(({ root }) => root));
@@ -285,9 +285,9 @@ export class AgentRuntimeConfigService {
         });
     };
 
-    loadDirectory(appPathService.getUserRdcPaths().mcpPath, 'user', userDescriptors);
+    loadDirectory(appPathService.getUserResourcePaths().mcpPath, 'user', userDescriptors);
     if (projectRoot) {
-      loadDirectory(appPathService.getProjectRdcPaths(projectRoot).mcpPath, 'project', projectDescriptors);
+      loadDirectory(appPathService.getProjectResourcePaths(projectRoot).mcpPath, 'project', projectDescriptors);
     }
 
     const ids = new Set([...userDescriptors.keys(), ...projectDescriptors.keys()]);

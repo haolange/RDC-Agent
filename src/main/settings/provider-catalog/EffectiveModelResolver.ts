@@ -231,7 +231,7 @@ function catalogContribution(provider: LlmProviderEntry, requestedModelId?: stri
   }
   return {
     source: 'catalog',
-    sourceKind: 'rdc-agent',
+    sourceKind: 'gpu-agent',
     observedAt:
       surface?.factSources.find((source) => source.id === surface.defaultFactSourceId)?.observedAt ??
       surface?.factSources.find((source) => source.id === surface.defaultFactSourceId)?.refreshedAt ??

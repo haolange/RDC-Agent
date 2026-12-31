@@ -202,7 +202,7 @@ export function assertOptimizerExperimentClose(experiment: ExperimentRecord, mis
       'INVESTIGATION_INVARIANT_VIOLATION',
       'recorded or rolled_back experiment cannot close without rollback verify',
       {
-        invariantId: 'S-RDC-01',
+        invariantId: 'S-GPU-01',
         details: { experimentId: experiment.experimentId, status: experiment.status, mission },
       },
     );
@@ -288,7 +288,7 @@ export function assertReportContractPresent(
         throw new InvestigationError(
           'INVESTIGATION_INVARIANT_VIOLATION',
           `report cannot cite stale evidence ${evidenceId}`,
-          { invariantId: 'S-RDC-01', details: { evidenceId } },
+          { invariantId: 'S-GPU-01', details: { evidenceId } },
         );
       }
       assertReportWorldStateIsolated(evidence.worldStateId, evidence.experimentId ?? null, report, lookup);
@@ -306,7 +306,7 @@ export function assertReportContractPresent(
       throw new InvestigationError(
         'INVESTIGATION_INVARIANT_VIOLATION',
         `report cannot cite stale evidence ${evidenceId}`,
-        { invariantId: 'S-RDC-01', details: { evidenceId } },
+        { invariantId: 'S-GPU-01', details: { evidenceId } },
       );
     }
     assertReportWorldStateIsolated(evidence.worldStateId, evidence.experimentId ?? null, report, lookup);
@@ -325,7 +325,7 @@ function assertReportWorldStateIsolated(
     throw new InvestigationError(
       'INVESTIGATION_INVARIANT_VIOLATION',
       `report cannot depend on ${worldState.validity} worldState ${worldStateId}`,
-      { invariantId: 'S-RDC-01', details: { worldStateId, validity: worldState.validity } },
+      { invariantId: 'S-GPU-01', details: { worldStateId, validity: worldState.validity } },
     );
   }
   if (!isWorldStateMutated(worldState)) return;
@@ -337,14 +337,14 @@ function assertReportWorldStateIsolated(
     if (!exp) return false;
     return (
       experimentWorldStateIds(exp).includes(worldStateId) &&
-      !evaluateSRdc01({ worldState, experiment: exp, lookup }).polluted
+      !evaluateSGpu01({ worldState, experiment: exp, lookup }).polluted
     );
   });
   if (!isolated) {
     throw new InvestigationError(
       'INVESTIGATION_INVARIANT_VIOLATION',
       `mutated worldState ${worldStateId} requires a closed isolated experiment with verified rollback before completion`,
-      { invariantId: 'S-RDC-01', details: { worldStateId } },
+      { invariantId: 'S-GPU-01', details: { worldStateId } },
     );
   }
 }
@@ -428,7 +428,7 @@ export function assertReportRecordRefs(
         throw new InvestigationError(
           'INVESTIGATION_INVARIANT_VIOLATION',
           `Optimizer report cannot cite experiment ${experimentId} that is not recorded or rolled_back`,
-          { invariantId: 'S-RDC-01', details: { experimentId, status: experiment.status } },
+          { invariantId: 'S-GPU-01', details: { experimentId, status: experiment.status } },
         );
       }
       assertOptimizerExperimentClose(experiment, mission);
@@ -533,7 +533,7 @@ export function verifyEvidenceIdsResolvable(evidenceIds: string[], lookup: Inves
   return evidenceIds.length >= 1 && evidenceIds.every((evidenceId) => Boolean(lookup.getEvidence(evidenceId)));
 }
 
-export function experimentSatisfiesRdcIsolation(
+export function experimentSatisfiesGpuIsolation(
   experiment: ExperimentRecord | null,
   lookup: InvestigationLookup,
 ): boolean {
@@ -549,7 +549,7 @@ export function experimentSatisfiesRdcIsolation(
   );
 }
 
-export function evaluateSRdc01(input: {
+export function evaluateSGpu01(input: {
   worldState: WorldState;
   experiment: ExperimentRecord | null;
   lookup: InvestigationLookup;
@@ -557,7 +557,7 @@ export function evaluateSRdc01(input: {
   if (!isWorldStateMutated(input.worldState)) {
     return { polluted: false, staleEvidence: false };
   }
-  const isolated = experimentSatisfiesRdcIsolation(input.experiment, input.lookup);
+  const isolated = experimentSatisfiesGpuIsolation(input.experiment, input.lookup);
   if (isolated) return { polluted: false, staleEvidence: false };
   return { polluted: true, staleEvidence: true };
 }

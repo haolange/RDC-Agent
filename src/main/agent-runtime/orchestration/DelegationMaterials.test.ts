@@ -135,14 +135,14 @@ async function seedCausalClaim() {
 }
 
 let userData = '';
-const originalUserData = process.env.RDC_AGENT_USER_DATA;
+const originalUserData = process.env.GPU_AGENT_USER_DATA;
 beforeEach(() => {
-  userData = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-materials-'));
-  process.env.RDC_AGENT_USER_DATA = userData;
+  userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-materials-'));
+  process.env.GPU_AGENT_USER_DATA = userData;
 });
 afterEach(() => {
-  if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-  else process.env.RDC_AGENT_USER_DATA = originalUserData;
+  if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+  else process.env.GPU_AGENT_USER_DATA = originalUserData;
   fs.rmSync(userData, { recursive: true, force: true });
 });
 

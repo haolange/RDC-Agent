@@ -4,8 +4,8 @@ import { extractErrorCodeFromError, extractLeadingErrorCodeToken } from './error
 
 describe('errorCodeToken', () => {
   it('extracts leading error codes without guessing ordinary capitalized prose', () => {
-    expect(extractLeadingErrorCodeToken('RDC_RESTORE_UNCONFIRMED: cannot observe position')).toBe(
-      'RDC_RESTORE_UNCONFIRMED',
+    expect(extractLeadingErrorCodeToken('GPU_RESTORE_UNCONFIRMED: cannot observe position')).toBe(
+      'GPU_RESTORE_UNCONFIRMED',
     );
     expect(extractLeadingErrorCodeToken('TIMEOUT after 5s')).toBeUndefined();
     expect(extractLeadingErrorCodeToken('ENOENT: missing file')).toBe('ENOENT');
@@ -14,9 +14,9 @@ describe('errorCodeToken', () => {
   });
 
   it('extracts codes from structured error instances and leading message prefixes', () => {
-    expect(extractErrorCodeFromError(new AppError('RDC_RESTORE_UNCONFIRMED', 'busy'))).toBe('RDC_RESTORE_UNCONFIRMED');
+    expect(extractErrorCodeFromError(new AppError('GPU_RESTORE_UNCONFIRMED', 'busy'))).toBe('GPU_RESTORE_UNCONFIRMED');
     expect(extractErrorCodeFromError({ code: 'EPERM', message: 'denied' })).toBe('EPERM');
-    expect(extractErrorCodeFromError(new Error('RDC_SWITCH_FAILED: unsupported device'))).toBe('RDC_SWITCH_FAILED');
+    expect(extractErrorCodeFromError(new Error('GPU_SWITCH_FAILED: unsupported device'))).toBe('GPU_SWITCH_FAILED');
     expect(extractErrorCodeFromError(new Error('Restore failed unexpectedly'))).toBeUndefined();
   });
 });

@@ -80,7 +80,7 @@ const openAiCache: CompiledPromptCache = {
   breakpointCarrier: 'openai-prompt-cache',
   ttl: 'thirty-minutes',
   prefixFingerprint: 'prefix',
-  requestKey: 'rdc:stable',
+  requestKey: 'gpu:stable',
   breakpoint: 'automatic-and-explicit',
   stableSegmentIds: ['stable'],
   stableTokenEstimate: 4,
@@ -128,7 +128,7 @@ describe('provider prompt cache wire', () => {
     const message = await stream.result();
 
     expect(capturedBody).toMatchObject({
-      prompt_cache_key: 'rdc:stable',
+      prompt_cache_key: 'gpu:stable',
       prompt_cache_options: { mode: 'implicit', ttl: '30m' },
     });
     expect(capturedBody).not.toHaveProperty('instructions');
@@ -178,7 +178,7 @@ describe('provider prompt cache wire', () => {
     const message = await stream.result();
 
     expect(capturedBody).toMatchObject({
-      prompt_cache_key: 'rdc:stable',
+      prompt_cache_key: 'gpu:stable',
       prompt_cache_options: { mode: 'implicit', ttl: '30m' },
     });
     const messages = capturedBody?.messages as Array<Record<string, unknown>>;

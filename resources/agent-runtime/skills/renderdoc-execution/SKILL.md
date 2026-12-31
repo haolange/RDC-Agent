@@ -45,17 +45,17 @@ General 读冻结计划、计划合同和最新 Checkpoint，按用户原话和�
 
 ## 现场与实验
 
-- **切换与恢复**：跨 capture 用计划批准的 inputId 经 `rdc` 的 `capture_select` 切换，结束前用 `capture_restore` 回到入口；这三项生命周期动作之外，General 不直接查询或操作回放。
-- **故障**：现场被隔离时先读 `runtimeRecovery`。宿主已重建就重取基线，按错误改换检查；没有恢复结果时用 `rdc` 的 `capture_recover`。恢复预算已用尽就保存缺口、交付受阻结果并释放 Capture。
+- **切换与恢复**：跨 capture 用计划批准的 inputId 经 `gpu` 的 `capture_select` 切换，结束前用 `capture_restore` 回到入口；这三项生命周期动作之外，General 不直接查询或操作回放。
+- **故障**：现场被隔离时先读 `runtimeRecovery`。宿主已重建就重取基线，按错误改换检查；没有恢复结果时用 `gpu` 的 `capture_recover`。恢复预算已用尽就保存缺口、交付受阻结果并释放 Capture。
 - **能力不支持**：unsupported 或输入附件限制（Pixel History、Shader Debug）不重试，改读事件前后区域值、生产者 pass 输出或别的纹理；都不行记 `blocker: capability`。
-- **取图**：临时图不可读或缺颜色目标时用 `rd.session.observe` 或导出写出。
+- **取图**：临时图不可读或缺颜色目标时用 `session.observe` 或导出写出。
 - **留存原文**：审查需要原生文本或补丁时，调用前指定新输出路径。对回执的 `saved_path` 用 `read_file(pinEvidence=true)` 分页覆盖所需原文，核对整文件哈希，把各页 URI 连同回执授给 Verifier。
-- **实验**：选有依据、预测可区分且可撤销的改动，由 executor 按 $rdc-operations 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响判断的读数或图像。
+- **实验**：选有依据、预测可区分且可撤销的改动，由 executor 按 $gpu-operations 为 experimentId 留 baseline → intervention → variant → rollback → restored 五份签名回执，写入 `executionEvidence`。撤销前保存影响判断的读数或图像。
 - 用户没有要求时不写持久 Memory。
 
 ## 委派与独立审查
 
-现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.rdc.requiresLease: true` 和所需的 rdc-tools。交 A-B-A 之前，General 先写好假设 Claim 和 `designed` 的 Experiment：唯一改变的变量、变体取的值及其来源（写进 `intervention.payload`）、预测；把 Experiment 的 ID 放进 `subjectIds`，Investigator 写的设计同样点名交付。还没有基线 WorldState 时，把假设 Claim 的 ID 放进 `subjectIds`，在委派里写明变量、变体的值和预测，由 executor 取基线后写下设计。还没有解释被支持、现有证据又区分不开时交给 Investigator 设计下一项检查；结论由 General 写，不交给它代写或改写。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
+现场读数、Pixel History、Shader Debug 与替换、A-B-A 和 Replay Benchmark 按轮合并，用 `mode: wait` 交给 executor，Capsule 带 `domainExtensions.gpu.requiresLease: true` 和所需的 gpu-tools。交 A-B-A 之前，General 先写好假设 Claim 和 `designed` 的 Experiment：唯一改变的变量、变体取的值及其来源（写进 `intervention.payload`）、预测；把 Experiment 的 ID 放进 `subjectIds`，Investigator 写的设计同样点名交付。还没有基线 WorldState 时，把假设 Claim 的 ID 放进 `subjectIds`，在委派里写明变量、变体的值和预测，由 executor 取基线后写下设计。还没有解释被支持、现有证据又区分不开时交给 Investigator 设计下一项检查；结论由 General 写，不交给它代写或改写。知识检索用 researcher，独立审查用 verifier，其余按 $investigation-roles 委派。
 
 派内部 Agent 时把对应 Task 的 `taskId` 传入 `subagent`。独立审查只针对已结算的来源；大 Task 还在调查时，先结算已得定位材料再续办。
 

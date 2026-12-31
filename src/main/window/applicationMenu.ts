@@ -84,8 +84,8 @@ function helpMenu(): Electron.MenuItemConstructorOptions {
   return {
     label: nativeMessage('help'),
     submenu: [
-      { label: nativeMessage('documentation'), click: () => openLink('https://github.com/haolange/RDC-Agent#readme') },
-      { label: nativeMessage('reportIssue'), click: () => openLink('https://github.com/haolange/RDC-Agent/issues') },
+      { label: nativeMessage('documentation'), click: () => openLink('https://github.com/haolange/GPU-Agent#readme') },
+      { label: nativeMessage('reportIssue'), click: () => openLink('https://github.com/haolange/GPU-Agent/issues') },
       { type: 'separator' },
       { label: nativeMessage('about'), click: showAbout },
     ],
@@ -111,5 +111,5 @@ function showAbout(): void {
     `Node: ${process.versions.node}`,
     `Chrome: ${process.versions.chrome}`,
   ].join('\n');
-  void dialog.showMessageBox({ type: 'info', title: nativeMessage('about'), message: 'RDC-Agent', detail });
+  void dialog.showMessageBox({ type: 'info', title: nativeMessage('about'), message: 'GPU Agent', detail });
 }

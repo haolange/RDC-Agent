@@ -14,7 +14,7 @@ afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recur
 
 describe('FileTaskStore', () => {
   it('preserves the authoritative state and removes the candidate after persistent rename denial', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     await registry.createTask('Existing');
@@ -33,7 +33,7 @@ describe('FileTaskStore', () => {
   });
 
   it('refuses task files without task-state.json, naming the directory and leaving them in place', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
     roots.push(dir);
     const original = '{"id":"task_old","subject":"Old","status":"completed"}';
     await writeFile(path.join(dir, 'task_old.json'), original);
@@ -45,7 +45,7 @@ describe('FileTaskStore', () => {
   });
 
   it('does not recreate or fail on an empty Task scope removed during a projection read', async () => {
-    const parent = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
     roots.push(parent);
     const dir = path.join(parent, 'session');
     await fsPromises.mkdir(dir);
@@ -82,7 +82,7 @@ describe('FileTaskStore', () => {
   });
 
   it('does not create Task storage when reading an empty or deleted session', async () => {
-    const parent = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
     roots.push(parent);
     const dir = path.join(parent, 'session');
     const store = new FileTaskStore(dir);
@@ -91,7 +91,7 @@ describe('FileTaskStore', () => {
   });
 
   it('reads consistently when the first Task write starts during an empty read', async () => {
-    const parent = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
     roots.push(parent);
     const dir = path.join(parent, 'session');
     const target = path.join(dir, 'task-state.json');
@@ -164,7 +164,7 @@ describe('FileTaskStore', () => {
   });
 
   it('rejects malformed canonical records and dangling execution references', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
     roots.push(dir);
     await writeFile(
       path.join(dir, 'task-state.json'),
@@ -191,7 +191,7 @@ describe('FileTaskStore', () => {
   });
 
   it('reports a task record that is not one this store writes as damaged storage, naming the file', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     await registry.createTask('Stored');
@@ -232,7 +232,7 @@ describe('FileTaskStore', () => {
       },
     ];
     for (const corrupt of corruptions) {
-      const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-store-'));
+      const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-store-'));
       roots.push(dir);
       const registry = new TaskRegistry(dir);
       const first = await registry.createTask('First');

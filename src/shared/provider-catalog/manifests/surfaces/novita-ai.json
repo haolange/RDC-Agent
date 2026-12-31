@@ -23,8 +23,8 @@
   "catalogOwnership": "app-managed",
   "factSources": [
     {
-      "id": "rdc-agent:novita-ai:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:novita-ai:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "novita-ai"
@@ -46,7 +46,7 @@
       "surface": "novita-ai"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:novita-ai:0",
+  "defaultFactSourceId": "gpu-agent:novita-ai:0",
   "connectionSchema": {
     "fields": [
       {

@@ -88,7 +88,7 @@ describe('BrowserAppBridge /qa auth contract', () => {
     expect(qaResponse.status).toBe(302);
     expect(qaResponse.headers.get('location')).toBe('/app');
     const setCookie = qaResponse.headers.get('set-cookie') ?? '';
-    expect(setCookie).toContain(`rdcBridgeToken-${new URL(started.baseUrl).port}=`);
+    expect(setCookie).toContain(`gpuBridgeToken-${new URL(started.baseUrl).port}=`);
 
     const cookie = setCookie.split(';')[0] ?? '';
     const appResponse = await fetch(`${started.baseUrl}/app`, {
@@ -120,7 +120,7 @@ describe('BrowserAppBridge /qa auth contract', () => {
     const started = await createMinimalQaServer();
     server = started.server;
 
-    const response = await fetch(`${started.baseUrl}/app?rdcBridgeToken=${EXPECTED}`);
+    const response = await fetch(`${started.baseUrl}/app?gpuBridgeToken=${EXPECTED}`);
     expect(response.status).toBe(401);
     expect(response.headers.get('content-type')).toMatch(/application\/json/);
     const text = await response.text();
@@ -133,7 +133,7 @@ it('closes the real bridge while an authenticated browser is still subscribed to
   const root = await mkdtemp(join(tmpdir(), 'browser-bridge-close-'));
   const mainBundlePath = join(root, 'entry.js');
   const bootstrap = 'bridge-close-test';
-  vi.stubEnv('RDC_AGENT_BROWSER_QA_BOOTSTRAP', bootstrap);
+  vi.stubEnv('GPU_AGENT_BROWSER_QA_BOOTSTRAP', bootstrap);
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   let stop: Promise<void> | undefined;
   let client: AbortController | undefined;

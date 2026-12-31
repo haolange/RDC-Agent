@@ -13,7 +13,7 @@ import {
 import { CaptureOpenProjectInputArgsSchema } from './captureDeviceSchemas';
 import { CommandExecuteArgsSchema } from './commandSchemas';
 import { KnowledgeCardArgsSchema, KnowledgeCandidateCreateArgsSchema } from './knowledgeSchemas';
-import { RdcRuntimeTrustMcpArgsSchema } from './rdcRuntimeSchemas';
+import { GpuRuntimeTrustMcpArgsSchema } from './gpuRuntimeSchemas';
 import { TraceGetProjectionArgsSchema } from './traceSchemas';
 import { WebResolveFaviconArgsSchema } from './webSchemas';
 
@@ -211,10 +211,10 @@ describe('parseIpcArgs', () => {
     ).toThrow(IpcValidationError);
   });
 
-  it('rejects rdc-runtime trustMcp with empty descriptorId', () => {
+  it('rejects gpu-runtime trustMcp with empty descriptorId', () => {
     expect(() =>
-      parseIpcArgs(RdcRuntimeTrustMcpArgsSchema, ['D:/proj', ''], {
-        label: 'rdc-runtime:trustMcp',
+      parseIpcArgs(GpuRuntimeTrustMcpArgsSchema, ['D:/proj', ''], {
+        label: 'gpu-runtime:trustMcp',
       }),
     ).toThrow(IpcValidationError);
   });

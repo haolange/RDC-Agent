@@ -4,7 +4,7 @@
  * Sandbox-compatible: only contextBridge + ipcRenderer (+ process.platform).
  * Do not import Node builtins (fs/path/child_process) here.
  *
- * Exposes a channel-checked IPC bridge (`rdcIpc`) and nothing else of IPC; the renderer builds its typed API on it
+ * Exposes a channel-checked IPC bridge (`gpuIpc`) and nothing else of IPC; the renderer builds its typed API on it
  * (`src/renderer/platform/rendererApi.ts`), so failed calls become typed errors in the renderer's own realm.
  */
 
@@ -12,7 +12,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { isRendererEventChannel, isRendererInvokeChannel } from '@shared/renderer-api/channels';
 import type { DesktopIpc } from '@shared/renderer-api/transport';
 
-const rdcIpc: DesktopIpc = {
+const gpuIpc: DesktopIpc = {
   platform: process.platform,
   invoke(channel, ...args) {
     if (!isRendererInvokeChannel(channel))
@@ -29,8 +29,8 @@ const rdcIpc: DesktopIpc = {
   },
 };
 
-contextBridge.exposeInMainWorld('rdcIpc', rdcIpc);
-contextBridge.exposeInMainWorld('rdcDesktop', {
+contextBridge.exposeInMainWorld('gpuIpc', gpuIpc);
+contextBridge.exposeInMainWorld('gpuDesktop', {
   getPathForFile(file: File): string | null {
     try {
       const filePath = webUtils.getPathForFile(file);

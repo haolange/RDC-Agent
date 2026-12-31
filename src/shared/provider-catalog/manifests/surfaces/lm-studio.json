@@ -24,8 +24,8 @@
   "catalogOwnership": "user-managed",
   "factSources": [
     {
-      "id": "rdc-agent:lm-studio:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:lm-studio:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "lm-studio"
@@ -39,7 +39,7 @@
       "surface": "lm-studio"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:lm-studio:0",
+  "defaultFactSourceId": "gpu-agent:lm-studio:0",
   "authModes": [
     "local"
   ],

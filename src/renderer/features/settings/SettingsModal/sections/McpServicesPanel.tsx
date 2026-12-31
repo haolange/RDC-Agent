@@ -15,7 +15,7 @@ import { formFromContent } from './scopedResourceForm';
 import { useMcpStatus } from './useMcpStatus';
 import type { DiagnosticFact } from '../../../../patterns/CopyDiagnostics';
 import type { MCPConnectionStatus, MCPServerStatusSummary } from '@shared/types/mcp';
-import type { RdcRuntimeOverview, ScopedResourceDocument } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview, ScopedResourceDocument } from '@shared/types/gpuRuntime';
 
 const CONNECTION_LABEL_KEY: Record<MCPConnectionStatus, TranslationKey> = {
   connected: 'settings.mcpStatusConnected',
@@ -43,10 +43,10 @@ function ConnectionStatus({ server }: { server: MCPServerStatusSummary | undefin
  * Connection failure and trust are independent facts and stay separate.
  */
 export const McpServicesPanel: React.FC<{
-  overview: RdcRuntimeOverview | null;
+  overview: GpuRuntimeOverview | null;
   scope: 'user' | 'project';
   onScopeChange: (scope: 'user' | 'project') => void;
-  onChanged: (overview: RdcRuntimeOverview) => void;
+  onChanged: (overview: GpuRuntimeOverview) => void;
 }> = ({ overview, scope, onScopeChange, onChanged }) => {
   const { t } = useI18n();
   const labels = useUiLabels();

@@ -7,8 +7,8 @@
  *   xvfb-run -a node scripts/smoke-desktop-health.mjs
  *
  * Optional:
- *   RDC_AGENT_SMOKE_DESKTOP_DIR=release/linux-unpacked
- *   RDC_AGENT_SMOKE_DESKTOP_MS=8000
+ *   GPU_AGENT_SMOKE_DESKTOP_DIR=release/linux-unpacked
+ *   GPU_AGENT_SMOKE_DESKTOP_MS=8000
  */
 
 import { spawn } from 'node:child_process';
@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const HOLD_MS = Number(process.env.RDC_AGENT_SMOKE_DESKTOP_MS || 8_000);
+const HOLD_MS = Number(process.env.GPU_AGENT_SMOKE_DESKTOP_MS || 8_000);
 
 function fail(message) {
   console.error(`[smoke:desktop] ${message}`);
@@ -30,7 +30,7 @@ function ok(message) {
 }
 
 function resolveUnpackedDir() {
-  const override = process.env.RDC_AGENT_SMOKE_DESKTOP_DIR?.trim();
+  const override = process.env.GPU_AGENT_SMOKE_DESKTOP_DIR?.trim();
   if (override) {
     return path.resolve(repoRoot, override);
   }
@@ -51,7 +51,7 @@ function resolveUnpackedDir() {
 function resolveExecutable(unpackedDir) {
   const platform = process.platform;
   if (platform === 'linux') {
-    const named = path.join(unpackedDir, 'RdcAgent');
+    const named = path.join(unpackedDir, 'GpuAgent');
     if (existsSync(named)) return named;
     const entries = readdirSync(unpackedDir);
     const hit = entries.find((name) => {
@@ -65,7 +65,7 @@ function resolveExecutable(unpackedDir) {
     return hit ? path.join(unpackedDir, hit) : null;
   }
   if (platform === 'win32') {
-    const named = path.join(unpackedDir, 'RdcAgent.exe');
+    const named = path.join(unpackedDir, 'GpuAgent.exe');
     if (existsSync(named)) return named;
     const hit = readdirSync(unpackedDir).find((name) => name.endsWith('.exe'));
     return hit ? path.join(unpackedDir, hit) : null;
@@ -133,7 +133,7 @@ async function main() {
   }
   ok(`Starting ${executable} for ${HOLD_MS}ms`);
 
-  const root = mkdtempSync(path.join(tmpdir(), 'rdc-agent-desktop-smoke-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'gpu-agent-desktop-smoke-'));
   // The profile is redirected to `root`. Windows expands its known folders from %USERPROFILE% and fails
   // `app.getPath('appData')` when the expanded folder does not exist, so the isolated profile carries them.
   mkdirSync(path.join(root, 'AppData', 'Roaming'), { recursive: true });
@@ -147,9 +147,9 @@ async function main() {
         ...process.env,
         HOME: root,
         USERPROFILE: root,
-        RDC_AGENT_USER_DATA: path.join(root, 'app-data'),
-        RDC_AGENT_HEADLESS: '0',
-        RDC_AGENT_BROWSER_QA: '0',
+        GPU_AGENT_USER_DATA: path.join(root, 'app-data'),
+        GPU_AGENT_HEADLESS: '0',
+        GPU_AGENT_BROWSER_QA: '0',
         NODE_ENV: 'production',
       },
       windowsHide: true,

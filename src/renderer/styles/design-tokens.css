@@ -1,5 +1,5 @@
 /**
- * Design System - RDC-Agent modern precision workbench
+ * Design System - GPU Agent modern precision workbench
  * Dense where work happens, calm everywhere else: layered surfaces, soft elevation, generous radii and
  * purposeful motion over a single theme accent. Values here are the only literal scale in the renderer.
  */
@@ -37,7 +37,7 @@
   /* Outline of a control recognisable only by it (unchecked checkbox): the strong border moved to 3:1. */
   --color-control-boundary: 114 114 114;
 
-  /* Background Scale - neutral graphite surfaces (the compiled default RDC dark chrome; first paint matches it) */
+  /* Background Scale - neutral graphite surfaces (the compiled default GPU dark chrome; first paint matches it) */
   --color-bg-0: 13 13 13;
   --color-bg-1: 20 20 20;
   --color-bg-2: 29 29 29;

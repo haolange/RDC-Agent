@@ -29,8 +29,8 @@
       "surface": "claude-account"
     },
     {
-      "id": "rdc-agent:claude-account:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:claude-account:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "claude-account"
@@ -53,7 +53,7 @@
       "accountScope": "account-policy"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:claude-account:0",
+  "defaultFactSourceId": "gpu-agent:claude-account:0",
   "authModes": [
     "oauth"
   ],
@@ -208,7 +208,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:claude-account:0"
+      "factSourceId": "gpu-agent:claude-account:0"
     },
     {
       "modelId": "claude-sonnet-5",
@@ -294,7 +294,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:claude-account:0"
+      "factSourceId": "gpu-agent:claude-account:0"
     },
     {
       "modelId": "claude-opus-4-8",
@@ -380,7 +380,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:claude-account:0"
+      "factSourceId": "gpu-agent:claude-account:0"
     },
     {
       "modelId": "claude-opus-5-5",
@@ -528,7 +528,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:claude-account:0"
+      "factSourceId": "gpu-agent:claude-account:0"
     },
     {
       "modelId": "claude-fable-5-2",

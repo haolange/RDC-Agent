@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { hashAttachmentContents } from '../agent-runtime/attachments/ConversationAttachmentHashing';
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-att-tx-'));
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-att-tx-'));
 
 vi.mock('electron', () => ({
   app: { getPath: () => process.cwd() },
@@ -30,16 +30,16 @@ vi.mock('../runtime/AppPathService', () => {
       fs.mkdirSync(dir, { recursive: true });
     }
   }
-  const projectRdcPaths = (projectRoot: string) => {
-    const rdc = path.join(projectRoot, '.rdc-agent');
+  const projectResourcePaths = (projectRoot: string) => {
+    const gpu = path.join(projectRoot, '.gpu-agent');
     return {
       projectRoot,
-      projectRdcRoot: rdc,
-      gitignorePath: path.join(rdc, '.gitignore'),
+      projectResourceRoot: gpu,
+      gitignorePath: path.join(gpu, '.gitignore'),
       ...Object.fromEntries(
         ['agents', 'skills', 'mcp', 'hooks', 'policies', 'knowledge', 'memory', 'inputs', 'artifacts'].map((name) => [
           `${name}Path`,
-          path.join(rdc, name),
+          path.join(gpu, name),
         ]),
       ),
     };
@@ -49,11 +49,11 @@ vi.mock('../runtime/AppPathService', () => {
       getAppStatePaths: () => paths,
       getUserDataRoot: () => tempRoot,
       getRuntimePaths: () => ({ userDataRoot: tempRoot, ...paths }),
-      getProjectRdcPaths: projectRdcPaths,
-      initializeProjectRdc: (projectRoot: string) => {
-        const { gitignorePath: _gitignore, projectRoot: _root, ...directories } = projectRdcPaths(projectRoot);
+      getProjectResourcePaths: projectResourcePaths,
+      initializeProjectResources: (projectRoot: string) => {
+        const { gitignorePath: _gitignore, projectRoot: _root, ...directories } = projectResourcePaths(projectRoot);
         for (const dir of Object.values(directories)) fs.mkdirSync(dir, { recursive: true });
-        return projectRdcPaths(projectRoot);
+        return projectResourcePaths(projectRoot);
       },
     },
   };

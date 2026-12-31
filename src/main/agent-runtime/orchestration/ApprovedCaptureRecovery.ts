@@ -2,17 +2,17 @@ import { AppError } from '@shared/errors/appError';
 import { samePath } from '../../platform/paths';
 import {
   getDelegatedChildSessionId,
-  getRdcContextLease,
-  quarantinedRdcContextLease,
-} from '../../rdc/RdcRuntimeContextRegistry';
-import { recoverSessionCapture, sessionCaptureFaulted } from '../../rdc/RdcCaptureRecovery';
-import { rdcSessionService } from '../../rdc/RdcSessionService';
-import { readRdcContextStatus, rdcRecoveryObservation } from '../../rdc/RdcContextStatus';
-import { classifyRecovery, RDC_RECOVERY_ATTEMPT_LIMIT } from '../../rdc/RdcRecoveryClassification';
-import { rdcLifecycleReceipts } from '../../rdc/RdcLifecycleReceipts';
-import { ownsRdcContextDaemon, rdcContextProcessesExited } from '../../rdc/OwnedRdcDaemonRegistry';
-import type { RdcLifecyclePoint } from '../../rdc/RdcLifecycleReceipts';
-import type { RdcTurnBinding } from '../../rdc/RdcTurnBindings';
+  getGpuContextLease,
+  quarantinedGpuContextLease,
+} from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { recoverSessionCapture, sessionCaptureFaulted } from '../../gpu-tool/GpuCaptureRecovery';
+import { gpuSessionService } from '../../gpu-tool/GpuSessionService';
+import { readGpuContextStatus, gpuRecoveryObservation } from '../../gpu-tool/GpuContextStatus';
+import { classifyRecovery, GPU_RECOVERY_ATTEMPT_LIMIT } from '../../gpu-tool/GpuRecoveryClassification';
+import { gpuLifecycleReceipts } from '../../gpu-tool/GpuLifecycleReceipts';
+import { ownsGpuContextDaemon, gpuContextProcessesExited } from '../../gpu-tool/OwnedGpuDaemonRegistry';
+import type { GpuLifecyclePoint } from '../../gpu-tool/GpuLifecycleReceipts';
+import type { GpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import type { RecoveryFacts } from './ApprovedCaptureHostContract';
 import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 
@@ -22,7 +22,7 @@ type Destination = { inputId: string; contentSha256: string; deviceId: string };
 export function sessionRecoveryHost(scope: { sessionId: string; projectId: string }, turnId: string) {
   return {
     pendingRecord(lease?: { contextId: string; leaseVersion: number }) {
-      return rdcLifecycleReceipts.pending(
+      return gpuLifecycleReceipts.pending(
         scope.sessionId,
         scope.projectId,
         ({ original }) =>
@@ -31,15 +31,15 @@ export function sessionRecoveryHost(scope: { sessionId: string; projectId: strin
       );
     },
     quarantinedContext() {
-      const lease = quarantinedRdcContextLease(scope);
+      const lease = quarantinedGpuContextLease(scope);
       return lease ? { contextId: lease.contextId, leaseVersion: lease.version } : null;
     },
     sessionFaulted: () => sessionCaptureFaulted(scope),
     async recoverSession(baseline: InvestigationContentRef | null) {
       await recoverSessionCapture(scope, { kind: 'turn', turnId, baseline });
     },
-    bindingCurrent(binding: RdcTurnBinding) {
-      const lease = getRdcContextLease(scope.sessionId);
+    bindingCurrent(binding: GpuTurnBinding) {
+      const lease = getGpuContextLease(scope.sessionId);
       const identity = binding.identity;
       if (!lease || !identity) return !lease && !identity;
       return (
@@ -61,16 +61,16 @@ export async function inspectQuarantinedCapture(input: {
   sessionId: string;
   projectId: string;
   turnId: string;
-  point: RdcLifecyclePoint;
-  binding: RdcTurnBinding;
+  point: GpuLifecyclePoint;
+  binding: GpuTurnBinding;
   signal?: AbortSignal;
   resolve: (destination: Destination) => Promise<{ capture: { filePath: string } }>;
 }): Promise<RecoveryFacts> {
   const { point, binding } = input;
   const scope = { sessionId: input.sessionId, projectId: input.projectId };
-  const lease = getRdcContextLease(input.sessionId);
-  const state = rdcSessionService.snapshotReplayForSession(scope);
-  const opened = rdcSessionService.snapshotOpenedCaptureForSession(scope);
+  const lease = getGpuContextLease(input.sessionId);
+  const state = gpuSessionService.snapshotReplayForSession(scope);
+  const opened = gpuSessionService.snapshotOpenedCaptureForSession(scope);
   const identity = binding.identity;
   if (
     !lease?.quarantineReason ||
@@ -94,28 +94,28 @@ export async function inspectQuarantinedCapture(input: {
     opened.contextId !== lease.contextId
   ) {
     throw new AppError(
-      'RDC_RECOVERY_IDENTITY_UNVERIFIED',
+      'GPU_RECOVERY_IDENTITY_UNVERIFIED',
       'the current failure does not match the last verified capture.',
     );
   }
   const destination = { inputId: point.inputId, contentSha256: point.contentSha256, deviceId: point.deviceId };
   const resolved = await input.resolve(destination);
   if (!samePath(opened.filePath, resolved.capture.filePath))
-    throw new AppError('RDC_RECOVERY_IDENTITY_UNVERIFIED', 'input path changed.');
-  const status = await readRdcContextStatus({
+    throw new AppError('GPU_RECOVERY_IDENTITY_UNVERIFIED', 'input path changed.');
+  const status = await readGpuContextStatus({
     contextId: lease.contextId,
     settings: binding.cli,
     signal: input.signal,
   });
-  const after = getRdcContextLease(input.sessionId);
+  const after = getGpuContextLease(input.sessionId);
   if (
     after?.version !== lease.version ||
     after.contextId !== lease.contextId ||
     JSON.stringify(after.quarantineCause) !== JSON.stringify(lease.quarantineCause)
   )
-    throw new AppError('RDC_RECOVERY_IDENTITY_UNVERIFIED', 'the quarantined binding changed during observation.');
-  const observed = rdcRecoveryObservation(status, point.native.replaySessionId);
-  const { attempts } = rdcLifecycleReceipts.recoveryAttempts(
+    throw new AppError('GPU_RECOVERY_IDENTITY_UNVERIFIED', 'the quarantined binding changed during observation.');
+  const observed = gpuRecoveryObservation(status, point.native.replaySessionId);
+  const { attempts } = gpuLifecycleReceipts.recoveryAttempts(
     input.sessionId,
     input.projectId,
     destination,
@@ -128,9 +128,9 @@ export async function inspectQuarantinedCapture(input: {
     faultCode: lease.quarantineCause.code,
     verifiedCaptureFileId: point.native.captureFileId,
     deviceActionPending: !!state.preparation.issue?.deviceAction,
-    budget: { attempts, limit: RDC_RECOVERY_ATTEMPT_LIMIT },
-    processesExited: rdcContextProcessesExited(point.native.processIdentity),
-    ownsDaemon: ownsRdcContextDaemon(lease.contextId),
+    budget: { attempts, limit: GPU_RECOVERY_ATTEMPT_LIMIT },
+    processesExited: gpuContextProcessesExited(point.native.processIdentity),
+    ownsDaemon: ownsGpuContextDaemon(lease.contextId),
   });
   return { cause: lease.quarantineCause, observed, classification, attempts };
 }

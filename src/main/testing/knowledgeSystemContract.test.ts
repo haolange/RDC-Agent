@@ -105,7 +105,7 @@ describe('knowledge system contract', () => {
 
   it('knowledge.contract.write.human-only-candidate-fullaccess', async () => {
     expect.hasAssertions();
-    const root = temporaryDirectory('rdc-know-write-');
+    const root = temporaryDirectory('gpu-know-write-');
     const write = new KnowledgeWriteService({
       listSpaces: () => [space(root)],
       writeFile: async (filePath, contents) => {
@@ -132,14 +132,14 @@ describe('knowledge system contract', () => {
       confirmation: { explicitHumanConfirmation: true },
     });
     expect(saved.lifecycle).toBe('draft');
-    const candidates = createDisposableCandidateService(temporaryDirectory('rdc-know-cand-'));
+    const candidates = createDisposableCandidateService(temporaryDirectory('gpu-know-cand-'));
     expect(await candidates.listCandidates('session-1')).toHaveLength(0);
   });
 
   it('knowledge.contract.import.sanitized-import', async () => {
     expect.hasAssertions();
     const yaml = readFileSync(fixturePath, 'utf8');
-    const spaceRoot = temporaryDirectory('rdc-know-cold-');
+    const spaceRoot = temporaryDirectory('gpu-know-cold-');
     const importer = createDisposableImportService({ spaceRoot });
     const result = await importer.importToSpace({
       spaceId: 'user',
@@ -162,7 +162,7 @@ describe('knowledge system contract', () => {
     expect(readRepo('src/main/ipc/knowledgeHandlers.ts')).not.toMatch(/knowledgeBrowseService|knowledge:listSpaces/);
     expect(readRepo('src/shared/renderer-api/channels.ts')).not.toMatch(/knowledge:listSpaces/);
 
-    const root = temporaryDirectory('rdc-know-durable-');
+    const root = temporaryDirectory('gpu-know-durable-');
     const sessionId = 'session-durable';
     const first = createDisposableCandidateService(root);
     await first.createCandidate({
@@ -171,7 +171,7 @@ describe('knowledge system contract', () => {
       explicitUserIntent: true,
     });
     const yaml = readFileSync(fixturePath, 'utf8');
-    const spaceRoot = temporaryDirectory('rdc-know-durable-space-');
+    const spaceRoot = temporaryDirectory('gpu-know-durable-space-');
     await createDisposableImportService({ spaceRoot }).importToSpace({ spaceId: 'user', source: yaml });
     const second = createDisposableCandidateService(root);
     expect(await second.listCandidates(sessionId)).toHaveLength(1);
@@ -218,7 +218,7 @@ describe('knowledge system contract', () => {
       ),
     ).toBeNull();
 
-    const store = createDisposableCandidateService(temporaryDirectory('rdc-know-caller-'));
+    const store = createDisposableCandidateService(temporaryDirectory('gpu-know-caller-'));
     const tools = createKnowledgeTools('constructor-session', { candidates: store });
     const create = tools.find((tool) => tool.name === 'knowledge_candidate_create');
     const created = await create?.execute(
@@ -237,7 +237,7 @@ describe('knowledge system contract', () => {
     expect.hasAssertions();
     expect(sourceStatusImpliesVerified('fixed')).toBe(false);
     expect(sourceStatusImpliesVerified('verified')).toBe(true);
-    const root = temporaryDirectory('rdc-know-fixed-');
+    const root = temporaryDirectory('gpu-know-fixed-');
     const write = new KnowledgeWriteService({
       listSpaces: () => [space(root)],
       writeFile: async (filePath, contents) => {

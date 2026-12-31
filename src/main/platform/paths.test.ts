@@ -14,7 +14,7 @@ const windows = describeHost('win32', 'x64');
 const linux = describeHost('linux', 'x64');
 
 describe('host targets', () => {
-  it('names targets in the RDC-Tool layout vocabulary', () => {
+  it('names targets in the GPU Tool layout vocabulary', () => {
     expect(windows.target).toBe('windows-x64');
     expect(linux.target).toBe('linux-x64');
     expect(describeHost('darwin', 'arm64')).toMatchObject({ target: 'darwin-arm64', isMac: true, isWindows: false });
@@ -26,8 +26,8 @@ describe('path comparison', () => {
     const decomposed = 'C:\\Proj\\Cafe\u0301';
     expect(pathComparisonKey(decomposed, windows)).toBe('c:\\proj\\caf\u00e9');
     expect(pathComparisonKey('/Proj/Cafe', linux)).toBe('/Proj/Cafe');
-    expect(samePath('C:\\Tools\\RDC', 'c:\\tools\\rdc\\', windows)).toBe(true);
-    expect(samePath('/tools/RDC', '/tools/rdc', linux)).toBe(false);
+    expect(samePath('C:\\Tools\\GPU', 'c:\\tools\\gpu\\', windows)).toBe(true);
+    expect(samePath('/tools/GPU', '/tools/gpu', linux)).toBe(false);
   });
 });
 

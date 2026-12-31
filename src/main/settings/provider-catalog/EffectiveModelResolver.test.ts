@@ -160,7 +160,7 @@ describe('EffectiveModelResolver compiled Catalog projection', () => {
         toolCalling: {
           sourceKind: 'provider-docs',
           sourceRevision: 'cline-pass-openai-tools-passthrough-2026-08-23',
-          detail: 'Compiled field fact source rdc-agent:cline-pass:tools-2026-08-23',
+          detail: 'Compiled field fact source gpu-agent:cline-pass:tools-2026-08-23',
         },
       },
     });

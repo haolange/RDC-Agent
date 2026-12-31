@@ -1,11 +1,11 @@
 import { AppError } from '@shared/errors/appError';
-import { rdcLifecycleReceipts, type RdcLifecycleReceipt } from '../rdc/RdcLifecycleReceipts';
+import { gpuLifecycleReceipts, type GpuLifecycleReceipt } from '../gpu-tool/GpuLifecycleReceipts';
 import type { ExecutionOffer } from '../sessions/run/executionOffer';
 import type { TaskRuntimeEpoch } from '../agent-runtime/tasks/taskExecutionSchemas';
 import type { InvestigationContentRef } from '@shared/types/renderdocInvestigation';
 import type { TurnCompletionReceipt } from '../agent-runtime/agent/TurnCompletionValidator';
-import type { RdcRecoveryObservation } from '../rdc/RdcContextStatus';
-import type { RdcProcessIdentity } from '../rdc/RdcProcessIdentity';
+import type { GpuRecoveryObservation } from '../gpu-tool/GpuContextStatus';
+import type { GpuProcessIdentity } from '../gpu-tool/GpuProcessIdentity';
 
 /** Verify the signed transition chain instead of equating the final and initial replay identities. */
 export function assertTurnRuntimeEpochs(input: {
@@ -14,7 +14,7 @@ export function assertTurnRuntimeEpochs(input: {
   initialFingerprint: string;
   receipt: TurnCompletionReceipt;
   offer?: ExecutionOffer | null;
-  read?: (sessionId: string, ref: InvestigationContentRef) => RdcLifecycleReceipt;
+  read?: (sessionId: string, ref: InvestigationContentRef) => GpuLifecycleReceipt;
 }): void {
   const epochs: TaskRuntimeEpoch[] = input.receipt.runtimeEpochs ?? [];
   if (
@@ -33,7 +33,7 @@ export function assertTurnRuntimeEpochs(input: {
       throw new AppError('TURN_COMPLETION_RECEIPT_INVALID', 'invalid runtime epoch chain.');
     }
     const read =
-      input.read ?? ((sessionId: string, ref: InvestigationContentRef) => rdcLifecycleReceipts.read(sessionId, ref));
+      input.read ?? ((sessionId: string, ref: InvestigationContentRef) => gpuLifecycleReceipts.read(sessionId, ref));
     const transition = read(input.sessionId, epoch.receipt);
     if (
       transition.event !== 'transition' ||
@@ -140,8 +140,8 @@ export function assertTurnRuntimeEpochs(input: {
 
 /** Recovery was admitted and acted through the daemon the transition started from; the worker chain is signed. */
 function recoveryAdmitted(
-  recovery: { observed: RdcRecoveryObservation; classification: { decision: string } },
-  verified: RdcProcessIdentity,
+  recovery: { observed: GpuRecoveryObservation; classification: { decision: string } },
+  verified: GpuProcessIdentity,
 ): boolean {
   const { daemon } = recovery.observed;
   return (

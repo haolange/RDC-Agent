@@ -33,15 +33,15 @@ describe('devRendererProxy path mapping', () => {
 });
 
 describe('devRendererProxy upstream header stripping', () => {
-  it('strips cookie, authorization, and x-rdc-* before forwarding to Vite', () => {
+  it('strips cookie, authorization, and x-gpu-* before forwarding to Vite', () => {
     const headers = copyDevRendererUpstreamHeaders(
       {
         headers: {
           host: '127.0.0.1:5127',
-          cookie: 'rdcBridgeToken-5127=SECRET',
+          cookie: 'gpuBridgeToken-5127=SECRET',
           authorization: 'Bearer SECRET',
           'proxy-authorization': 'Basic SECRET',
-          'x-rdc-debug': 'nope',
+          'x-gpu-debug': 'nope',
           accept: 'text/html',
         },
       } as unknown as IncomingMessage,
@@ -51,7 +51,7 @@ describe('devRendererProxy upstream header stripping', () => {
     expect(headers.cookie).toBeUndefined();
     expect(headers.authorization).toBeUndefined();
     expect(headers['proxy-authorization']).toBeUndefined();
-    expect(headers['x-rdc-debug']).toBeUndefined();
+    expect(headers['x-gpu-debug']).toBeUndefined();
     expect(headers.accept).toBe('text/html');
   });
 });

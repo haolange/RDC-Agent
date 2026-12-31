@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { rdcSessionService } from '../rdc/RdcSessionService';
+import { gpuSessionService } from '../gpu-tool/GpuSessionService';
 import { registerProjectSessionHandlers } from './projectSessionHandlers';
 import type { RunSummary } from '@shared/types/session';
 
@@ -44,8 +44,8 @@ vi.mock('../sessions/store/sessionStores', () => ({
   executionOfferStore: storage.executionOffers,
 }));
 vi.mock('./projectInputLifecycleHandlers', () => ({ registerProjectInputLifecycleHandlers: vi.fn() }));
-vi.mock('../rdc/RdcSessionService', () => ({
-  rdcSessionService: { clearOpenedCaptureForSession: vi.fn(async () => true) },
+vi.mock('../gpu-tool/GpuSessionService', () => ({
+  gpuSessionService: { clearOpenedCaptureForSession: vi.fn(async () => true) },
 }));
 vi.mock('../agent-runtime/orchestration/agentRuntimeRoot', () => ({
   agentOrchestrator: {
@@ -60,7 +60,7 @@ vi.mock('../conversation/ConversationService', () => ({
 vi.mock('../settings/agent-manifests/effectiveAgentSnapshot', () => ({
   resolveEnabledAgentDefinition: vi.fn(() => ({ id: 'general' })),
 }));
-vi.mock('../rdc/sessionLifecycle', () => ({
+vi.mock('../gpu-tool/sessionLifecycle', () => ({
   createSessionWithHooks: vi.fn(),
   removeSessionWithHooks: vi.fn(async (sessionId: string) => {
     storage.removeSession(sessionId);
@@ -71,8 +71,8 @@ vi.mock('../conversation/AttachmentStagingService', () => ({
     releaseBySessionId: vi.fn(),
   },
 }));
-vi.mock('../rdc/RdcCliInvokerService', () => ({
-  rdcCliInvokerService: { abortRun: vi.fn() },
+vi.mock('../gpu-tool/GpuCliInvokerService', () => ({
+  gpuCliInvokerService: { abortRun: vi.fn() },
 }));
 
 describe('session:remove slot sync', () => {
@@ -98,7 +98,7 @@ describe('session:remove slot sync', () => {
     storage.listRuns.mockReturnValue([]);
     storage.listSessions.mockReturnValue([]);
     storage.getProjectById.mockReturnValue({ projectId: 'proj_1', rootPath: 'D:/proj_1' });
-    vi.mocked(rdcSessionService.clearOpenedCaptureForSession).mockReset().mockResolvedValue(true);
+    vi.mocked(gpuSessionService.clearOpenedCaptureForSession).mockReset().mockResolvedValue(true);
   });
 
   it('registers only the exact explicitly supplied reference through the validated IPC boundary', async () => {
@@ -135,12 +135,12 @@ describe('session:remove slot sync', () => {
   });
   it('keeps the project and its visible owner when device installation remains unconfirmed after native cleanup', async () => {
     storage.listSessions.mockReturnValue([{ sessionId: 'sess_1' }]);
-    vi.mocked(rdcSessionService.clearOpenedCaptureForSession).mockRejectedValueOnce(
-      new Error('RDC_DEVICE_ACTION_UNCONFIRMED'),
+    vi.mocked(gpuSessionService.clearOpenedCaptureForSession).mockRejectedValueOnce(
+      new Error('GPU_DEVICE_ACTION_UNCONFIRMED'),
     );
     const state = { currentSessionId: 'sess_1', currentProjectId: 'proj_1', currentRunId: 'run_1' };
     registerProjectSessionHandlers({ state, broadcastToRenderer: vi.fn() } as unknown as WorkbenchIpcContext);
-    await expect(handlers.get('project:remove')!({}, 'proj_1')).rejects.toThrow('RDC_DEVICE_ACTION_UNCONFIRMED');
+    await expect(handlers.get('project:remove')!({}, 'proj_1')).rejects.toThrow('GPU_DEVICE_ACTION_UNCONFIRMED');
     expect(storage.removeProject).not.toHaveBeenCalled();
     expect(storage.removeSession).not.toHaveBeenCalled();
     expect(state).toEqual({ currentSessionId: 'sess_1', currentProjectId: 'proj_1', currentRunId: 'run_1' });

@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 
 async function fixture(left: Buffer | string, right: Buffer | string) {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-file-audit-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-file-audit-'));
   roots.push(root);
   await writeFile(path.join(root, 'a.bin'), left);
   await writeFile(path.join(root, 'b.bin'), right);
@@ -245,7 +245,7 @@ describe('hash-bound read_file audit', () => {
 
   it('rejects a comparison symlink escaping the project', async () => {
     const { root, context } = await fixture('left', 'right');
-    const outside = await mkdtemp(path.join(os.tmpdir(), 'rdc-file-audit-outside-'));
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'gpu-file-audit-outside-'));
     roots.push(outside);
     await writeFile(path.join(outside, 'secret.bin'), 'secret');
     await symlink(outside, path.join(root, 'link'), directoryLinkType());

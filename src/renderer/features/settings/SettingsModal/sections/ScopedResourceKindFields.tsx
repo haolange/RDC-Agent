@@ -1,4 +1,4 @@
-import { CANONICAL_HOOK_EVENTS } from '@shared/types/rdcRuntime';
+import { CANONICAL_HOOK_EVENTS } from '@shared/types/gpuRuntime';
 import { MCP_TRANSPORTS } from '@shared/types/mcp';
 import { useI18n } from '../../../../i18n';
 import { Checkbox } from '../../../../ui/Checkbox';

@@ -14,8 +14,8 @@ import { isExplicitStructuredToolCallingRejection } from '../capabilities/RouteC
 import { dispatchRuntimeHooks } from '../../hooks/runtimeHookDispatch';
 import { assertApprovedExecutionCurrent } from '../../sessions/run/handoffSkills';
 import { INDEPENDENT_REVIEW_PROFILE_ID } from '../../sessions/run/investigationPlanContract';
-import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
-import { RdcRecoveryBlockedError } from './RuntimeCaptureRecovery';
+import { getGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
+import { GpuRecoveryBlockedError } from './RuntimeCaptureRecovery';
 import {
   turnCoordinator,
   createSubagentBudgetState,
@@ -51,7 +51,7 @@ import { persistToolCallingRejection, reportRouteDiagnostics } from './AgentTurn
 import type { AgentEventBridgeContext } from '../AgentEventBridge';
 
 const HARD_CAPTURE_INTEGRITY_CODES: ReadonlySet<string> = new Set([
-  'RDC_CAPTURE_SCOPE_INVALID',
+  'GPU_CAPTURE_SCOPE_INVALID',
   'PLAN_REVIEW_SCOPE_CHANGED',
 ]);
 
@@ -431,10 +431,10 @@ export class AgentTurnRunner {
       input.projectRootPath,
       mcpLease?.poolKey ?? null,
       {
-        excludeRdcLeaseTools: preparedRuntime.effectivePlan.excludeRdcLeaseTools === true,
+        excludeGpuLeaseTools: preparedRuntime.effectivePlan.excludeGpuLeaseTools === true,
         excludeSubagent: preparedRuntime.effectivePlan.excludeSubagent === true,
         accessCeiling: preparedRuntime.effectivePlan.accessCeiling,
-        rdcCapabilities: preparedRuntime.effectivePlan.rdcCapabilities,
+        gpuCapabilities: preparedRuntime.effectivePlan.gpuCapabilities,
       },
     );
     if (preparedRuntime.intelligentUi === 'off') liveRuntimeTools.toolMap.delete('present_ui');
@@ -559,14 +559,14 @@ export class AgentTurnRunner {
       !projectId ||
       input.agentId !== GENERAL_AGENT_ID ||
       plan.accessCeiling !== 'full' ||
-      plan.excludeRdcLeaseTools ||
+      plan.excludeGpuLeaseTools ||
       plan.delegationCapsule
     ) {
       if (captureScope)
-        throw new AppError('RDC_CAPTURE_SCOPE_INVALID', 'approved capture work requires the owning General session.');
+        throw new AppError('GPU_CAPTURE_SCOPE_INVALID', 'approved capture work requires the owning General session.');
       return null;
     }
-    if (!captureScope && getRdcTurnBinding(plan)?.identity?.ownerSessionId !== executionScopeId) return null;
+    if (!captureScope && getGpuTurnBinding(plan)?.identity?.ownerSessionId !== executionScopeId) return null;
     const createController = () => {
       const authority = { sessionId: executionScopeId, projectId, turn: turnHandle };
       return new ApprovedCaptureController({
@@ -590,9 +590,9 @@ export class AgentTurnRunner {
       return null;
     } catch (error) {
       if (error instanceof AppError && HARD_CAPTURE_INTEGRITY_CODES.has(error.code)) {
-        throw new RdcRecoveryBlockedError(error.code, error.message);
+        throw new GpuRecoveryBlockedError(error.code, error.message);
       }
-      const code = error instanceof AppError ? error.code : ('RDC_INITIAL_STATE_UNVERIFIED' as const);
+      const code = error instanceof AppError ? error.code : ('GPU_INITIAL_STATE_UNVERIFIED' as const);
       const message = error instanceof Error ? error.message : String(error);
       const offlineControl = createController();
       offlineControl.recordStartupUnavailable({ code, message });

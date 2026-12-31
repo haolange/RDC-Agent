@@ -12,7 +12,7 @@ import type {
   ToolCallingMode,
 } from '@shared/types/agentRuntime';
 import type { ConversationDiagnosticSeverity } from '@shared/types/conversation';
-import type { ProviderReasoningContract } from '@shared/types/rdcRuntime';
+import type { ProviderReasoningContract } from '@shared/types/gpuRuntime';
 import type { LlmProviderEntry, LlmProviderId, LlmProviderProtocol } from '@shared/types/settings';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
 

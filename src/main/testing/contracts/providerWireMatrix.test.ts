@@ -328,7 +328,7 @@ function buildPlan(surface: Surface, contracts?: ProviderContractBundle) {
       ...(contracts ? { contracts } : {}),
     },
     headers: {
-      'x-rdc-activation': 'fixture',
+      'x-gpu-activation': 'fixture',
       authorization: 'Bearer sk-fixture-must-not-appear',
       'x-api-key': 'fixture-api-key',
     },

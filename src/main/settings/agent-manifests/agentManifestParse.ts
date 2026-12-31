@@ -10,7 +10,7 @@ import {
   handoffLabelTranslationsSchema,
   handoffPromptTranslationsSchema,
 } from '@shared/utils/handoffLabels';
-import { assertCurrentRdcReferences } from '../../runtime/rdcResourceIdentifiers';
+import { rejectGpuOperationReferences } from '../../runtime/gpuOperationReferences';
 import type {
   AgentHandoffDefinition,
   AgentManifestDefinition,
@@ -187,7 +187,7 @@ export function parseAgentMarkdownStrict(
     if (!frontmatter || typeof frontmatter !== 'object' || Array.isArray(frontmatter)) {
       return { ok: false, reason: 'Manifest frontmatter must be a YAML object.' };
     }
-    assertCurrentRdcReferences('agent', filePath, frontmatter);
+    rejectGpuOperationReferences('agent', filePath, frontmatter);
     const record = frontmatter as Record<string, unknown>;
     const unknown = unknownFields(record, FRONTMATTER_FIELDS);
     if (unknown.length > 0) {
@@ -253,7 +253,7 @@ export function parseAgentMarkdownStrict(
         description: typeof record.description === 'string' ? record.description.trim() : '',
         argumentHint: typeof record['argument-hint'] === 'string' ? record['argument-hint'].trim() : '',
         ...translations,
-        target: typeof record.target === 'string' && record.target.trim() ? record.target.trim() : 'rdc-agent',
+        target: typeof record.target === 'string' && record.target.trim() ? record.target.trim() : 'gpu-agent',
         ...(typeof record['based-on'] === 'string' ? { basedOn: record['based-on'] } : {}),
         icon: isAgentIconPreset(record.icon) ? record.icon : 'message-orbit',
         accent: normalizeAgentAccent(record.accent, COMPOSE_ACCENT_FALLBACK),
@@ -295,7 +295,7 @@ export function serializeAgentMarkdown(definition: AgentManifestDraft): string {
     name: definition.name,
     description: definition.description,
     'argument-hint': definition.argumentHint,
-    target: definition.target || 'rdc-agent',
+    target: definition.target || 'gpu-agent',
     ...(definition.basedOn ? { 'based-on': definition.basedOn } : {}),
     icon: isAgentIconPreset(definition.icon) ? definition.icon : 'message-orbit',
     accent: normalizeAgentAccent(definition.accent, COMPOSE_ACCENT_FALLBACK),

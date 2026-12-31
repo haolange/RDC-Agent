@@ -158,7 +158,7 @@ describe('Work Process behavioral presentation contracts', () => {
               toolName: 'read_file',
               status: 'complete',
               argsPreview: JSON.stringify({ path: 'package.json' }),
-              resultPreview: String.raw`{"ok":true,"data":{"content":[{"type":"text","text":"     1->{\n     2->  \"name\": \"rdc-agent\",\n     3->  \"version\": \"1.0.0\",\n     4->  \"description\": \"RenderDoc Debug Agent - Vertical Framework\"`,
+              resultPreview: String.raw`{"ok":true,"data":{"content":[{"type":"text","text":"     1->{\n     2->  \"name\": \"gpu-agent\",\n     3->  \"version\": \"1.0.0\",\n     4->  \"description\": \"RenderDoc Debug Agent - Vertical Framework\"`,
               displayOrder: 1,
               startedAt: now + 400,
               completedAt: now + 500,
@@ -232,7 +232,7 @@ describe('Work Process behavioral presentation contracts', () => {
     );
     expect(readRow?.verb).toBe('已读取');
     expect(globRow?.verb).toBe('已列出');
-    expect(readRow?.previewLines.some((line) => line.includes('"name": "rdc-agent"'))).toBe(true);
+    expect(readRow?.previewLines.some((line) => line.includes('"name": "gpu-agent"'))).toBe(true);
     expect(readRow?.previewLines.join('\n')).not.toContain('->');
     expect(presentation.actionCount).toBe(2);
   });
@@ -1075,11 +1075,11 @@ describe('Work Process behavioral presentation contracts', () => {
                 id: 'tool-read-gutter',
                 toolName: 'read_file',
                 status: 'complete',
-                argsPreview: JSON.stringify({ path: '.rdc-agent/project.yaml' }),
+                argsPreview: JSON.stringify({ path: '.gpu-agent/project.yaml' }),
                 resultPreview: JSON.stringify({
                   ok: true,
                   data: {
-                    content: [{ type: 'text', text: '1→schema_version: "1"\n2→name: "rdc"\n3→' }],
+                    content: [{ type: 'text', text: '1→schema_version: "1"\n2→name: "gpu"\n3→' }],
                   },
                 }),
                 startedAt: now + 8200,
@@ -1097,7 +1097,7 @@ describe('Work Process behavioral presentation contracts', () => {
       (row): row is Extract<WorkProcessRow, { type: 'tool' }> => row.type === 'tool' && row.toolName === 'read_file',
     );
     expect(fileGutterRow?.previewKind).toBe('file');
-    expect(fileGutterRow?.pathChip).toBe('.rdc-agent/project.yaml');
+    expect(fileGutterRow?.pathChip).toBe('.gpu-agent/project.yaml');
     expect(fileGutterRow?.previewLines.join('\n')).not.toContain('→');
     expect(fileGutterRow?.previewLines.some((line) => line.includes('schema_version'))).toBe(true);
 

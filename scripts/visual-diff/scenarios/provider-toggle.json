@@ -61,7 +61,7 @@
    {
     "result": {
      "version": "0.6.0-rc.8",
-     "productName": "rdc-agent",
+     "productName": "gpu-agent",
      "systemTheme": "light"
     }
    }
@@ -77,7 +77,7 @@
        "namespace": "system",
        "severity": "info",
        "title": "App ready",
-       "summary": "RDC Agent 主进程已启动。",
+       "summary": "GPU Agent 主进程已启动。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -91,8 +91,8 @@
        "scope": "app",
        "namespace": "system",
        "severity": "success",
-       "title": "RDC-Tool CLI invoker ready",
-       "summary": "RDC-Tool CLI invoker 诊断已加载。",
+       "title": "GPU Tool CLI invoker ready",
+       "summary": "GPU Tool CLI invoker 诊断已加载。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -140,7 +140,7 @@
        "namespace": "system",
        "severity": "info",
        "title": "App ready",
-       "summary": "RDC Agent 主进程已启动。",
+       "summary": "GPU Agent 主进程已启动。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -154,8 +154,8 @@
        "scope": "app",
        "namespace": "system",
        "severity": "success",
-       "title": "RDC-Tool CLI invoker ready",
-       "summary": "RDC-Tool CLI invoker 诊断已加载。",
+       "title": "GPU Tool CLI invoker ready",
+       "summary": "GPU Tool CLI invoker 诊断已加载。",
        "sessionId": null,
        "projectId": null,
        "runId": null,
@@ -238,9 +238,9 @@
        "name": "visual-diff-project",
        "rootPath": "/visual-diff/visual-diff-project",
        "slug": "visual-diff-project",
-       "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
-       "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
-       "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+       "resourcePath": "/visual-diff/visual-diff-project/.gpu-agent",
+       "knowledgePath": "/visual-diff/visual-diff-project/.gpu-agent/knowledge",
+       "inputsPath": "/visual-diff/visual-diff-project/.gpu-agent/inputs",
        "inputs": [],
        "inputsUpdatedAt": 1795706142219,
        "createdAt": 1795706123444,
@@ -258,9 +258,9 @@
       "name": "visual-diff-project",
       "rootPath": "/visual-diff/visual-diff-project",
       "slug": "visual-diff-project",
-      "resourcePath": "/visual-diff/visual-diff-project/.rdc-agent",
-      "knowledgePath": "/visual-diff/visual-diff-project/.rdc-agent/knowledge",
-      "inputsPath": "/visual-diff/visual-diff-project/.rdc-agent/inputs",
+      "resourcePath": "/visual-diff/visual-diff-project/.gpu-agent",
+      "knowledgePath": "/visual-diff/visual-diff-project/.gpu-agent/knowledge",
+      "inputsPath": "/visual-diff/visual-diff-project/.gpu-agent/inputs",
       "inputs": [],
       "inputsUpdatedAt": 1795706142219,
       "createdAt": 1795706123444,
@@ -285,7 +285,7 @@
     }
    }
   ],
-  "rdc-runtime:overview": [
+  "gpu-runtime:overview": [
    {
     "ref": "c8d9b0ad6ee1ac9523e24ad9"
    }
@@ -333,7 +333,7 @@
       "endpointClass": "local-service",
       "catalogProvenance": [
        {
-        "source": "rdc-agent",
+        "source": "gpu-agent",
         "revision": "provider-registry-v4",
         "refreshedAt": "2026-07-15",
         "surface": "ollama"
@@ -412,7 +412,7 @@
        "endpointClass": "local-service",
        "catalogProvenance": [
         {
-         "source": "rdc-agent",
+         "source": "gpu-agent",
          "revision": "provider-registry-v4",
          "refreshedAt": "2026-07-15",
          "surface": "ollama"
@@ -497,7 +497,7 @@
       "endpointClass": "local-service",
       "catalogProvenance": [
        {
-        "source": "rdc-agent",
+        "source": "gpu-agent",
         "revision": "provider-registry-v4",
         "refreshedAt": "2026-07-15",
         "surface": "ollama"
@@ -576,7 +576,7 @@
        "endpointClass": "local-service",
        "catalogProvenance": [
         {
-         "source": "rdc-agent",
+         "source": "gpu-agent",
          "revision": "provider-registry-v4",
          "refreshedAt": "2026-07-15",
          "surface": "ollama"

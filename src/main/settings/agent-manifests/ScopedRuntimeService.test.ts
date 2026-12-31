@@ -14,33 +14,33 @@ let restoreHome: () => void = () => undefined;
 const service = new ScopedRuntimeService();
 
 beforeEach(() => {
-  home = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-runtime-home-')), '.rdc-agent');
+  home = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-runtime-home-')), '.gpu-agent');
   fs.mkdirSync(home);
-  userData = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-runtime-data-'));
+  userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-runtime-data-'));
   restoreHome = isolateHome(path.dirname(home));
-  process.env.RDC_AGENT_USER_DATA = userData;
+  process.env.GPU_AGENT_USER_DATA = userData;
 });
 afterEach(() => {
   vi.restoreAllMocks();
   fs.rmSync(path.dirname(home), { recursive: true, force: true });
   fs.rmSync(userData, { recursive: true, force: true });
   restoreHome();
-  delete process.env.RDC_AGENT_USER_DATA;
+  delete process.env.GPU_AGENT_USER_DATA;
 });
 
 describe('ScopedRuntimeService', () => {
   it.each([
-    ['agent', '---\ntools: [rdcProbe]\n---\nInstructions.'],
-    ['skill', '---\nallowed-tools: [rdc_probe]\n---\nInstructions.'],
-    ['hook', 'matcher:\n  tools: [shell.rdc]'],
-    ['policy', 'approvalFloorByTool:\n  rd.shader.edit_and_replace: user'],
-  ] as const)('rejects a retired RDC identifier before overwriting a %s resource', (kind, content) => {
+    ['agent', '---\ntools: [texture.get_pixel]\n---\nInstructions.'],
+    ['skill', '---\nallowed-tools: [event.get_action_tree]\n---\nInstructions.'],
+    ['hook', 'matcher:\n  tools: [mesh.get_post_vs_data]'],
+    ['policy', 'approvalFloorByTool:\n  shader.edit_and_replace: user'],
+  ] as const)('rejects an operation name used as a tool before overwriting a %s resource', (kind, content) => {
     const request = { kind, scope: 'user' as const, id: 'review' };
     const saved = service.upsert({
       ...request,
       content: kind === 'agent' || kind === 'skill' ? '---\nname: Review\n---\nInstructions.' : 'id: review',
     });
-    expect(() => service.upsert({ ...request, content })).toThrow('unsupported RDC rule');
+    expect(() => service.upsert({ ...request, content })).toThrow('names the GPU Tool operation');
     expect(fs.readFileSync(saved.sourcePath, 'utf8')).toBe(saved.content);
   });
 
@@ -99,7 +99,7 @@ describe('ScopedRuntimeService', () => {
   });
 
   it('writes user and project resources to canonical isolated paths with provenance status', () => {
-    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-runtime-project-'));
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-runtime-project-'));
     try {
       service.upsert({
         kind: 'agent',
@@ -117,7 +117,7 @@ describe('ScopedRuntimeService', () => {
       const agents = service.list(project).filter((item) => item.kind === 'agent' && item.id === 'ask');
       expect(agents.find((item) => item.scope === 'user')?.effectiveStatus).toBe('overridden');
       expect(agents.find((item) => item.scope === 'project')?.sourcePath).toContain(
-        `${path.sep}.rdc-agent${path.sep}agents${path.sep}`,
+        `${path.sep}.gpu-agent${path.sep}agents${path.sep}`,
       );
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
@@ -134,7 +134,7 @@ describe('ScopedRuntimeService', () => {
   });
 
   it('rejects project policy attempts to loosen user limits', () => {
-    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-runtime-policy-'));
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-runtime-policy-'));
     try {
       service.upsert({
         kind: 'policy',
@@ -157,7 +157,7 @@ describe('ScopedRuntimeService', () => {
   });
 
   it('aggregates resource and untrusted project-hook diagnostics into overview', () => {
-    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-runtime-diagnostics-'));
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-runtime-diagnostics-'));
     const trustPath = path.join(userData, 'hook-trust.json');
     const hooks = new HookEngine(trustPath);
     const hookService = new ScopedRuntimeService(hooks);
@@ -185,7 +185,7 @@ describe('ScopedRuntimeService', () => {
   });
 
   it('revokes project hook trust when the hook resource is deleted', () => {
-    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-runtime-hook-'));
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-runtime-hook-'));
     const trustPath = path.join(userData, 'hook-trust.json');
     const hooks = new HookEngine(trustPath);
     const hookService = new ScopedRuntimeService(hooks);
@@ -198,7 +198,7 @@ describe('ScopedRuntimeService', () => {
         content:
           'id: verify\nenabled: true\nevent: tool.before-call\ncommand: node\nargs: []\ntimeoutMs: 1000\nfailurePolicy: warn',
       });
-      hooks.load(path.join(home, '.rdc-agent', 'hooks'), project);
+      hooks.load(path.join(home, '.gpu-agent', 'hooks'), project);
       hooks.trustProjectHook(project, 'verify');
       hookService.delete('hook', 'project', 'verify', project);
       expect(JSON.parse(fs.readFileSync(trustPath, 'utf8'))).toEqual({ records: {} });

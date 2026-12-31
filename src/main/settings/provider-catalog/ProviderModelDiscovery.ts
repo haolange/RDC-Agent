@@ -189,7 +189,7 @@ async function validateCodingPlanModels(
     method: 'GET',
     headers: {
       Authorization: `Bearer ${apiKey}`,
-      'User-Agent': 'RDC-Agent',
+      'User-Agent': 'GPU Agent',
     },
   });
   const discoveredModels = parseModelsPayload({ kind: 'custom-parser', parserId: 'openai-compatible' }, payload);
@@ -360,7 +360,7 @@ export async function discoverProviderModels(
       getHeaders: () => ({
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'RDC-Agent/1.0',
+        'User-Agent': 'GPU-Agent/1.0',
       }),
       featureFlags: {
         duo_agent_platform_agentic_chat: true,
@@ -396,7 +396,7 @@ export async function discoverProviderModels(
       strategy === 'kimi-code-catalog'
         ? {
             Authorization: 'Bearer ' + apiKey,
-            'User-Agent': 'RDC-Agent',
+            'User-Agent': 'GPU Agent',
             ...resolveProviderConnectionHeaders(provider.connectionSchema, connectionValues),
           }
         : createDiscoveryHeaders(provider, apiKey, connectionValues);

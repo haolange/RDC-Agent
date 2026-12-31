@@ -56,7 +56,7 @@ function defaultDependencies(): KnowledgeQueryDependencies {
           spaceId: 'user',
           kind: 'user',
           label: 'User',
-          rootPath: appPathService.getUserRdcPaths().knowledgePath,
+          rootPath: appPathService.getUserResourcePaths().knowledgePath,
         },
       ];
       for (const project of projectWorkspaceStore.listProjects()) {
@@ -73,7 +73,7 @@ function defaultDependencies(): KnowledgeQueryDependencies {
     index: new KnowledgeIndexService(),
     readFile: (filePath) => fs.readFile(filePath, 'utf8'),
     statMtime: async (filePath) => Math.trunc((await fs.stat(filePath)).mtimeMs),
-    readTopics: () => new KnowledgeTopicStore(() => appPathService.getUserRdcPaths().knowledgePath).read(),
+    readTopics: () => new KnowledgeTopicStore(() => appPathService.getUserResourcePaths().knowledgePath).read(),
   };
 }
 

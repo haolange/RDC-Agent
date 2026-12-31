@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
-  clearRdcContextLeases,
-  registerRdcFault,
-  setRdcRuntimeContextForSession,
-} from '../../rdc/RdcRuntimeContextRegistry';
-import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
-import { setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
-import { liveContextStatus, stuckContextStatus } from '../../testing/rdcContextStatusFixture';
+  clearGpuContextLeases,
+  registerGpuFault,
+  setGpuRuntimeContextForSession,
+} from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
+import { setGpuInteractionLock } from '../../gpu-tool/GpuOperationCoordinator';
+import { liveContextStatus, stuckContextStatus } from '../../testing/gpuContextStatusFixture';
 import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { createApprovedCaptureHost } from './ApprovedCaptureHost';
 import { TurnHandle } from './TurnCoordinator';
@@ -35,8 +35,8 @@ const mock = vi.hoisted(() => ({
   readPlan: vi.fn(),
   parsePlan: vi.fn(),
 }));
-vi.mock('../../rdc/RdcSessionService', () => ({
-  rdcSessionService: {
+vi.mock('../../gpu-tool/GpuSessionService', () => ({
+  gpuSessionService: {
     snapshotReplayForSession: mock.state,
     currentAgentObservation: async (scope: unknown) => mock.state(scope),
     snapshotOpenedCaptureForSession: mock.opened,
@@ -50,21 +50,21 @@ vi.mock('../../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession: mock.session },
   projectWorkspaceStore: { getProjectById: mock.project },
 }));
-vi.mock('../../rdc/prepareInvestigationPlan', () => ({ verifyPlanInput: mock.verifyInput }));
+vi.mock('../../gpu-tool/prepareInvestigationPlan', () => ({ verifyPlanInput: mock.verifyInput }));
 vi.mock('../../sessions/run/handoffSkills', () => ({ assertApprovedExecutionCurrent: mock.assertOffer }));
 vi.mock('../../sessions/run/sessionPlanArtifact', () => ({ planArtifactWriter: { readMarkdown: mock.readPlan } }));
 vi.mock('../../sessions/run/approvedInvestigationContract', () => ({ approvedInvestigationContract: mock.parsePlan }));
-vi.mock('../../rdc/RdcSwitchSnapshot', () => ({ readRdcSwitchSnapshot: mock.snapshot }));
-vi.mock('../../rdc/RdcContextStatus', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../rdc/RdcContextStatus')>()),
-  readRdcContextStatus: mock.status,
+vi.mock('../../gpu-tool/GpuSwitchSnapshot', () => ({ readGpuSwitchSnapshot: mock.snapshot }));
+vi.mock('../../gpu-tool/GpuContextStatus', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../gpu-tool/GpuContextStatus')>()),
+  readGpuContextStatus: mock.status,
 }));
 vi.mock('../../runtime/RuntimePermissionStateService', () => ({
   runtimePermissionStateService: { getSnapshot: mock.permission },
 }));
-vi.mock('../../rdc/captures/ReplayDeviceService', () => ({ replayDeviceService: { getDeviceById: mock.device } }));
-vi.mock('../../rdc/RdcLifecycleReceipts', () => ({
-  rdcLifecycleReceipts: { prepare: vi.fn(), write: vi.fn(), pending: vi.fn(), recoveryAttempts: mock.attempts },
+vi.mock('../../gpu-tool/captures/ReplayDeviceService', () => ({ replayDeviceService: { getDeviceById: mock.device } }));
+vi.mock('../../gpu-tool/GpuLifecycleReceipts', () => ({
+  gpuLifecycleReceipts: { prepare: vi.fn(), write: vi.fn(), pending: vi.fn(), recoveryAttempts: mock.attempts },
 }));
 vi.mock('../../investigation/InvestigationArtifactService', () => ({
   investigationArtifactService: { snapshot: async () => ({ list: mock.entries, record: mock.readRecord }) },
@@ -93,7 +93,7 @@ const contract: InvestigationPlanContract = {
 };
 const cli = {
   enabled: true,
-  command: 'rdc',
+  command: 'gpu',
   argsPrefix: [],
   workingDirectory: '',
   env: {},
@@ -160,10 +160,10 @@ beforeEach(() => {
 
 it('checks quarantined process identity and reconnects the same device under unchanged authority', async () => {
   const { host, binding } = fixture();
-  registerRdcFault({
+  registerGpuFault({
     sessionId: 's',
     expectedVersion: binding.identity!.version,
-    operation: 'rd.test',
+    operation: 'test.run',
     nativeArgs: {},
     cause: 'native_failure',
     reason: 'fault',
@@ -207,7 +207,7 @@ it('checks quarantined process identity and reconnects the same device under unc
     expect.objectContaining({ expectedGeneration: 5, expectedCaptureSha256: 'a'.repeat(64) }),
   );
   mock.permission.mockReturnValue({ revision: 2, mode: 'custom' });
-  expect(guard).toThrow('RDC_RECOVERY_PERMISSION_CHANGED');
+  expect(guard).toThrow('GPU_RECOVERY_PERMISSION_CHANGED');
   mock.status.mockResolvedValueOnce(stuckContextStatus());
   expect(await host.inspectRecovery(point, binding)).toMatchObject({
     classification: { decision: 'rebuild', reason: 'worker-exited', lost: { workers: [{ pid: 11 }] } },
@@ -215,22 +215,22 @@ it('checks quarantined process identity and reconnects the same device under unc
   const replaced = liveContextStatus();
   mock.status.mockResolvedValueOnce({ ...replaced, worker: { ...replaced.worker, pid: 99 } });
   expect(await host.inspectRecovery(point, binding)).toMatchObject({
-    classification: { decision: 'quarantined', code: 'RDC_RECOVERY_PROCESS_UNEXPLAINED' },
+    classification: { decision: 'quarantined', code: 'GPU_RECOVERY_PROCESS_UNEXPLAINED' },
   });
   // Attempts are counted from this turn's signed receipts, not from the controller's memory.
   mock.attempts.mockReturnValueOnce({ attempts: 2, failed: 1 });
   mock.status.mockResolvedValueOnce(stuckContextStatus());
   expect(await host.inspectRecovery(point, binding)).toMatchObject({
-    classification: { decision: 'quarantined', code: 'RDC_RECOVERY_BUDGET_EXHAUSTED' },
+    classification: { decision: 'quarantined', code: 'GPU_RECOVERY_BUDGET_EXHAUSTED' },
   });
   expect(mock.attempts).toHaveBeenLastCalledWith('s', 'p', destination, 't');
 });
 afterEach(() => {
-  clearRdcContextLeases();
-  setRdcInteractionLock('s', 't', false);
+  clearGpuContextLeases();
+  setGpuInteractionLock('s', 't', false);
 });
 function fixture() {
-  const lease = setRdcRuntimeContextForSession(
+  const lease = setGpuRuntimeContextForSession(
     's',
     {
       contextId: 'ctx',
@@ -244,9 +244,9 @@ function fixture() {
     },
     { projectId: 'p' },
   )!;
-  const binding = freezeRdcTurnBinding(cli, [], lease);
+  const binding = freezeGpuTurnBinding(cli, [], lease);
   const turn = new TurnHandle({ sessionKey: 's', turnId: 't', generation: 1 });
-  setRdcInteractionLock('s', 't', true);
+  setGpuInteractionLock('s', 't', true);
   return {
     host: createApprovedCaptureHost({
       sessionId: 's',
@@ -263,7 +263,7 @@ it('verifies the registered bytes, device, projection and native snapshot before
   host.assertPlan();
   expect(await host.snapshot(binding)).toMatchObject({ ...destination, native: { eventId: 5 } });
   mock.verifyInput.mockResolvedValueOnce('b'.repeat(64));
-  await expect(host.verifyDestination(destination)).rejects.toThrow('RDC_APPROVED_CAPTURE_CHANGED');
+  await expect(host.verifyDestination(destination)).rejects.toThrow('GPU_APPROVED_CAPTURE_CHANGED');
   mock.state.mockReturnValueOnce({
     phase: 'ready',
     generation: 3,
@@ -287,10 +287,10 @@ it('verifies the registered bytes, device, projection and native snapshot before
 it('refuses switching while a child or experiment is active and detects plan drift', async () => {
   const { host } = fixture();
   mock.active.mockResolvedValueOnce([{ id: 'child' }]);
-  await expect(host.quiescent()).rejects.toThrow('RDC_SWITCH_CHILD_ACTIVE');
+  await expect(host.quiescent()).rejects.toThrow('GPU_SWITCH_CHILD_ACTIVE');
   mock.entries.mockReturnValueOnce([{ artifactId: 'experiment', status: 'draft' }]);
   mock.readRecord.mockReturnValueOnce({ record: { status: 'running', experimentId: 'experiment' } });
-  await expect(host.quiescent()).rejects.toThrow('RDC_SWITCH_EXPERIMENT_OPEN');
+  await expect(host.quiescent()).rejects.toThrow('GPU_SWITCH_EXPERIMENT_OPEN');
   // Recovery does not wait for the model: the open experiment is reported as interrupted with the process.
   mock.entries.mockReturnValueOnce([{ artifactId: 'experiment', status: 'draft' }]);
   mock.readRecord.mockReturnValueOnce({ record: { status: 'running', experimentId: 'experiment' } });

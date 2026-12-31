@@ -13,7 +13,7 @@ import { agentAccessCeiling } from '@shared/types/agentManifest';
 import { AGENT_DISPLAY_NAMES } from '@shared/constants/agents';
 import { generateEventId } from '@shared/utils/id';
 import { isSubagentScopeId, isTransientScopeId } from '@shared/utils/executionScope';
-import { stripRdcLeaseToolsFromAllowlist } from '@shared/constants/rdcLeaseTools';
+import { stripGpuLeaseToolsFromAllowlist } from '@shared/constants/gpuLeaseTools';
 import { runtimeLogService } from '../../runtime/RuntimeLogService';
 import { reportProcessFault } from '../../runtime/processFaultHandlers';
 import { appPathService } from '../../runtime/AppPathService';
@@ -38,7 +38,7 @@ import type { AgentRole } from '@shared/types/agent';
 import type { AgentConfig, AgentState } from './AgentSlotRegistry';
 import type { ConversationTurnControls } from '@shared/types/modelCapability';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { EffectiveAgentProfile } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
 import type { AgentTurnRunner } from './AgentTurnRunner';
@@ -104,7 +104,7 @@ export function resolveProfileToolAllowlist(
   options?: AgentProfileTurnOptions,
   prepared?: PreparedAgentTurnContext | null,
 ): string[] {
-  const leaseFiltered = options?.excludeRdcLeaseTools ? stripRdcLeaseToolsFromAllowlist(allowlist) : allowlist;
+  const leaseFiltered = options?.excludeGpuLeaseTools ? stripGpuLeaseToolsFromAllowlist(allowlist) : allowlist;
   const maxDepth = Math.min(
     prepared?.runtime.effectivePlan.policy.maxChildDepth ??
       compileEffectivePolicy(options?.projectRootPath ?? null).maxChildDepth,
@@ -419,11 +419,11 @@ export class ProfileTurnRunner {
       projectRootPath: request.projectRootPath ?? null,
       projectId: request.projectId ?? null,
       sessionId: isolateContext ? null : (request.sessionId ?? null),
-      rdcLeaseSessionId: request.sessionId ?? null,
+      gpuLeaseSessionId: request.sessionId ?? null,
       visibleTurnIds: isolateContext ? [] : (request.visibleTurnIds ?? []),
       activeBranchId: request.activeBranchId ?? null,
       signal: request.signal,
-      excludeRdcLeaseTools: request.excludeRdcLeaseTools,
+      excludeGpuLeaseTools: request.excludeGpuLeaseTools,
       frozenDelegationCapsule: request.frozenDelegationCapsule,
       subagentDepth: request.subagentBudget?.depth ?? request.policyBudget?.childDepth ?? 0,
       inheritedMaxChildDepth: request.policyBudget?.maxChildDepth,
@@ -508,7 +508,7 @@ export class ProfileTurnRunner {
     if (scope.preparedLeaseRelease) {
       await scope
         .preparedLeaseRelease()
-        .catch((error: unknown) => reportProcessFault('Prepared RDC lease was not released at turn end', error));
+        .catch((error: unknown) => reportProcessFault('Prepared GPU lease was not released at turn end', error));
     }
     this.deps.credentials.release(scope.ownedCredentialHandle);
   }

@@ -250,7 +250,7 @@ function buildPlan(spec: AdapterFixtureSpec): RequestPlan {
       source: 'catalog',
     },
     headers: {
-      'x-rdc-activation': 'fixture',
+      'x-gpu-activation': 'fixture',
       ...SECRET_HEADERS,
     },
     bodyPatch: {},
@@ -637,7 +637,7 @@ describe('providerWireFixture matrix', () => {
         expect(contracts.reasoning.semantic).toBe('unknown');
         expect(plan.headers.authorization).toBe(SECRET_HEADERS.authorization);
         const safeHeaders = requestPlanHeaders(plan);
-        expect(safeHeaders).toEqual({ 'x-rdc-activation': 'fixture' });
+        expect(safeHeaders).toEqual({ 'x-gpu-activation': 'fixture' });
         expect(JSON.stringify(safeHeaders)).not.toMatch(/sk-fixture|fixture-api-key|fixture-goog-key|session=fixture/);
       });
 

@@ -48,8 +48,8 @@ function caseYaml(caseId: string): string {
 
 describe('knowledge import images', () => {
   it('stages sibling images and writes them next to the card on confirm', async () => {
-    const sourceRoot = tempRoot('rdc-know-img-src-');
-    const spaceRoot = tempRoot('rdc-know-img-space-');
+    const sourceRoot = tempRoot('gpu-know-img-src-');
+    const spaceRoot = tempRoot('gpu-know-img-space-');
     writeFileSync(path.join(sourceRoot, 'case.yaml'), caseYaml('img-case'), 'utf8');
     writeFileSync(path.join(sourceRoot, 'observed.png'), PNG_1X1);
     writeFileSync(path.join(sourceRoot, 'reference.png'), PNG_1X1);
@@ -70,7 +70,7 @@ describe('knowledge import images', () => {
   });
 
   it('keeps declared image paths when siblings are missing', async () => {
-    const sourceRoot = tempRoot('rdc-know-img-missing-');
+    const sourceRoot = tempRoot('gpu-know-img-missing-');
     mkdirSync(sourceRoot, { recursive: true });
     writeFileSync(path.join(sourceRoot, 'case.yaml'), caseYaml('missing-case'), 'utf8');
     const result = await ingestKnowledgeFromPath(path.join(sourceRoot, 'case.yaml'), {
@@ -110,7 +110,7 @@ describe('knowledge import images', () => {
   });
 
   it('ingests every card from a multi-card package zip', async () => {
-    const sourceRoot = tempRoot('rdc-know-img-multi-');
+    const sourceRoot = tempRoot('gpu-know-img-multi-');
     const zipPath = path.join(sourceRoot, 'pack.zip');
     const yaml = [
       `schema: ${KNOWLEDGE_PACKAGE_SCHEMA}`,
@@ -138,7 +138,7 @@ describe('knowledge import images', () => {
         { name: 'cases/a/observed.png', data: PNG_1X1 },
       ]),
     );
-    const spaceRoot = tempRoot('rdc-know-img-multi-space-');
+    const spaceRoot = tempRoot('gpu-know-img-multi-space-');
     const importer = createDisposableImportService({ spaceRoot });
     const result = await importer.importToSpace({ spaceId: 'user', filePath: zipPath });
     expect(result.items).toHaveLength(2);
@@ -150,7 +150,7 @@ describe('knowledge import images', () => {
   });
 
   it('quarantines zip-slip entries and oversized zip payloads', async () => {
-    const sourceRoot = tempRoot('rdc-know-img-zip-');
+    const sourceRoot = tempRoot('gpu-know-img-zip-');
     const slipPath = path.join(sourceRoot, 'slip.zip');
     writeFileSync(
       slipPath,
@@ -177,7 +177,7 @@ describe('knowledge import images', () => {
 
 describe('folder package asset boundary', () => {
   const packageWith = (assetFile: string) => {
-    const root = tempRoot('rdc-know-boundary-');
+    const root = tempRoot('gpu-know-boundary-');
     const sourceRoot = path.join(root, 'package');
     mkdirSync(sourceRoot);
     writeFileSync(path.join(root, 'private.png'), PNG_1X1);

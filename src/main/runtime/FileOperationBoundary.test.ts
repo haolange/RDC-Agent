@@ -4,7 +4,7 @@ import { appPathService } from './AppPathService';
 import { assertFileWriteBoundary, fileOperationBoundary } from './FileOperationBoundary';
 
 const userData = path.resolve('/fixture/user-data');
-const userRoot = path.resolve('/fixture/home/.rdc-agent');
+const userRoot = path.resolve('/fixture/home/.gpu-agent');
 
 function useFixtureRoots(): void {
   vi.spyOn(appPathService, 'getAppStatePaths').mockReturnValue({
@@ -12,9 +12,9 @@ function useFixtureRoots(): void {
     appStateRoot: path.join(userData, 'state'),
     secretsPath: path.join(userData, 'secrets'),
   });
-  vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
-    ...appPathService.getUserRdcPaths(),
-    userRdcRoot: userRoot,
+  vi.spyOn(appPathService, 'getUserResourcePaths').mockReturnValue({
+    ...appPathService.getUserResourcePaths(),
+    userResourceRoot: userRoot,
     configPath: path.join(userRoot, 'config.json'),
   });
 }

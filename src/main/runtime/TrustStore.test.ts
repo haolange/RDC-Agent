@@ -8,7 +8,7 @@ let root: string;
 let filePath: string;
 let store: TrustStore;
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-trust-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-trust-'));
   filePath = path.join(root, 'trust.json');
   store = new TrustStore(() => filePath);
 });

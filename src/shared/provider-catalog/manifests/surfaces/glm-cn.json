@@ -32,8 +32,8 @@
       "surface": "glm-cn"
     },
     {
-      "id": "rdc-agent:glm-cn:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:glm-cn:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "glm-cn"
@@ -55,7 +55,7 @@
       "surface": "glm-cn"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:glm-cn:0",
+  "defaultFactSourceId": "gpu-agent:glm-cn:0",
   "connectionSchema": {
     "fields": [
       {

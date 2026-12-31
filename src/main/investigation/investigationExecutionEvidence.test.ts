@@ -1,14 +1,14 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { rdcDigest } from '../rdc/RdcOperationCatalog';
-import { RdcExecutionReceipts, type RdcExecutionReceipt } from '../rdc/RdcExecutionReceipts';
+import { gpuDigest } from '../gpu-tool/GpuOperationCatalog';
+import { GpuExecutionReceipts, type GpuExecutionReceipt } from '../gpu-tool/GpuExecutionReceipts';
 import { createInvestigationHarness, recordedExperiment, SESSION_ID } from '../testing/investigationTestFixtures';
 import { seedExecutionEvidence } from '../testing/investigationExecutionFixtures';
 import { assertExecutionEvidence } from './investigationExecutionEvidence';
 
 function harness() {
   const { resolver } = createInvestigationHarness();
-  const store = new RdcExecutionReceipts(resolver, () => 'test-evidence-signing-key');
+  const store = new GpuExecutionReceipts(resolver, () => 'test-evidence-signing-key');
   const experiment = recordedExperiment({
     experimentId: 'experiment-1',
     hypothesisClaimId: 'hypothesis-1',
@@ -25,7 +25,7 @@ describe('native execution evidence', () => {
     (scenario) => {
       const { store, experiment } = harness();
       experiment.executionEvidence = seedExecutionEvidence(store, SESSION_ID, experiment.experimentId, (records) => {
-        if (scenario === 'missing') delete (records[2] as Partial<RdcExecutionReceipt>).processIdentity;
+        if (scenario === 'missing') delete (records[2] as Partial<GpuExecutionReceipt>).processIdentity;
         else if (scenario === 'daemon-restarted') records[2].processIdentity.daemon.pid = 41;
         else if (scenario === 'worker-restarted') records[2].processIdentity.worker.pid = 42;
         else records[2].processIdentity.worker.start_generation = 'windows-filetime:201';
@@ -39,12 +39,12 @@ describe('native execution evidence', () => {
     const signature = createHmac('sha256', 'test-evidence-signing-key').update(body).digest('hex');
     const written = resolver.write(
       SESSION_ID,
-      'session://tool-outputs/rdc-receipt-forged.json',
+      'session://tool-outputs/gpu-receipt-forged.json',
       JSON.stringify({ body, signature }),
       { mimeType: 'application/json' },
     );
     expect(() => store.read(SESSION_ID, { uri: written.uri, expectedHash: `sha256:${written.hash}` })).toThrow(
-      expect.objectContaining({ code: 'RDC_RECEIPT_INVALID' }),
+      expect.objectContaining({ code: 'GPU_RECEIPT_INVALID' }),
     );
   });
   it('accepts a signed ordered same-context experiment, including after store recreation', () => {
@@ -54,7 +54,7 @@ describe('native execution evidence', () => {
       assertExecutionEvidence(
         SESSION_ID,
         experiment,
-        new RdcExecutionReceipts(resolver, () => 'test-evidence-signing-key'),
+        new GpuExecutionReceipts(resolver, () => 'test-evidence-signing-key'),
       ),
     ).not.toThrow();
   });
@@ -73,7 +73,7 @@ describe('native execution evidence', () => {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9X8AAAAASUVORK5CYII=',
     );
     const refs = seedExecutionEvidence(
-      new RdcExecutionReceipts(resolver, () => 'test-receipt-key'),
+      new GpuExecutionReceipts(resolver, () => 'test-receipt-key'),
       SESSION_ID,
       'measured-image',
       (rows) => {
@@ -99,7 +99,7 @@ describe('native execution evidence', () => {
         [4, 'restored'],
       ] as const) {
         const record = records[index];
-        record.operation = 'rd.export.screenshot';
+        record.operation = 'export.screenshot';
         record.args = {
           session_id: 'replay-fixture',
           event_id: 11,
@@ -107,7 +107,7 @@ describe('native execution evidence', () => {
           overlay: 'None',
           output_path: `/owned/${phase}.png`,
         };
-        record.argsFingerprint = rdcDigest(record.args);
+        record.argsFingerprint = gpuDigest(record.args);
         record.evidence = {
           kind: 'measurement',
           method: 'image',
@@ -130,7 +130,7 @@ describe('native execution evidence', () => {
           [4, 'restored'],
         ] as const) {
           const record = records[index];
-          record.operation = 'rd.export.screenshot';
+          record.operation = 'export.screenshot';
           record.args = {
             session_id: 'replay-fixture',
             event_id: 11,
@@ -138,7 +138,7 @@ describe('native execution evidence', () => {
             overlay: index === 2 ? 'Wireframe' : 'None',
             output_path: `/owned/${phase}.png`,
           };
-          record.argsFingerprint = rdcDigest(record.args);
+          record.argsFingerprint = gpuDigest(record.args);
           record.evidence = {
             kind: 'measurement',
             method: 'image',
@@ -177,15 +177,15 @@ describe('native execution evidence', () => {
         };
       if (scenario === 'rollback-denied') records[3].exitCode = 1 as 0;
       if (scenario === 'wrong-replacement') records[3].args.replacement_id = 'other';
-      if (scenario === 'different-measurement') records[4].operation = 'rd.export.screenshot';
+      if (scenario === 'different-measurement') records[4].operation = 'export.screenshot';
     });
-    expect(() => assertExecutionEvidence(SESSION_ID, experiment, store)).toThrow(/RDC_EXECUTION_EVIDENCE_REQUIRED/);
+    expect(() => assertExecutionEvidence(SESSION_ID, experiment, store)).toThrow(/GPU_EXECUTION_EVIDENCE_REQUIRED/);
   });
   it('rejects signed content under a different main key and wrong hashes', () => {
     const { resolver, store, experiment } = harness();
     experiment.executionEvidence = seedExecutionEvidence(store, SESSION_ID, experiment.experimentId);
     expect(() =>
-      assertExecutionEvidence(SESSION_ID, experiment, new RdcExecutionReceipts(resolver, () => 'forged-key')),
+      assertExecutionEvidence(SESSION_ID, experiment, new GpuExecutionReceipts(resolver, () => 'forged-key')),
     ).toThrow(/signature/);
     experiment.executionEvidence.baseline.expectedHash = '0'.repeat(64);
     expect(() => assertExecutionEvidence(SESSION_ID, experiment, store)).toThrow();

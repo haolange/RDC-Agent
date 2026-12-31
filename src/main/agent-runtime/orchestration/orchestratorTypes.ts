@@ -8,7 +8,7 @@ import type { AgentRouteCapability, AgentEvent } from '@shared/types/agentRuntim
 import type { ConversationTurnControls, ResolvedReasoningSelection } from '@shared/types/modelCapability';
 import type { EffectiveModel, ExecutionIdentity, RequestPlan } from '@shared/types/providerCapability';
 import type { PreparedTurnContextSummary } from '@shared/types/session';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { EffectiveAgentProfile } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { CompiledPromptCache } from '@shared/types/semanticContext';
 import type { EffectiveRuntimePlan } from '../EffectiveRuntimePlan';
@@ -92,11 +92,11 @@ export interface AgentProfileTurnOptions extends AgentTurnOptions {
   projectId?: string | null;
   promptPlan?: PromptPlan;
   /** Volatile Delegation Capsule segments appended to the child PromptPlan. */
-  extraPromptSegments?: import('@shared/types/rdcRuntime').PromptSegment[];
+  extraPromptSegments?: import('@shared/types/gpuRuntime').PromptSegment[];
   /** Frozen capsule stored on the child EffectiveRuntimePlan. */
   frozenDelegationCapsule?: import('./delegationCapsule').DelegationCapsule;
-  /** Offline children strip rdc at allowlist compile time. */
-  excludeRdcLeaseTools?: boolean;
+  /** Offline children strip gpu at allowlist compile time. */
+  excludeGpuLeaseTools?: boolean;
   /** Exact profile snapshot used to build this child turn. */
   effectiveProfile?: EffectiveAgentProfile | null;
   /** Enabled profile ids from the same resolution snapshot. */
@@ -132,10 +132,10 @@ export interface ActiveTurnLookup {
 }
 
 export interface RuntimeToolOptions {
-  excludeRdcLeaseTools?: boolean;
+  excludeGpuLeaseTools?: boolean;
   excludeSubagent?: boolean;
   accessCeiling?: AgentAccessCeiling;
-  rdcCapabilities?: EffectiveRuntimePlan['rdcCapabilities'];
+  gpuCapabilities?: EffectiveRuntimePlan['gpuCapabilities'];
 }
 
 /** Builds a turn's runtime tools and their order-free signature (RuntimeToolAssembly). */

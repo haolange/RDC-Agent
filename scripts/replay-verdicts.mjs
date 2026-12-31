@@ -6,7 +6,7 @@
  *
  * Usage:
  *   node scripts/replay-verdicts.mjs <session-dir> [--user-data <dir>] [--project-root <dir>]
- *     [--rdc-catalog <RDC-Tool spec/tool_catalog.json>] [--all-turns] [--json <file>]
+ *     [--gpu-catalog <GPU Tool spec/tool_catalog.json>] [--all-turns] [--json <file>]
  *   node scripts/replay-verdicts.mjs            replays the built-in fixture session (src/main/testing/verdictReplay.test.ts)
  */
 import { spawnSync } from 'node:child_process';
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-const VALUE_OPTIONS = ['--user-data', '--project-root', '--rdc-catalog', '--json'];
+const VALUE_OPTIONS = ['--user-data', '--project-root', '--gpu-catalog', '--json'];
 const option = (name) => {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] : undefined;
@@ -42,17 +42,17 @@ if (!sessionDir) {
   process.exit(0);
 }
 
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-replay-verdicts-'));
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-replay-verdicts-'));
 const output = path.join(scratch, 'report.json');
 try {
   const resolve = (value) => (value ? path.resolve(value) : undefined);
   const run = vitest({
-    ...(option('--user-data') ? { RDC_AGENT_USER_DATA: resolve(option('--user-data')) } : {}),
-    RDC_VERDICT_REPLAY: JSON.stringify({
+    ...(option('--user-data') ? { GPU_AGENT_USER_DATA: resolve(option('--user-data')) } : {}),
+    GPU_VERDICT_REPLAY: JSON.stringify({
       sessionDir: path.resolve(sessionDir),
       output,
       projectRoot: resolve(option('--project-root')),
-      rdcCatalog: resolve(option('--rdc-catalog')),
+      gpuCatalog: resolve(option('--gpu-catalog')),
       allTurns: args.includes('--all-turns'),
     }),
   });

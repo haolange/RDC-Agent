@@ -44,7 +44,7 @@ describe('GoogleApplicationCredentials', () => {
   });
 
   it('loads an explicit service-account/ADC path and caches only the short-lived access token', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-google-adc-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'gpu-google-adc-'));
     const credentialPath = path.join(root, 'adc.json');
     await fs.writeFile(
       credentialPath,
@@ -67,7 +67,7 @@ describe('GoogleApplicationCredentials', () => {
   });
 
   it('rejects a credential document whose required fields are not strings without exchanging it', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rdc-google-adc-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'gpu-google-adc-'));
     const credentialPath = path.join(root, 'adc.json');
     await fs.writeFile(
       credentialPath,

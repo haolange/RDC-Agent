@@ -16,7 +16,7 @@ export function installProcessFaultHandlers(): void {
   process.on('uncaughtException', (error) => {
     lifecycleLedger.recordFault('uncaughtException', error);
     reportProcessFault('Uncaught exception in main', error);
-    dialog.showErrorBox('RDC-Agent', `${error.message}\n\n${error.stack ?? ''}`);
+    dialog.showErrorBox('GPU Agent', `${error.message}\n\n${error.stack ?? ''}`);
   });
 }
 

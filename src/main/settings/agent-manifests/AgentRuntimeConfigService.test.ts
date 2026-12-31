@@ -19,12 +19,12 @@ describe('AgentRuntimeConfigService scoped resources', () => {
   let previousUserData: string | undefined;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-runtime-config-'));
-    previousUserData = process.env.RDC_AGENT_USER_DATA;
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-runtime-config-'));
+    previousUserData = process.env.GPU_AGENT_USER_DATA;
     restoreHome = isolateHome(path.join(root, 'user'));
-    userRoot = path.join(root, 'user', '.rdc-agent');
-    process.env.RDC_AGENT_USER_DATA = path.join(root, 'app-data');
-    electronMock.userDataRoot = process.env.RDC_AGENT_USER_DATA;
+    userRoot = path.join(root, 'user', '.gpu-agent');
+    process.env.GPU_AGENT_USER_DATA = path.join(root, 'app-data');
+    electronMock.userDataRoot = process.env.GPU_AGENT_USER_DATA;
     electronMock.appRoot = process.cwd();
     vi.resetModules();
   });
@@ -32,19 +32,16 @@ describe('AgentRuntimeConfigService scoped resources', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     restoreHome();
-    if (previousUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = previousUserData;
+    if (previousUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = previousUserData;
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it.each([
-    ['rdc-tool-shell', 'name: Retired'],
-    ['review', 'allowed-tools: [rdc_probe]'],
-  ])('names an unsupported skill or tool in %s without changing the file', async (id, declaration) => {
-    const directory = path.join(userRoot, 'skills', id);
+  it('names a skill that lists an operation as a tool, without changing the file', async () => {
+    const directory = path.join(userRoot, 'skills', 'review');
     fs.mkdirSync(directory, { recursive: true });
     const file = path.join(directory, 'SKILL.md');
-    const raw = '---\n' + declaration + '\n---\nInstructions.';
+    const raw = '---\nallowed-tools: [event.get_action_tree]\n---\nInstructions.';
     fs.writeFileSync(file, raw);
     const { AgentRuntimeConfigService } = await import('./AgentRuntimeConfigService');
     const service = new AgentRuntimeConfigService();
@@ -63,7 +60,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
       );
     };
     writeSkill(userRoot, 'debug', 'User Debug');
-    writeSkill(path.join(project, '.rdc-agent'), 'debug', 'Project Debug');
+    writeSkill(path.join(project, '.gpu-agent'), 'debug', 'Project Debug');
     writeSkill(userRoot, 'user-only', 'User Only');
     const { AgentRuntimeConfigService } = await import('./AgentRuntimeConfigService');
     const service = new AgentRuntimeConfigService();
@@ -87,7 +84,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
         projection.options.filter((skill) => !skill.unavailableToAgentIds.includes(target)).map((skill) => skill.id),
       ).toEqual(service.listSkills(project, target).map((skill) => skill.id));
     }
-    expect(projection.options.find((skill) => skill.id === 'rdc-operations')?.unavailableToAgentIds).toEqual([]);
+    expect(projection.options.find((skill) => skill.id === 'gpu-operations')?.unavailableToAgentIds).toEqual([]);
   });
 
   it('parses skill files again only when they change, and picks up an edit on the next read', async () => {
@@ -109,7 +106,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
 
   it('reports malformed overriding skills as catalog errors without exposing a lower-scope fallback', async () => {
     const project = path.join(root, 'project');
-    const directory = path.join(project, '.rdc-agent', 'skills', 'debug');
+    const directory = path.join(project, '.gpu-agent', 'skills', 'debug');
     fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, 'SKILL.md'), '---\nname: [\n---\nBroken');
     const { AgentRuntimeConfigService } = await import('./AgentRuntimeConfigService');
@@ -142,7 +139,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
 
   it('loads standard directory skills and applies project whole-resource precedence', async () => {
     const project = path.join(root, 'project');
-    const skillDir = path.join(project, '.rdc-agent', 'skills', 'debug');
+    const skillDir = path.join(project, '.gpu-agent', 'skills', 'debug');
     fs.mkdirSync(skillDir, { recursive: true });
     fs.writeFileSync(
       path.join(skillDir, 'SKILL.md'),
@@ -258,7 +255,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
   it('rejects same-id project MCP executable overrides of user command/args/url/env', async () => {
     const userMcp = path.join(userRoot, 'mcp');
     const project = path.join(root, 'project');
-    const projectMcp = path.join(project, '.rdc-agent', 'mcp');
+    const projectMcp = path.join(project, '.gpu-agent', 'mcp');
     fs.mkdirSync(userMcp, { recursive: true });
     fs.mkdirSync(projectMcp, { recursive: true });
     fs.writeFileSync(
@@ -315,7 +312,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
 
   it('binds project MCP trust to the launched script bytes, not just the descriptor', async () => {
     const project = path.join(root, 'project');
-    const projectMcp = path.join(project, '.rdc-agent', 'mcp');
+    const projectMcp = path.join(project, '.gpu-agent', 'mcp');
     fs.mkdirSync(projectMcp, { recursive: true });
     fs.writeFileSync(path.join(project, 'server.mjs'), 'process.exit(0)\n');
     fs.writeFileSync(
@@ -355,7 +352,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
       FORBIDDEN_SKILL_NAMES,
       GENERAL_SKILL_IDS,
       MISSION_KNOWLEDGE_COORDINATOR_SKILL_IDS,
-      RDC_OPERATION_MANUAL_SKILL_IDS,
+      GPU_OPERATION_MANUAL_SKILL_IDS,
       SKILL_ARMED_BY_PROFILE,
       skillCallEntry,
       skillLane,
@@ -378,7 +375,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
       expect(loaded?.id).toBe(skill.id);
       expect(loaded?.instructions.length).toBeGreaterThan(0);
     }
-    for (const id of RDC_OPERATION_MANUAL_SKILL_IDS) {
+    for (const id of GPU_OPERATION_MANUAL_SKILL_IDS) {
       expect(skillLane(id)).toBe('general');
       expect(service.loadSkill(id)?.allowedTools).toEqual([]);
     }
@@ -391,7 +388,7 @@ describe('AgentRuntimeConfigService scoped resources', () => {
         expect(skillCallEntry(skillId)).toBe('agent.md-skills');
       }
       if (profile !== 'general') {
-        for (const skillId of RDC_OPERATION_MANUAL_SKILL_IDS) {
+        for (const skillId of GPU_OPERATION_MANUAL_SKILL_IDS) {
           expect(source).not.toMatch(new RegExp(`^  - ${skillId}$`, 'm'));
         }
       }
@@ -430,10 +427,10 @@ describe('AgentRuntimeConfigService scoped resources', () => {
     const { AgentRuntimeConfigService } = await import('./AgentRuntimeConfigService');
     const { isSkillVisibleToProfile } = await import('@shared/constants/canonicalSkills');
     const service = new AgentRuntimeConfigService();
-    const manuals = ['rdc-operations', 'debugger-rdc-tools', 'analyzer-rdc-tools', 'optimizer-rdc-tools'];
+    const manuals = ['gpu-operations', 'debugger-gpu-tools', 'analyzer-gpu-tools', 'optimizer-gpu-tools'];
     for (const mission of ['debugger', 'analyzer', 'optimizer'] as const) {
       for (const skillId of manuals) {
-        const visible = skillId === 'rdc-operations' || skillId === `${mission}-rdc-tools`;
+        const visible = skillId === 'gpu-operations' || skillId === `${mission}-gpu-tools`;
         const audience = service.loadSkill(skillId)?.audience;
         expect(isSkillVisibleToProfile(mission, skillId, audience)).toBe(visible);
         expect(service.listSkills(undefined, mission).some((skill) => skill.id === skillId)).toBe(visible);

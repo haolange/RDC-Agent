@@ -10,7 +10,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 it('keeps original bytes on write failure and restores them on verification failure', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-plan-file-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-plan-file-'));
   roots.push(root);
   const target = path.join(root, 'plan.md');
   fs.writeFileSync(target, 'original');

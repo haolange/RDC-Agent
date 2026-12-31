@@ -1,6 +1,6 @@
 /**
  * Runtime verdict replay: the tool calls a session recorded as errors, judged again by the current admission, Skill
- * narrowing, policy, argument schema, permission policy and RDC catalog checks, without a model or a live turn. A
+ * narrowing, policy, argument schema, permission policy and GPU catalog checks, without a model or a live turn. A
  * recorded verdict that comes out differently is a change the current code makes to that session.
  *
  * Only id, tool name, error code and counts leave this module; arguments and result text stay in the session.
@@ -33,8 +33,8 @@ import {
   resolveAgentToolAllowlistFromDefinition,
 } from '../agent-runtime/orchestration/RuntimeToolPolicy';
 import { SubagentRunner } from '../agent-runtime/orchestration/SubagentRunner';
-import { resolveRdcToolCapabilities } from '../rdc/RdcToolCapabilities';
-import { validateRdcArguments } from '../rdc/RdcOperationPolicy';
+import { resolveGpuToolCapabilities } from '../gpu-tool/GpuToolCapabilities';
+import { validateGpuArguments } from '../gpu-tool/GpuOperationPolicy';
 import type { AgentTool } from '../agent-runtime/agent/AgentTool';
 import type { CompiledPolicy } from '../agent-runtime/permissions/PolicyCompiler';
 import type { Message, ToolResultMessage } from '../agent-runtime/core/types';
@@ -79,8 +79,8 @@ export interface ReplayReport {
   >;
 }
 
-/** RDC catalog operations by name, with the input schema each validates its arguments against. */
-export type RdcCatalog = ReadonlyMap<string, Record<string, unknown>>;
+/** GPU catalog operations by name, with the input schema each validates its arguments against. */
+export type GpuCatalog = ReadonlyMap<string, Record<string, unknown>>;
 
 /** Host decisions the replay re-judges, by the code the recorded result carries. */
 const VERDICT_CODES = new Set([
@@ -96,8 +96,8 @@ const VERDICT_CODES = new Set([
   'USER_DENIED',
   'APPROVAL_REQUIRED',
   'SHELL_FILE_TOOL_BYPASS',
-  'RDC_VIA_COMMAND_DENIED',
-  'RDC_PERMISSION_UNREGISTERED',
+  'GPU_VIA_COMMAND_DENIED',
+  'GPU_PERMISSION_UNREGISTERED',
   'PERMISSION_CONSTRAINTS_MISSING',
 ]);
 
@@ -108,9 +108,9 @@ const ANSWERED_DENIALS = new Set(['TOOL_PERMISSION_DENIED', 'AUTO_REVIEW_DENIED'
 const NOT_REPLAYABLE_PREFIXES = [
   'HOOK_DENIED',
   'TOOL_CANCELLED',
-  'RDC_EXECUTION_DENIED',
-  'RDC_CONTEXT_QUARANTINED',
-  'RDC_RESTORE_UNCONFIRMED',
+  'GPU_EXECUTION_DENIED',
+  'GPU_CONTEXT_QUARANTINED',
+  'GPU_RESTORE_UNCONFIRMED',
   'POLICY_LIMIT_EXCEEDED',
   'TOOL_GROUP_NOT_STARTED',
   'PERMISSION_ADMISSION_STALE',
@@ -165,8 +165,8 @@ export function readRecordedCalls(sessionDir: string, allTurns: boolean): { call
   return { calls, turns: selected.length };
 }
 
-/** RDC-Tool's spec/tool_catalog.json: each operation's name and input schema. */
-export function readRdcCatalog(file: string): RdcCatalog {
+/** GPU Tool's spec/tool_catalog.json: each operation's name and input schema. */
+export function readGpuCatalog(file: string): GpuCatalog {
   const catalog = JSON.parse(fs.readFileSync(file, 'utf8')) as {
     tools: { name: string; input_schema: Record<string, unknown> }[];
   };
@@ -184,7 +184,7 @@ interface AgentReplayScope {
 export interface ReplayEnvironment {
   projectRoot: string | null;
   policy: CompiledPolicy;
-  rdcCatalog: RdcCatalog | null;
+  gpuCatalog: GpuCatalog | null;
   scopeFor(agentId: string): AgentReplayScope | null;
 }
 
@@ -192,7 +192,7 @@ export interface ReplayEnvironment {
 export function createReplayEnvironment(input: {
   sessionDir: string;
   projectRoot?: string | null;
-  rdcCatalog?: RdcCatalog | null;
+  gpuCatalog?: GpuCatalog | null;
 }): ReplayEnvironment {
   const session = JSON.parse(fs.readFileSync(path.join(input.sessionDir, 'session.json'), 'utf8')) as {
     projectId?: unknown;
@@ -227,8 +227,8 @@ export function createReplayEnvironment(input: {
         null,
         {
           accessCeiling,
-          rdcCapabilities: profile.tools.includes('rdc')
-            ? resolveRdcToolCapabilities({
+          gpuCapabilities: profile.tools.includes('gpu')
+            ? resolveGpuToolCapabilities({
                 agentId,
                 accessCeiling,
                 delegated: false,
@@ -244,7 +244,7 @@ export function createReplayEnvironment(input: {
     scopes.set(agentId, scope);
     return scope;
   };
-  return { projectRoot, policy: compileEffectivePolicy(projectRoot), rdcCatalog: input.rdcCatalog ?? null, scopeFor };
+  return { projectRoot, policy: compileEffectivePolicy(projectRoot), gpuCatalog: input.gpuCatalog ?? null, scopeFor };
 }
 
 /** The tool set the runtime builds, without a live turn: nothing here is executed. */
@@ -280,18 +280,18 @@ export function replayCall(call: RecordedCall, environment: ReplayEnvironment): 
   } catch (error) {
     return denied(errorCodeOf(error) ?? 'TOOL_SCHEMA_VIOLATION');
   }
-  if (toolName === 'rdc' && typeof call.arguments.operation === 'string') {
-    if (!environment.rdcCatalog) return { outcome: 'environment-missing', code: 'RDC_CATALOG' };
-    const schema = environment.rdcCatalog.get(call.arguments.operation);
+  if (toolName === 'gpu' && typeof call.arguments.operation === 'string') {
+    if (!environment.gpuCatalog) return { outcome: 'environment-missing', code: 'GPU_CATALOG' };
+    const schema = environment.gpuCatalog.get(call.arguments.operation);
     if (!schema) return denied('TOOL_ARGUMENTS_INVALID');
     try {
-      validateRdcArguments(call.arguments.args, schema);
+      validateGpuArguments(call.arguments.args, schema);
     } catch {
       return denied('TOOL_ARGUMENTS_INVALID');
     }
   }
   // The catalog can validate a request, but the session does not record the live turn's grant.
-  if (toolName === 'rdc') return { outcome: 'not-replayable', code: 'RDC_EXECUTION_DENIED' };
+  if (toolName === 'gpu') return { outcome: 'not-replayable', code: 'GPU_EXECUTION_DENIED' };
   return permissionVerdict(call, tool, scope, environment);
 }
 
@@ -336,7 +336,7 @@ export function replaySession(input: {
   sessionDir: string;
   allTurns?: boolean;
   projectRoot?: string | null;
-  rdcCatalog?: RdcCatalog | null;
+  gpuCatalog?: GpuCatalog | null;
 }): ReplayReport {
   const { calls, turns } = readRecordedCalls(input.sessionDir, input.allTurns === true);
   const environment = createReplayEnvironment(input);

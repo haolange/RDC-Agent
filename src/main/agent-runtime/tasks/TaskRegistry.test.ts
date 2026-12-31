@@ -28,14 +28,14 @@ it('numbers Tasks in creation order across calls and never hands a number out tw
 });
 
 async function createRegistry(): Promise<TaskRegistry> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
   roots.push(dir);
   return new TaskRegistry(dir);
 }
 
 /** A registry over a store that announces its writes, with the announcements it made. */
 async function announcingRegistry(options: { changeOrigin?: string } = {}) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
   roots.push(dir);
   const changes: TaskChange[] = [];
   const snapshots: ProjectedTaskItem[][] = [];
@@ -98,7 +98,7 @@ it('preserves active ownership on a pending request and starts a settled retry w
 });
 
 it('keeps a Task from completing while an open Challenge disputes what its result cites', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
   roots.push(dir);
   let open = [{ challengeId: 'challenge-scope', followUp: 'Narrow the claim to the sampled region.' }];
   const registry = new TaskRegistry(dir, { openChallengesForResult: async () => open });
@@ -116,7 +116,7 @@ it('keeps a Task from completing while an open Challenge disputes what its resul
 });
 
 it('settles a disputed Task that an independent review checks, leaving the Challenge to that review', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
   roots.push(dir);
   const open = [{ challengeId: 'challenge-scope', followUp: 'Narrow the claim to the sampled region.' }];
   const finding = { uri: 'session://tool-outputs/location.json', hash: 'd'.repeat(64) };
@@ -143,7 +143,7 @@ it('settles a disputed Task that an independent review checks, leaving the Chall
 });
 
 it('settles an evidence deliverable only when its value names a current investigation record', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
   roots.push(dir);
   const { service } = createInvestigationHarness();
   await writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
@@ -172,7 +172,7 @@ it('settles an evidence deliverable only when its value names a current investig
 });
 
 it('fills each required output from whichever completed Task holds it, naming each one still missing', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
   roots.push(dir);
   const { service } = createInvestigationHarness();
   await writeDraft(service, 'world_state', baselineWorld('ws-baseline'));
@@ -597,7 +597,7 @@ describe('TaskRegistry', () => {
 
   it('cancels the owned execution before terminalizing its task', async () => {
     const cancelled: string[] = [];
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir, {
       onCancelExecution: async (execution) => {
@@ -663,7 +663,7 @@ describe('TaskRegistry', () => {
   });
 
   it('runs cancellation callback outside the state lock and prevents producer settlement', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
     roots.push(dir);
     let registry!: TaskRegistry;
     let settlementRejected = false;
@@ -799,7 +799,7 @@ describe('TaskRegistry', () => {
   });
 
   it('does not explicitly resume cancellation before its producer joins', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
     roots.push(dir);
     let joined!: () => void;
     let entered!: () => void;
@@ -972,7 +972,7 @@ describe('TaskRegistry', () => {
     await noOwner.startExecution(orphan.id, { mode: 'subagent', dispatch: 'wait' });
     await expect(noOwner.cancelTask(orphan.id)).rejects.toThrow(/abort-and-join owner/);
 
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
     roots.push(dir);
     const cancelled: string[] = [];
     const registry = new TaskRegistry(dir, {
@@ -990,7 +990,7 @@ describe('TaskRegistry', () => {
   });
 
   it('accepts an independently settled cancelled result during cancellation join', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
     roots.push(dir);
     let registry!: TaskRegistry;
     registry = new TaskRegistry(dir, {
@@ -1135,7 +1135,7 @@ describe('TaskRegistry', () => {
 });
 
 it('checks each completed Task once when projecting a chain of dependent Tasks', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-tasks-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-tasks-'));
   roots.push(dir);
   let validations = 0;
   const registry = new TaskRegistry(

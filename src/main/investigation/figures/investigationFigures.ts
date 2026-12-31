@@ -17,12 +17,12 @@ import type {
   EvidencePack,
   ResolvedInvestigationReport,
 } from '@shared/types/renderdocInvestigation';
-import type { RdcExecutionReceipts, ReceiptListing } from '../../rdc/RdcExecutionReceipts';
+import type { GpuExecutionReceipts, ReceiptListing } from '../../gpu-tool/GpuExecutionReceipts';
 import type { SessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 
 export interface FigureSources {
   resolver: SessionArtifactResolver;
-  receipts: RdcExecutionReceipts;
+  receipts: GpuExecutionReceipts;
   /** The session's current Evidence, for the records an experiment owns through `experimentId`. */
   currentEvidence(): readonly EvidenceRecord[];
 }

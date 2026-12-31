@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { RdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
-import { rdcDigest } from '../../rdc/RdcOperationCatalog';
+import { GpuExecutionReceipts } from '../../gpu-tool/GpuExecutionReceipts';
+import { gpuDigest } from '../../gpu-tool/GpuOperationCatalog';
 import { createInvestigationHarness, recordedExperiment, SESSION_ID } from '../../testing/investigationTestFixtures';
 import { executionReceiptFixtures, seedExecutionEvidence } from '../../testing/investigationExecutionFixtures';
 import { figuresForRecord } from './investigationFigures';
@@ -16,7 +16,7 @@ const PNG = [
 
 function setup() {
   const { resolver } = createInvestigationHarness();
-  const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+  const receipts = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
   const images = PNG.map((base64) => {
     const bytes = Buffer.from(base64, 'base64');
     const hash = createHash('sha256').update(bytes).digest('hex');
@@ -76,7 +76,7 @@ describe('investigation figures', () => {
         row.result = {
           event_durations: [...draws].reverse().map((eventId) => ({ event_id: eventId, duration_us: 0 })),
         };
-        row.resultHash = rdcDigest(row.result);
+        row.resultHash = gpuDigest(row.result);
         row.evidence = {
           kind: 'measurement',
           method: 'event_durations',

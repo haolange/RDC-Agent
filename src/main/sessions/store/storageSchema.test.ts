@@ -28,7 +28,7 @@ describe('session usage ledger', () => {
   });
 
   function ledgerStore() {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-usage-ledger-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-usage-ledger-'));
     roots.push(sessionPath);
     const store = new SessionContextStore({
       io: new StorageIo(),
@@ -87,7 +87,7 @@ describe('session shell-state schema', () => {
 
   it('reports a structurally invalid on-disk document and keeps a copy', () => {
     const io = new StorageIo();
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-shell-state-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-shell-state-'));
     const filePath = path.join(root, 'shell-state.json');
     fs.writeFileSync(filePath, JSON.stringify({ state: { cwd: 12 } }), 'utf8');
     expect(() => io.readJson(filePath, SessionShellStateSchema)).toThrow(/STORAGE_CORRUPT|STORAGE_SCHEMA/);
@@ -110,7 +110,7 @@ describe('StorageIo schema-backed readJson', () => {
   });
 
   function tempRoot(): string {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-schema-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-schema-'));
     roots.push(root);
     return root;
   }
@@ -216,9 +216,9 @@ const legalRegistry = {
       name: 'Demo',
       rootPath: 'D:/demo',
       slug: 'demo',
-      resourcePath: 'D:/demo/.rdc-agent',
-      knowledgePath: 'D:/demo/.rdc-agent/knowledge',
-      inputsPath: 'D:/demo/.rdc-agent/inputs',
+      resourcePath: 'D:/demo/.gpu-agent',
+      knowledgePath: 'D:/demo/.gpu-agent/knowledge',
+      inputsPath: 'D:/demo/.gpu-agent/inputs',
       inputs: [],
       inputsUpdatedAt: 1,
       createdAt: 1,
@@ -263,7 +263,7 @@ describe('storage schema store quartet', () => {
   });
 
   function tempRoot(): string {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-store-quartet-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-store-quartet-'));
     roots.push(root);
     return root;
   }

@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { conversationHistoryStore, sessionRecordStore } from '../sessions/store/sessionStores';
 import { agentOrchestrator } from '../agent-runtime/orchestration/agentRuntimeRoot';
 import {
-  acquireRdcPreparationLock,
-  beginRdcLifecycle,
-  getRdcInteractionLock,
-  setRdcInteractionLock,
-} from '../rdc/RdcOperationCoordinator';
-import { rdcSessionService } from '../rdc/RdcSessionService';
-import { replayDeviceService } from '../rdc/captures/ReplayDeviceService';
+  acquireGpuPreparationLock,
+  beginGpuLifecycle,
+  getGpuInteractionLock,
+  setGpuInteractionLock,
+} from '../gpu-tool/GpuOperationCoordinator';
+import { gpuSessionService } from '../gpu-tool/GpuSessionService';
+import { replayDeviceService } from '../gpu-tool/captures/ReplayDeviceService';
 import { conversationService } from './ConversationService';
-import { registerConversationRdcHost } from './conversationRdcHost';
+import { registerConversationGpuHost } from './conversationGpuHost';
 
-vi.mock('../rdc/RdcSessionService', () => ({
-  rdcSessionService: { snapshotOpenedCaptureForSession: vi.fn(() => null) },
+vi.mock('../gpu-tool/GpuSessionService', () => ({
+  gpuSessionService: { snapshotOpenedCaptureForSession: vi.fn(() => null) },
 }));
 vi.mock('../sessions/store/sessionStores', () => ({
   sessionRecordStore: { readSession: vi.fn(), listSessions: vi.fn(() => []) },
@@ -31,10 +31,10 @@ vi.mock('../agent-runtime/orchestration/agentRuntimeRoot', () => ({
   },
 }));
 
-registerConversationRdcHost({
-  acquirePreparationLock: acquireRdcPreparationLock,
-  setInteractionLock: setRdcInteractionLock,
-  snapshotOpenedCapture: (scope) => rdcSessionService.snapshotOpenedCaptureForSession(scope),
+registerConversationGpuHost({
+  acquirePreparationLock: acquireGpuPreparationLock,
+  setInteractionLock: setGpuInteractionLock,
+  snapshotOpenedCapture: (scope) => gpuSessionService.snapshotOpenedCaptureForSession(scope),
   replayDevice: (deviceId) => replayDeviceService.getDeviceById(deviceId),
 });
 
@@ -56,7 +56,7 @@ type IdempotentService = {
 describe('ConversationService idempotency scoping', () => {
   it('rejects preparation during a pending capture lifecycle without reserving the send scope', async () => {
     const service = conversationService as unknown as IdempotentService;
-    const release = beginRdcLifecycle('session-lifecycle');
+    const release = beginGpuLifecycle('session-lifecycle');
     const operation = vi.fn();
     try {
       await expect(
@@ -69,11 +69,11 @@ describe('ConversationService idempotency scoping', () => {
           },
           operation,
         ),
-      ).rejects.toThrow('RDC_REPLAY_BUSY');
+      ).rejects.toThrow('GPU_REPLAY_BUSY');
       expect(operation).not.toHaveBeenCalled();
       expect(service.activeSendScopes.size).toBe(0);
       expect(service.preparingRequests.size).toBe(0);
-      expect(getRdcInteractionLock('session-lifecycle')).toBeNull();
+      expect(getGpuInteractionLock('session-lifecycle')).toBeNull();
     } finally {
       release();
     }

@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 function tempRoot(): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-know-preview-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-know-preview-'));
   roots.push(root);
   return root;
 }

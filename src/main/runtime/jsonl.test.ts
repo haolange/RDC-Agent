@@ -27,7 +27,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('reports corrupted middle lines in diagnostics instead of silently skipping', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'records.jsonl');
     fs.writeFileSync(filePath, '{"id":1}\n{bad-json}\n{"id":3}\n', 'utf8');
 
@@ -39,7 +39,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('throws on file-level read errors instead of returning an empty array', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'dir-as-file');
     fs.mkdirSync(filePath);
 
@@ -47,7 +47,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('appends without re-reading the whole file and keeps newline protocol', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'append.jsonl');
     writeJsonl(filePath, [{ n: 1 }]);
     appendJsonl(filePath, { n: 2 });
@@ -62,7 +62,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('sets an interrupted append aside byte for byte before the next record and reports the repair', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'torn.jsonl');
     fs.writeFileSync(filePath, '{"n":1}\n{"n":2,"text":"interru', 'utf8');
     const repairs: JsonlTailRepair[] = [];
@@ -80,7 +80,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('appends durably through its own descriptor and repairs a torn tail first', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'nested', 'durable.jsonl');
     appendJsonlDurable(filePath, { n: 1 });
     fs.appendFileSync(filePath, '{"n":2,"cut', 'utf8');
@@ -95,7 +95,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('keeps a complete last record that only lacks its newline', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'unterminated.jsonl');
     fs.writeFileSync(filePath, '{"n":1}\n{"n":2}', 'utf8');
     expect(readJsonl(filePath, NumberRecord.parse).records.map((entry) => entry.n)).toEqual([1, 2]);
@@ -105,7 +105,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('throws from writeJsonl on failure instead of returning false', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const blockedDir = path.join(root, 'blocked');
     fs.writeFileSync(blockedDir, 'not-a-directory', 'utf8');
     const filePath = path.join(blockedDir, 'out.jsonl');
@@ -114,7 +114,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('selects while scanning, preserves split UTF8 and reports unselected corruption', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'chunked.jsonl');
     const large = `${'x'.repeat(65529)}😀汉字`;
     fs.writeFileSync(
@@ -135,7 +135,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('does not swallow a domain validation rejection in the selector', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'invalid-schema.jsonl');
     fs.writeFileSync(filePath, '{"turnId":"turn-1"}\n');
     expect(() =>
@@ -150,7 +150,7 @@ describe('jsonl fault handling', () => {
   });
 
   it('reports a JSON line that is not a valid record as corruption, never as a record', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-jsonl-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-jsonl-'));
     const filePath = path.join(root, 'invalid-record.jsonl');
     fs.writeFileSync(filePath, '{"id":1}\n{"id":"two"}\n{"id":3}', 'utf8');
     const result = readJsonl(filePath, IdRecord.parse);

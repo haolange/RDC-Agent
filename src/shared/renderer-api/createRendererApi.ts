@@ -17,7 +17,7 @@ import {
 } from './core';
 import { createEventSubscriptionApi } from './events';
 import { createRendererEvents } from './rendererEvents';
-import { createLlmApi, createMemoryApi, createRdcRuntimeApi, createSettingsApi } from './settings';
+import { createLlmApi, createMemoryApi, createGpuRuntimeApi, createSettingsApi } from './settings';
 import {
   createCaptureApi,
   createContextApi,
@@ -69,7 +69,7 @@ export function createRendererApi(platform: NodeJS.Platform, ipcTransport: Rende
     investigation: createInvestigationApi(transport),
     plan: createPlanApi(transport),
     knowledge: createKnowledgeApi(transport),
-    rdcRuntime: createRdcRuntimeApi(transport),
+    gpuRuntime: createGpuRuntimeApi(transport),
     tool: createToolApi(transport),
     mcp: createMcpApi(transport),
     llm: createLlmApi(transport),

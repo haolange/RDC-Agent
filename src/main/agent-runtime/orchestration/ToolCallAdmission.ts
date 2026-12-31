@@ -28,7 +28,7 @@ export interface RuntimeToolPolicyCheck {
     agentId: AgentRole,
     toolName: string,
     frozenToolAllowlist?: readonly string[],
-    excludeRdcLeaseTools?: boolean,
+    excludeGpuLeaseTools?: boolean,
   ): boolean;
   matchesToolAllowlist(toolName: string, toolAllowlist: string[]): boolean;
 }
@@ -90,7 +90,7 @@ export function admitToolCall(
       agentId,
       toolCall.name,
       scope.effectiveToolAllowlist,
-      plan?.excludeRdcLeaseTools === true,
+      plan?.excludeGpuLeaseTools === true,
     ) ||
     !scope.tools.has(normalizedName)
   ) {

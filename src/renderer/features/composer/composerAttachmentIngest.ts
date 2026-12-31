@@ -20,7 +20,7 @@ export function descriptorToDraft(descriptor: ComposerAttachmentDescriptor): Pen
 export async function filesToStageItems(files: readonly File[]): Promise<ConversationAttachmentStageItem[]> {
   const items: ConversationAttachmentStageItem[] = [];
   for (const file of files) {
-    const desktopPath = !isBrowserAppSession() ? (window.rdcDesktop?.getPathForFile(file) ?? null) : null;
+    const desktopPath = !isBrowserAppSession() ? (window.gpuDesktop?.getPathForFile(file) ?? null) : null;
     if (desktopPath) {
       items.push({
         sourcePath: desktopPath,

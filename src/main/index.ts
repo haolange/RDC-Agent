@@ -16,16 +16,16 @@ import { appPathService } from './runtime/AppPathService';
 
 import { registerIPCHandlers, setMainWindow, initializeIpcState } from './ipc/handlers';
 import { projectWorkspaceStore, sessionRecordStore } from './sessions/store/sessionStores';
-import { rdcSessionService } from './rdc/RdcSessionService';
-import { harvestOwnedRdcDaemons } from './rdc/OwnedRdcDaemonRegistry';
+import { gpuSessionService } from './gpu-tool/GpuSessionService';
+import { harvestOwnedGpuDaemons } from './gpu-tool/OwnedGpuDaemonRegistry';
 import { settingsService } from './settings/settings-core/SettingsService';
 import { SettingsFileError } from './settings/settings-core/settingsFileSchema';
-import { evaluateRdcToolPreflight } from './rdc/rdcToolPreflight';
-import { rdcCommandGuard } from './rdc/rdcCommandGuard';
-import { createRdcAdmissionAdapter } from './rdc/rdcAdmission';
-import { acquireRdcPreparationLock, setRdcInteractionLock } from './rdc/RdcOperationCoordinator';
-import { registerConversationRdcHost } from './conversation/conversationRdcHost';
-import { registerRdcPermissionGuards } from './agent-runtime/permissions/AgentPermissionPolicy';
+import { evaluateGpuToolPreflight } from './gpu-tool/gpuToolPreflight';
+import { gpuCommandGuard } from './gpu-tool/gpuCommandGuard';
+import { createGpuAdmissionAdapter } from './gpu-tool/gpuAdmission';
+import { acquireGpuPreparationLock, setGpuInteractionLock } from './gpu-tool/GpuOperationCoordinator';
+import { registerConversationGpuHost } from './conversation/conversationGpuHost';
+import { registerGpuPermissionGuards } from './agent-runtime/permissions/AgentPermissionPolicy';
 import { registerAdmissionAdapter } from './agent-runtime/permissions/PermissionAdmission';
 import { bindTraceProjectionSource } from './agent-runtime/orchestration/TraceProjectionRefreshService';
 import { bindExecutableRouteCheck } from './agent-runtime/interactions/sessionModelGate';
@@ -33,8 +33,8 @@ import { requireExecutableRoute } from './conversation/ExecutableRoute';
 import { requestSnapshotStore } from './agent-runtime/prompt/RequestSnapshotStore';
 import { removeSessionTasks } from './agent-runtime/tasks/sessionTaskStore';
 import { traceService } from './agent-trace/TraceService';
-import { rdcCliInvokerService } from './rdc/RdcCliInvokerService';
-import { replayDeviceService } from './rdc/captures/ReplayDeviceService';
+import { gpuCliInvokerService } from './gpu-tool/GpuCliInvokerService';
+import { replayDeviceService } from './gpu-tool/captures/ReplayDeviceService';
 import { runtimeLogService } from './runtime/RuntimeLogService';
 import { mainThreadHealth } from './runtime/mainThreadHealth';
 import { installProcessFaultHandlers, reportProcessFault } from './runtime/processFaultHandlers';
@@ -70,12 +70,12 @@ import type { ShutdownCause } from '@shared/types/lifecycle';
  * above, once, before anything else runs.
  */
 function bindCrossDomainHosts(): void {
-  registerRdcPermissionGuards({ preflight: evaluateRdcToolPreflight, checkCommand: rdcCommandGuard });
-  registerAdmissionAdapter(createRdcAdmissionAdapter());
-  registerConversationRdcHost({
-    acquirePreparationLock: acquireRdcPreparationLock,
-    setInteractionLock: setRdcInteractionLock,
-    snapshotOpenedCapture: (scope) => rdcSessionService.snapshotOpenedCaptureForSession(scope),
+  registerGpuPermissionGuards({ preflight: evaluateGpuToolPreflight, checkCommand: gpuCommandGuard });
+  registerAdmissionAdapter(createGpuAdmissionAdapter());
+  registerConversationGpuHost({
+    acquirePreparationLock: acquireGpuPreparationLock,
+    setInteractionLock: setGpuInteractionLock,
+    snapshotOpenedCapture: (scope) => gpuSessionService.snapshotOpenedCaptureForSession(scope),
     replayDevice: (deviceId) => replayDeviceService.getDeviceById(deviceId),
   });
   bindTraceProjectionSource(traceService);
@@ -131,11 +131,11 @@ function registerShutdownDisposables(): void {
     },
   });
   shutdownCoordinator.register({
-    id: 'rdc.close-runtime',
+    id: 'gpu.close-runtime',
     phase: 'release_owned_runtimes',
     dispose: async () => {
       if (workspaceInitialized) {
-        await rdcSessionService.closeAll();
+        await gpuSessionService.closeAll();
       }
     },
   });
@@ -190,9 +190,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const isDev = isDevelopmentRun({ isPackaged: app.isPackaged, env: process.env });
 const isBrowserQa = isBrowserQaRun();
-const isHeadlessMode = process.env.RDC_AGENT_HEADLESS === '1' || isBrowserQa;
+const isHeadlessMode = process.env.GPU_AGENT_HEADLESS === '1' || isBrowserQa;
 if (isHeadlessMode) {
-  process.env.RDC_AGENT_HEADLESS = '1';
+  process.env.GPU_AGENT_HEADLESS = '1';
 }
 
 /**
@@ -218,7 +218,7 @@ function installRendererSecurityPolicy(): void {
   });
 }
 
-const qaUserDataRoot = path.resolve(os.tmpdir(), 'rdc-agent');
+const qaUserDataRoot = path.resolve(os.tmpdir(), 'gpu-agent');
 const qaDisposableUserDataPattern = /^qa-[0-9]+-[0-9a-f]{16}$/;
 
 function createDisposableBrowserQaUserData(): string {
@@ -237,21 +237,21 @@ function isValidatedDisposableBrowserQaUserData(targetPath: string): boolean {
   );
 }
 
-const explicitUserDataPath = process.env.RDC_AGENT_USER_DATA?.trim();
+const explicitUserDataPath = process.env.GPU_AGENT_USER_DATA?.trim();
 const useDisposableBrowserQaUserData =
-  isBrowserQa && !explicitUserDataPath && process.env.RDC_AGENT_USE_CANONICAL_USERDATA !== '1';
+  isBrowserQa && !explicitUserDataPath && process.env.GPU_AGENT_USE_CANONICAL_USERDATA !== '1';
 const userDataPath = useDisposableBrowserQaUserData
   ? createDisposableBrowserQaUserData()
   : resolveCanonicalUserDataPath(explicitUserDataPath, app.getPath('appData'));
 const cleanupDisposableBrowserQaUserData =
   useDisposableBrowserQaUserData && isValidatedDisposableBrowserQaUserData(userDataPath);
-process.env.RDC_AGENT_USER_DATA = userDataPath;
+process.env.GPU_AGENT_USER_DATA = userDataPath;
 fs.mkdirSync(userDataPath, { recursive: true });
 if (useDisposableBrowserQaUserData) {
-  const isolatedHome = path.join(userDataPath, '.rdc-agent');
+  const isolatedHome = path.join(userDataPath, '.gpu-agent');
   fs.mkdirSync(isolatedHome, { recursive: true });
-  appPathService.isolateUserRdcRoot(isolatedHome);
-  console.log(`[RDC-Agent] Isolated Browser QA home: ${isolatedHome}`);
+  appPathService.isolateUserResourceRoot(isolatedHome);
+  console.log(`[GPU Agent] Isolated Browser QA home: ${isolatedHome}`);
 }
 app.commandLine.appendSwitch('user-data-dir', userDataPath);
 app.setPath('userData', userDataPath);
@@ -280,13 +280,13 @@ onLatestWriteFailure(({ filePath, error }) =>
   }),
 );
 console.log(
-  '[RDC-Agent] Startup identity:',
+  '[GPU Agent] Startup identity:',
   JSON.stringify({
     version: app.getVersion(),
     carrier: isHeadlessMode ? 'browser' : app.isPackaged ? 'packaged-desktop' : 'source-desktop',
     application: app.getAppPath(),
     userData: userDataPath,
-    userResources: appPathService.getUserRdcRoot(),
+    userResources: appPathService.getUserResourceRoot(),
   }),
 );
 
@@ -301,7 +301,7 @@ const userDataLock = acquireUserDataInstanceLock(userDataPath, {
 if (!userDataLock.acquired) {
   const owner = userDataLock.owner;
   console.error(
-    `[RDC-Agent] userData is already in use${owner ? ` by pid ${owner.pid} (${owner.mode})` : ''}` +
+    `[GPU Agent] userData is already in use${owner ? ` by pid ${owner.pid} (${owner.mode})` : ''}` +
       `: ${userDataPath}`,
   );
   app.exit(1);
@@ -328,7 +328,7 @@ if (!userDataLock.acquired) {
       classification: diagnosis.classification,
     });
     console.warn(
-      '[RDC-Agent] The previous launch did not end cleanly:',
+      '[GPU Agent] The previous launch did not end cleanly:',
       JSON.stringify({ ...diagnosis, interruptedTurns: diagnosis.interruptedTurns.length }),
     );
   }
@@ -338,7 +338,7 @@ if (!userDataLock.acquired) {
       startLocalCrashReporter();
       pruneCrashDumps();
     } catch (error) {
-      console.error('[RDC-Agent] Local crash reporting is unavailable:', error);
+      console.error('[GPU Agent] Local crash reporting is unavailable:', error);
     }
   }
   process.once('exit', userDataLock.release);
@@ -349,7 +349,7 @@ if (!userDataLock.acquired) {
         fs.rmSync(userDataPath, { recursive: true, force: true });
       } catch (error) {
         console.warn(
-          `[RDC-Agent] Failed to clean disposable Browser QA userData: ${error instanceof Error ? error.message : String(error)}`,
+          `[GPU Agent] Failed to clean disposable Browser QA userData: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
     });
@@ -376,7 +376,7 @@ function exitMainProcess(code: number): void {
 // the cross-carrier boundary, while visible desktop instances keep both locks.
 const hasSingleInstanceLock = isHeadlessMode || app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
-  console.log('[RDC-Agent] Another instance is already running. Reusing the existing instance.');
+  console.log('[GPU Agent] Another instance is already running. Reusing the existing instance.');
   exitMainProcess(0);
 }
 
@@ -420,7 +420,7 @@ function getDevRendererUrl(): string {
 async function openRdcFiles(): Promise<void> {
   const result = await dialog.showOpenDialog({
     title: nativeMessage('selectCaptures'),
-    filters: [{ name: nativeMessage('captureFilter'), extensions: ['rdc'] }],
+    filters: [{ name: nativeMessage('captureFilter'), extensions: ['gpu'] }],
     properties: ['openFile', 'multiSelections'],
   });
 
@@ -513,7 +513,7 @@ function createMainWindow(): void {
       : {}),
     minWidth: APP_MIN_WINDOW_WIDTH,
     minHeight: APP_MIN_WINDOW_HEIGHT,
-    title: 'RDC-Agent',
+    title: 'GPU Agent',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -624,7 +624,7 @@ app
       namespace: 'system',
       severity: 'info',
       title: 'App ready',
-      summary: 'RDC Agent 主进程已启动。',
+      summary: 'GPU Agent 主进程已启动。',
       raw: {
         workspaceRoot: projectWorkspaceStore.getWorkspacePath(),
       },
@@ -658,7 +658,7 @@ app
         console.log(`[BrowserAppBridge] Headless mode enabled without a renderer window.`);
       }
     } else if (isHeadlessMode) {
-      console.error('[RDC-Agent] Headless mode requires the browser app bridge.');
+      console.error('[GPU Agent] Headless mode requires the browser app bridge.');
       shutdownExitCode = 1;
       app.quit();
       return;
@@ -750,16 +750,16 @@ async function initializeServices(): Promise<void> {
     const hasConfiguredProvider = settingsService.hasConfiguredProvider();
     console.log('[Main] SettingsService initialized, hasConfiguredProvider:', hasConfiguredProvider);
 
-    await rdcCliInvokerService.getRuntimeSummary();
-    console.log('[Main] RDC-Tool CLI invoker initialized');
+    await gpuCliInvokerService.getRuntimeSummary();
+    console.log('[Main] GPU Tool CLI invoker initialized');
     // Harvest logs its own failures and unconfirmed state; a failure there never stops the rest of startup.
-    const leftover = await harvestOwnedRdcDaemons();
+    const leftover = await harvestOwnedGpuDaemons();
     if (leftover.released.length) {
       runtimeLogService.log({
         scope: 'app',
         namespace: 'context',
         severity: 'info',
-        title: 'RDC leftover daemons released',
+        title: 'GPU leftover daemons released',
         summary: leftover.released.join(', '),
         raw: leftover,
       });
@@ -768,8 +768,8 @@ async function initializeServices(): Promise<void> {
       scope: 'app',
       namespace: 'system',
       severity: 'success',
-      title: 'RDC-Tool CLI invoker ready',
-      summary: 'RDC-Tool CLI invoker 诊断已加载。',
+      title: 'GPU Tool CLI invoker ready',
+      summary: 'GPU Tool CLI invoker 诊断已加载。',
     });
 
     await initializeIpcState();

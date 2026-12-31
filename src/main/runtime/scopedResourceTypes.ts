@@ -1,5 +1,5 @@
 import type { PolicyApprovalFloor } from '../agent-runtime/permissions/PolicyCompiler';
-import type { EffectiveResourceStatus, ResourceScope, ScopedResourceKind } from '@shared/types/rdcRuntime';
+import type { EffectiveResourceStatus, ResourceScope, ScopedResourceKind } from '@shared/types/gpuRuntime';
 
 export interface ResourceProvenance {
   scope: ResourceScope;

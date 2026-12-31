@@ -13,7 +13,7 @@ import { ScopedResourceEditor } from './ScopedResourceEditor';
 import { resourceDisplayName } from './scopedResourceForm';
 import { useRuntimeScopePanel } from './useRuntimeScopePanel';
 import { revealResourceLocation } from './runtimeScopeActions';
-import type { RdcRuntimeOverview, ScopedResourceDocument, ScopedResourceKind } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview, ScopedResourceDocument, ScopedResourceKind } from '@shared/types/gpuRuntime';
 
 const kindLabelKey = (kind: ScopedResourceKind): TranslationKey => `settings.kind.${kind}` as TranslationKey;
 
@@ -30,11 +30,11 @@ export interface RuntimeScopeDetailContext {
 }
 
 export const RuntimeScopePanel: React.FC<{
-  overview: RdcRuntimeOverview | null;
+  overview: GpuRuntimeOverview | null;
   scope: 'user' | 'project';
   onScopeChange: (scope: 'user' | 'project') => void;
   kinds: ScopedResourceKind[];
-  onChanged?: (overview: RdcRuntimeOverview) => void;
+  onChanged?: (overview: GpuRuntimeOverview) => void;
   onDirtyChange?: (dirty: boolean) => void;
   /** `dialog` opens the editor as a task sub-dialog (MCP / Hook / Policy). */
   editorPresentation?: 'inline' | 'dialog';

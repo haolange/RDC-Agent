@@ -19,7 +19,7 @@ const sourcePackage = JSON.parse(readFileSync(path.join(root, 'package.json'), '
 const packaged = JSON.parse(asar.extractFile(archive, 'package.json').toString());
 assert.equal(packaged.version, sourcePackage.version, 'packaged version');
 assert.equal(packaged.main, 'out/main/index.js', 'packaged entry');
-assert(existsSync(path.join(unpacked, 'RdcAgent.exe')), 'desktop executable missing');
+assert(existsSync(path.join(unpacked, 'GpuAgent.exe')), 'desktop executable missing');
 for (const entry of ['out/main/index.js', 'out/preload/index.js', 'out/renderer/index.html']) {
   assert(files.includes(entry), `missing ${entry}`);
 }
@@ -55,14 +55,14 @@ function checkResources(directory, prefix) {
   }
 }
 checkResources(path.join(root, 'resources/agent-runtime'), 'resources/agent-runtime');
-const brand = readFileSync(path.join(root, 'resources/brand/rdc-agent-logo.png'));
+const brand = readFileSync(path.join(root, 'resources/brand/gpu-agent-logo.png'));
 assert.equal(
-  digest(readFileSync(path.join(unpacked, 'resources/brand/rdc-agent-logo.png'))),
+  digest(readFileSync(path.join(unpacked, 'resources/brand/gpu-agent-logo.png'))),
   digest(brand),
   'native brand resource differs',
 );
 const logoAssets = files.filter(
-  (file) => file.startsWith('out/renderer/assets/rdc-agent-logo-') && file.endsWith('.png'),
+  (file) => file.startsWith('out/renderer/assets/gpu-agent-logo-') && file.endsWith('.png'),
 );
 assert.equal(logoAssets.length, 1, 'exactly one renderer brand resource');
 assert.equal(

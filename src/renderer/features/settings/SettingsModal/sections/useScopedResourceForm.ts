@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { emptyForm, formFromContent, type ResourceFormState } from './scopedResourceForm';
-import type { ScopedResourceDocument, ScopedResourceKind } from '@shared/types/rdcRuntime';
+import type { ScopedResourceDocument, ScopedResourceKind } from '@shared/types/gpuRuntime';
 
 /** The editor's last outcome: a confirmation, or a failure in product copy whose technical reason only "Copy details" carries. */
 export type ScopeNotice = { tone: 'success'; message: string } | { tone: 'error'; message: string; detail?: string };

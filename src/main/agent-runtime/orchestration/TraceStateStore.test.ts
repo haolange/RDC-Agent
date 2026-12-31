@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 it('reports a damaged request tree instead of replacing it with an empty one', () => {
-  fixture.sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-trace-state-'));
+  fixture.sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-trace-state-'));
   expect(traceStateStore.read('session').userRequests).toEqual([]);
   traceStateStore.ensureRunRequest({ sessionId: 'session', runId: 'run', prompt: 'Inspect', traceLaneId: 'lane' });
   const file = path.join(fixture.sessionPath, 'agentic-trace-state.json');
@@ -23,7 +23,7 @@ it('reports a damaged request tree instead of replacing it with an empty one', (
 });
 
 it('preserves persisted updatedAt across cold and cached reads and keeps empty reads deterministic', () => {
-  fixture.sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-trace-state-'));
+  fixture.sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-trace-state-'));
   const emptyFirst = traceStateStore.read('empty-session');
   const emptySecond = traceStateStore.read('empty-session');
   expect(emptyFirst.updatedAt).toBe(emptySecond.updatedAt);

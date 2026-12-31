@@ -34,8 +34,8 @@
     },
     {
       "id": "user-observation:github-copilot:2026-07-14",
-      "sourceKind": "rdc-agent",
-      "sourceRevision": "RDC-Agent-Provider-Model-Catalog.md@2026-07-14",
+      "sourceKind": "gpu-agent",
+      "sourceRevision": "GPU-Agent-Provider-Model-Catalog.md@2026-07-14",
       "observedAt": "2026-07-14",
       "refreshedAt": "2026-07-15T13:04:00+08:00",
       "surface": "github-copilot",

@@ -47,7 +47,7 @@ function requireCurrentSession(context: WorkbenchIpcContext, sessionId: string):
 function projectTarget(sessionId: string): string {
   const location = sessionRecordStore.findSessionLocation(sessionId);
   if (!location) throw new AppError('PLAN_SESSION_NOT_FOUND');
-  return path.join(appPathService.getProjectRdcPaths(location.project.rootPath).plansPath, sessionId, 'plan.md');
+  return path.join(appPathService.getProjectResourcePaths(location.project.rootPath).plansPath, sessionId, 'plan.md');
 }
 
 function binding(request: PlanReadRequest, owner: string, target: string): string {

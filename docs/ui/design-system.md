@@ -1,12 +1,12 @@
-# RDC-Agent UI / Design System
+# GPU Agent UI / Design System
 
 权威链（单向，不循环）：[`ARCHITECTURE.md`](../../ARCHITECTURE.md)（产品边界与工程不变量）> [`DESIGN.md`](../../DESIGN.md)（UI/UX 原则）> 本文（刻度、token、组件规则）> 主题文档（[`workbench-and-transcript.md`](workbench-and-transcript.md) 产品规格，以及各验收清单）。`AGENTS.md` 是执行纪律，不是视觉权威。
 
 实现与预览入口：
 
 - [`src/renderer/styles/design-system.css`](../../src/renderer/styles/design-system.css) 是样式入口；token 在 [`design-tokens.css`](../../src/renderer/styles/design-tokens.css)，动效在 [`design-motion.css`](../../src/renderer/styles/design-motion.css)，基础样式在 [`design-base.css`](../../src/renderer/styles/design-base.css)，系统减少动效在 [`design-reduced-motion.css`](../../src/renderer/styles/design-reduced-motion.css)。
-- [`src/shared/theme/`](../../src/shared/theme/)：preset catalog、`compileThemeChrome`、`rdc-theme`、compose accent 派生。
-- [`designs/rdc-agent-design-system/index.html`](../../designs/rdc-agent-design-system/index.html)：可交互预览。
+- [`src/shared/theme/`](../../src/shared/theme/)：preset catalog、`compileThemeChrome`、`gpu-theme`、compose accent 派生。
+- [`designs/gpu-agent-design-system/index.html`](../../designs/gpu-agent-design-system/index.html)：可交互预览。
 
 ## 视觉定位
 
@@ -32,7 +32,7 @@
 
 专属 CSS 与组件就近维护，按 shell、输入、工具栏、内容与动效等稳定职责命名；不要按行数切成数字文件。迁移保持级联顺序、选择器优先级、变量作用域与容器查询，删除被替代文件和引用。共享弹层统一复用 TaskDialog、overlay stack 和 focus 管理；图片等特殊内容用专属内容布局保留展示空间。视觉调整必须针对明确缺陷，与结构迁移分开记录。
 
-RDC-Agent 是 **现代精密工作台**：工作区高密度，其余处从容。裁决见 [`DESIGN.md`](../../DESIGN.md)「视觉定位」。
+GPU Agent 是 **现代精密工作台**：工作区高密度，其余处从容。裁决见 [`DESIGN.md`](../../DESIGN.md)「视觉定位」。
 
 - 层次由分层实色表面、柔和 elevation（`--token-elevation-1/2/3`：卡片 / 浮层 / Sheet 与对话框）和 1px 半透明描边共同建立；不靠加粗边框或加深底色堆层次。
 - 输入框、按钮、选择器与分段轨道用 `--radius-md`（8），选中块用 `--radius-sm`（6），卡片用 `--radius-card`（12），Sheet 与对话框用 `--radius-sheet`（18）。
@@ -183,8 +183,8 @@ Settings 是紧凑窗口（最大 72rem × 50rem，导航 216px），页头与�
 
 - Light/Dark（含 system）影响两套体系的亮度调制。
 - 不提供 translucent sidebar。
-- 主题分享格式：`rdc-theme:`（拒绝 `codex-theme-v1:`）。
-- 预设：RDC（默认）+ Absolutely / Ayu / Catppuccin / Dracula / Everforest / GitHub / Gruvbox / Linear。
+- 主题分享格式：`gpu-theme:`（拒绝 `codex-theme-v1:`）。
+- 预设：GPU（默认）+ Absolutely / Ayu / Catppuccin / Dracula / Everforest / GitHub / Gruvbox / Linear。
 
 ## CSS 入口
 
@@ -229,8 +229,8 @@ Settings 是紧凑窗口（最大 72rem × 50rem，导航 216px），页头与�
   - 文字色阶（主文、次要、tertiary、muted）与状态色（success、warning、error、info）要求 4.5:1，焦点环 `--color-focus-ring`（`--token-border-focus` 的来源，起点是 accent-500）与控件边界 `--color-control-boundary`（`--token-border-control` 的来源，起点是叠在面板上的强边框；未勾选的复选框只靠它辨认）要求 3:1。
   - 只移动不达标的值，达标的原样输出；禁用文字 `--color-text-disabled` 按 WCAG 豁免。
   - `src/shared/theme/compiler.test.ts` 逐个扫描全部预设的深浅两套。
-  - 默认 RDC 主题被移动的值：浅色焦点环从 2.5:1 的 `27 157 204` 移到 `24 140 181`，浅色 info 从 1.7:1 的天蓝移到 `5 110 156`；控件边界深色为 `114 114 114`、浅色为 `126 131 137`（原先复选框用默认边框，约 1.3:1）。
-  - 默认 RDC 主题是中性石墨：深色表面 `#141414`、墨色 `#f0f0f0`，浅色表面 `#fafafa`、墨色 `#1a1a1a`，强调色仍是 RDC 青。设置文件里仍是旧默认（深色 `#0f1115` / `#f4f6f8`，浅色 `#fafbfd` / `#151d27`）且预设为 RDC 的主题读入时跟随新默认；改过的值原样保留（`followCurrentRdcDefault`）。
+  - 默认 GPU 主题被移动的值：浅色焦点环从 2.5:1 的 `27 157 204` 移到 `24 140 181`，浅色 info 从 1.7:1 的天蓝移到 `5 110 156`；控件边界深色为 `114 114 114`、浅色为 `126 131 137`（原先复选框用默认边框，约 1.3:1）。
+  - 默认 GPU 主题是中性石墨：深色表面 `#141414`、墨色 `#f0f0f0`，浅色表面 `#fafafa`、墨色 `#1a1a1a`，强调色仍是 GPU 青。设置文件里仍是旧默认（深色 `#0f1115` / `#f4f6f8`，浅色 `#fafbfd` / `#151d27`）且预设为 GPU 的主题读入时跟随新默认；改过的值原样保留（`followCurrentGpuDefault`）。
 - 状态色（success / warning / error / info）只用于语义状态，不得挪作装饰。
 - **双体系**：全局 chrome（`chromeThemes.light|dark` → `compileThemeChrome`）驱动 shell/Settings/transcript；Composer 第二套由当前 agent 的 `.agent.md` `accent` 派生 `--composer-mode-accent` 与 `--composer-effort-*`（边框、send、Effort/Max 滑条、Max 字色、Max mode / Fast 角标开态）。禁止这些 compose 控件再读 `--token-border-focus` 或裸 `--token-effort-*` 作为唯一色源。Light/Dark 只调制 compose 派生色的亮度，不替换色相来源。`--token-effort-*` 仅为 compose 变量缺省回退，禁止挪作其它装饰或背景。
 - Effort 弹层的 Max mode / Fast mode 只在模型支持时出现：unsupported 不占位，fixed 显示为锁定开启，selectable 才允许切换。收起胶囊只在对应模式开启时前置图标。
@@ -444,7 +444,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 
 ## 组件清单
 
-清单以 `src/renderer/ui/index.ts` 的公开导出与 [`designs/rdc-agent-design-system/consumers.md`](../../designs/rdc-agent-design-system/consumers.md) 为准；后者由 `node scripts/check-component-catalog.mjs --write` 生成，`check:appearance` 校验其与源码一致。
+清单以 `src/renderer/ui/index.ts` 的公开导出与 [`designs/gpu-agent-design-system/consumers.md`](../../designs/gpu-agent-design-system/consumers.md) 为准；后者由 `node scripts/check-component-catalog.mjs --write` 生成，`check:appearance` 校验其与源码一致。
 
 每个组件必须：全部交互态、CSS 变量 variant、共置 CSS ≤300 行、`ui/index.ts` 导出。禁止 feature 再造第二套弹层 / 空态 / 输入。
 
@@ -539,7 +539,7 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 | 产物 | Artifacts | 调查记录 |
 | 输出 | Outputs | 用户输出文件 |
 | 事件 | Event | 代替 EID |
-| 无进展 | No progress | RDC 操作多久没有报告进展；设置项「无进展等待」与 Working 行「已 N 秒无进展」 |
+| 无进展 | No progress | GPU 操作多久没有报告进展；设置项「无进展等待」与 Working 行「已 N 秒无进展」 |
 | 知识卡片 | Knowledge card | 知识中心条目 |
 
 ## 启动画面与窗口背景
@@ -548,11 +548,11 @@ Tasks 历史卡在主回合每次真实创建或更新后各留一张，卡头�
 
 ## 品牌标记
 
-标题栏、启动闪屏、Settings 产品标记和运行中的任务栏图标使用 `resources/brand/rdc-agent-logo.png`。
+标题栏、启动闪屏、Settings 产品标记和运行中的任务栏图标使用 `resources/brand/gpu-agent-logo.png`。
 
 - 饱和青绿像素换成当前主题的完整 accent RGB；主色精确匹配，阴影和高光仅与黑白混合，白字和近黑底保持原样。
 - 安装包里的 `resources/icons` 是默认深色主题色 `#33d1ff` 的静态图，资源管理器中的 exe 图标不随运行中的主题变化。
-- 标题栏旁仍显示「RDC-Agent」文字，窄屏单行省略避免挤压窗口控制。
+- 标题栏旁仍显示「GPU Agent」文字，窄屏单行省略避免挤压窗口控制。
 - 三个 renderer 入口复用无 store/IPC 依赖的 `ui/ProductLogo`，canvas 在有限分辨率上重绘，不写内联 style。
 - 主进程在窗口创建、Appearance 保存和系统主题变化时更新缓存图标；缺失/解码失败写诊断，不反向失败已成功保存的设置。
 - `pnpm run brand:icons` 从唯一源图生成平滑缩放的多尺寸 Windows ICO 与既有 PNG/ICNS 资产。
@@ -592,7 +592,7 @@ Terminal 抽屉（`features/terminal`）的表面带渐变：抽屉底为 `--tok
 
 ## 视觉参考
 
-`designs/rdc-agent-design-system/index.html` 是独立 Vite 开发入口（`pnpm run design:dev`），直接导入生产 React 组件、就近样式、`design-system.css` 与 `applyChromeTheme`。基础控件和 Composer / Transcript / Right Rail 领域组件共用真实实现；样例数据仅在页面内存，业务动作由样例回调接收，不连接配置、模型或 RDC。`design:build` 输出到开发缓存，不进入产品导航和发行包。旧手写 HTML 控件预览已退役，不恢复第二套组件或主题计算。
+`designs/gpu-agent-design-system/index.html` 是独立 Vite 开发入口（`pnpm run design:dev`），直接导入生产 React 组件、就近样式、`design-system.css` 与 `applyChromeTheme`。基础控件和 Composer / Transcript / Right Rail 领域组件共用真实实现；样例数据仅在页面内存，业务动作由样例回调接收，不连接配置、模型或 GPU。`design:build` 输出到开发缓存，不进入产品导航和发行包。旧手写 HTML 控件预览已退役，不恢复第二套组件或主题计算。
 
 ## 验证
 

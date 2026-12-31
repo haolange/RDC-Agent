@@ -105,7 +105,7 @@ export interface CapabilityEvidence {
     | 'models.dev'
     | 'opencode'
     | 'hermes'
-    | 'rdc-agent'
+    | 'gpu-agent'
     | 'user';
   observedAt: string;
   refreshedAt?: string;

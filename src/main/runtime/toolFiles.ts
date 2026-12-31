@@ -2,7 +2,7 @@
  * Primitive 工具共享工具函数。
  *
  * - workspace 根目录解析：优先使用工具执行上下文中的 project root，
- *   其次 `RDC_WORKSPACE_ROOT` 环境变量，最后回退到 `process.cwd()`。
+ *   其次 `GPU_WORKSPACE_ROOT` 环境变量，最后回退到 `process.cwd()`。
  * - safeResolvePath：词法解析 + realpath，确保最终目标位于 workspace 内。
  * - truncateOutput：按 UTF-8 字节硬截断。
  * - assertTextReadable / assertFileSizeCap：文本工具二进制与体积门禁。
@@ -15,7 +15,7 @@ import { AppError } from '@shared/errors/appError';
 import { expandHomePath, samePath, stripLongPathPrefix } from '../platform/paths';
 import { renameWithRetry, syncDirectory } from '../platform/fileRename';
 import { BINARY_SAMPLE_BYTES, TEXT_FILE_MAX_BYTES } from './toolLimits';
-import { rdcArtifactStoreHash } from './rdcArtifactStore';
+import { gpuArtifactStoreHash } from './gpuArtifactStore';
 import type { ToolExecutionContext } from '../agent-runtime/agent/AgentTool';
 
 /**
@@ -37,7 +37,7 @@ export function getWorkspaceRoot(context?: ToolExecutionContext): string {
   if (context?.projectRootPath) {
     return path.resolve(context.projectRootPath);
   }
-  const fromEnv = process.env.RDC_WORKSPACE_ROOT?.trim();
+  const fromEnv = process.env.GPU_WORKSPACE_ROOT?.trim();
   if (fromEnv && fromEnv.length > 0) {
     return path.resolve(fromEnv);
   }
@@ -108,8 +108,8 @@ function assertInsideAllowedRoots(
   context?: ToolExecutionContext,
 ): void {
   if (isWithinRootAllowingAliases(target, workspaceRoot)) return;
-  // One named file of the RDC-Tool artifact store; writes there are refused by the file operation boundary.
-  if (rdcArtifactStoreHash(target)) return;
+  // One named file of the GPU Tool artifact store; writes there are refused by the file operation boundary.
+  if (gpuArtifactStoreHash(target)) return;
   const temporaryRoots = context?.temporaryAllowedPathRoots ?? [];
   if (temporaryRoots.some((root) => isWithinRootAllowingAliases(target, root))) return;
   throw new AppError('FILE_PATH_OUTSIDE_WORKSPACE', `路径 "${input}" 超出 workspace (${workspaceRoot})`);
@@ -296,7 +296,7 @@ export function formatBinaryRejectMessage(absolutePath: string, reason: string):
   if (ext === '.rdc') {
     return (
       `Cannot read binary RenderDoc capture as text: ${absolutePath}. ` +
-      'Open the .rdc via the session Capture panel / RDC runtime instead of read_file.'
+      'Open the .rdc via the session Capture panel / GPU runtime instead of read_file.'
     );
   }
   return `Cannot read binary file as text: ${absolutePath} (${reason}). Use an appropriate binary or domain tool.`;

@@ -28,7 +28,7 @@ const defaultDependencies = (): KnowledgeIndexDependencies => {
           spaceId: 'user',
           kind: 'user',
           label: 'User',
-          rootPath: appPathService.getUserRdcPaths().knowledgePath,
+          rootPath: appPathService.getUserResourcePaths().knowledgePath,
         },
       ];
       for (const project of projectWorkspaceStore.listProjects()) {

@@ -6,7 +6,7 @@ description-translations:
   zh-CN: 在分配的调查范围内，基于证据提出解释、相互竞争的假设与候选检查。
 argument-hint-translations:
   zh-CN: 任务与证据
-target: rdc-agent
+target: gpu-agent
 icon: nodes
 accent: "#33d1ff"
 disable-model-invocation: false

@@ -30,7 +30,7 @@ import type {
   SessionAttachmentRecord,
   SessionRecord,
 } from '@shared/types/session';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { EffectiveAgentProfile } from '../settings/agent-manifests/agentRuntimeTypes';
 import type { AgentRouteCapability, AgentEvent } from '@shared/types/agentRuntime';
 import type { AgentRole } from '@shared/types/agent';

@@ -254,23 +254,23 @@ describe('ToolValidator', () => {
   });
 });
 
-it('validates the assembled rdc discovery and execution schema without mixed fields', async () => {
-  const { createRdcTool } = await import('../orchestration/RdcTool');
-  const tool = createRdcTool('session', 'project', {
+it('validates the assembled gpu discovery and execution schema without mixed fields', async () => {
+  const { createGpuTool } = await import('../orchestration/GpuTool');
+  const tool = createGpuTool('session', 'project', {
     access: 'execute',
     discovery: 'full',
     operations: 'execute',
     actions: ['preview_status'],
   });
-  for (const rdc of [
+  for (const gpu of [
     { discovery: { kind: 'search', query: 'pixel', limit: 8 } },
-    { discovery: { kind: 'describe', operation: 'rd.texture.get_pixel_history' } },
-    { operation: 'rd.texture.get_pixel_history', args: { x: 0 } },
+    { discovery: { kind: 'describe', operation: 'texture.get_pixel_history' } },
+    { operation: 'texture.get_pixel_history', args: { x: 0 } },
   ])
-    expect(() => validator.validate(tool, rdc)).not.toThrow();
-  for (const rdc of [
-    { discovery: { kind: 'search', query: 'pixel' }, operation: 'rd.core.init' },
-    { discovery: { kind: 'describe', operation: 'rd.texture.get_pixel_history', query: 'pixel' } },
+    expect(() => validator.validate(tool, gpu)).not.toThrow();
+  for (const gpu of [
+    { discovery: { kind: 'search', query: 'pixel' }, operation: 'system.init' },
+    { discovery: { kind: 'describe', operation: 'texture.get_pixel_history', query: 'pixel' } },
   ])
-    expect(() => validator.validate(tool, rdc)).toThrow();
+    expect(() => validator.validate(tool, gpu)).toThrow();
 });

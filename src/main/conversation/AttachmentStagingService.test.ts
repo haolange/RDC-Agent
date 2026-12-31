@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-att-stage-'));
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-att-stage-'));
 
 vi.mock('../runtime/AppPathService', () => ({
   appPathService: {
@@ -80,7 +80,7 @@ describe('AttachmentStagingService', () => {
 
   it('rejects .rdc captures and executables without writing files', async () => {
     const rdcPath = path.join(tempRoot, 'frame.rdc');
-    fs.writeFileSync(rdcPath, 'rdc');
+    fs.writeFileSync(rdcPath, 'gpu');
     const [capture, executable] = await service.stage(
       [
         { sourcePath: rdcPath, fileName: 'frame.rdc' },

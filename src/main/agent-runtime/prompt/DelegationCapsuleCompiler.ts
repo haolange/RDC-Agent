@@ -5,7 +5,7 @@
 
 import { charsToTokens } from '@shared/utils/tokens';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
-import type { PromptPlan, PromptSegment } from '@shared/types/rdcRuntime';
+import type { PromptPlan, PromptSegment } from '@shared/types/gpuRuntime';
 import type { DelegationCapsule } from '../orchestration/delegationCapsule';
 
 export function delegationCapsuleArtifactRefs(capsule: DelegationCapsule): string[] {

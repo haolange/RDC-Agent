@@ -12,7 +12,7 @@ afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recur
 
 describe('memoryDirectoryLock', () => {
   it('recovers a stale lock from a dead pid', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-stale-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-stale-'));
     roots.push(root);
     const lockPath = path.join(root, '.memory.lock');
     const dead = spawnSync(process.execPath, ['-e', '']);
@@ -26,7 +26,7 @@ describe('memoryDirectoryLock', () => {
   it.skipIf(!currentProcessIdentity().birth)(
     'recovers a lock whose pid now belongs to a process with another birth',
     async () => {
-      const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-reused-'));
+      const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-reused-'));
       roots.push(root);
       const lockPath = path.join(root, '.memory.lock');
       await writeFile(
@@ -41,7 +41,7 @@ describe('memoryDirectoryLock', () => {
   );
 
   it('does not steal a live-pid lock even when the owner file is older than 30s', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-live-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-live-'));
     roots.push(root);
     const first = await acquireMemoryDirectoryLock(root);
     await writeFile(
@@ -59,7 +59,7 @@ describe('memoryDirectoryLock', () => {
 
 describe('MemoryStore cross-process lock', () => {
   it('serializes two node processes writing the same memory directory', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-memory-xproc-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-memory-xproc-'));
     roots.push(root);
     const workerPath = path.join(root, 'worker.cjs');
     const registerPath = path.resolve(__dirname, '../../../../scripts/register-ts-source.cjs');

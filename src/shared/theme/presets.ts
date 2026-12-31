@@ -23,36 +23,36 @@ const chrome = (
 });
 
 /**
- * The RDC default: neutral graphite surfaces and ink (as the reference apps — Grok, Claude, Antigravity — use), with
- * the RDC cyan kept for state marks, focus and links.
+ * The GPU default: neutral graphite surfaces and ink (as the reference apps — Grok, Claude, Antigravity — use), with
+ * the GPU cyan kept for state marks, focus and links.
  */
-const RDC_PRESET: ThemePresetDefinition = {
-  id: 'rdc',
-  label: 'RDC',
-  light: chrome('rdc', '#1b9dcc', '#fafafa', '#1a1a1a', 45),
-  dark: chrome('rdc', '#33d1ff', '#141414', '#f0f0f0', 45),
+const GPU_PRESET: ThemePresetDefinition = {
+  id: 'gpu',
+  label: 'GPU',
+  light: chrome('gpu', '#1b9dcc', '#fafafa', '#1a1a1a', 45),
+  dark: chrome('gpu', '#33d1ff', '#141414', '#f0f0f0', 45),
 };
 
 /**
- * Surface and ink the RDC default shipped with before it turned neutral. A stored RDC chrome that still carries
+ * Surface and ink the GPU default shipped with before it turned neutral. A stored GPU chrome that still carries
  * exactly these (the user never edited them) follows the current default; any edited value is kept as it is.
  */
-const RETIRED_RDC_DEFAULTS: Record<ThemeVariant, { surface: string; ink: string }> = {
+const RETIRED_GPU_DEFAULTS: Record<ThemeVariant, { surface: string; ink: string }> = {
   light: { surface: '#fafbfd', ink: '#151d27' },
   dark: { surface: '#0f1115', ink: '#f4f6f8' },
 };
 
-export function followCurrentRdcDefault(chromeConfig: ThemeChromeConfig, variant: ThemeVariant): ThemeChromeConfig {
-  const retired = RETIRED_RDC_DEFAULTS[variant];
-  if (chromeConfig.presetId !== 'rdc') return chromeConfig;
+export function followCurrentGpuDefault(chromeConfig: ThemeChromeConfig, variant: ThemeVariant): ThemeChromeConfig {
+  const retired = RETIRED_GPU_DEFAULTS[variant];
+  if (chromeConfig.presetId !== 'gpu') return chromeConfig;
   if (chromeConfig.surface !== retired.surface || chromeConfig.ink !== retired.ink) return chromeConfig;
-  const current = variant === 'light' ? RDC_PRESET.light : RDC_PRESET.dark;
+  const current = variant === 'light' ? GPU_PRESET.light : GPU_PRESET.dark;
   return { ...chromeConfig, surface: current.surface, ink: current.ink };
 }
 
-/** Built-in Appearance presets (Codex-aligned names + RDC product default). */
+/** Built-in Appearance presets (Codex-aligned names + GPU product default). */
 export const THEME_PRESET_CATALOG: readonly ThemePresetDefinition[] = [
-  RDC_PRESET,
+  GPU_PRESET,
   {
     id: 'absolutely',
     label: 'Absolutely',
@@ -107,7 +107,7 @@ export const THEME_PRESET_CATALOG: readonly ThemePresetDefinition[] = [
 
 export const THEME_PRESET_IDS: readonly ThemePresetId[] = THEME_PRESET_CATALOG.map((p) => p.id);
 
-export const DEFAULT_THEME_PRESET_ID: ThemePresetId = 'rdc';
+export const DEFAULT_THEME_PRESET_ID: ThemePresetId = 'gpu';
 
 export function isThemePresetId(value: unknown): value is ThemePresetId {
   return typeof value === 'string' && THEME_PRESET_IDS.includes(value as ThemePresetId);
@@ -115,7 +115,7 @@ export function isThemePresetId(value: unknown): value is ThemePresetId {
 
 export function getThemePreset(id: ThemePresetId): ThemePresetDefinition {
   const found = THEME_PRESET_CATALOG.find((preset) => preset.id === id);
-  return found ?? RDC_PRESET;
+  return found ?? GPU_PRESET;
 }
 
 export function getPresetChrome(id: ThemePresetId, variant: ThemeVariant): ThemeChromeConfig {
@@ -127,7 +127,7 @@ export function getPresetChrome(id: ThemePresetId, variant: ThemeVariant): Theme
 
 export function createDefaultChromeThemes(): { light: ThemeChromeConfig; dark: ThemeChromeConfig } {
   return {
-    light: getPresetChrome('rdc', 'light'),
-    dark: getPresetChrome('rdc', 'dark'),
+    light: getPresetChrome('gpu', 'light'),
+    dark: getPresetChrome('gpu', 'dark'),
   };
 }

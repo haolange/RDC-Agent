@@ -1,6 +1,6 @@
 import bundledCatalogIndex, {
   loadProviderSurface as loadCompiledProviderSurface,
-} from 'virtual:rdc-provider-catalog-index';
+} from 'virtual:gpu-provider-catalog-index';
 import {
   ProviderSurfaceManifestSchema,
   type ProviderAccountAuth,

@@ -7,7 +7,7 @@ import { DELIVERABLE_POLICIES, INVESTIGATION_DELIVERABLES } from '@shared/types/
 import { isHexColor } from '@shared/theme/color';
 import { THEME_PRESET_IDS } from '@shared/theme/presets';
 import { splitCanonicalAgentModelId } from '@shared/utils/agentModelRoute';
-import { RDC_NO_PROGRESS_TIMEOUT_RANGE_MS } from '@shared/constants/appSettingsDefaults';
+import { GPU_NO_PROGRESS_TIMEOUT_RANGE_MS } from '@shared/constants/appSettingsDefaults';
 import { isSafeAgentProfileId } from '../agent-manifests/agentProfileId';
 import type {
   AgentModelSettings,
@@ -88,7 +88,7 @@ const ProfileSchema: z.ZodType<ProfileSettings> = z
 
 const ToolingSchema: z.ZodType<ToolingSettings> = z
   .object({
-    rdcCli: z
+    gpuCli: z
       .object({
         enabled: z.boolean(),
         command: text,
@@ -96,8 +96,8 @@ const ToolingSchema: z.ZodType<ToolingSettings> = z
         workingDirectory: text,
         env: stringMap,
         noProgressTimeoutMs: integer
-          .min(RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.min)
-          .max(RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.max),
+          .min(GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.min)
+          .max(GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.max),
       })
       .strict(),
     codeInterpreter: z

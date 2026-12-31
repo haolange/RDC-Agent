@@ -35,7 +35,7 @@ const png = (seed: number) =>
 const sha = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex');
 
 it("turns an ended turn's images into stored references, naming a receipted tool image by its own file", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-context-images-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-context-images-'));
   sessions.set('one', path.join(root, 'one'));
   fs.mkdirSync(path.join(root, 'one'));
   const toolPixels = png(1);

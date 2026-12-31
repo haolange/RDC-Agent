@@ -9,7 +9,7 @@ import { profileSession, renderText } from './session-profile.mjs';
 const SECRET = 'ARGUMENT-AND-MESSAGE-SENTINEL';
 
 function profileFixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-profile-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-session-profile-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return root;
 }
@@ -47,7 +47,7 @@ function turnLine(turnId, status, messages) {
     userMessageId: 'u',
     assistantMessageId: 'a',
     branchId: 'b',
-    agentId: 'rdc-debugger',
+    agentId: 'gpu-debugger',
     status,
     messages: [{ role: 'user', content: SECRET, timestamp: 0 }, ...messages],
     createdAt: 1,
@@ -136,19 +136,19 @@ function writeSession(root) {
     turnLine('turn_1', 'complete', [
       assistant(
         call('c1', 'subagent', capsule),
-        call('c2', 'subagent', { ...capsule, profile: 'rdc-explorer' }),
+        call('c2', 'subagent', { ...capsule, profile: 'gpu-explorer' }),
         call('c3', 'knowledge_search', { query: SECRET }),
         call('c4', 'web_fetch', { url: SECRET }),
-        call('c5', 'rdc', {}),
+        call('c5', 'gpu', {}),
       ),
-      result('c1', 'subagent', `done ${SECRET}`, { details: { profile: 'rdc-analyst' } }),
+      result('c1', 'subagent', `done ${SECRET}`, { details: { profile: 'gpu-analyst' } }),
       result('c2', 'subagent', `refused ${SECRET}`, { isError: true, details: { code: 'DELEGATION_CAPSULE_INVALID' } }),
       result('c3', 'knowledge_search', 'hits'),
       result('c4', 'web_fetch', 'x', { isError: true, details: { code: 'WEB_FETCH_BLOCKED' } }),
-      result('c5', 'rdc', 'replay stuck', { isError: true, details: { code: 'RDC_REPLAY_STALLED' } }),
+      result('c5', 'gpu', 'replay stuck', { isError: true, details: { code: 'GPU_REPLAY_STALLED' } }),
     ]),
     turnLine('turn_2', 'complete', [
-      assistant(call('c6', 'turn_complete', { disposition: 'completed' }), call('c7', 'rdc', {})),
+      assistant(call('c6', 'turn_complete', { disposition: 'completed' }), call('c7', 'gpu', {})),
       result('c6', 'turn_complete', 'accepted', {
         details: {
           disposition: 'completed',
@@ -156,7 +156,7 @@ function writeSession(root) {
         },
       }),
       // Recorded before results carried a code: the wording names one, and the profile does not read it.
-      result('c7', 'rdc', 'RDC_REPLAY_STALLED: replay stuck', { isError: true }),
+      result('c7', 'gpu', 'GPU_REPLAY_STALLED: replay stuck', { isError: true }),
     ]),
     turnLine('turn_3', 'complete', [
       assistant(
@@ -300,8 +300,8 @@ test('profiles how a session was divided up, without any argument or message tex
 
   assert.equal(profile.delegations.length, 2);
   const [first, second] = profile.delegations;
-  assert.equal(first.profile, 'rdc-analyst');
-  assert.equal(second.profile, 'rdc-explorer');
+  assert.equal(first.profile, 'gpu-analyst');
+  assert.equal(second.profile, 'gpu-explorer');
   assert.equal(first.fields.goal.filled, true);
   assert.equal(first.fields.hypotheses.filled, false);
   assert.equal(first.fields.task.chars, 'inspect'.length);
@@ -336,8 +336,8 @@ test('profiles how a session was divided up, without any argument or message tex
     profile.failures.find((row) => row.scope === scope && row.tool === tool && row.code === code)?.count;
   assert.equal(failure('root', 'subagent', 'DELEGATION_CAPSULE_INVALID'), 1);
   assert.equal(failure('root', 'web_fetch', 'WEB_FETCH_BLOCKED'), 1);
-  assert.equal(failure('root', 'rdc', 'RDC_REPLAY_STALLED'), 1);
-  assert.equal(failure('root', 'rdc', 'UNCODED'), 1);
+  assert.equal(failure('root', 'gpu', 'GPU_REPLAY_STALLED'), 1);
+  assert.equal(failure('root', 'gpu', 'UNCODED'), 1);
   assert.equal(failure('subagent', 'web_search', 'WEB_SEARCH_OFFLINE'), 1);
 
   assert.equal(profile.llmCalls.compactionRequests, 1);

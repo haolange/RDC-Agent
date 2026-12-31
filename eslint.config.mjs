@@ -100,8 +100,9 @@ export const SYNC_STORAGE_CALLERS = {
     'a credential is stored before the call that saved it returns',
   'src/main/settings/settings-core/ModelsOverrideService.ts':
     'model overrides, read back by the next catalog projection',
-  'src/main/rdc/OwnedRdcDaemonRegistry.ts': 'daemon ownership is on disk before a daemon starts or is reported stopped',
-  'src/main/rdc/rdcOutputFiles.ts': 'publishes native RDC outputs in one synchronous pass the tool result reports',
+  'src/main/gpu-tool/OwnedGpuDaemonRegistry.ts':
+    'daemon ownership is on disk before a daemon starts or is reported stopped',
+  'src/main/gpu-tool/gpuOutputFiles.ts': 'publishes native GPU outputs in one synchronous pass the tool result reports',
   'src/main/sessions/artifacts/SessionArtifactResolver.ts':
     'an artifact write returns the hash of the bytes now on disk',
   'src/main/sessions/store/SessionRecordStore.ts':
@@ -194,7 +195,7 @@ const MAIN_DOMAINS = [
   'media',
   'platform',
   'provider-catalog',
-  'rdc',
+  'gpu',
   'reports',
   'runtime',
   'sessions',
@@ -228,7 +229,7 @@ export const MAIN_DOMAIN_LAYERS = [
   ['settings'],
   ['window', 'tools', 'media'],
   ['sessions'],
-  ['rdc'],
+  ['gpu-tool'],
   ['investigation'],
   ['reports'],
   ['knowledge'],
@@ -524,7 +525,7 @@ export default [
               ],
             },
             {
-              regex: '^@shared/types/(?:renderdocInvestigation|investigation\\w*|rdc\\w*)$',
+              regex: '^@shared/types/(?:renderdocInvestigation|investigation\\w*|gpu\\w*)$',
               message: 'UI components take plain values; investigation types stay in patterns/investigation.',
             },
           ],
@@ -561,7 +562,7 @@ export default [
           patterns: [
             { group: ['**/features/**', '**/platform/**', '**/app/**', '**/shell/**'] },
             {
-              regex: '^@shared/types/(?:renderdocInvestigation|investigation\\w*|rdc\\w*)$',
+              regex: '^@shared/types/(?:renderdocInvestigation|investigation\\w*|gpu\\w*)$',
               message: 'Presentation blocks take resolved values; investigation types stay in patterns/investigation.',
             },
             {
@@ -635,7 +636,7 @@ export default [
   },
   {
     // An unobserved rejection in main is an unreported failure: every promise is awaited, handled or explicitly voided.
-    files: ['src/main/**/*.ts', 'src/shared/constants/rdcActions.ts'],
+    files: ['src/main/**/*.ts', 'src/shared/constants/gpuActions.ts'],
     ignores: ['src/main/**/*.test.ts'],
     languageOptions: typedLintProgram,
     rules: {

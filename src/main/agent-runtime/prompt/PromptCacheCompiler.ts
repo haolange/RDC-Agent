@@ -1,6 +1,6 @@
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import type { RequestPlan } from '@shared/types/providerCapability';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { CompiledPromptCache } from '@shared/types/semanticContext';
 
 export interface PromptCacheCompileInput {
@@ -61,7 +61,7 @@ export class PromptCacheCompiler {
     }
     const requestKey =
       plan.keyCarrier === 'prompt-cache-key'
-        ? `rdc:${prefixFingerprint.slice(0, 48)}`
+        ? `gpu:${prefixFingerprint.slice(0, 48)}`
         : plan.keyCarrier === 'session-id-and-prompt-cache-key'
           ? scopeAffinityKey(input.affinityScopeId!)
           : undefined;

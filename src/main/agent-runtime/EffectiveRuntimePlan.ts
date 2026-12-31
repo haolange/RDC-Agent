@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { DEFAULT_CONTEXT_COMPACTION_PERCENT } from '@shared/types/modelCapability';
 import { resolveEffectiveCompactionPercent } from '@shared/utils/contextBudget';
-import { isRdcLeaseToolName, stripRdcLeaseToolsFromAllowlist } from '@shared/constants/rdcLeaseTools';
+import { isGpuLeaseToolName, stripGpuLeaseToolsFromAllowlist } from '@shared/constants/gpuLeaseTools';
 import { expandCanonicalToolToken } from '@shared/constants/agentToolTokens';
 import { filterToolsWithinCeiling } from '@shared/constants/toolAccess';
 import { agentAccessCeiling, agentCompletionContract, type AgentCompletionContract } from '@shared/types/agentManifest';
@@ -13,14 +13,14 @@ import type {
   ManifestTextTranslations,
 } from '@shared/types/agentManifest';
 import type { AgentRouteCapability } from '@shared/types/agentRuntime';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { CompiledPolicy } from './permissions/PolicyCompiler';
 import type { ResourceProvenance } from '../runtime/scopedResourceTypes';
 import type { AgentPermissionSettings } from '@shared/types/settings';
 import type { InvestigationDeliverable } from '@shared/types/renderdocInvestigation';
 import type { RequestPlan } from '@shared/types/providerCapability';
 import type { ToolDefinition } from './core/types';
-import type { RdcToolCapabilities } from '../rdc/RdcToolCapabilities';
+import type { GpuToolCapabilities } from '../gpu-tool/GpuToolCapabilities';
 import type { DelegationCapsule } from './orchestration/delegationCapsule';
 
 export interface FrozenHandoffDefinition {
@@ -90,10 +90,10 @@ export interface EffectiveRuntimePlan {
   promptPlanFingerprint: string;
   attachmentManifestFingerprint: string | null;
   /**
-   * Offline child plans strip RDC lease tools at compile time.
+   * Offline child plans strip GPU lease tools at compile time.
    * Executor / tool_search must keep denying those ids even if a wildcard remains.
    */
-  excludeRdcLeaseTools: boolean;
+  excludeGpuLeaseTools: boolean;
   /** Frozen depth admission for creating a new child; existing Task management remains available. */
   excludeSubagent: boolean;
   /**
@@ -101,16 +101,16 @@ export interface EffectiveRuntimePlan {
    * denied at call time and go through an executor child; capture lifecycle stays with General.
    */
   orchestratorOnly: boolean;
-  readonly rdcCapabilities?: RdcToolCapabilities | null;
+  readonly gpuCapabilities?: GpuToolCapabilities | null;
   /** Frozen Delegation Capsule when this plan was prepared for a subagent child. */
   delegationCapsule: DelegationCapsule | null;
   /** Frozen at plan build; Prompt 与 Executor 共用。 */
-  rdcBindingFingerprint?: string;
+  gpuBindingFingerprint?: string;
   createdAt: number;
 }
 
 export interface BuildEffectiveRuntimePlanInput {
-  rdcBindingFingerprint?: string;
+  gpuBindingFingerprint?: string;
   agentId: string;
   projectRootPath: string | null;
   projectId?: string | null;
@@ -149,11 +149,11 @@ export interface BuildEffectiveRuntimePlanInput {
   /** User-level compaction percent before policy min-merge. */
   compactionThresholdPercent?: number;
   attachmentManifestFingerprint?: string | null;
-  /** When true, strip rdc from frozen allowlists. */
-  excludeRdcLeaseTools?: boolean;
+  /** When true, strip gpu from frozen allowlists. */
+  excludeGpuLeaseTools?: boolean;
   excludeSubagent?: boolean;
   orchestratorOnly?: boolean;
-  rdcCapabilities?: RdcToolCapabilities | null;
+  gpuCapabilities?: GpuToolCapabilities | null;
   /** Structured clone stored on the child plan after capsule freeze. */
   delegationCapsule?: DelegationCapsule | null;
 }
@@ -269,16 +269,16 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
   const profileDelegates = freezeStringList(
     delegable ? declaredDelegates.filter((id) => delegable.has(id)) : declaredDelegates,
   );
-  const excludeRdcLeaseTools = input.excludeRdcLeaseTools === true;
+  const excludeGpuLeaseTools = input.excludeGpuLeaseTools === true;
   const excludeSubagent = input.excludeSubagent === true;
-  const rdcCapabilities = excludeRdcLeaseTools ? null : (input.rdcCapabilities ?? null);
+  const gpuCapabilities = excludeGpuLeaseTools ? null : (input.gpuCapabilities ?? null);
   const orchestratorOnly = input.orchestratorOnly === true;
   const withoutSubagent = (values: readonly string[]): string[] =>
     excludeSubagent ? values.filter((name) => name.trim().toLowerCase() !== 'subagent') : [...values];
   const ceiling = agentAccessCeiling(input.profile);
   const { completionContract, investigationMission, investigationDeliverables } = freezeCompletionObligation(input);
   const applyCeiling = (values: readonly string[]): readonly string[] =>
-    filterToolsWithinCeiling(rdcCapabilities ? values : stripRdcLeaseToolsFromAllowlist(values), ceiling);
+    filterToolsWithinCeiling(gpuCapabilities ? values : stripGpuLeaseToolsFromAllowlist(values), ceiling);
   const toolAllowlist = freezeStringList(withoutSubagent(applyCeiling(input.toolAllowlist)));
   const knowledgeReadRoots = freezeStringList(grantsKnowledgeTools(toolAllowlist) ? input.knowledgeReadRoots : []);
   const skillIntersection =
@@ -325,11 +325,11 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     requestPlanFingerprint,
     input.promptPlanFingerprint,
     attachmentManifestFingerprint,
-    input.rdcBindingFingerprint ?? null,
-    excludeRdcLeaseTools,
+    input.gpuBindingFingerprint ?? null,
+    excludeGpuLeaseTools,
     excludeSubagent,
     orchestratorOnly,
-    rdcCapabilities,
+    gpuCapabilities,
     delegationCapsule,
   ]);
   return {
@@ -362,23 +362,23 @@ function composeEffectiveRuntimePlan(input: ComposeEffectiveRuntimePlanInput): E
     requestPlanFingerprint,
     promptPlanFingerprint: input.promptPlanFingerprint,
     attachmentManifestFingerprint,
-    excludeRdcLeaseTools,
+    excludeGpuLeaseTools,
     excludeSubagent,
     orchestratorOnly,
-    rdcCapabilities,
+    gpuCapabilities,
     delegationCapsule,
-    rdcBindingFingerprint: input.rdcBindingFingerprint,
+    gpuBindingFingerprint: input.gpuBindingFingerprint,
     createdAt: Date.now(),
   };
 }
 
 /**
- * Rebuild an existing frozen plan for a new RDC identity without re-reading settings or widening authority.
- * The PromptPlan stays frozen for the whole turn, so only the RDC binding can change the fingerprint.
+ * Rebuild an existing frozen plan for a new GPU identity without re-reading settings or widening authority.
+ * The PromptPlan stays frozen for the whole turn, so only the GPU binding can change the fingerprint.
  */
 export function rebuildEffectiveRuntimePlan(
   previous: EffectiveRuntimePlan,
-  input: { rdcBindingFingerprint: string },
+  input: { gpuBindingFingerprint: string },
 ): EffectiveRuntimePlan {
   return composeEffectiveRuntimePlan({
     agentId: previous.agentId,
@@ -417,12 +417,12 @@ export function rebuildEffectiveRuntimePlan(
     mcpDescriptorHash: previous.mcpDescriptorHash,
     compactionThresholdPercent: previous.contextCompactionPercent,
     attachmentManifestFingerprint: previous.attachmentManifestFingerprint,
-    excludeRdcLeaseTools: previous.excludeRdcLeaseTools,
+    excludeGpuLeaseTools: previous.excludeGpuLeaseTools,
     excludeSubagent: previous.excludeSubagent,
     orchestratorOnly: previous.orchestratorOnly,
-    rdcCapabilities: previous.rdcCapabilities,
+    gpuCapabilities: previous.gpuCapabilities,
     delegationCapsule: previous.delegationCapsule,
-    rdcBindingFingerprint: input.rdcBindingFingerprint,
+    gpuBindingFingerprint: input.gpuBindingFingerprint,
   });
 }
 
@@ -431,7 +431,7 @@ export function activeToolNamesForPlan(definitions: readonly ToolDefinition[], p
   return definitions
     .map((definition) => definition.name)
     .filter((name) => {
-      if (!plan.rdcCapabilities && isRdcLeaseToolName(name)) {
+      if (!plan.gpuCapabilities && isGpuLeaseToolName(name)) {
         return false;
       }
       if (plan.excludeSubagent && name.trim().toLowerCase() === 'subagent') return false;

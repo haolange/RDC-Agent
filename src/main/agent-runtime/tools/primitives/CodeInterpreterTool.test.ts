@@ -30,7 +30,7 @@ afterEach(async () => {
   for (const dir of artifactDirs.splice(0)) {
     const target = await fs.realpath(dir);
     expect(path.dirname(target)).toBe(tempRoot);
-    expect(path.basename(target)).toMatch(/^rdc-interp-/);
+    expect(path.basename(target)).toMatch(/^gpu-interp-/);
     await fs.rm(target, { recursive: true, force: true });
   }
 });

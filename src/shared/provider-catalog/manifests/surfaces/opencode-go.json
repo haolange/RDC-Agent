@@ -33,8 +33,8 @@
       "surface": "opencode-go"
     },
     {
-      "id": "rdc-agent:opencode-go:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:opencode-go:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "opencode-go-live-2026-07-25-budgets",
       "observedAt": "2026-07-23",
       "refreshedAt": "2026-07-25T00:00:00+08:00",
@@ -50,7 +50,7 @@
       "surface": "opencode-go"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:opencode-go:0",
+  "defaultFactSourceId": "gpu-agent:opencode-go:0",
   "connectionSchema": {
     "fields": [
       {
@@ -78,7 +78,7 @@
       "adapterId": "openai-compatible",
       "baseUrl": "https://opencode.ai/zen/go/v1",
       "headers": {
-        "x-opencode-session": "rdc-agent"
+        "x-opencode-session": "gpu-agent"
       },
       "default": true,
       "protocolOwner": "openai"
@@ -89,7 +89,7 @@
       "adapterId": "openai-responses",
       "baseUrl": "https://opencode.ai/zen/go/v1",
       "headers": {
-        "x-opencode-session": "rdc-agent"
+        "x-opencode-session": "gpu-agent"
       },
       "protocolOwner": "openai"
     },
@@ -99,7 +99,7 @@
       "adapterId": "anthropic-messages",
       "baseUrl": "https://opencode.ai/zen/go/v1",
       "headers": {
-        "x-opencode-session": "rdc-agent"
+        "x-opencode-session": "gpu-agent"
       },
       "protocolOwner": "anthropic"
     }
@@ -174,7 +174,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:opencode-go:0",
+      "factSourceId": "gpu-agent:opencode-go:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -276,7 +276,7 @@
           "entitlement": "unknown"
         }
       ],
-      "factSourceId": "rdc-agent:opencode-go:0",
+      "factSourceId": "gpu-agent:opencode-go:0",
       "liveProjection": {
         "context": {
           "observedTierId": "max",
@@ -349,7 +349,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:opencode-go:0",
+      "factSourceId": "gpu-agent:opencode-go:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -421,7 +421,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:opencode-go:0",
+      "factSourceId": "gpu-agent:opencode-go:0",
       "liveProjection": {
         "context": {
           "observedTierId": "default",
@@ -1651,7 +1651,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:opencode-go:0"
+      "factSourceId": "gpu-agent:opencode-go:0"
     }
   ],
   "recommendedModels": [],

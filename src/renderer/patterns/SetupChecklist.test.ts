@@ -14,16 +14,16 @@ describe('SetupChecklist', () => {
     const html = renderToStaticMarkup(
       React.createElement(SetupChecklist, {
         steps: [
-          { id: 'rdcTool', done: true, act: () => undefined },
+          { id: 'gpuTool', done: true, act: () => undefined },
           { id: 'model', done: false, act: () => undefined },
           { id: 'project', done: false, act: () => undefined },
         ],
       }),
     );
     expect(html).toContain('setup.title:1/3');
-    expect(html).toMatch(/data-state="done"[^>]*data-testid="setup-step-rdcTool"/);
-    expect(html).toContain('setup.rdcTool.doneTitle');
-    expect(html).not.toContain('setup.rdcTool.action');
+    expect(html).toMatch(/data-state="done"[^>]*data-testid="setup-step-gpuTool"/);
+    expect(html).toContain('setup.gpuTool.doneTitle');
+    expect(html).not.toContain('setup.gpuTool.action');
     expect(html).toMatch(/data-state="active"[^>]*data-testid="setup-step-model"/);
     expect(html).toMatch(/data-state="pending"[^>]*data-testid="setup-step-project"/);
     expect(html.match(/button-primary/g)).toHaveLength(1);

@@ -32,8 +32,8 @@
       "surface": "glm-global-coding-plan"
     },
     {
-      "id": "rdc-agent:glm-global-coding-plan:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:glm-global-coding-plan:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "glm-global-coding-plan"
@@ -55,7 +55,7 @@
       "surface": "glm-global-coding-plan"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:glm-global-coding-plan:0",
+  "defaultFactSourceId": "gpu-agent:glm-global-coding-plan:0",
   "connectionSchema": {
     "fields": [
       {
@@ -242,7 +242,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:glm-global-coding-plan:0",
+      "factSourceId": "gpu-agent:glm-global-coding-plan:0",
       "fieldFactSourceIds": {
         "modelId": "provider-docs:glm-global-coding-plan:models-2026-09-22",
         "contextTiers": "provider-docs:glm-global-coding-plan:models-2026-09-22",

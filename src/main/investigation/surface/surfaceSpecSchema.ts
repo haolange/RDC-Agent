@@ -34,7 +34,7 @@ const jsonPointer = z
   .max(LIMITS.pointer)
   .regex(/^(\/.*)?$/, 'an RFC 6901 pointer starts with "/"')
   .describe(
-    "RFC 6901 pointer into the tool result's JSON text; an RDC call's text is {result, receipt, ...}, so pointers start /result/.",
+    "RFC 6901 pointer into the tool result's JSON text; a GPU call's text is {result, receipt, ...}, so pointers start /result/.",
   );
 
 const evidencePointer = {

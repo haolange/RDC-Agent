@@ -29,9 +29,9 @@ import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
 
 const restoreGap: CompletionGap = {
   id: 'capture_restore',
-  code: 'RDC_RESTORE_UNCONFIRMED',
+  code: 'GPU_RESTORE_UNCONFIRMED',
   reason: 'Capture Restoration Required. Checked: the signed entry position has no verified terminal receipt.',
-  fix: 'Run rdc capture_restore before declaring turn_complete.',
+  fix: 'Run gpu capture_restore before declaring turn_complete.',
 };
 const completed: TurnCompletionDeclaration = { disposition: 'completed', evidenceRefs: [] };
 
@@ -109,7 +109,7 @@ describe('turn completion checklist', () => {
     expect(refusal.message).toContain('[required_output:root_cause] TASK_EXECUTION_REQUIREMENTS');
     expect(refusal.message).toContain('[direct_task:task-a] TASK_COMPLETION_DENIED');
     expect(refusal.message).toContain('[delegation:exec-1] TASK_COMPLETION_DENIED');
-    expect(refusal.message).toContain('[capture_restore] RDC_RESTORE_UNCONFIRMED');
+    expect(refusal.message).toContain('[capture_restore] GPU_RESTORE_UNCONFIRMED');
   });
 
   it('lists the report stages after a failing one as waiting on it, not as unmet', () => {

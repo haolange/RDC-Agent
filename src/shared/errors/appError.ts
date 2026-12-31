@@ -13,7 +13,7 @@ export interface IpcErrorPayload {
   technical?: string;
 }
 
-export const IPC_ERROR_KEY = '__rdcIpcError' as const;
+export const IPC_ERROR_KEY = '__gpuIpcError' as const;
 
 /** The value `invokeRegistry` returns for a failed call; success values are returned unwrapped. */
 export interface IpcErrorResult {

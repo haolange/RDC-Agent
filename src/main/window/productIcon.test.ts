@@ -48,7 +48,7 @@ describe('product window icon', () => {
     const { bindProductIcon, applyProductIcon } = await import('./productIcon');
     const w = windowFixture();
     bindProductIcon(w.window);
-    expect(f.fromPath.mock.calls[0][0].replaceAll('\\', '/')).toBe('/application/resources/brand/rdc-agent-logo.png');
+    expect(f.fromPath.mock.calls[0][0].replaceAll('\\', '/')).toBe('/application/resources/brand/gpu-agent-logo.png');
     expect(f.resize).toHaveBeenCalledWith({ width: 256, height: 256, quality: 'best' });
     expect([...f.fromBitmap.mock.calls[0][0]].slice(156, 168)).toEqual([
       0, 0, 255, 255, 255, 255, 255, 255, 8, 12, 4, 255,
@@ -76,7 +76,7 @@ describe('product window icon', () => {
     const { bindProductIcon } = await import('./productIcon');
     const w = windowFixture();
     bindProductIcon(w.window);
-    expect(f.fromPath.mock.calls[0][0].replaceAll('\\', '/')).toBe('/packaged/resources/brand/rdc-agent-logo.png');
+    expect(f.fromPath.mock.calls[0][0].replaceAll('\\', '/')).toBe('/packaged/resources/brand/gpu-agent-logo.png');
     expect([...f.fromBitmap.mock.calls[0][0]].slice(156, 160)).toEqual([255, 0, 0, 255]);
     w.close();
   });

@@ -24,7 +24,7 @@ describe('layoutStore', () => {
 
   it('ignores Browser QA settings:patch capability denials without raising an error toast', async () => {
     vi.stubGlobal('window', {
-      __RDC_AGENT_BROWSER_APP_BRIDGE__: true,
+      __GPU_AGENT_BROWSER_APP_BRIDGE__: true,
       electronAPI: {
         settings: {
           patch: vi.fn().mockRejectedValue(new Error('Channel not allowed on browser bridge: settings:patch')),

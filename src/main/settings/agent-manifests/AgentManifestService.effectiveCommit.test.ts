@@ -33,7 +33,7 @@ function customDraft(id: string): AgentManifestDraft {
     name: id,
     description: 'custom',
     argumentHint: '',
-    target: 'rdc-agent',
+    target: 'gpu-agent',
     icon: 'message-orbit',
     accent: '#33d1ff',
     disableModelInvocation: false,
@@ -70,9 +70,9 @@ function assertEffectiveSaveShape(definition: unknown): asserts definition is {
 
 describe('AgentManifestService save/delete effective commit', () => {
   it('rejects reserved ids before creating user or project resources', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-reserved-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-reserved-'));
     roots.push(root);
-    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'GPU.md') };
     await expect(agentManifestService.saveDefinition(paths, customDraft('plan'), { scope: 'user' })).rejects.toThrow(
       /AGENT_ID_RESERVED_HISTORICAL/,
     );
@@ -83,9 +83,9 @@ describe('AgentManifestService save/delete effective commit', () => {
   });
 
   it('refuses to switch off General, the default Agent, before writing anything', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-general-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-general-'));
     roots.push(root);
-    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'GPU.md') };
     await expect(
       agentManifestService.saveDefinition(paths, { ...customDraft('general'), enabled: false }, { scope: 'user' }),
     ).rejects.toThrow(/AGENT_DEFAULT_REQUIRED/);
@@ -93,9 +93,9 @@ describe('AgentManifestService save/delete effective commit', () => {
   });
 
   it('returns compiledRoute and provenance.sourceHash and accepts that hash on the next save', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-save-meta-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-save-meta-'));
     roots.push(root);
-    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'GPU.md') };
     // The route comes from Settings → Agents; a manifest save keeps it.
     agentManifestService.bindAgentModelSettings(() => ({ default: { model: 'openai:gpt-test' }, byAgent: {} }));
     const first = await agentManifestService.saveDefinition(paths, customDraft('custom-writer'), { scope: 'user' });
@@ -126,12 +126,12 @@ describe('AgentManifestService save/delete effective commit', () => {
   });
 
   it('restores builtin general after deleting a project override', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-delete-restore-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-delete-restore-'));
     roots.push(root);
     const projectRoot = path.join(root, 'project');
-    const projectAgents = path.join(projectRoot, '.rdc-agent', 'agents');
+    const projectAgents = path.join(projectRoot, '.gpu-agent', 'agents');
     await mkdir(projectAgents, { recursive: true });
-    const paths = { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'GPU.md') };
     await agentManifestService.saveDefinition(paths, customDraft('general'), { scope: 'project', projectRoot });
     expect(fs.existsSync(path.join(projectAgents, 'general.agent.md'))).toBe(true);
 
@@ -151,12 +151,12 @@ describe('AgentManifestService save/delete effective commit', () => {
   });
 
   it('loads a project profile that arrived with the project only after its exact bytes are trusted', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-project-trust-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-project-trust-'));
     roots.push(root);
     const projectRoot = path.join(root, 'project');
-    const projectAgents = path.join(projectRoot, '.rdc-agent', 'agents');
+    const projectAgents = path.join(projectRoot, '.gpu-agent', 'agents');
     await mkdir(projectAgents, { recursive: true });
-    const paths = { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'GPU.md') };
     const sourcePath = path.join(projectAgents, 'reviewer.agent.md');
     // Written outside Settings, as a clone or pull would.
     fs.writeFileSync(
@@ -191,10 +191,10 @@ describe('AgentManifestService save/delete effective commit', () => {
   });
 
   it("keeps a project override of a builtin within that builtin's ceiling", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-project-ceiling-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-project-ceiling-'));
     roots.push(root);
     const projectRoot = path.join(root, 'project');
-    const paths = { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath: path.join(root, 'user-agents'), instructionsPath: path.join(root, 'GPU.md') };
     const builtinDebugger = agentManifestService
       .resolveEffectiveSnapshot(paths)
       .profiles.find((profile) => profile.id === 'debugger');
@@ -212,9 +212,9 @@ describe('AgentManifestService save/delete effective commit', () => {
   });
 
   it('returns definition null only when the id is gone from every scope', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-agent-delete-gone-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-agent-delete-gone-'));
     roots.push(root);
-    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'RDC.md') };
+    const paths = { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'GPU.md') };
     await agentManifestService.saveDefinition(paths, customDraft('only-mine'), { scope: 'user' });
     const deleted = await agentManifestService.saveDefinition(
       paths,

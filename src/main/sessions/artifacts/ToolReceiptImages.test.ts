@@ -20,7 +20,7 @@ const png = (seed: number) =>
   );
 
 function regionRead() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-receipt-images-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-receipt-images-'));
   roots.push(root);
   fs.mkdirSync(path.join(root, 'one'));
   const resolver = new SessionArtifactResolver({

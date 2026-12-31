@@ -58,7 +58,7 @@ describe('tool result presentation by tool type', () => {
         family: 'shell',
         previewKind: 'shell',
         pathChip: undefined,
-        commandText: 'rdc call rd.event.get_drawcall --args-json \'{"eventId":2002}\'',
+        commandText: 'gpu call event.get_drawcall --args-json \'{"eventId":2002}\'',
         bodyText: undefined,
         previewLines: [line(2)],
       },

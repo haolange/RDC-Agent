@@ -33,11 +33,11 @@
 跨边界的失败只有一种形状：`AppError(code, detail?, { params?, cause? })`（`src/shared/errors/appError.ts`）。
 
 - **登记表**：`src/shared/errors/errorCodes.ts` 是封闭登记表，每个码写明分类（security / integrity / availability）与 params 的 zod schema（strict object，值为字符串或数字）；`AppError` 只接受登记过的码，新增失败就是在这里加一行并补中英文案。分类决定调用方的反应（本文三类）；params 是文案可插值的全部字段。开发与测试运行（`NODE_ENV=development` 或 Vitest）构造 `AppError` 时按 schema 校验 params，形状不符当场抛错。
-- **错误子类**：需要携带结构化字段的失败（Provider HTTP / 超时 / 流协议、RDC native 失败、adb、OAuth、工具权限、Agent 循环终止等）是 `AppError` 的子类，用登记码构造并保留 `cause` 与各自字段，所以 `errorCodeOf`、IPC 出口与 `humanizeError` 对它们一视同仁；不另写 `extends Error` 的错误类。
+- **错误子类**：需要携带结构化字段的失败（Provider HTTP / 超时 / 流协议、GPU native 失败、adb、OAuth、工具权限、Agent 循环终止等）是 `AppError` 的子类，用登记码构造并保留 `cause` 与各自字段，所以 `errorCodeOf`、IPC 出口与 `humanizeError` 对它们一视同仁；不另写 `extends Error` 的错误类。
 - **消息形状**：`message` 保持 `CODE: detail`，日志、工具结果与诊断照旧可读；分支只看 `code`，不解析消息文本。catch 内重抛必须带 `{ cause }`，保留原始失败（ESLint `preserve-caught-error` 与错误契约规则执行；`new Error('CODE: …')` 写法被禁止）。
 - **工具结果**：失败的工具结果一定带登记码。失败只经 `toolFailure(code, text, details?)`（`src/main/runtime/toolFailure.ts`）产生，类型要求 `details.code`，缺码编译不过；抛出的 `AppError` 带自己的码；工具实现不抛普通 `Error`（ESLint 拒绝），取消用 `signal.throwIfAborted()`，归 `TOOL_CANCELLED`，中止原因带码时用它的码；系统异常由 `toolErrorCode` 归类：文件操作按 errno 归为 `FILE_NOT_FOUND`、`FILE_ALREADY_EXISTS`、`FILE_NOT_REGULAR` 或 `FILE_ACCESS_FAILED`，程序启动失败归 `PROCESS_START_FAILED`；只有第三方抛出的未知异常归 `TOOL_EXECUTION_FAILED`。宿主拒绝各有自己的码：不在冻结工具表 `TOOL_NOT_ALLOWED`、Skill 收窄 `SKILL_TOOL_DENIED`、用户拒绝 `USER_DENIED`、需要批准 `APPROVAL_REQUIRED`、编排者碰回放 `ORCHESTRATOR_REPLAY_DENIED`、执行前取消 `TOOL_CANCELLED`；权限策略与宿主规则的拒绝带决定自己的码（如 `FILE_WRITE_PROTECTED`、`ACCESS_CEILING_DENIED`），没有更具体的码才是 `TOOL_PERMISSION_DENIED`。工作轨迹、压缩事实、统计脚本与裁决回放只读 `details.code`，不从文本猜；没有码的旧会话记录归为无码。模型可达的 Task 工具链不抛裸 `Error`（ESLint 对 `src/main/agent-runtime/tasks` 执行）：状态规则、参数错误与找不到分别是 `TASK_STATE_INVALID`、`TASK_ARGUMENT_INVALID`、`TASK_NOT_FOUND`，原说明保留为 detail，模型读到的指引不变。
-- **IPC 唯一出口**：`invokeRegistry.dispatch` 是桌面与 Browser QA 共同的出口。处理器失败时返回错误结果 `{ __rdcIpcError: { code, params, category, technical } }`：没有登记码的失败归 `INTERNAL_ERROR`，`technical` 经凭据脱敏；high-impact 通道的审计 outcome 记录同一个 `code`。成功值原样返回。处理器失败一律抛 `AppError(code, detail, { params })`，不 catch 后返回 `{ success: false, error }` 一类字符串结果（那样码会丢失）；成功时返回的就是数据本身。用户在主进程对话框里取消不是失败：返回 `null` 或 `{ cancelled: true }`。Browser QA 桥把错误结果作为 `{ success: false, error, appError }` 返回（`INTERNAL_ERROR` 为 500，其余 422）。
-- **renderer**：`createRendererApi` 在 renderer 自己的 realm 里把错误结果抛成 `RendererIpcError`（带 `code`、`params`、`category`、`channel`）。preload 只暴露按通道白名单检查的 `rdcIpc`，不在 preload 里抛错——context bridge 会剥掉自定义错误的属性。
+- **IPC 唯一出口**：`invokeRegistry.dispatch` 是桌面与 Browser QA 共同的出口。处理器失败时返回错误结果 `{ __gpuIpcError: { code, params, category, technical } }`：没有登记码的失败归 `INTERNAL_ERROR`，`technical` 经凭据脱敏；high-impact 通道的审计 outcome 记录同一个 `code`。成功值原样返回。处理器失败一律抛 `AppError(code, detail, { params })`，不 catch 后返回 `{ success: false, error }` 一类字符串结果（那样码会丢失）；成功时返回的就是数据本身。用户在主进程对话框里取消不是失败：返回 `null` 或 `{ cancelled: true }`。Browser QA 桥把错误结果作为 `{ success: false, error, appError }` 返回（`INTERNAL_ERROR` 为 500，其余 422）。
+- **renderer**：`createRendererApi` 在 renderer 自己的 realm 里把错误结果抛成 `RendererIpcError`（带 `code`、`params`、`category`、`channel`）。preload 只暴露按通道白名单检查的 `gpuIpc`，不在 preload 里抛错——context bridge 会剥掉自定义错误的属性。
 - **说人话**：`humanizeError(error, t, contextKey?)` 对带登记码的失败取 `errors.<CODE>` 文案并以其 params 插值；没有登记码的失败取调用方的情境文案，缺省为 `errors.INTERNAL_ERROR`。技术文本只经「复制详情」进剪贴板。每个登记码都有中英文案（`src/renderer/i18n/locales/*/errors.ts`）。`notify.failure` 发出的错误提示常驻到用户关闭，并带「复制详情」。门禁（`check:i18n`）：每个登记码都有中英文案，每个 `errors.*` 键都是登记码，文案里的占位符必须是该码 params schema 的必填字段。
 - **领域结果值不在此列**：Provider 连接结果（`errorCode` 为 kebab-case）、发送预检结果、设备准备结果（带 `ReplayDeviceIssue`）、项目 capture 移除的部分完成结果（`fileDeleted` / `cleanupPending`）、取消回合的结果等以返回值表达的领域状态保留各自的码与文案。
 
@@ -49,7 +49,7 @@
 - **读**：`readValidatedSync` 区分三态。文件不存在为 `null`；存在但无法解析或校验为损坏：报 `STORAGE_CORRUPT`（Integrity），**每次读都报**，直到属主重新写入，绝不读成空值；损坏字节按内容哈希在旁边保留一份 `<file>.corrupt-<hash>`，后续写入不会毁掉证据。持久化格式不带版本号，其他格式写下的文件同样不符合严格 schema，按损坏报告并点名文件；I/O 失败报 `STORAGE_UNREADABLE`（Availability），文件原样保留。
 - **只留最新的缓存写**：`writeFileAtomicLatest` 用于属主在别处另有真相、或丢了只需重建的缓存文件：委派记录的 head（真相是日志末尾的头部行）、`run.yaml`（`run.json` 的可读副本）、项目数据目录的 `project.json`（注册表条目的可读副本）、会话的 `shell-state.json`（shell 工作目录）、Provider 目录缓存 `catalog.json`。替换走异步文件 API，Windows 改名重试不阻塞主线程；同一路径已有排队时新内容顶替旧内容，一段突发只落一次，同一路径的写不重叠、不乱序；本进程的 `readValidatedSync` 立即读到排队内容。它不建目录：目录已不在则丢弃。会话与项目目录经 `removeDirectoryAfterLatestWrites` 删除：其下排队的写作废、新写拒收，等正在进行的替换结束后才同步删除目录（Windows 不允许删除仍有打开的临时文件的目录）。崩溃最多丢失排队内容，由属主据真相重建；其他失败经 `onLatestWriteFailure` 记入运行日志，文件保留旧内容。关停在 `flush_storage` 阶段等它们落盘（`flushLatestWrites`）。
 - **同步写名单**：同步原子写在主线程上 fsync，Windows 的改名重试也在主线程上等待，所以只留给下一步之前必须落盘的写（提交、审批、凭据、立即读回的记录）。`eslint.config.mjs` 的 `SYNC_STORAGE_CALLERS` 列出仍同步写的生产文件，每项写原因；名单外的文件引入 `writeFileAtomicSync`、`copyFileAtomicSync`、`renameWithRetrySync`、`syncDirectorySync` 或调用 `StorageIo` 的 `write*Atomic` 时 lint 报错。缓存改用 `writeFileAtomicLatest`，其余写用异步的 `writeFileAtomic`。
-- **请求快照**：快照是诊断记录，不经原子替换。按内容命名的 part 直接写入，读回时校验 sha256，不符或缺失报 `STORAGE_CORRUPT`；同一内容再次出现时，大小不符的 part 被重写。manifest 与 completion 直接写入、按严格 schema 读回，旧格式的整份快照报 `STORAGE_SCHEMA`，不留 `.corrupt` 副本。只有清理入口用同步改名把各 scope 移开（在 `SYNC_STORAGE_CALLERS` 中），见 `docs/architecture/rdc-runtime.md` 的「请求快照存储」。
+- **请求快照**：快照是诊断记录，不经原子替换。按内容命名的 part 直接写入，读回时校验 sha256，不符或缺失报 `STORAGE_CORRUPT`；同一内容再次出现时，大小不符的 part 被重写。manifest 与 completion 直接写入、按严格 schema 读回，旧格式的整份快照报 `STORAGE_SCHEMA`，不留 `.corrupt` 副本。只有清理入口用同步改名把各 scope 移开（在 `SYNC_STORAGE_CALLERS` 中），见 `docs/architecture/gpu-runtime.md` 的「请求快照存储」。
 - **产物配额**：会话产物的配额账本只在内存里：预留加磁盘上已有的字节（各类别目录下的文件，不含临时文件）。重启后以磁盘遍历为准，崩溃中断的预留不会泄漏，账本不落盘。
 - **信任记录**：hook、项目 MCP 与项目 Agent 的信任决定共用 `src/main/runtime/TrustStore.ts`（`{ records }`，原子写）。损坏的信任文件（包括其他格式写下的文件）读时报 `STORAGE_CORRUPT`，用户重新 trust 即覆盖它；hook 加载时把它作为无效文件上报，其中的 hook 全部按未信任处理。
 
@@ -64,7 +64,7 @@
 | IPC Zod 非法 payload / approvalToken 重放 | Security | **全量** handler `parseIpcArgs`；单次消费 token |
 | Sandbox / permission deny-by-default | Security | Electron 面 |
 | CSP 绕过（`style-src`/`script-src` unsafe-inline、style attr） | Security | 生产无 unsafe-inline；`style-src-attr 'none'`；动态样式走 `useDynStyle` |
-| RDC context 无 session / lease 所有权不匹配 | Security | 仅 per-session lease；禁止 global mirror |
+| GPU context 无 session / lease 所有权不匹配 | Security | 仅 per-session lease；禁止 global mirror |
 | 在途 turn 读可变 Settings / 未冻结 plan | Integrity | `EffectiveRuntimePlan` 冻结权限约束、路由、工具面；当前 permission mode/revision 由主进程动态发布 |
 | 无正文 HTTP 响应 | Integrity | 公共传输层保留响应头和状态，HEAD 与 204、205、304 使用空响应体。网页抓取没有取得任何字节时返回 `WEB_SOURCE_EMPTY`，不向模型发送空文本块。搜索服务按既有状态处理，图标继续尝试其他候选，远程图片报告不可用。 |
 | SSRF / private DNS（`web_fetch`/`web_search`/远程图片/favicon） | Security | 全部经 `runtime/net/publicEgress.fetchPublic`：每跳按统一地址表校验并 DNS pin，任一解析地址非公网即拒绝，请求不发出 |
@@ -89,13 +89,13 @@
 | 本回合 direct Task 未结算即声明完成 | Integrity | `completed` 时 `turn_complete` 拒绝并指明待结算 Task；`partial` / `blocked` 时程序按所申报的处置与摘要结算它们；获批调查的普通提前终答将可处理的缺口反馈到同一逻辑执行，真实限制、取消或无进展仍按对应原因终止，不误报 Provider failure |
 | Investigation 声明完成时缺 Checkpoint 或没有符合领域合同的 ready report | Integrity | `turn_complete` 返回 `MISSION_COMPLETION_DENIED` 而不记录 completed；报告状态、所需实验和相关 open Challenge 在声明前检查，存储或意外错误直接上报；部分或受阻可按原合同声明，最终答复仍复核实际引用的制品 |
 | 获批调查的收尾复核没能给出裁决（超时、无效回复、Provider 暂时故障；或路由不可用、上下文超限、材料读不到） | Availability | 声明不生效且不算通过；前一类自动重试，一个周期最多 3 次，用尽后同一次 `turn_complete` 内再跑一个周期；上下文超限先告知缩短声明；后一类或再次用尽时结束本回合，诊断 `CONVERSATION_CLOSING_REVIEW_FAILED`，成果保留、计划开启 |
-| RDC delegated lease 退出未确认 | Security + Integrity | 隔离 parent lease（`revokeDelegatedLease` 缺停止证明即 quarantine，原因沿用子 lease 的故障或记为 `RDC_RECOVERY_CHILD_EXIT_UNCONFIRMED`）；不得回退 parent 或并发第二 owner |
-| RDC 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerRdcFault`：隔离 owning lease，原因必填（操作、原生参数的 `rdcDigest`、观察到的码，取消为 `RDC_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；`rdc` 的执行和只读观察共用 `rdcFailureQuarantines` 的例外：纯读的 canonical 错误、只有位置类效果且主进程重读确认现场与入口一致（`position-verified`）等；`daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable` 是基础设施失败，不适用例外。`preview_status` 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误 |
+| GPU delegated lease 退出未确认 | Security + Integrity | 隔离 parent lease（`revokeDelegatedLease` 缺停止证明即 quarantine，原因沿用子 lease 的故障或记为 `GPU_RECOVERY_CHILD_EXIT_UNCONFIRMED`）；不得回退 parent 或并发第二 owner |
+| GPU 结果未知（原生故障、CLI 协议错误、取消、关闭或切换未确认） | Integrity | 唯一入口 `registerGpuFault`：隔离 owning lease，原因必填（操作、原生参数的 `gpuDigest`、观察到的码，取消为 `GPU_OPERATION_CANCELLED`），首个原因不被后续清理错误覆盖；`gpu` 的执行和只读观察共用 `gpuFailureQuarantines` 的例外：纯读的 canonical 错误、只有位置类效果且主进程重读确认现场与入口一致（`position-verified`）等；`daemon_owner_unavailable`、`replay_fatal_error`、`replay_health_unavailable` 是基础设施失败，不适用例外。`preview_status` 与 observe 路径登记每个没有无效果证明的原生故障与 CLI 协议错误 |
 | 获批 capture 切换／恢复的身份或退出无法核实 | Security + Integrity | 停止现场操作并隔离；保留签名 baseline 和未恢复状态，不能将 context clear 当成 daemon 已退出，也不将新现场补入旧实验 |
-| RDC 恢复的进程变化无法由退出回执解释 | Integrity | Agent 与用户恢复共用 `classifyRecovery`；只读 `context status` 后记录 `RDC_RECOVERY_PROCESS_UNEXPLAINED` 并保持隔离。恢复 intent 在准入后签发（`docs/architecture/rdc-runtime.md`「身份链恢复」）。 |
-| RDC 控制器已报告致命故障，原 daemon 和 worker 身份均未变 | Availability | 同一 lease 的原生故障与当前 capture、session 的 `requires_restart` 互证后，走有界的关闭和重建，重新取基线。仅无法探测健康时保留隔离。 |
-| 工具调用使获批回放进入隔离，包括 worker 卡死或丢失 | Availability | 所有模式共用恢复判定。宿主在同一回合尝试重建，在本次工具结果附恢复回执或具体阻塞码及出口。重建后 Agent 重新取基线，受阻时按出口继续处理。回合开始前只有硬性作用域／完整性违规按 `CONVERSATION_RDC_RECOVERY_BLOCKED` 终止；设备或回放离线不可用仅记入运行事实（`ApprovedCaptureController.recordStartupUnavailable`），不阻断模型读用户消息或本地产物 |
-| RDC 恢复次数用尽 | Availability | 同一 {输入、内容、设备} 的 Agent 恢复按本回合签下的 intent 计数，每回合至多 2 次，之后 `RDC_RECOVERY_BUDGET_EXHAUSTED`；被拒的判定不计数，新回合重新计数；用户在 Capture 面板的恢复不计入 |
+| GPU 恢复的进程变化无法由退出回执解释 | Integrity | Agent 与用户恢复共用 `classifyRecovery`；只读 `context status` 后记录 `GPU_RECOVERY_PROCESS_UNEXPLAINED` 并保持隔离。恢复 intent 在准入后签发（`docs/architecture/gpu-runtime.md`「身份链恢复」）。 |
+| GPU 控制器已报告致命故障，原 daemon 和 worker 身份均未变 | Availability | 同一 lease 的原生故障与当前 capture、session 的 `requires_restart` 互证后，走有界的关闭和重建，重新取基线。仅无法探测健康时保留隔离。 |
+| 工具调用使获批回放进入隔离，包括 worker 卡死或丢失 | Availability | 所有模式共用恢复判定。宿主在同一回合尝试重建，在本次工具结果附恢复回执或具体阻塞码及出口。重建后 Agent 重新取基线，受阻时按出口继续处理。回合开始前只有硬性作用域／完整性违规按 `CONVERSATION_GPU_RECOVERY_BLOCKED` 终止；设备或回放离线不可用仅记入运行事实（`ApprovedCaptureController.recordStartupUnavailable`），不阻断模型读用户消息或本地产物 |
+| GPU 恢复次数用尽 | Availability | 同一 {输入、内容、设备} 的 Agent 恢复按本回合签下的 intent 计数，每回合至多 2 次，之后 `GPU_RECOVERY_BUDGET_EXHAUSTED`；被拒的判定不计数，新回合重新计数；用户在 Capture 面板的恢复不计入 |
 | JSONL 坏行 diagnostics | Integrity | 不静默当成功；调用方 assert |
 | JSONL 末尾残行（追加中断） | Integrity | 读取时作为 `tornTail` 返回，之前的完整记录照常可读，会话不因此打不开；下一次追加或回合终态提交前，残行字节原样移入同目录 `<file>.torn-<ts>`（fsync 后）再截断，并经运行日志报告 `JSONL_TORN_TAIL`；只缺换行的完整记录补换行保留 |
 | 计划批准事务：旧 `expectedPlanHash` / 旧会话 revision / `agent.before-handoff` 否决 / 提交中途失败 | Integrity | 分别报 `PLAN_HASH_MISMATCH`、`SESSION_REVISION_STALE`、`HOOK_DENIED`，或原样抛出提交步骤的错误；提交前任一拒绝都没有副作用，提交中途失败按前像日志逆序撤销已写步骤，会话 Agent、模型、参数、计划状态与 offer 保持原值。`agent.after-handoff` 失败只写会话运行日志诊断，不回滚，与其它 after 事件一致 |
@@ -117,7 +117,7 @@
 | main 进程未处理的 rejection / 未捕获异常 | Integrity | 写运行日志（含 stack）并写生命周期账本 `fault`（脱敏、替换家目录与数据目录、按脱敏后的 stack 取指纹）；未捕获异常另弹原生错误框，与 Electron 默认可见性一致；main 生产代码由 ESLint `no-floating-promises` 保证每个 promise 被 await、处理或显式 `void` |
 | renderer / GPU / utility 等 Chromium 子进程死亡、worker 线程意外退出、受监管子进程异常退出 | Availability | 各写一条账本记录（`process_gone`、`worker_thread_exited`、`supervised_child_exited`；正常退出与应用主动的超时、中止不记）；renderer 按下文「renderer 崩溃策略」恢复 |
 | ProcessSupervisor timeout/abort | Availability | terminate process tree; settle only after observed close/error; abort opens a bounded observation window, so even an unbounded join resolves `unconfirmed_orphan` (kept in the registry) when close never arrives |
-| RDC 操作卡住、worker 丢失或无法启动、daemon 丢失或无响应、操作取消 | Availability | `RDC_OPERATION_STUCK` / `RDC_WORKER_LOST` / `RDC_WORKER_UNAVAILABLE` / `RDC_DAEMON_LOST` / `RDC_DAEMON_UNRESPONSIVE` / `RDC_OPERATION_CANCELLED`；只有无进展预算，没有墙钟；取消先 `daemon cancel` 并等回执再终止 CLI；结果未知的 owning context 隔离，不重试原操作；获批 capture 上卡死或丢失的 worker 按「身份链恢复」处置（`docs/architecture/rdc-runtime.md`） |
+| GPU 操作卡住、worker 丢失或无法启动、daemon 丢失或无响应、操作取消 | Availability | `GPU_OPERATION_STUCK` / `GPU_WORKER_LOST` / `GPU_WORKER_UNAVAILABLE` / `GPU_DAEMON_LOST` / `GPU_DAEMON_UNRESPONSIVE` / `GPU_OPERATION_CANCELLED`；只有无进展预算，没有墙钟；取消先 `daemon cancel` 并等回执再终止 CLI；结果未知的 owning context 隔离，不重试原操作；获批 capture 上卡死或丢失的 worker 按「身份链恢复」处置（`docs/architecture/gpu-runtime.md`） |
 | ShutdownCoordinator 限时 shutdown | Availability | 尽量排空后退出；`release_owned_runtimes` 失败必须记错误并保留归属记录，不得假装 daemon 已停。账本记录起因（`window-close` / `before-quit` / `update` / `renderer-failure`；SIGINT/SIGTERM 由 Electron 自己转成 quit，记为 `before-quit`）、超时的阶段及当时未完成的 disposable、是否超时；干净与超时两条路径走同一个退出 |
 | 关停时停止的回合 | Availability | 停止原因 `app-shutdown` 写在 stopped 消息的 `stopCause` 与 cancelled run 的 `stopReason` 上，界面写「应用关闭时已停止」，不显示成用户停止 |
 | 上次启动未正常结束（`instance.lock` 未释放） | Availability | 见下文「上次启动诊断」 |
@@ -170,7 +170,7 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 
 ### Turn 失败诊断（`createTurnFailedDiagnostic`）
 
-- 宿主自己的停止原因各有对外 code：回放在模型开始前触发硬性作用域／完整性违规时按 `CONVERSATION_RDC_RECOVERY_BLOCKED` 停止，收尾复核没能完成为 `CONVERSATION_CLOSING_REVIEW_FAILED`；具体错误码只在 `technicalMessage`。
+- 宿主自己的停止原因各有对外 code：回放在模型开始前触发硬性作用域／完整性违规时按 `CONVERSATION_GPU_RECOVERY_BLOCKED` 停止，收尾复核没能完成为 `CONVERSATION_CLOSING_REVIEW_FAILED`；具体错误码只在 `technicalMessage`。
 - Provider 请求失败对外 code 仍为 `CONVERSATION_LLM_REQUEST_FAILED`。
 - `userMessage` 按 cause 分类：**auth** / **quota-rate** / **overloaded** / **real 5xx** / **empty_stream** / **network**，拒答、过滤、工具生成失败分别提示。
 - `technicalMessage` 固定：`provider HTTP <status\|n/a> · attempts <n>/<max> · <snippet>`（经 `redactTechnicalMessage` / `redactRecoverySnippet`）。
@@ -216,7 +216,7 @@ Provider 请求失败须保留 cause 链与用户可区分诊断，不得把空�
 
 ## Capture 分阶段失败
 
-Open 失败、图片获取失败、设备显示不支持、Close 未确认分别投影。native context 已打开而图片失败时保留 lease，重试只请求图片；但图片失败本身是原生故障或 CLI 协议错误、又没有 RDC-Tool 的无效果证明时，回放状态未知，按下文统一登记故障并提供关闭/恢复。无颜色输出不可复用上一事件图片。关闭和半开恢复失败保留 context/设备占用，必须显式关闭确认；不以清空 UI 模拟释放。历史写失败或达到配额后明确未保存，已有历史保持不变。Remote `unsupported` 是能力边界，不能投影显示成功。
+Open 失败、图片获取失败、设备显示不支持、Close 未确认分别投影。native context 已打开而图片失败时保留 lease，重试只请求图片；但图片失败本身是原生故障或 CLI 协议错误、又没有 GPU Tool 的无效果证明时，回放状态未知，按下文统一登记故障并提供关闭/恢复。无颜色输出不可复用上一事件图片。关闭和半开恢复失败保留 context/设备占用，必须显式关闭确认；不以清空 UI 模拟释放。历史写失败或达到配额后明确未保存，已有历史保持不变。Remote `unsupported` 是能力边界，不能投影显示成功。
 
 ## 会话取消与执行失败
 
@@ -224,7 +224,7 @@ Open 失败、图片获取失败、设备显示不支持、Close 未确认分别
 
 ## 生命周期账本与崩溃追踪
 
-**账本**：`src/main/runtime/LifecycleLedger.ts`，文件 `<appStateRoot>/lifecycle/ledger.jsonl`，每条经 `appendJsonlDurable`（open → write → fsync → close）写入，4 MiB 封顶并保留一代 `ledger.previous.jsonl`。每次启动一个 `instanceId`（Task execution 的 `runtimeInstanceId` 用同一个）。事件为严格 zod 联合：实例启动与退出、关停（起因、阶段超时、结束）、进程死亡、worker 线程、受监管子进程、`fault`、回合开始与结束（含停止原因）、续接丢弃决策、上次启动诊断、renderer 恢复动作，以及 RDC 执行层的 `rdc_operation`（started / terminal）与 `recovery_step`（Agent 恢复的判定、成功与失败，以及用户在 Capture 恢复时的判定，带结论、尝试次数与阻塞码）。账本只记事实，不记 prompt、工具参数、文件内容与凭据；自由文本经 `redactSecretsDeep` 与家目录、数据目录替换。写入失败只写 stderr，不让生产者抛错；读取（`tail()`）跳过追加中断的末行，其他坏行计数为 damaged。
+**账本**：`src/main/runtime/LifecycleLedger.ts`，文件 `<appStateRoot>/lifecycle/ledger.jsonl`，每条经 `appendJsonlDurable`（open → write → fsync → close）写入，4 MiB 封顶并保留一代 `ledger.previous.jsonl`。每次启动一个 `instanceId`（Task execution 的 `runtimeInstanceId` 用同一个）。事件为严格 zod 联合：实例启动与退出、关停（起因、阶段超时、结束）、进程死亡、worker 线程、受监管子进程、`fault`、回合开始与结束（含停止原因）、续接丢弃决策、上次启动诊断、renderer 恢复动作，以及 GPU 执行层的 `gpu_operation`（started / terminal）与 `recovery_step`（Agent 恢复的判定、成功与失败，以及用户在 Capture 恢复时的判定，带结论、尝试次数与阻塞码）。账本只记事实，不记 prompt、工具参数、文件内容与凭据；自由文本经 `redactSecretsDeep` 与家目录、数据目录替换。写入失败只写 stderr，不让生产者抛错；读取（`tail()`）跳过追加中断的末行，其他坏行计数为 damaged。
 
 **本地崩溃文件**：拿到 `instance.lock` 后，主进程把 `crashDumps` 指到 `<appStateRoot>/crash` 并以 `uploadToServer: false` 启动 Electron crash reporter（Crashpad 在进程外写 minidump，主进程自身崩溃也会留下）。disposable Browser QA 不启用。启动时最多保留最新 5 个、不超过 14 天的 minidump；「设置 › 常规 › 诊断与存储 › 崩溃文件」显示数量与大小并可清除（只删 `.dmp`，保留 Crashpad 自身记录）。没有任何导出读取 `state/`：知识导出只读知识空间内的卡片与图片，计划导出只写计划文档，崩溃文件不会经应用离开本机。
 

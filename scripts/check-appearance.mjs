@@ -20,10 +20,10 @@ const {
   createDefaultUiPreferences,
   sanitizeUiPreferences,
   compileThemeChrome,
-  serializeRdcTheme,
-  parseRdcTheme,
+  serializeGpuTheme,
+  parseGpuTheme,
   deriveComposeAccentVars,
-  RDC_THEME_PREFIX,
+  GPU_THEME_PREFIX,
 } = require('../src/shared/theme/index.ts');
 
 function assert(condition, message) {
@@ -31,7 +31,7 @@ function assert(condition, message) {
 }
 
 const expectedPresets = [
-  'rdc',
+  'gpu',
   'absolutely',
   'ayu',
   'catppuccin',
@@ -43,7 +43,7 @@ const expectedPresets = [
 ];
 assert(
   JSON.stringify([...THEME_PRESET_IDS]) === JSON.stringify(expectedPresets),
-  'Preset catalog must match Codex-aligned + RDC list',
+  'Preset catalog must match Codex-aligned + GPU list',
 );
 assert(
   THEME_PRESET_CATALOG.every((preset) => preset.light.presetId === preset.id && preset.dark.presetId === preset.id),
@@ -51,8 +51,8 @@ assert(
 );
 
 const defaults = createDefaultUiPreferences();
-assert(defaults.chromeThemes.light.presetId === 'rdc', 'Default light chrome is RDC');
-assert(defaults.chromeThemes.dark.presetId === 'rdc', 'Default dark chrome is RDC');
+assert(defaults.chromeThemes.light.presetId === 'gpu', 'Default light chrome is GPU');
+assert(defaults.chromeThemes.dark.presetId === 'gpu', 'Default dark chrome is GPU');
 assert(!('reduceMotion' in defaults), 'Removed motion preference must not persist in defaults');
 assert(
   !('usePointerCursors' in defaults),
@@ -68,7 +68,7 @@ const sanitized = sanitizeUiPreferences({
 assert(sanitized.theme === 'light', 'sanitize keeps valid theme');
 assert(sanitized.chromeThemes.light.accent.startsWith('#'), 'invalid accent fails closed to hex');
 assert(sanitized.chromeThemes.light.contrast === 100, 'contrast clamps to 100');
-assert(sanitized.chromeThemes.light.presetId === 'rdc', 'unknown presetId fails closed to default');
+assert(sanitized.chromeThemes.light.presetId === 'gpu', 'unknown presetId fails closed to default');
 
 const chrome = createDefaultChromeThemes().dark;
 const vars = compileThemeChrome(chrome, 'dark');
@@ -88,13 +88,13 @@ assert(
   'dark/light surface-overlay must differ with chrome surface',
 );
 
-const encoded = serializeRdcTheme(chrome, 'dark');
-assert(encoded.startsWith(RDC_THEME_PREFIX), 'export uses rdc-theme prefix');
-const parsed = parseRdcTheme(encoded, 'dark');
+const encoded = serializeGpuTheme(chrome, 'dark');
+assert(encoded.startsWith(GPU_THEME_PREFIX), 'export uses gpu-theme prefix');
+const parsed = parseGpuTheme(encoded, 'dark');
 assert(parsed.ok, `import round-trip failed: ${parsed.error ?? ''}`);
 assert(parsed.chrome.accent === chrome.accent, 'import preserves accent');
 
-const rejected = parseRdcTheme('codex-theme-v1:{"variant":"dark"}');
+const rejected = parseGpuTheme('codex-theme-v1:{"variant":"dark"}');
 assert(!rejected.ok, 'codex-theme-v1 must be rejected');
 
 const composeDark = deriveComposeAccentVars('#33d1ff', 'dark');
@@ -206,7 +206,7 @@ assert(!dropdownPrimitives.includes('●'), 'Select must not use a bullet as the
 
 // Keep the shared component path authoritative for ordinary configuration disclosure.
 for (const file of [
-  'src/renderer/features/settings/SettingsModal/sections/RdcCliInvokerSettingsFields.tsx',
+  'src/renderer/features/settings/SettingsModal/sections/GpuCliInvokerSettingsFields.tsx',
   'src/renderer/features/settings/SettingsModal/sections/LocalToolDisclosure.tsx',
 ]) {
   const source = scriptRead(file);
@@ -227,7 +227,7 @@ for (const file of [
   assert(!/<details\b|<select\b/.test(source), `${file} must not restore native unstyled controls`);
 }
 assert(
-  !scriptExists('designs/rdc-agent-design-system/Design System Preview.html'),
+  !scriptExists('designs/gpu-agent-design-system/Design System Preview.html'),
   'Duplicated HTML preview must remain retired',
 );
 const settingsShell = scriptRead('src/renderer/features/settings/SettingsModal/sections/settings-shell.css');

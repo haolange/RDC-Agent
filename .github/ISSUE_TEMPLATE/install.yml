@@ -1,5 +1,5 @@
 name: Installation problem
-description: Report an RDC-Agent installation problem
+description: Report a GPU Agent installation problem
 body:
   - type: markdown
     attributes:
@@ -13,7 +13,7 @@ body:
   - type: input
     id: tool
     attributes:
-      label: RDC-Tool version
+      label: GPU Tool version
     validations:
       required: true
   - type: input

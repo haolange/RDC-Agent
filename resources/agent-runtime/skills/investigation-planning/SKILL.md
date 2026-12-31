@@ -13,7 +13,7 @@ audience:
 
 ## 先弄清要查什么
 
-1. 读 `runtime_context` 与用户附件；已打开 capture 时，提交计划前合并委派 executor 做首批只读观察（`mode: wait`，`domainExtensions.rdc.requiresLease: true`）。
+1. 读 `runtime_context` 与用户附件；已打开 capture 时，提交计划前合并委派 executor 做首批只读观察（`mode: wait`，`domainExtensions.gpu.requiresLease: true`）。
 2. 有歧义才用 `ask_user` 逐步询问区域、预期、参考、范围或完成条件。接受不知道、跳过和自由回答。
 3. 把用户明确的限制按原话写进计划，分清用户回答、观察和推测。用户的话分两种：要解决的现象是调查目标；用户对原因的说法是一条待检解释，与其他解释一起列进「打算怎么查」。只有用户明确要求验证某个原因时，它才写成交付。
 

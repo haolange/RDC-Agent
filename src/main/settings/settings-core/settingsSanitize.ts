@@ -12,19 +12,19 @@ import {
   DEFAULT_AGENT_RUNTIME,
   DEFAULT_LAYOUT,
   DEFAULT_CODE_INTERPRETER,
-  DEFAULT_RDC_CLI_INVOKER,
+  DEFAULT_GPU_CLI_INVOKER,
   DEFAULT_SHELL_TOOLING,
-  RDC_NO_PROGRESS_TIMEOUT_RANGE_MS,
+  GPU_NO_PROGRESS_TIMEOUT_RANGE_MS,
 } from '@shared/constants/appSettingsDefaults';
 import { AppError } from '@shared/errors/appError';
 import { expandHomePath } from '../../platform/paths';
-import { assertRdcCliBinding } from '../../runtime/rdcCliBinding';
+import { assertGpuCliBinding } from '../../runtime/gpuCliBinding';
 import { LEFT_DEFAULTS, RIGHT_DEFAULTS, VALID_PERMISSION_MODES } from './settingsDefaults';
 import type {
   AgentPermissionSettings,
   AgentRuntimeContextSettings,
   LayoutPreferences,
-  RdcCliInvokerSettings,
+  GpuCliInvokerSettings,
   AgentShellSettings,
   CodeInterpreterSettings,
   SidebarLayoutPreference,
@@ -65,26 +65,26 @@ export function sanitizeStringRecord(value: unknown): Record<string, string> {
   return sanitized;
 }
 
-export function sanitizeRdcCliInvokerSettings(
+export function sanitizeGpuCliInvokerSettings(
   value: unknown,
-  fallback: RdcCliInvokerSettings = DEFAULT_RDC_CLI_INVOKER,
+  fallback: GpuCliInvokerSettings = DEFAULT_GPU_CLI_INVOKER,
   validate = false,
-): RdcCliInvokerSettings {
-  const candidate = value && typeof value === 'object' ? (value as Partial<RdcCliInvokerSettings>) : {};
+): GpuCliInvokerSettings {
+  const candidate = value && typeof value === 'object' ? (value as Partial<GpuCliInvokerSettings>) : {};
   const noProgressTimeoutMs = candidate.noProgressTimeoutMs ?? fallback.noProgressTimeoutMs;
   if (
     !Number.isSafeInteger(noProgressTimeoutMs) ||
-    noProgressTimeoutMs < RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.min ||
-    noProgressTimeoutMs > RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.max
+    noProgressTimeoutMs < GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.min ||
+    noProgressTimeoutMs > GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.max
   ) {
     throw new AppError(
       'IPC_VALIDATION_ERROR',
-      `tooling.rdcCli.noProgressTimeoutMs must be an integer from ${RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.min} to ` +
-        `${RDC_NO_PROGRESS_TIMEOUT_RANGE_MS.max}.`,
+      `tooling.gpuCli.noProgressTimeoutMs must be an integer from ${GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.min} to ` +
+        `${GPU_NO_PROGRESS_TIMEOUT_RANGE_MS.max}.`,
     );
   }
 
-  const settings: RdcCliInvokerSettings = {
+  const settings: GpuCliInvokerSettings = {
     enabled: typeof candidate.enabled === 'boolean' ? candidate.enabled : fallback.enabled,
     command: typeof candidate.command === 'string' ? candidate.command.trim() : fallback.command,
     argsPrefix: sanitizeStringArray(candidate.argsPrefix ?? fallback.argsPrefix),
@@ -93,7 +93,7 @@ export function sanitizeRdcCliInvokerSettings(
     env: sanitizeStringRecord(candidate.env ?? fallback.env),
     noProgressTimeoutMs,
   };
-  if (validate && (settings.enabled || settings.command || settings.argsPrefix.length)) assertRdcCliBinding(settings);
+  if (validate && (settings.enabled || settings.command || settings.argsPrefix.length)) assertGpuCliBinding(settings);
   return settings;
 }
 

@@ -196,5 +196,5 @@ export class KnowledgeTopicService {
   }
 }
 
-export const knowledgeTopicStore = new KnowledgeTopicStore(() => appPathService.getUserRdcPaths().knowledgePath);
+export const knowledgeTopicStore = new KnowledgeTopicStore(() => appPathService.getUserResourcePaths().knowledgePath);
 export const knowledgeTopicService = new KnowledgeTopicService(knowledgeTopicStore, knowledgeIndexService);

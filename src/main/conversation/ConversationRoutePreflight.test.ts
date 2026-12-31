@@ -55,7 +55,7 @@ const provider = {
 function settingsWith(): AppSettings {
   return {
     appearance: { language: 'zh-CN' },
-    paths: { agentsPath: 'C:/tmp/agents', userRdcRoot: 'C:/tmp/rdc' },
+    paths: { agentsPath: 'C:/tmp/agents', userResourceRoot: 'C:/tmp/gpu' },
     llm: {
       providers: [provider],
       agentRoutes: [{ agentId: 'edit', providerId: 'cline-pass', modelId: 'cline-pass/kimi-k2.7-code' }],
@@ -198,7 +198,7 @@ describe('resolveAgentRoutePreflight tool eligibility', () => {
           severity: 'error',
           scope: 'project',
           agentId: 'edit',
-          sourcePath: 'D:/Project/.rdc-agent/agents/edit.agent.md',
+          sourcePath: 'D:/Project/.gpu-agent/agents/edit.agent.md',
           message: 'tools/skills/mcp-servers/agents/model must be string arrays when present.',
         },
       ],
@@ -217,7 +217,7 @@ describe('resolveAgentRoutePreflight tool eligibility', () => {
         severity: 'error',
         scope: 'project',
         agentId: 'edit',
-        sourcePath: 'D:/Project/.rdc-agent/agents/edit.agent.md',
+        sourcePath: 'D:/Project/.gpu-agent/agents/edit.agent.md',
         message: 'tools/skills/mcp-servers/agents/model must be string arrays when present.',
       },
     ]);
@@ -243,7 +243,7 @@ describe('resolveAgentRoutePreflight tool eligibility', () => {
           severity: 'error',
           scope: 'project',
           agentId: 'edit',
-          sourcePath: 'D:/Project/.rdc-agent/agents/edit.agent.md',
+          sourcePath: 'D:/Project/.gpu-agent/agents/edit.agent.md',
           message: 'tools/skills/mcp-servers/agents/model must be string arrays when present.',
         },
       ],
@@ -258,7 +258,7 @@ describe('resolveAgentRoutePreflight tool eligibility', () => {
         severity: 'error',
         scope: 'project',
         agentId: 'edit',
-        sourcePath: 'D:/Project/.rdc-agent/agents/edit.agent.md',
+        sourcePath: 'D:/Project/.gpu-agent/agents/edit.agent.md',
         message: 'tools/skills/mcp-servers/agents/model must be string arrays when present.',
       },
     ]);
@@ -276,7 +276,7 @@ describe('resolveAgentRoutePreflight tool eligibility', () => {
           severity: 'error',
           scope: 'project',
           agentId: 'edit',
-          sourcePath: 'D:/Project/.rdc-agent/agents/edit.agent.md',
+          sourcePath: 'D:/Project/.gpu-agent/agents/edit.agent.md',
           message: 'malformed',
         },
       ],

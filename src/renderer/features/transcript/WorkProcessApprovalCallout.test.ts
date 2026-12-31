@@ -110,7 +110,7 @@ it('keeps delegated rule receipts and replay payloads in diagnostics without pri
   const approval = createToolRowForPresentation(
     {
       ...call,
-      toolName: 'rdc',
+      toolName: 'gpu',
       argsPreview: 'Child execution execution_123',
       delegatedRequest: {
         executionId: 'execution_123',
@@ -137,7 +137,7 @@ it('keeps delegated rule receipts and replay payloads in diagnostics without pri
   });
   const raw = '{"action":"capture_restore","receipt":{"uri":"session://tool-output"}}';
   const restored = createToolRowForPresentation(
-    { ...call, toolName: 'rdc', argsPreview: '{"action":"capture_restore"}', resultPreview: raw },
+    { ...call, toolName: 'gpu', argsPreview: '{"action":"capture_restore"}', resultPreview: raw },
     t,
   );
   expect(restored).toMatchObject({

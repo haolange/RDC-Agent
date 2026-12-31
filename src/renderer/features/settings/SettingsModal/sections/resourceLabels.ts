@@ -1,4 +1,4 @@
-import { CANONICAL_HOOK_EVENTS } from '@shared/types/rdcRuntime';
+import { CANONICAL_HOOK_EVENTS } from '@shared/types/gpuRuntime';
 import { MCP_TRANSPORTS } from '@shared/types/mcp';
 import type { useI18n, TranslationKey } from '../../../../i18n';
 

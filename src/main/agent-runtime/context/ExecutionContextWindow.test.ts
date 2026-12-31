@@ -95,7 +95,7 @@ beforeEach(() => {
   mocks.write.mockReturnValue({ hash: 'window-hash' });
   mocks.list.mockReturnValue([]);
   // No receipted tool image exists unless a test writes one.
-  mocks.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'rdc-absent-artifact') });
+  mocks.resolve.mockReturnValue({ absolutePath: path.join(os.tmpdir(), 'gpu-absent-artifact') });
   mocks.archive.mockReturnValue([]);
   mocks.project.mockImplementation((_session: string, values: AgentMessage[]) => values);
 });
@@ -154,7 +154,7 @@ it('keeps large retained vision bytes in verified sidecars and restores the exac
   expect(Buffer.byteLength(String(saved[2]))).toBeLessThan(2 * 1024 * 1024);
   const image = mocks.write.mock.calls.find((call) => String(call[1]).endsWith('.png'))!;
   expect(Buffer.isBuffer(image[2]) && image[2].equals(Buffer.from(data, 'base64'))).toBe(true);
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-retained-vision-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-retained-vision-'));
   try {
     const file = path.join(directory, 'window.json');
     fs.writeFileSync(file, String(saved[2]));
@@ -321,7 +321,7 @@ it('keeps an installed view across model, account and provider switches while it
   const saved = mocks.write.mock.calls.find((call) => String(call[1]).endsWith('-window-state.json'));
   expect(saved).toBeDefined();
   const uri = String(saved![1]);
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-context-window-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-context-window-'));
   try {
     const file = path.join(directory, 'window.json');
     fs.writeFileSync(file, String(saved![2]), 'utf8');
@@ -415,7 +415,7 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
     portableHash: hashScopedResource(old),
     window: [{ role: 'user', content: 'retained state', timestamp: 1 }, ...old.slice(8)],
   };
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-context-archive-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-context-archive-'));
   try {
     const file = path.join(directory, 'window.json');
     fs.writeFileSync(file, JSON.stringify(record), 'utf8');
@@ -438,7 +438,7 @@ it('recovers a prior portable-hash mismatch only by matching the archived prefix
   }
 });
 it('rejects an installed view of this session that is not the record this module wrote', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-window-state-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-window-state-'));
   try {
     const file = path.join(directory, 'window-state.json');
     fs.writeFileSync(
@@ -512,12 +512,12 @@ it('injects host task, capture, open-work and failure facts across repeated comp
   const errA = {
     role: 'toolResult' as const,
     toolCallId: 'c1',
-    toolName: 'rdc',
+    toolName: 'gpu',
     content: [{ type: 'text' as const, text: 'failed to switch capture' }],
     isError: true,
     details: {
-      code: 'RDC_NATIVE_FAILURE',
-      runtimeRecovery: { status: 'blocked', code: 'RDC_SWITCH_FAILED', exit: 'ask-user' },
+      code: 'GPU_NATIVE_FAILURE',
+      runtimeRecovery: { status: 'blocked', code: 'GPU_SWITCH_FAILED', exit: 'ask-user' },
     },
     timestamp: 2,
   };
@@ -527,7 +527,7 @@ it('injects host task, capture, open-work and failure facts across repeated comp
     toolName: 'shell',
     content: [{ type: 'text' as const, text: 'the replay stopped answering' }],
     isError: true,
-    details: { code: 'RDC_REPLAY_STALLED' },
+    details: { code: 'GPU_REPLAY_STALLED' },
     timestamp: 3,
   };
   const stubSections = {
@@ -570,7 +570,7 @@ it('injects host task, capture, open-work and failure facts across repeated comp
       signedEntryInputId: 'black-hair',
       signedEntryContextId: 'ctx-entry',
       matchesSignedEntry: false,
-      readiness: { state: 'blocked', code: 'RDC_CONTEXT_QUARANTINED', exit: 'agent-recover' },
+      readiness: { state: 'blocked', code: 'GPU_CONTEXT_QUARANTINED', exit: 'agent-recover' },
     }),
   });
 
@@ -592,8 +592,8 @@ it('injects host task, capture, open-work and failure facts across repeated comp
   const first = await window.prepare(batch1);
   const firstSummary = String(first.messages[0].content);
   expect(firstSummary).toContain('task-r5 | Verify black hair | in_progress');
-  expect(firstSummary).toContain('RDC_SWITCH_FAILED');
-  expect(firstSummary).toContain('RDC_REPLAY_STALLED');
+  expect(firstSummary).toContain('GPU_SWITCH_FAILED');
+  expect(firstSummary).toContain('GPU_REPLAY_STALLED');
   expect(firstSummary).toContain('signedEntry=black-hair | signedEntryMatch=no');
 
   // Second compaction adds more canonical messages without repeating errA/errB in the tail;
@@ -613,8 +613,8 @@ it('injects host task, capture, open-work and failure facts across repeated comp
   ];
   const second = await window.prepare(batch2);
   const secondSummary = String(second.messages[0].content);
-  expect(secondSummary).toContain('RDC_SWITCH_FAILED');
-  expect(secondSummary).toContain('RDC_REPLAY_STALLED');
+  expect(secondSummary).toContain('GPU_SWITCH_FAILED');
+  expect(secondSummary).toContain('GPU_REPLAY_STALLED');
   expect(secondSummary).toContain('task-r5 | Verify black hair | in_progress');
   // The summarizer never mentions the open Challenge or the next check; the host writes both, every time.
   for (const summary of [firstSummary, secondSummary]) {

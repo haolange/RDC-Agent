@@ -28,7 +28,7 @@ it('discards stale status reads and only requests recovery on explicit action', 
     });
   vi.mocked(recoverCapture)
     .mockReset()
-    .mockRejectedValue(new AppError('RDC_RECOVERY_OLD_PROCESS_UNCONFIRMED', 'old process still alive'));
+    .mockRejectedValue(new AppError('GPU_RECOVERY_OLD_PROCESS_UNCONFIRMED', 'old process still alive'));
   function Probe({ revision }: { revision: number }) {
     const recovery = useCaptureRecovery(scope, revision);
     return createElement(
@@ -60,7 +60,7 @@ it('discards stale status reads and only requests recovery on explicit action', 
     expect(recoverCapture).not.toHaveBeenCalled();
     await act(async () => host.querySelector('button')!.click());
     expect(recoverCapture).toHaveBeenCalledExactlyOnceWith({ ...scope, bindingGeneration: 3 });
-    expect(host.textContent).toBe('RDC_RECOVERY_OLD_PROCESS_UNCONFIRMED');
+    expect(host.textContent).toBe('GPU_RECOVERY_OLD_PROCESS_UNCONFIRMED');
   } finally {
     act(() => root.unmount());
   }

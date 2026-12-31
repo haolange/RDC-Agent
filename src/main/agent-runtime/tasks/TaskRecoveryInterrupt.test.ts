@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { TaskRegistry } from './TaskRegistry';
 
 it('joins the affected child, keeps its consumption on that execution, and permits the same Task to retry', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-recovery-task-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-recovery-task-'));
   try {
     let release!: () => void;
     let entered!: () => void;
@@ -51,7 +51,7 @@ it('joins the affected child, keeps its consumption on that execution, and permi
 });
 
 it('does not pretend an unowned child was stopped', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-recovery-task-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-recovery-task-'));
   try {
     const registry = new TaskRegistry(root);
     const task = await registry.createTask('Unowned child');

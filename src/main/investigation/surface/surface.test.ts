@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { subagentScopeId } from '@shared/utils/executionScope';
 import { parseSurfaceLink } from '@shared/types/surface';
 import { grantDelegatedArtifactAccess } from '../../sessions/artifacts/DelegatedArtifactAccess';
-import { RdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
+import { GpuExecutionReceipts } from '../../gpu-tool/GpuExecutionReceipts';
 import {
   baselineWorld,
   createInvestigationHarness,
@@ -30,7 +30,7 @@ const PNG = [
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9X8AAAAASUVORK5CYII=',
 ];
-const RESULT_URI = 'session://tool-outputs/rdc-call-1.json';
+const RESULT_URI = 'session://tool-outputs/gpu-call-1.json';
 
 function toolResult(text: unknown, images: Array<{ uri: string; hash: string; bytes: number }>, truncated = false) {
   return JSON.stringify({
@@ -49,7 +49,7 @@ function toolResult(text: unknown, images: Array<{ uri: string; hash: string; by
 
 async function setup() {
   const { resolver, service } = createInvestigationHarness();
-  const receipts = new RdcExecutionReceipts(resolver, () => 'test-receipt-key');
+  const receipts = new GpuExecutionReceipts(resolver, () => 'test-receipt-key');
   const images = PNG.map((base64, index) => {
     const bytes = Buffer.from(base64, 'base64');
     const uri = `session://tool-outputs/image-${index}.png`;
@@ -481,7 +481,7 @@ describe('visual report surfaces', () => {
     });
   });
 
-  it('resolves RDC components from the cited records: graph basis, lifetime accesses, timing order, capture alignment', async () => {
+  it('resolves GPU components from the cited records: graph basis, lifetime accesses, timing order, capture alignment', async () => {
     const { record, write, read, service } = await setup();
     const pointer = (path: string) => ({ evidenceId: 'ev-1', artifact: RESULT_URI, pointer: path });
     await writeDraft(service, 'world_state', { ...baselineWorld('ws-other'), captureRef: 'captures/other.rdc' });
@@ -780,13 +780,13 @@ describe('chat surfaces', () => {
       ]),
       deps,
     );
-    const other = resolver.write(SESSION_ID, 'session://tool-outputs/rdc-call-2.json', toolResult({ result: 1 }, []), {
+    const other = resolver.write(SESSION_ID, 'session://tool-outputs/gpu-call-2.json', toolResult({ result: 1 }, []), {
       mimeType: 'application/json',
     });
     await writeDraft(
       service,
       'evidence',
-      evidenceOf('ws-baseline', { uri: 'session://tool-outputs/rdc-call-2.json', hash: `sha256:${other.hash}` }),
+      evidenceOf('ws-baseline', { uri: 'session://tool-outputs/gpu-call-2.json', hash: `sha256:${other.hash}` }),
       { supersedes: evidence.manifest.artifactId },
     );
     const read = await readChatSurface(SESSION_ID, link, deps);

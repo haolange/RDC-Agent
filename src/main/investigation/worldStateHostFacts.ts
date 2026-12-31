@@ -1,7 +1,7 @@
-import { rdcExecutionReceipts, replayInterventionHistory } from '../rdc/RdcExecutionReceipts';
+import { gpuExecutionReceipts, replayInterventionHistory } from '../gpu-tool/GpuExecutionReceipts';
 import { InvestigationError } from './investigationErrors';
-import type { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
-import type { RdcLeaseIdentity } from '../rdc/RdcTurnBindings';
+import type { GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
+import type { GpuLeaseIdentity } from '../gpu-tool/GpuTurnBindings';
 
 /** What the host verified about the signed interventions on the writer's replay when a WorldState is written. */
 export interface ReplayHostFacts {
@@ -14,8 +14,8 @@ export interface ReplayHostFacts {
 }
 
 export function replayHostFacts(
-  identity: RdcLeaseIdentity,
-  store: Pick<RdcExecutionReceipts, 'listEach'> = rdcExecutionReceipts,
+  identity: GpuLeaseIdentity,
+  store: Pick<GpuExecutionReceipts, 'listEach'> = gpuExecutionReceipts,
 ): ReplayHostFacts {
   const history = replayInterventionHistory(store, identity);
   return {

@@ -6,7 +6,7 @@ description-translations:
   zh-CN: 分析已授权的着色器源码、IR 与数据流，标明重建与推断得出的结论。
 argument-hint-translations:
   zh-CN: 任务与证据
-target: rdc-agent
+target: gpu-agent
 icon: nodes
 accent: "#33d1ff"
 disable-model-invocation: false

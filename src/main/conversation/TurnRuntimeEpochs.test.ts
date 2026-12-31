@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { assertTurnRuntimeEpochs } from './TurnRuntimeEpochs';
 import type { ExecutionOffer } from '../sessions/run/executionOffer';
-import type { RdcLifecycleReceipt } from '../rdc/RdcLifecycleReceipts';
+import type { GpuLifecycleReceipt } from '../gpu-tool/GpuLifecycleReceipts';
 
 it('accepts only a linked, signed transition for the same approved plan and owning turn', () => {
   const ref = (id: string) => ({ uri: `session://tool-outputs/${id}.json`, expectedHash: `sha256:${'a'.repeat(64)}` });
@@ -46,7 +46,7 @@ it('accepts only a linked, signed transition for the same approved plan and owni
     target: null,
     isFinalOutput: false,
   };
-  const records: Record<string, RdcLifecycleReceipt> = {
+  const records: Record<string, GpuLifecycleReceipt> = {
     intent: { ...base, event: 'intent', original: null, from: point, destination: null },
     stopped: { ...base, event: 'daemon-stopped', intent: ref('intent'), contextId: 'old', stopped: true },
     transition: {
@@ -84,7 +84,7 @@ it('accepts only a linked, signed transition for the same approved plan and owni
     read: (_session: string, r: { uri: string }) => records[r.uri.split('/').at(-1)!.replace('.json', '')]!,
   };
   expect(() => assertTurnRuntimeEpochs(input)).not.toThrow();
-  records.stopped = { ...records.stopped, contextId: 'other' } as RdcLifecycleReceipt;
+  records.stopped = { ...records.stopped, contextId: 'other' } as GpuLifecycleReceipt;
   expect(() => assertTurnRuntimeEpochs(input)).toThrow('daemon stop receipt');
   records.stopped = { ...base, event: 'daemon-stopped', intent: ref('intent'), contextId: 'old', stopped: true };
   expect(() =>
@@ -140,7 +140,7 @@ it('requires a recovery to retain the input and the last verified daemon and wor
     isFinalOutput: false,
   };
   const to = { ...from, native: { ...native, contextId: 'new', replaySessionId: 'new-replay', leaseVersion: 2 } };
-  const records: Record<string, RdcLifecycleReceipt> = {
+  const records: Record<string, GpuLifecycleReceipt> = {
     intent: {
       ...base,
       event: 'intent',
@@ -148,7 +148,7 @@ it('requires a recovery to retain the input and the last verified daemon and wor
       from,
       destination: { inputId: 'a', contentSha256: 'd'.repeat(64), deviceId: 'device' },
       recovery: {
-        cause: { operation: 'rd.test', argsFingerprint: 'e'.repeat(64), code: 'failure' },
+        cause: { operation: 'test.run', argsFingerprint: 'e'.repeat(64), code: 'failure' },
         observed: {
           source: 'daemon',
           daemon: { state: 'alive', pid: 1, start_generation: 'windows-filetime:1' },

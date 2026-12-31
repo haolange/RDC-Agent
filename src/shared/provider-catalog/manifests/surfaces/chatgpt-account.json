@@ -29,9 +29,9 @@
       "surface": "chatgpt-account"
     },
     {
-      "id": "rdc-agent:chatgpt-account:0",
-      "sourceKind": "rdc-agent",
-      "sourceRevision": "RDC-Agent-Provider-Model-Catalog.md@2026-07-14",
+      "id": "gpu-agent:chatgpt-account:0",
+      "sourceKind": "gpu-agent",
+      "sourceRevision": "GPU-Agent-Provider-Model-Catalog.md@2026-07-14",
       "observedAt": "2026-07-14",
       "refreshedAt": "2026-07-15T13:04:00+08:00",
       "surface": "chatgpt-account",
@@ -40,8 +40,8 @@
       "plan": "unrecorded"
     },
     {
-      "id": "rdc-agent:chatgpt-account:gpt56-long-context",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:chatgpt-account:gpt56-long-context",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json",
       "observedAt": "2026-08-22",
       "refreshedAt": "2026-08-22T15:00:00+08:00",
@@ -50,7 +50,7 @@
       "surfaceBuild": "Codex models.json max_context_window=872000 for gpt-5.6-sol/terra/luna"
     },
     {
-      "id": "rdc-agent:chatgpt-account:codex-39144",
+      "id": "gpu-agent:chatgpt-account:codex-39144",
       "sourceKind": "upstream-implementation",
       "sourceRevision": "https://github.com/openai/codex/issues/39144",
       "observedAt": "2026-08-22",
@@ -60,7 +60,7 @@
       "surfaceBuild": "Same /models ETag: Sol briefly 272000, Terra/Luna 872000; later all three 872000"
     },
     {
-      "id": "rdc-agent:chatgpt-account:codex-38917",
+      "id": "gpu-agent:chatgpt-account:codex-38917",
       "sourceKind": "upstream-implementation",
       "sourceRevision": "https://github.com/openai/codex/issues/38917",
       "observedAt": "2026-08-22",
@@ -70,8 +70,8 @@
       "surfaceBuild": "codex debug models --bundled: client config cannot raise max_context_window"
     },
     {
-      "id": "rdc-agent:chatgpt-account:catalog-v4-20260822",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:chatgpt-account:catalog-v4-20260822",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "state/provider-catalog/catalog-v4.json",
       "observedAt": "2026-08-22",
       "refreshedAt": "2026-08-22T15:23:44+08:00",
@@ -80,8 +80,8 @@
       "surfaceBuild": "chatgpt-account /models: gpt-5.4 default=272000 max=1000000; gpt-5.5/gpt-5.4-mini default=272000; gpt-5.6 default=272000"
     },
     {
-      "id": "rdc-agent:chatgpt-account:gpt-6-astra-20260915",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:chatgpt-account:gpt-6-astra-20260915",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "codex-models.json@main + chatgpt-account /models 272000/872000",
       "observedAt": "2026-09-15",
       "refreshedAt": "2026-09-15T13:00:00+08:00",
@@ -90,7 +90,7 @@
       "surfaceBuild": "Codex models.json gpt-6-astra context_window=272000 max_context_window=872000; live /models same windows; Fast=priority service tier; reasoning default low. API 1050000 is not used."
     },
     {
-      "id": "rdc-agent:chatgpt-account:review-20260922",
+      "id": "gpu-agent:chatgpt-account:review-20260922",
       "sourceKind": "upstream-implementation",
       "sourceRevision": "https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json",
       "observedAt": "2026-09-22",
@@ -145,7 +145,7 @@
       "accountScope": "account-policy"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:chatgpt-account:0",
+  "defaultFactSourceId": "gpu-agent:chatgpt-account:0",
   "authModes": [
     "oauth"
   ],
@@ -557,11 +557,11 @@
           "entitlement": "granted"
         }
       ],
-      "factSourceId": "rdc-agent:chatgpt-account:gpt-6-astra-20260915",
+      "factSourceId": "gpu-agent:chatgpt-account:gpt-6-astra-20260915",
       "fieldFactSourceIds": {
         "contextTiers": "upstream-implementation:chatgpt-account:terra-window-20261105",
         "controls": "upstream-implementation:chatgpt-account:terra-window-20261105",
-        "visionInput": "rdc-agent:chatgpt-account:review-20260922"
+        "visionInput": "gpu-agent:chatgpt-account:review-20260922"
       }
     },
     {
@@ -1179,11 +1179,11 @@
           "entitlement": "granted"
         }
       ],
-      "factSourceId": "rdc-agent:chatgpt-account:0",
+      "factSourceId": "gpu-agent:chatgpt-account:0",
       "fieldFactSourceIds": {
-        "contextTiers": "rdc-agent:chatgpt-account:gpt56-long-context",
-        "controls": "rdc-agent:chatgpt-account:gpt56-long-context",
-        "visionInput": "rdc-agent:chatgpt-account:review-20260922"
+        "contextTiers": "gpu-agent:chatgpt-account:gpt56-long-context",
+        "controls": "gpu-agent:chatgpt-account:gpt56-long-context",
+        "visionInput": "gpu-agent:chatgpt-account:review-20260922"
       }
     },
     {

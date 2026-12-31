@@ -1,24 +1,24 @@
 import { z } from 'zod';
 import { getElectronApi } from '../../../../platform/getElectronApi';
-import type { RdcRuntimeOverview } from '@shared/types/rdcRuntime';
+import type { GpuRuntimeOverview } from '@shared/types/gpuRuntime';
 
-const runtime = () => getElectronApi()?.rdcRuntime;
+const runtime = () => getElectronApi()?.gpuRuntime;
 
 export async function trustHook(
   projectRoot: string | null | undefined,
   hookId: string,
-): Promise<RdcRuntimeOverview | undefined> {
+): Promise<GpuRuntimeOverview | undefined> {
   return runtime()?.trustHook(projectRoot ?? undefined, hookId);
 }
 
 export async function revokeHook(
   projectRoot: string | null | undefined,
   hookId: string,
-): Promise<RdcRuntimeOverview | undefined> {
+): Promise<GpuRuntimeOverview | undefined> {
   return runtime()?.revokeHook(projectRoot ?? undefined, hookId);
 }
 
-export async function getRdcOverview(projectRoot: string): Promise<RdcRuntimeOverview | undefined> {
+export async function getGpuOverview(projectRoot: string): Promise<GpuRuntimeOverview | undefined> {
   return runtime()?.getOverview(projectRoot);
 }
 

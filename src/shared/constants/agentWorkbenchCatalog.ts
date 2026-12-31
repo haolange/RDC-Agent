@@ -1,5 +1,5 @@
 import { DELEGATION_CAPSULE_JSON_SCHEMA } from '../types/delegationCapsule';
-import { RDC_ACTIONS } from './rdcActions';
+import { GPU_ACTIONS } from './gpuActions';
 export type AgentWorkbenchToolPermission = 'readonly' | 'mutation' | 'destructive' | 'approval';
 
 export interface AgentWorkbenchToolDeclaration {
@@ -483,7 +483,7 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
     approvalRequired: false,
   },
   {
-    id: 'rdc',
+    id: 'gpu',
     permission: 'approval',
     inputSchema: {
       type: 'object',
@@ -491,7 +491,7 @@ export const AGENT_WORKBENCH_TOOL_CATALOG: AgentWorkbenchToolDeclaration[] = [
       properties: {
         action: {
           type: 'string',
-          enum: [...RDC_ACTIONS],
+          enum: [...GPU_ACTIONS],
         },
         inputId: { type: 'string' },
         operation: { type: 'string' },

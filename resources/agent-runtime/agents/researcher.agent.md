@@ -6,7 +6,7 @@ description-translations:
   zh-CN: 检索、调研和提炼知识，比较适用范围与反例，结果带版本来源。
 argument-hint-translations:
   zh-CN: 任务与证据
-target: rdc-agent
+target: gpu-agent
 icon: nodes
 accent: "#33d1ff"
 disable-model-invocation: false

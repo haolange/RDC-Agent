@@ -53,8 +53,8 @@ export function createSessionTaskStore(sessionId: string): FileTaskStore {
     },
     verifyRuntimeEpoch: async (epoch, preparation) => {
       try {
-        const { rdcLifecycleReceipts } = await import('../../rdc/RdcLifecycleReceipts');
-        const receipt = rdcLifecycleReceipts.read(sessionId, epoch.receipt);
+        const { gpuLifecycleReceipts } = await import('../../gpu-tool/GpuLifecycleReceipts');
+        const receipt = gpuLifecycleReceipts.read(sessionId, epoch.receipt);
         return (
           receipt.event === 'transition' &&
           receipt.sessionId === preparation.sessionId &&

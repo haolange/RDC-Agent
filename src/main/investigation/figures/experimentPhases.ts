@@ -1,16 +1,16 @@
 import { EXPERIMENT_PHASES, type ExperimentPhase, type ExperimentPhaseState } from '@shared/types/investigationFigures';
 import type { ExperimentRecord } from '@shared/types/renderdocInvestigation';
-import type { RdcExecutionReceipt, RdcExecutionReceipts, ReceiptListing } from '../../rdc/RdcExecutionReceipts';
+import type { GpuExecutionReceipt, GpuExecutionReceipts, ReceiptListing } from '../../gpu-tool/GpuExecutionReceipts';
 
 export interface ExperimentPhaseReceipts {
   states: Record<ExperimentPhase, ExperimentPhaseState>;
   /** The verified receipt behind each `verified` phase. */
-  receipts: Partial<Record<ExperimentPhase, RdcExecutionReceipt>>;
+  receipts: Partial<Record<ExperimentPhase, GpuExecutionReceipt>>;
   /** Session receipts that could not be verified while classifying a running experiment; they may belong to it. */
   unreadableReceipts: number;
 }
 
-const PHASE_KIND: Readonly<Record<ExperimentPhase, RdcExecutionReceipt['evidence']['kind']>> = {
+const PHASE_KIND: Readonly<Record<ExperimentPhase, GpuExecutionReceipt['evidence']['kind']>> = {
   baseline: 'measurement',
   intervention: 'intervention',
   variant: 'measurement',
@@ -30,7 +30,7 @@ const allMissing = (): Record<ExperimentPhase, ExperimentPhaseState> =>
  * running experiment cites none yet, so its phases come from the session's signed calls for it in execution order.
  */
 export function experimentPhaseReceipts(
-  store: RdcExecutionReceipts,
+  store: GpuExecutionReceipts,
   sessionId: string,
   experiment: ExperimentRecord,
   listing: () => readonly ReceiptListing[],

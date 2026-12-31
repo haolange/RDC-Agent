@@ -1,4 +1,4 @@
-import { RDC_ACTIONS } from '@shared/constants/rdcActions';
+import { GPU_ACTIONS } from '@shared/constants/gpuActions';
 import type { Translator, TranslationKey } from '../i18n/messages';
 
 /** Built-in categories, specific RenderDoc operations, and the owning server for MCP tools. */
@@ -6,10 +6,10 @@ export function toolCategoryLabel(toolName: string, t: Translator): string {
   const key = `chat.toolDisplay.${toolName}.category` as TranslationKey;
   const label = t(key);
   if (label !== key) return label;
-  const rdc = /^rd\.([a-z_]+)\.([a-z0-9_]+)$/.exec(toolName);
-  if (rdc) {
-    const [, area = '', action = ''] = rdc;
-    return t('composer.toolApprovalRdcOperation', {
+  const gpu = /^([a-z_]+)\.([a-z0-9_]+)$/.exec(toolName);
+  if (gpu) {
+    const [, area = '', action = ''] = gpu;
+    return t('composer.toolApprovalGpuOperation', {
       area: area.replaceAll('_', ' '),
       action: action.replaceAll('_', ' '),
     });
@@ -19,7 +19,7 @@ export function toolCategoryLabel(toolName: string, t: Translator): string {
 }
 
 /** Labels shared between the work row and the single-use approval card. */
-export function rdcRequestLabel(operation: string, t: Translator): string {
-  const action = RDC_ACTIONS.find((candidate) => candidate === operation);
-  return action ? t(`chat.toolDisplay.rdc.action.${action}`) : toolCategoryLabel(operation, t);
+export function gpuRequestLabel(operation: string, t: Translator): string {
+  const action = GPU_ACTIONS.find((candidate) => candidate === operation);
+  return action ? t(`chat.toolDisplay.gpu.action.${action}`) : toolCategoryLabel(operation, t);
 }

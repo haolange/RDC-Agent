@@ -7,7 +7,7 @@ require('./register-ts-source.cjs');
 
 const { parseAgentMarkdownStrict } = require('../src/main/settings/agent-manifests/agentManifestParse.ts');
 const { diagnoseManifestToolTokens } = require('../src/shared/constants/agentToolTokens.ts');
-const { RDC_OPERATION_MANUAL_SKILL_IDS } = require('../src/shared/constants/canonicalSkills.ts');
+const { GPU_OPERATION_MANUAL_SKILL_IDS } = require('../src/shared/constants/canonicalSkills.ts');
 
 export const BUILTIN_AGENT_IDS = [
   'general',
@@ -75,7 +75,7 @@ const MISSION_FORBIDDEN_TOOLS = [
   'output',
   'output_register',
   // Missions orchestrate planning: capture observation is delegated to executor under a delegated lease.
-  'rdc',
+  'gpu',
   // Missions plan what the work owes; General creates the Tasks once execution starts.
   'task',
   'task_create',
@@ -205,7 +205,7 @@ export function assertParsedProfileContracts(id, definition) {
     tokenDiagnostics.length === 0,
     `${id} tools failed diagnoseManifestToolTokens: ${tokenDiagnostics.map((entry) => `${entry.token}: ${entry.message}`).join('; ')}`,
   );
-  assert(definition.target === 'rdc-agent', `${id} target must be rdc-agent`);
+  assert(definition.target === 'gpu-agent', `${id} target must be gpu-agent`);
   assertIncludesNone(tools, FORBIDDEN_TOOL_TOKENS, `${id} tools`);
   // Builtin tools are sent from the first request; tool_search only finds the MCP tools a profile can reach.
   assert(
@@ -218,8 +218,8 @@ export function assertParsedProfileContracts(id, definition) {
     // The one internal Agent that operates the live replay, and only through a parent's delegated lease.
     assert(definition.userInvocable === false, 'executor must be an internal Agent');
     assert(definition.accessCeiling === 'full', 'executor must keep the full ceiling its delegating turn narrows');
-    assertIncludesAll(skills, ['rdc-operations', 'artifact-provenance'], 'executor skills');
-    assertIncludesAll(tools, ['shell', 'rdc', 'runtimeContext'], 'executor tools');
+    assertIncludesAll(skills, ['gpu-operations', 'artifact-provenance'], 'executor skills');
+    assertIncludesAll(tools, ['shell', 'gpu', 'runtimeContext'], 'executor tools');
     assertIncludesNone(tools, ['subagent', 'write', 'edit', 'git', 'file-manage', 'web'], 'executor tools');
     assert(handoffs.length === 0 && agents.length === 0, 'executor must not delegate or hand off');
     assert(
@@ -236,7 +236,7 @@ export function assertParsedProfileContracts(id, definition) {
     assertIncludesAll(skills, INTERNAL_PROFILE_SKILLS[id], `${id} skills`);
     assertIncludesNone(
       tools,
-      ['shell', 'rdc', 'subagent', 'knowledge', 'knowledge_candidate_create', 'knowledge_write', 'knowledge_promote'],
+      ['shell', 'gpu', 'subagent', 'knowledge', 'knowledge_candidate_create', 'knowledge_write', 'knowledge_promote'],
       `${id} tools`,
     );
     assert(handoffs.length === 0 && agents.length === 0, `${id} must not delegate or hand off`);
@@ -307,7 +307,7 @@ export function assertManifestSourceContracts(id, source, filePath) {
 
 /** A method belongs to the Agent that preloads it; handing it to General would make the orchestrator do that work. */
 function assertHandoffsCarryOrchestrationOnly(definitions) {
-  const delegatedMethods = new Set(RDC_OPERATION_MANUAL_SKILL_IDS);
+  const delegatedMethods = new Set(GPU_OPERATION_MANUAL_SKILL_IDS);
   for (const definition of definitions.values()) {
     if (definition.userInvocable === false)
       for (const skillId of definition.skills ?? []) delegatedMethods.add(skillId);

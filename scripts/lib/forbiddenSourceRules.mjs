@@ -135,37 +135,36 @@ function hasLifecycleKnowledgeWrite(source) {
   });
 }
 
-function isLegitimateRdcCliSurface(posixPath) {
-  return /RdcCliInvokerSettings/.test(posixPath);
+function isLegitimateGpuCliSurface(posixPath) {
+  return /GpuCliInvokerSettings/.test(posixPath);
 }
 
-function hasRdcMcpRegistration(source) {
+function hasGpuMcpRegistration(source) {
   return (
-    /mcpServers?\s*[:=][\s\S]{0,500}(?:name|id|command|descriptorId)\s*:\s*['"][^'"]*rdc/i.test(source) ||
-    /(?:name|id|descriptorId)\s*:\s*['"]rdc(?:-mcp)?['"][\s\S]{0,240}(?:command|transport|mcpServers?|url)/i.test(
+    /mcpServers?\s*[:=][\s\S]{0,500}(?:name|id|command|descriptorId)\s*:\s*['"][^'"]*gpu/i.test(source) ||
+    /(?:name|id|descriptorId)\s*:\s*['"]gpu(?:-mcp)?['"][\s\S]{0,240}(?:command|transport|mcpServers?|url)/i.test(
       source,
     ) ||
-    /AgentRuntimeMcpDescriptor[\s\S]{0,240}['"]rdc/i.test(source) ||
-    /createMcpServer\([^)]*rdc/i.test(source) ||
-    /mcp__rdc__/i.test(source)
+    /AgentRuntimeMcpDescriptor[\s\S]{0,240}['"]gpu/i.test(source) ||
+    /createMcpServer\([^)]*gpu/i.test(source) ||
+    /mcp__gpu__/i.test(source)
   );
 }
 
-function hasRdAgentToolRegistration(source, posixPath) {
+function hasGpuOperationToolRegistration(source, posixPath) {
   const inCatalog =
     posixPath.endsWith('agentToolTokens.ts') ||
     posixPath.endsWith('agentWorkbenchCatalog.ts') ||
     posixPath.endsWith('workProcessToolCatalog.ts') ||
     posixPath.endsWith('RuntimeToolAssembly.ts') ||
     posixPath.startsWith('src/main/agent-runtime/tools/');
-  if (inCatalog && /['"]rd\.[A-Za-z0-9_.]+['"]/.test(source)) {
-    return /BUILTIN_AGENT_TOOL_IDS|AGENT_WORKBENCH_TOOL_CATALOG|id:\s*['"]rd\.|name:\s*['"]rd\./.test(source);
-  }
+  // GPU Tool operations are `<namespace>.<action>`; an agent tool id never contains a dot.
+  if (inCatalog && /(?:id|name):\s*['"][a-z_]+\.[a-z0-9_]+['"]/.test(source)) return true;
   return (
-    /(?:new\s+AgentTool|create(?:Builtin)?(?:Agent)?Tool|register(?:ed)?Tool)\s*\([\s\S]{0,400}(?:name|id)\s*:\s*['"]rd\./.test(
+    /(?:new\s+AgentTool|create(?:Builtin)?(?:Agent)?Tool|register(?:ed)?Tool)\s*\([\s\S]{0,400}(?:name|id)\s*:\s*['"][a-z_]+\.[a-z0-9_]+['"]/.test(
       source,
     ) ||
-    /(?:name|id)\s*:\s*['"]rd\.[A-Za-z0-9_.]+['"][\s\S]{0,200}(?:inputSchema|permission|execute\s*\(|spec\s*:|approvalRequired|resultSummary)/.test(
+    /(?:name|id)\s*:\s*['"][a-z_]+\.[a-z0-9_]+['"][\s\S]{0,200}(?:inputSchema|permission|execute\s*\(|spec\s*:|approvalRequired|resultSummary)/.test(
       source,
     )
   );
@@ -199,13 +198,13 @@ function collectHardForbidViolations(repoRoot) {
       });
     }
 
-    const cliSurface = isLegitimateRdcCliSurface(posixPath);
-    if (hasRdcMcpRegistration(source) || (!cliSurface && hasRdAgentToolRegistration(source, posixPath))) {
+    const cliSurface = isLegitimateGpuCliSurface(posixPath);
+    if (hasGpuMcpRegistration(source) || (!cliSurface && hasGpuOperationToolRegistration(source, posixPath))) {
       violations.push({
-        id: 'hard.rdc-mcp-or-rd-tools',
+        id: 'hard.gpu-mcp-or-rd-tools',
         file: posixPath,
-        pattern: 'RDC MCP registration or rd.* AgentTool/catalog registration',
-        note: 'RDC MCP or rd.* Agent tool schema registration is forbidden',
+        pattern: 'GPU Tool MCP registration or a GPU Tool operation registered as an agent tool',
+        note: 'GPU Tool is reached only through the gpu tool: no MCP server, no agent tool per operation',
       });
     }
 

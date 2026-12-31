@@ -6,7 +6,7 @@ description-translations:
   zh-CN: 分析已授权的图像与像素证据，保留采样、映射与质量上的限制。
 argument-hint-translations:
   zh-CN: 任务与证据
-target: rdc-agent
+target: gpu-agent
 icon: nodes
 accent: "#33d1ff"
 disable-model-invocation: false

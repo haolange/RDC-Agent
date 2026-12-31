@@ -270,12 +270,12 @@ it('retains a recent tail sized within 25% of budget while preserving complete t
   expect(COMPACTION_RETAIN_TAIL_RATIO).toBe(0.25);
   const toolCallAssistant = (id: string): AssistantMessage => ({
     ...assistant(`call-${id}`),
-    content: [{ type: 'toolCall', id, name: 'rdc', arguments: { id } }],
+    content: [{ type: 'toolCall', id, name: 'gpu', arguments: { id } }],
   });
   const toolRes = (id: string, body = 'ok'): ToolResultMessage => ({
     role: 'toolResult',
     toolCallId: id,
-    toolName: 'rdc',
+    toolName: 'gpu',
     content: [{ type: 'text', text: body }],
     isError: false,
     timestamp: 3,

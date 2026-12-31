@@ -3,7 +3,7 @@ import {
   ProviderCacheContractSchema,
   ProviderReasoningContractSchema,
 } from '@shared/provider-catalog/modelManifestSchema';
-import type { PromptSegment, RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import type { PromptSegment, RequestEnvelopeSnapshot } from '@shared/types/gpuRuntime';
 
 /**
  * The stored form of a request snapshot. A request is a manifest, `NNN-<id>.json` in its turn's directory, that names

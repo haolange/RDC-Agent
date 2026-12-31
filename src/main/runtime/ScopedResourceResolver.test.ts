@@ -64,14 +64,14 @@ describe('ScopedResourceResolver', () => {
         id: 'ask',
         kind: 'agent',
         scope: 'user',
-        sourcePath: 'C:/Users/Vip/.rdc-agent/agents/ask.agent.md',
+        sourcePath: 'C:/Users/Vip/.gpu-agent/agents/ask.agent.md',
         value: { model: 'kimi' },
       },
       {
         id: 'ask',
         kind: 'agent',
         scope: 'project',
-        sourcePath: 'D:/Project/.rdc-agent/agents/ask.agent.md',
+        sourcePath: 'D:/Project/.gpu-agent/agents/ask.agent.md',
         value: { model: 'deepseek' },
       },
     ]);

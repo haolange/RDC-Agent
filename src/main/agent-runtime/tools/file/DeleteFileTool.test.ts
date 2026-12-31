@@ -26,7 +26,7 @@ function workspace(): {
   root: string;
   context: { workspaceRoot: string; projectRootPath: string; projectId: null; sessionId: null };
 } {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delete-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delete-'));
   roots.push(root);
   return { root, context: { workspaceRoot: root, projectRootPath: root, projectId: null, sessionId: null } };
 }

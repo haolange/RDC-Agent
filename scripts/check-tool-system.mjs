@@ -35,12 +35,12 @@ function walkSourceFiles(dir, out = []) {
 
 async function checkToolSearchScope() {
   const { RuntimeToolAssembly } = require('../src/main/agent-runtime/orchestration/RuntimeToolAssembly.ts');
-  const { resolveRdcToolCapabilities } = require('../src/main/rdc/RdcToolCapabilities.ts');
+  const { resolveGpuToolCapabilities } = require('../src/main/gpu-tool/GpuToolCapabilities.ts');
   const assembly = new RuntimeToolAssembly({
     mcp: { getAgentTools: () => [] },
     subagentTools: { createSubagentTools: () => [] },
   });
-  const rdcCapabilities = resolveRdcToolCapabilities({
+  const gpuCapabilities = resolveGpuToolCapabilities({
     agentId: 'executor',
     accessCeiling: 'read-only',
     delegated: true,
@@ -50,15 +50,15 @@ async function checkToolSearchScope() {
   });
   const { definitions, toolMap } = assembly.resolveRuntimeTools(
     'executor',
-    ['tool_search', 'rdc', 'shell', 'read_file'],
+    ['tool_search', 'gpu', 'shell', 'read_file'],
     null,
     null,
     null,
     null,
     null,
-    { accessCeiling: 'read-only', rdcCapabilities },
+    { accessCeiling: 'read-only', gpuCapabilities },
   );
-  const expected = ['rdc', 'read_file', 'tool_search'];
+  const expected = ['gpu', 'read_file', 'tool_search'];
   assert(
     definitions.length === expected.length &&
       toolMap.size === expected.length &&
@@ -70,7 +70,7 @@ async function checkToolSearchScope() {
   assert(
     results.details.total === toolMap.size &&
       results.details.matches.every((match) => toolMap.has(match.name)) &&
-      results.details.matches.some((match) => match.name === 'rdc' && match.access === 'observe'),
+      results.details.matches.some((match) => match.name === 'gpu' && match.access === 'observe'),
     'tool_search must discover only admitted instances with their effective access',
   );
   toolMap.delete('read_file');

@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
-import { RdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
+import { GpuExecutionReceipts } from '../../gpu-tool/GpuExecutionReceipts';
 import {
   SESSION_ID,
   baselineWorld,
@@ -46,7 +46,7 @@ it('exports a ready report as a zip whose report.md is composed from the session
     },
     {
       investigation: service,
-      figures: { resolver, receipts: new RdcExecutionReceipts(resolver, () => 'test-receipt-key') },
+      figures: { resolver, receipts: new GpuExecutionReceipts(resolver, () => 'test-receipt-key') },
       approvedOffer: () => null,
       readPlan: () => '',
       readTasks: async () => ({ tasks: [task], executions: [execution] }),

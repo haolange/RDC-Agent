@@ -13,7 +13,7 @@ export interface InteractionPerformanceSnapshot {
 }
 
 const PERFORMANCE_QUERY_KEY = 'qaPerformance';
-const PERFORMANCE_ATTRIBUTE = 'data-rdc-qa-performance';
+const PERFORMANCE_ATTRIBUTE = 'data-gpu-qa-performance';
 const EVENT_TIMING_THRESHOLD_MS = 16 as const;
 const COMPOSER_CONTROL_SELECTOR = [
   '[data-testid="composer-model-effort-pill"]',
@@ -75,7 +75,7 @@ export function installInteractionPerformanceProbe(): () => void {
   const query = new URLSearchParams(window.location.search);
   const noop = () => {};
   if (query.get(PERFORMANCE_QUERY_KEY) !== '1') return noop;
-  if (document.documentElement.dataset.rdcQaPerformanceInstalled === 'true') return noop;
+  if (document.documentElement.dataset.gpuQaPerformanceInstalled === 'true') return noop;
 
   const requestedScope = query.get('qaPerformanceScope');
   const scope = requestedScope === 'transcript' || requestedScope === 'devices' ? requestedScope : 'composer';
@@ -90,7 +90,7 @@ export function installInteractionPerformanceProbe(): () => void {
     Number.isFinite(requestedWindow) && requestedWindow >= 1 && requestedWindow <= 300_000 ? requestedWindow : null;
   const installedAt = performance.now();
   const deadline = windowMs === null ? Infinity : installedAt + windowMs;
-  document.documentElement.dataset.rdcQaPerformanceInstalled = 'true';
+  document.documentElement.dataset.gpuQaPerformanceInstalled = 'true';
   const eventTimingSamples: number[] = [];
   const longTaskSamples: number[] = [];
   const observedEventStartTimes = new Set<number>();
@@ -182,7 +182,7 @@ export function installInteractionPerformanceProbe(): () => void {
     if (timer !== undefined) clearTimeout(timer);
     document.removeEventListener('click', onClick, true);
     window.removeEventListener('pagehide', dispose);
-    delete document.documentElement.dataset.rdcQaPerformanceInstalled;
+    delete document.documentElement.dataset.gpuQaPerformanceInstalled;
     publish();
   };
   document.addEventListener('click', onClick, { capture: true });

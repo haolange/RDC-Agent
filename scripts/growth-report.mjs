@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Net line growth by kind between a base commit and HEAD, for the CI summary. It reports and never fails.
-//   RDC_DIFF_BASE=<sha> node scripts/growth-report.mjs
+//   GPU_DIFF_BASE=<sha> node scripts/growth-report.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const base = process.env.RDC_DIFF_BASE || 'HEAD~1';
+const base = process.env.GPU_DIFF_BASE || 'HEAD~1';
 const KINDS = [
   [
     'test',

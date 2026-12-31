@@ -8,7 +8,7 @@ import type { DelegationTraceHeader } from '@shared/types/delegationTrace';
 
 let root: string;
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegation-journal-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegation-journal-'));
 });
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });

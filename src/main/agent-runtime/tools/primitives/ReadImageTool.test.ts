@@ -73,7 +73,7 @@ describe('ReadImageTool', () => {
   });
 
   it('returns a bounded region with both source and delivered-image identities', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-region-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-region-'));
     roots.push(root);
     const sourceBytes = solidPng(2, 2);
     await writeFile(path.join(root, 'frame.png'), sourceBytes);
@@ -107,7 +107,7 @@ describe('ReadImageTool', () => {
   });
 
   it('rejects out-of-bounds regions without producing an image', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-region-invalid-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-region-invalid-'));
     roots.push(root);
     await writeFile(path.join(root, 'frame.png'), PNG_1X1);
     const crop = vi.fn();
@@ -125,7 +125,7 @@ describe('ReadImageTool', () => {
   });
 
   it('states the source size on a whole read, so a later region need not guess it from the picture', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-size-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-size-'));
     roots.push(root);
     await writeFile(path.join(root, 'frame.png'), solidPng(3, 2));
     const result = await readImageTool.execute('whole', { path: 'frame.png' }, undefined, undefined, context(root));
@@ -152,7 +152,7 @@ describe('ReadImageTool', () => {
       chunk('IDAT', deflateSync(Buffer.alloc((1552 * 4 + 1) * 720))),
       chunk('IEND', Buffer.alloc(0)),
     ]);
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-image-wire-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-image-wire-'));
     roots.push(root);
     await writeFile(path.join(root, 'frame.png'), bytes);
     const result = await readImageTool.execute(
@@ -228,7 +228,7 @@ describe('ReadImageTool', () => {
     expect(recordToolImagePreview).toHaveBeenLastCalledWith(expect.objectContaining({ bytes }));
   });
   it('fails closed on non-vision routes', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-image-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-image-'));
     roots.push(root);
     await writeFile(path.join(root, 'frame.png'), PNG_1X1);
 
@@ -238,7 +238,7 @@ describe('ReadImageTool', () => {
   });
 
   it('returns a text block plus image block on vision routes', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-image-ok-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-image-ok-'));
     roots.push(root);
     await writeFile(path.join(root, 'frame.png'), PNG_1X1);
 
@@ -262,7 +262,7 @@ describe('ReadImageTool', () => {
   });
 
   it('rejects paths outside the workspace', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-image-escape-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-image-escape-'));
     roots.push(root);
 
     await expect(
@@ -271,8 +271,8 @@ describe('ReadImageTool', () => {
   });
 
   it('reads granted Knowledge image bytes without retaining access outside that call', async () => {
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-knowledge-image-workspace-'));
-    const knowledge = await mkdtemp(path.join(os.tmpdir(), 'rdc-knowledge-image-root-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-knowledge-image-workspace-'));
+    const knowledge = await mkdtemp(path.join(os.tmpdir(), 'gpu-knowledge-image-root-'));
     roots.push(workspace, knowledge);
     const imagePath = path.join(knowledge, 'reference.png');
     await writeFile(imagePath, PNG_1X1);
@@ -291,7 +291,7 @@ describe('ReadImageTool', () => {
   });
 
   it('views an immutable extensionless raster artifact using its verified content type', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-image-artifact-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-image-artifact-'));
     roots.push(root);
     const fileName = 'a'.repeat(64);
     await writeFile(path.join(root, fileName), PNG_1X1);
@@ -314,7 +314,7 @@ describe('ReadImageTool', () => {
     ['frame.svg', PNG_1X1],
     ['frame.png', Buffer.from('MZ executable')],
   ])('rejects unsupported or disguised media %s', async (fileName, bytes) => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-read-image-reject-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-read-image-reject-'));
     roots.push(root);
     await writeFile(path.join(root, fileName), bytes);
     await expect(

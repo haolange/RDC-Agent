@@ -1,4 +1,4 @@
-import type { SkillSelectionOption, SkillSelectionProjection } from '@shared/types/rdcRuntime';
+import type { SkillSelectionOption, SkillSelectionProjection } from '@shared/types/gpuRuntime';
 
 export type SkillSelectionScope = 'user' | 'project';
 

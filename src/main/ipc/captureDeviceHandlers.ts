@@ -1,12 +1,12 @@
 import { ipcMain } from 'electron';
 import { AppError } from '@shared/errors/appError';
 import { traceProjectionRefreshService } from '../agent-runtime/orchestration/TraceProjectionRefreshService';
-import { replayDeviceService } from '../rdc/captures/ReplayDeviceService';
-import { rdcSessionService } from '../rdc/RdcSessionService';
+import { replayDeviceService } from '../gpu-tool/captures/ReplayDeviceService';
+import { gpuSessionService } from '../gpu-tool/GpuSessionService';
 import { runtimeLogService } from '../runtime/RuntimeLogService';
 import { projectWorkspaceStore, sessionRecordStore } from '../sessions/store/sessionStores';
-import { replayDeviceIssue } from '../rdc/captures/ReplayDeviceIssue';
-import { captureRecoveryStatus, recoverSessionCapture } from '../rdc/RdcCaptureRecovery';
+import { replayDeviceIssue } from '../gpu-tool/captures/ReplayDeviceIssue';
+import { captureRecoveryStatus, recoverSessionCapture } from '../gpu-tool/GpuCaptureRecovery';
 import { parseIpcArgs } from './validation/IpcPayloadGuard';
 import { registerCaptureReplayReadHandlers } from './captureReplayReadHandlers';
 import { EmptyArgsSchema } from './validation/commonIpcSchemas';
@@ -34,11 +34,11 @@ interface CaptureChannelContext {
   authorizeReplayScope: (scope: SessionScope) => void;
   broadcastContext: (
     scope: SessionScope,
-    payload: ReturnType<typeof rdcSessionService.snapshotContextForSession>,
+    payload: ReturnType<typeof gpuSessionService.snapshotContextForSession>,
   ) => void;
   broadcastOpenedCapture: (
     scope: SessionScope,
-    payload: ReturnType<typeof rdcSessionService.snapshotOpenedCaptureForSession>,
+    payload: ReturnType<typeof gpuSessionService.snapshotOpenedCaptureForSession>,
   ) => void;
 }
 
@@ -49,7 +49,7 @@ export function registerCaptureDeviceHandlers(context: WorkbenchIpcContext): voi
       throw new AppError('REPLAY_SCOPE_DENIED');
   };
   const lastReplayHint = new Map<string, { phase: string; contextId: string | null; imageEventId: number | null }>();
-  rdcSessionService.subscribe((state) => {
+  gpuSessionService.subscribe((state) => {
     context.broadcastToRenderer('capture:replayChanged', state);
     const previous = lastReplayHint.get(state.sessionId);
     lastReplayHint.set(state.sessionId, {
@@ -66,14 +66,14 @@ export function registerCaptureDeviceHandlers(context: WorkbenchIpcContext): voi
   });
   const broadcastContext = (
     scope: SessionScope,
-    payload: ReturnType<typeof rdcSessionService.snapshotContextForSession>,
+    payload: ReturnType<typeof gpuSessionService.snapshotContextForSession>,
   ) => {
     context.broadcastToRenderer('context:changed', envelope(scope, payload));
     traceProjectionRefreshService.schedule(scope.sessionId);
   };
   const broadcastOpenedCapture = (
     scope: SessionScope,
-    payload: ReturnType<typeof rdcSessionService.snapshotOpenedCaptureForSession>,
+    payload: ReturnType<typeof gpuSessionService.snapshotOpenedCaptureForSession>,
   ) => {
     context.broadcastToRenderer('capture:openedStateChanged', envelope(scope, payload));
   };
@@ -103,7 +103,7 @@ function replayChannels({ authorizeReplayScope }: CaptureChannelContext): IpcCha
         maxBytes: 1024,
       });
       authorizeReplayScope(scope);
-      return rdcSessionService.snapshotReplayForSession(scope);
+      return gpuSessionService.snapshotReplayForSession(scope);
     },
     'capture:refreshFrame': (_event, ...rawArgs: unknown[]) => {
       const [scope] = parseIpcArgs(CaptureReplayBindingArgsSchema, rawArgs, {
@@ -111,7 +111,7 @@ function replayChannels({ authorizeReplayScope }: CaptureChannelContext): IpcCha
         maxBytes: 1024,
       });
       authorizeReplayScope(scope);
-      return rdcSessionService.refreshFrameForSession(scope);
+      return gpuSessionService.refreshFrameForSession(scope);
     },
     'capture:applyReplayEvent': (_event, ...rawArgs: unknown[]) => {
       const [request] = parseIpcArgs(CaptureReplayApplyArgsSchema, rawArgs, {
@@ -119,7 +119,7 @@ function replayChannels({ authorizeReplayScope }: CaptureChannelContext): IpcCha
         maxBytes: 4096,
       });
       authorizeReplayScope(request);
-      return rdcSessionService.applyEventForSession(request);
+      return gpuSessionService.applyEventForSession(request);
     },
   };
 }
@@ -146,29 +146,29 @@ function captureRecoveryChannels({
       try {
         // A person's click recovers the session's replay; it never starts an Agent.
         const state = await recoverSessionCapture(scope, { kind: 'user', bindingGeneration: scope.bindingGeneration });
-        broadcastOpenedCapture(scope, rdcSessionService.snapshotOpenedCaptureForSession(scope));
-        broadcastContext(scope, rdcSessionService.snapshotContextForSession(scope));
+        broadcastOpenedCapture(scope, gpuSessionService.snapshotOpenedCaptureForSession(scope));
+        broadcastContext(scope, gpuSessionService.snapshotContextForSession(scope));
         context.broadcastToRenderer('capture:replayChanged', state);
         return state;
       } catch (error) {
-        broadcastOpenedCapture(scope, rdcSessionService.snapshotOpenedCaptureForSession(scope));
-        broadcastContext(scope, rdcSessionService.snapshotContextForSession(scope));
+        broadcastOpenedCapture(scope, gpuSessionService.snapshotOpenedCaptureForSession(scope));
+        broadcastContext(scope, gpuSessionService.snapshotContextForSession(scope));
         throw error;
       }
     },
   };
 }
 
-/** The RDC context of a session scope, its captures, and switching the active capture. */
+/** The GPU context of a session scope, its captures, and switching the active capture. */
 function captureContextChannels({ context, broadcastContext }: CaptureChannelContext): IpcChannelTable {
   return {
     'context:get': async (_event, ...rawArgs: unknown[]) => {
       const [scope] = parseIpcArgs(SessionScopeArgsSchema, rawArgs, { label: 'context:get', maxBytes: 1024 });
-      return rdcSessionService.snapshotContextForSession(scope);
+      return gpuSessionService.snapshotContextForSession(scope);
     },
     'capture:list': async (_event, ...rawArgs: unknown[]) => {
       const [scope] = parseIpcArgs(SessionScopeArgsSchema, rawArgs, { label: 'capture:list', maxBytes: 1024 });
-      return { captures: rdcSessionService.snapshotContextForSession(scope)?.captureDescriptors ?? [] };
+      return { captures: gpuSessionService.snapshotContextForSession(scope)?.captureDescriptors ?? [] };
     },
     'capture:select': async (_event, ...rawArgs: unknown[]) => {
       const [request] = parseIpcArgs(CaptureSelectArgsSchema, rawArgs, {
@@ -176,16 +176,16 @@ function captureContextChannels({ context, broadcastContext }: CaptureChannelCon
         maxBytes: 4 * 1024,
       });
       const scope: SessionScope = { projectId: request.projectId, sessionId: request.sessionId };
-      const snapshot = rdcSessionService.snapshotContextForSession(scope);
+      const snapshot = gpuSessionService.snapshotContextForSession(scope);
       if (!snapshot?.captureDescriptors.some((capture) => capture.id === request.captureId)) {
         throw new AppError('CAPTURE_SELECTION_INVALID', `${request.captureId} is not owned by this session.`);
       }
-      await rdcSessionService.switchActiveCapture(request, request.captureId);
+      await gpuSessionService.switchActiveCapture(request, request.captureId);
       context.broadcastToRenderer(
         'capture:statusChanged',
         envelope(scope, { captureId: request.captureId, status: 'selected' }),
       );
-      broadcastContext(scope, rdcSessionService.snapshotContextForSession(scope));
+      broadcastContext(scope, gpuSessionService.snapshotContextForSession(scope));
     },
   };
 }
@@ -213,7 +213,7 @@ function openProjectInputChannel({
         if (!input) throw new AppError('PROJECT_INPUT_NOT_FOUND', request.inputId);
 
         const replayDevice = replayDeviceService.getDeviceById(request.replayDeviceId);
-        if (!replayDevice) throw new AppError('RDC_DEVICE_NOT_FOUND', request.replayDeviceId);
+        if (!replayDevice) throw new AppError('GPU_DEVICE_NOT_FOUND', request.replayDeviceId);
 
         runtimeLogService.log({
           scope: 'session',
@@ -226,7 +226,7 @@ function openProjectInputChannel({
           projectId: request.projectId,
           raw: { inputId: request.inputId, replayDeviceId: request.replayDeviceId },
         });
-        const openedCapture = await rdcSessionService.openProjectInput(
+        const openedCapture = await gpuSessionService.openProjectInput(
           {
             projectId: request.projectId,
             sessionId: request.sessionId,
@@ -237,7 +237,7 @@ function openProjectInputChannel({
           { expectedGeneration: request.bindingGeneration },
         );
         const scope: SessionScope = { projectId: request.projectId, sessionId: request.sessionId };
-        const contextSnapshot = rdcSessionService.snapshotContextForSession(scope);
+        const contextSnapshot = gpuSessionService.snapshotContextForSession(scope);
         broadcastOpenedCapture(scope, openedCapture);
         broadcastContext(scope, contextSnapshot);
         runtimeLogService.log({
@@ -252,15 +252,15 @@ function openProjectInputChannel({
           raw: {
             inputId: openedCapture.inputId,
             contextId: openedCapture.contextId,
-            captureHash: rdcSessionService.snapshotReplayForSession(scope).captureHash,
+            captureHash: gpuSessionService.snapshotReplayForSession(scope).captureHash,
           },
         });
         return { openedCapture, contextSnapshot };
       } catch (error) {
         const scope = request ? { projectId: request.projectId, sessionId: request.sessionId } : null;
         if (scope) {
-          broadcastOpenedCapture(scope, rdcSessionService.snapshotOpenedCaptureForSession(scope));
-          broadcastContext(scope, rdcSessionService.snapshotContextForSession(scope));
+          broadcastOpenedCapture(scope, gpuSessionService.snapshotOpenedCaptureForSession(scope));
+          broadcastContext(scope, gpuSessionService.snapshotContextForSession(scope));
         }
         runtimeLogService.log({
           scope: 'session',
@@ -286,17 +286,17 @@ function openedCaptureChannels({ broadcastContext, broadcastOpenedCapture }: Cap
         label: 'capture:getOpenedState',
         maxBytes: 1024,
       });
-      return rdcSessionService.snapshotOpenedCaptureForSession(scope);
+      return gpuSessionService.snapshotOpenedCaptureForSession(scope);
     },
     'capture:clearOpenedState': async (_event, ...rawArgs: unknown[]) => {
       const [scope] = parseIpcArgs(CaptureReplayBindingArgsSchema, rawArgs, {
         label: 'capture:clearOpenedState',
         maxBytes: 1024,
       });
-      const cleared = await rdcSessionService.clearOpenedCaptureForSession(scope, {
+      const cleared = await gpuSessionService.clearOpenedCaptureForSession(scope, {
         expectedGeneration: scope.bindingGeneration,
       });
-      if (!cleared) throw new AppError('RDC_NOT_OPEN', 'no RDC context is owned by this session.');
+      if (!cleared) throw new AppError('GPU_NOT_OPEN', 'no GPU context is owned by this session.');
       broadcastOpenedCapture(scope, null);
       broadcastContext(scope, null);
       runtimeLogService.log({
@@ -304,7 +304,7 @@ function openedCaptureChannels({ broadcastContext, broadcastOpenedCapture }: Cap
         namespace: 'capture',
         severity: 'info',
         title: 'Opened capture cleared',
-        summary: 'The session-owned RDC context was cleared.',
+        summary: 'The session-owned GPU context was cleared.',
         sessionId: scope.sessionId,
         projectId: scope.projectId,
       });
@@ -323,11 +323,11 @@ function deviceChannels({ authorizeReplayScope }: CaptureChannelContext): IpcCha
       const [request] = parseIpcArgs(DevicePreparationArgsSchema, rawArgs, { label: 'device:prepare', maxBytes: 4096 });
       authorizeReplayScope(request);
       try {
-        return await rdcSessionService.prepareDevice(request);
+        return await gpuSessionService.prepareDevice(request);
       } catch (error) {
         return {
           success: false,
-          state: rdcSessionService.snapshotReplayForSession(request),
+          state: gpuSessionService.snapshotReplayForSession(request),
           error: replayDeviceIssue(error),
         };
       }
@@ -339,11 +339,11 @@ function deviceChannels({ authorizeReplayScope }: CaptureChannelContext): IpcCha
       });
       authorizeReplayScope(request);
       try {
-        return await rdcSessionService.cancelDevicePreparation(request);
+        return await gpuSessionService.cancelDevicePreparation(request);
       } catch (error) {
         return {
           success: false,
-          state: rdcSessionService.snapshotReplayForSession(request),
+          state: gpuSessionService.snapshotReplayForSession(request),
           error: replayDeviceIssue(error),
         };
       }

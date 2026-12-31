@@ -50,7 +50,7 @@ const presentation = (sessionId: string, graph = 'graph-first'): SessionTracePre
           agentProfile: 'general',
           resources: [],
         },
-        rdc: { capture: null, availableCaptures: [], runtime: {}, diagnostics: [] },
+        gpu: { capture: null, availableCaptures: [], runtime: {}, diagnostics: [] },
       },
     },
   }) as unknown as SessionTracePresentation;

@@ -1,4 +1,4 @@
-import type { HookEvent } from '@shared/types/rdcRuntime';
+import type { HookEvent } from '@shared/types/gpuRuntime';
 
 export interface HookDefinition {
   id: string;

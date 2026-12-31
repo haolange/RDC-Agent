@@ -11,7 +11,7 @@ import { resolveConfiguredShell } from '../../tools/resolveConfiguredShell';
 import { isWithinRootAllowingAliases } from '../../runtime/toolFiles';
 import { safeResolvePath } from '../../runtime/toolFiles';
 import { fileOperationBoundary } from '../../runtime/FileOperationBoundary';
-import { rdcArtifactStoreHash } from '../../runtime/rdcArtifactStore';
+import { gpuArtifactStoreHash } from '../../runtime/gpuArtifactStore';
 import { matchShellFileToolBypass, type ShellCommandGuard } from './shellFileToolBypass';
 import { matchesDeniedCommandPrefix, shellCommandRiskAnalyzer } from './ShellCommandRiskAnalyzer';
 import { isToolDeniedByPolicy, resolvePolicyApprovalFloor } from './PolicyCompiler';
@@ -46,24 +46,24 @@ export interface AgentPermissionDecision {
   requiresHostChecks?: boolean;
   /** Run under the resource claim after permission revision has been checked. */
   recheckHostFacts?: () => void;
-  rdcOverwriteFiles?: ToolExecutionContext['rdcOverwriteFiles'];
-  rdcProtectedPaths?: readonly string[];
-  rdcAuthorized?: ToolExecutionContext['rdcAuthorized'];
+  gpuOverwriteFiles?: ToolExecutionContext['gpuOverwriteFiles'];
+  gpuProtectedPaths?: readonly string[];
+  gpuAuthorized?: ToolExecutionContext['gpuAuthorized'];
   /** The host a user approval of this call lets the session reach from then on. */
   sessionHost?: string;
   /** A refusal about what the call says, not about authority: it reaches the model as this error, not a denial. */
   argumentError?: Error;
 }
 
-interface RdcPermissionGuards {
+interface GpuPermissionGuards {
   preflight: (input: AgentPermissionDecisionInput, baseline: AgentPermissionDecision) => AgentPermissionDecision;
   checkCommand: ShellCommandGuard;
 }
 
-let rdcGuards: RdcPermissionGuards | undefined;
+let gpuGuards: GpuPermissionGuards | undefined;
 
-export function registerRdcPermissionGuards(guards: RdcPermissionGuards): void {
-  rdcGuards = guards;
+export function registerGpuPermissionGuards(guards: GpuPermissionGuards): void {
+  gpuGuards = guards;
 }
 
 export interface AgentPermissionDecisionInput {
@@ -361,13 +361,13 @@ function applyPolicyFloor(
 function captureBaseline(input: AgentPermissionDecisionInput, ceiling: AgentAccessCeiling): AgentPermissionDecision {
   const access = agentToolAccess(input.tool);
   if (access !== 'observe' && ceiling !== 'full')
-    return denied('RDC_EXECUTION_DENIED', 'Replay control and execution require a full access ceiling.');
+    return denied('GPU_EXECUTION_DENIED', 'Replay control and execution require a full access ceiling.');
   const mode = input.permissionState.mode;
   const decision: AgentPermissionDecision = {
     action:
       access === 'observe' || mode === 'full-access' ? 'allow' : mode === 'auto-review' ? 'auto_review' : 'ask_user',
     risk: access === 'observe' ? 'low' : 'medium',
-    reason: 'RDC tool access: ' + access + '.',
+    reason: 'GPU tool access: ' + access + '.',
     temporaryPathRoots: [],
   };
   return applyPolicyFloor(input, decision);
@@ -437,10 +437,10 @@ export class AgentPermissionPolicyService {
     if (input.compiledPolicy && isToolDeniedByPolicy(input.compiledPolicy, input.tool.name))
       return denied('POLICY_DENIED', 'Policy deniedTools blocked ' + input.tool.name + '.');
     if (spec.capture) {
-      if (!rdcGuards) return denied('RDC_PERMISSION_UNREGISTERED', 'RDC execution guards are unavailable.');
+      if (!gpuGuards) return denied('GPU_PERMISSION_UNREGISTERED', 'GPU execution guards are unavailable.');
       const baseline = captureBaseline(input, ceiling);
       if (baseline.action === 'deny') return baseline;
-      return rdcGuards.preflight(input, baseline);
+      return gpuGuards.preflight(input, baseline);
     }
 
     // Catastrophic shell patterns are hard-denied in every mode, including full-access.
@@ -454,7 +454,7 @@ export class AgentPermissionPolicyService {
         command,
         resolveShellKind(),
         input.effectiveToolNames ?? [],
-        rdcGuards?.checkCommand,
+        gpuGuards?.checkCommand,
       );
       if (bypass) return denied(bypass.code, bypass.reason);
     }
@@ -592,7 +592,7 @@ export class AgentPermissionPolicyService {
     }
     const allowedTargets = externalTargets.filter(
       (target) =>
-        rdcArtifactStoreHash(target) !== null ||
+        gpuArtifactStoreHash(target) !== null ||
         readRoots.some((root) => isWithinRoot(target, root)) ||
         knowledgeReadRoots.some((root) => isWithinRootAllowingAliases(target, root)),
     );

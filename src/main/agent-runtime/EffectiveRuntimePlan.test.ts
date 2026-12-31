@@ -34,7 +34,7 @@ const basePermission = {
 };
 
 describe('EffectiveRuntimePlan', () => {
-  it('rebuilds only the RDC identity and prompt while preserving frozen authority', () => {
+  it('rebuilds only the GPU identity and prompt while preserving frozen authority', () => {
     const original = buildEffectiveRuntimePlan({
       agentId: 'general',
       projectRootPath: 'D:/Project',
@@ -45,22 +45,22 @@ describe('EffectiveRuntimePlan', () => {
         agents: ['verifier'],
         handoffs: [{ agent: 'general', label: 'Execute', prompt: 'Go', requiredSkillIds: ['inspect'] }],
       },
-      toolAllowlist: ['read_file', 'rdc'],
+      toolAllowlist: ['read_file', 'gpu'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'request' } },
       promptPlan: { systemPrompt: 'frozen prompt' },
       policy: compileFixturePolicy({ limits: { maxTurns: 20 } }),
-      rdcBindingFingerprint: 'old-rdc',
+      gpuBindingFingerprint: 'old-gpu',
       skillIntersection: ['read_file'],
       visibleToolNames: ['read_file'],
       activatedDeferredTools: ['investigation_read'],
       mcpDescriptorHash: 'mcp',
       attachmentManifestFingerprint: 'attachments',
     });
-    const same = rebuildEffectiveRuntimePlan(original, { rdcBindingFingerprint: 'old-rdc' });
+    const same = rebuildEffectiveRuntimePlan(original, { gpuBindingFingerprint: 'old-gpu' });
     expect(same.fingerprint).toBe(original.fingerprint);
-    const next = rebuildEffectiveRuntimePlan(original, { rdcBindingFingerprint: 'new-rdc' });
+    const next = rebuildEffectiveRuntimePlan(original, { gpuBindingFingerprint: 'new-gpu' });
     expect(next.fingerprint).not.toBe(original.fingerprint);
     expect(next.planId).not.toBe(original.planId);
     expect(next).toMatchObject({
@@ -73,11 +73,11 @@ describe('EffectiveRuntimePlan', () => {
       skillIntersection: original.skillIntersection,
       requestPlanFingerprint: original.requestPlanFingerprint,
       promptPlanFingerprint: original.promptPlanFingerprint,
-      rdcBindingFingerprint: 'new-rdc',
+      gpuBindingFingerprint: 'new-gpu',
     });
-    expect(original.rdcBindingFingerprint).toBe('old-rdc');
+    expect(original.gpuBindingFingerprint).toBe('old-gpu');
   });
-  it('freezes required deliverables only for an investigation contract and keeps them across an RDC rebuild', () => {
+  it('freezes required deliverables only for an investigation contract and keeps them across a GPU rebuild', () => {
     const build = (completionContract: 'investigation-report' | 'final-answer') =>
       buildEffectiveRuntimePlan({
         agentId: 'analyzer',
@@ -94,7 +94,7 @@ describe('EffectiveRuntimePlan', () => {
       });
     const mission = build('investigation-report');
     expect(mission.investigationDeliverables).toEqual(['visual_report']);
-    expect(rebuildEffectiveRuntimePlan(mission, { rdcBindingFingerprint: 'rdc' }).investigationDeliverables).toEqual([
+    expect(rebuildEffectiveRuntimePlan(mission, { gpuBindingFingerprint: 'gpu' }).investigationDeliverables).toEqual([
       'visual_report',
     ]);
     expect(build('final-answer').investigationDeliverables).toEqual([]);
@@ -296,23 +296,23 @@ describe('EffectiveRuntimePlan', () => {
     const empty = buildEffectiveRuntimePlan(shared);
     const withRoots = buildEffectiveRuntimePlan({
       ...shared,
-      knowledgeReadRoots: ['D:/Users/me/.rdc-agent/knowledge', 'D:/Project/.rdc-agent/knowledge'],
+      knowledgeReadRoots: ['D:/Users/me/.gpu-agent/knowledge', 'D:/Project/.gpu-agent/knowledge'],
     });
     const again = buildEffectiveRuntimePlan({
       ...shared,
-      knowledgeReadRoots: ['D:/Users/me/.rdc-agent/knowledge', 'D:/Project/.rdc-agent/knowledge'],
+      knowledgeReadRoots: ['D:/Users/me/.gpu-agent/knowledge', 'D:/Project/.gpu-agent/knowledge'],
     });
     // A profile without Knowledge tools delegates retrieval; its file reads get no knowledge roots.
     const withoutKnowledge = buildEffectiveRuntimePlan({
       ...shared,
       toolAllowlist: ['read_file'],
-      knowledgeReadRoots: ['D:/Users/me/.rdc-agent/knowledge'],
+      knowledgeReadRoots: ['D:/Users/me/.gpu-agent/knowledge'],
     });
 
     expect(empty.knowledgeReadRoots).toEqual([]);
     expect(withRoots.knowledgeReadRoots).toEqual([
-      'D:/Users/me/.rdc-agent/knowledge',
-      'D:/Project/.rdc-agent/knowledge',
+      'D:/Users/me/.gpu-agent/knowledge',
+      'D:/Project/.gpu-agent/knowledge',
     ]);
     expect(withRoots.permissionConstraints.readableRoots).toEqual([]);
     expect(withRoots.fingerprint).not.toBe(empty.fingerprint);
@@ -415,14 +415,14 @@ describe('EffectiveRuntimePlan', () => {
       agentId: 'debugger',
       projectRootPath: 'D:/Project',
       profile: { skills: [], accessCeiling: 'read-only' },
-      toolAllowlist: ['read_file', 'shell', 'code_interpreter', 'output_register', 'rdc', 'task_create'],
+      toolAllowlist: ['read_file', 'shell', 'code_interpreter', 'output_register', 'gpu', 'task_create'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'mission' } },
       promptPlan: { systemPrompt: 'system' },
       policy,
-      skillIntersection: ['read_file', 'shell', 'rdc'],
-      visibleToolNames: ['read_file', 'shell', 'output_register', 'rdc'],
+      skillIntersection: ['read_file', 'shell', 'gpu'],
+      visibleToolNames: ['read_file', 'shell', 'output_register', 'gpu'],
       activatedDeferredTools: [],
       mcpDescriptorHash: null,
     });
@@ -433,13 +433,13 @@ describe('EffectiveRuntimePlan', () => {
     expect(plan.toolAllowlist).not.toContain('output_register');
   });
 
-  it('strips RDC lease tools from an offline child plan', () => {
+  it('strips GPU lease tools from an offline child plan', () => {
     const policy = compileFixturePolicy({ deniedTools: [], limits: { maxTurns: 3 } });
     const plan = buildEffectiveRuntimePlan({
       agentId: 'general',
       projectRootPath: 'D:/Project',
       profile: { skills: [] },
-      toolAllowlist: ['read_file', 'runtime_context', 'rdc', 'shell'],
+      toolAllowlist: ['read_file', 'runtime_context', 'gpu', 'shell'],
       permissionConstraints: basePermission,
       routeCapability,
       requestPlan: { executionIdentity: { fingerprint: 'offline' } },
@@ -449,9 +449,9 @@ describe('EffectiveRuntimePlan', () => {
       visibleToolNames: ['read_file', 'runtime_context', 'shell'],
       activatedDeferredTools: [],
       mcpDescriptorHash: null,
-      excludeRdcLeaseTools: true,
+      excludeGpuLeaseTools: true,
     });
-    expect(plan.excludeRdcLeaseTools).toBe(true);
+    expect(plan.excludeGpuLeaseTools).toBe(true);
     expect(plan.toolAllowlist).toEqual(['read_file', 'runtime_context', 'shell']);
     expect(plan.skillIntersection).toEqual(['read_file', 'runtime_context']);
     expect(plan.visibleToolNames).toEqual(['read_file', 'runtime_context', 'shell']);

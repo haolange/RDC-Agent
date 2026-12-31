@@ -2,10 +2,10 @@ import * as os from 'os';
 import * as path from 'path';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { DEFAULT_RDC_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
-import { evaluateRdcToolPreflight } from '../../rdc/rdcToolPreflight';
-import { rdcCommandGuard } from '../../rdc/rdcCommandGuard';
-import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { DEFAULT_GPU_CLI_INVOKER } from '@shared/constants/appSettingsDefaults';
+import { evaluateGpuToolPreflight } from '../../gpu-tool/gpuToolPreflight';
+import { gpuCommandGuard } from '../../gpu-tool/gpuCommandGuard';
+import { freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import { compileFixturePolicy } from '../../testing/policyFixture';
 import { isWithinRootAllowingAliases } from '../../runtime/toolFiles';
 import { currentHost } from '../../platform/host';
@@ -21,27 +21,27 @@ import { webFetchTool, webSearchTool as productionWebSearch } from '../tools/pri
 import { deleteFileTool as productionDeleteFile } from '../tools/file/DeleteFileTool';
 import { moveFileTool as productionMoveFile } from '../tools/file/MoveFileTool';
 import { shellTool as productionShell } from '../tools/primitives/ShellTool';
-import { createRdcTool } from '../orchestration/RdcTool';
+import { createGpuTool } from '../orchestration/GpuTool';
 import { appPathService } from '../../runtime/AppPathService';
 import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
-import { rdcExecutionReceipts, type RdcExecutionReceipt } from '../../rdc/RdcExecutionReceipts';
-import { AgentPermissionPolicyService, registerRdcPermissionGuards } from './AgentPermissionPolicy';
+import { gpuExecutionReceipts, type GpuExecutionReceipt } from '../../gpu-tool/GpuExecutionReceipts';
+import { AgentPermissionPolicyService, registerGpuPermissionGuards } from './AgentPermissionPolicy';
 import { routeAdmissionRequest } from './PermissionAdmission';
 
-registerRdcPermissionGuards({ preflight: evaluateRdcToolPreflight, checkCommand: rdcCommandGuard });
-import type { RdcOperationDefinition } from '../../rdc/RdcOperationCatalog';
+registerGpuPermissionGuards({ preflight: evaluateGpuToolPreflight, checkCommand: gpuCommandGuard });
+import type { GpuOperationDefinition } from '../../gpu-tool/GpuOperationCatalog';
 import type { ToolCall } from '@shared/types/tool';
 import type { AgentTool, AgentToolSpec } from '../agent/AgentTool';
 import type { AgentPermissionSettings, AgentPermissionMode } from '@shared/types/settings';
 
 const ownership = vi.hoisted(() => ({ lease: vi.fn() }));
-vi.mock('../../rdc/RdcRuntimeContextRegistry', () => ({
-  assertRdcContextLeaseOwnership: ownership.lease,
-  getRdcContextLease: () => null,
+vi.mock('../../gpu-tool/GpuRuntimeContextRegistry', () => ({
+  assertGpuContextLeaseOwnership: ownership.lease,
+  getGpuContextLease: () => null,
 }));
 const { mockSettings } = vi.hoisted(() => ({
   mockSettings: {
-    paths: { userRdcRoot: 'D:\\AppWorkspace' },
+    paths: { userResourceRoot: 'D:\\AppWorkspace' },
     agentRuntime: {
       permissions: {
         mode: 'full-access' as AgentPermissionMode,
@@ -53,7 +53,7 @@ const { mockSettings } = vi.hoisted(() => ({
     },
   },
 }));
-const fixtureRoot = path.join(os.tmpdir(), 'rdc-agent-permission-tests');
+const fixtureRoot = path.join(os.tmpdir(), 'gpu-agent-permission-tests');
 const workspaceRoot = path.join(fixtureRoot, 'workspace');
 const externalRoot = path.join(fixtureRoot, 'external');
 const readableRoot = path.join(fixtureRoot, 'shared');
@@ -143,22 +143,22 @@ const deleteFileTool: AgentTool = {
   execute: async () => ({ content: [{ type: 'text', text: 'ok' }] }),
 };
 
-const executeTool = createRdcTool('session', 'project', {
+const executeTool = createGpuTool('session', 'project', {
   access: 'execute',
   operations: 'execute',
   discovery: 'full',
   actions: ['version', 'capture_restore'],
 });
 
-it('classifies the assembled instance once across calls, with independent shell and rdc policies', () => {
+it('classifies the assembled instance once across calls, with independent shell and gpu policies', () => {
   const service = new AgentPermissionPolicyService();
-  const observeTool = createRdcTool('session', 'project', {
+  const observeTool = createGpuTool('session', 'project', {
     access: 'observe',
     operations: 'observe',
     discovery: 'observe',
     actions: ['version'],
   });
-  const controlTool = createRdcTool('session', 'project', {
+  const controlTool = createGpuTool('session', 'project', {
     access: 'mutate',
     operations: 'none',
     discovery: 'full',
@@ -174,13 +174,13 @@ it('classifies the assembled instance once across calls, with independent shell 
     service.evaluate({
       ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode }),
       tool,
-      toolCall: { id: 'rdc', name: 'rdc', arguments: { action } },
+      toolCall: { id: 'gpu', name: 'gpu', arguments: { action } },
       accessCeiling: ceiling,
       compiledPolicy: compileFixturePolicy(policy),
     });
   for (const mode of ['default', 'custom', 'auto-review', 'full-access'] as const) {
     expect(decision(observeTool, 'version', mode, 'read-only').action).toBe('allow');
-    expect(decision(observeTool, 'version', mode, 'read-only', { deniedTools: ['rdc'] }).action).toBe('deny');
+    expect(decision(observeTool, 'version', mode, 'read-only', { deniedTools: ['gpu'] }).action).toBe('deny');
     for (const tool of [executeTool, controlTool]) {
       const expected = mode === 'full-access' ? 'allow' : mode === 'auto-review' ? 'auto_review' : 'ask_user';
       expect(decision(tool, 'version', mode, 'full', { deniedTools: ['shell'] }).action).toBe(expected);
@@ -190,7 +190,7 @@ it('classifies the assembled instance once across calls, with independent shell 
         requiresHostChecks: true,
       });
       expect(decision(tool, 'version', mode, 'workspace-write').action).toBe('deny');
-      expect(decision(tool, 'version', mode, 'full', { approvalFloorByTool: { rdc: 'user' } }).action).toBe('ask_user');
+      expect(decision(tool, 'version', mode, 'full', { approvalFloorByTool: { gpu: 'user' } }).action).toBe('ask_user');
       expect(decision(tool, 'version', mode, 'full', { approval: 'mutation' }).action).toBe('ask_user');
     }
   }
@@ -377,12 +377,12 @@ describe('AgentPermissionPolicyService external reads', () => {
     expect(decision.action).toBe('ask_user');
   });
 
-  it('reads one named RDC-Tool artifact without approval but never lists the store', async () => {
+  it('reads one named GPU Tool artifact without approval but never lists the store', async () => {
     mockSettings.agentRuntime.permissions.mode = 'default';
-    const intermediate = path.join(fixtureRoot, 'rdc-tool-intermediate');
-    vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
-      ...appPathService.getUserRdcPaths(),
-      rdcIntermediateRoot: intermediate,
+    const intermediate = path.join(fixtureRoot, 'gpu-tool-intermediate');
+    vi.spyOn(appPathService, 'getUserResourcePaths').mockReturnValue({
+      ...appPathService.getUserResourcePaths(),
+      gpuIntermediateRoot: intermediate,
     });
     const hash = '898f'.padEnd(64, '0');
     const file = path.join(intermediate, 'artifacts', '89', '8f', hash);
@@ -413,13 +413,13 @@ describe('AgentPermissionPolicyService external reads', () => {
   });
 });
 
-describe('RDC execution preflight', () => {
+describe('GPU execution preflight', () => {
   const service = new AgentPermissionPolicyService();
   const evaluate = (arguments_: Record<string, unknown>, mode: AgentPermissionMode = 'auto-review', floor = false) =>
     service.evaluate({
       ...permissionInput(mockSettings.agentRuntime.permissions),
       tool: executeTool,
-      toolCall: { id: 'rdc-query', name: 'rdc', arguments: arguments_ },
+      toolCall: { id: 'gpu-query', name: 'gpu', arguments: arguments_ },
       projectRootPath: workspaceRoot,
       ...permissionInput({
         mode,
@@ -428,18 +428,18 @@ describe('RDC execution preflight', () => {
         allowedCommandPrefixes: [],
         deniedCommandPrefixes: [],
       }),
-      compiledPolicy: compileFixturePolicy(floor ? { approvalFloorByTool: { rdc: 'user' } } : {}),
+      compiledPolicy: compileFixturePolicy(floor ? { approvalFloorByTool: { gpu: 'user' } } : {}),
     });
   it.each([
     { kind: 'search', query: 'export.texture get_details', limit: 8 },
-    { kind: 'describe', operation: 'rd.texture.get_details' },
+    { kind: 'describe', operation: 'texture.get_details' },
     { kind: 'list' },
   ])('refuses a catalog query without a frozen binding: %j', (discovery) => {
     expect(evaluate({ discovery })).toMatchObject({ action: 'deny' });
     expect(evaluate({ discovery }, 'auto-review', true).action).toBe('deny');
   });
   it('refuses a replacement without a frozen binding', () => {
-    expect(evaluate({ operation: 'rd.shader.edit_and_replace', args: {} })).toMatchObject({
+    expect(evaluate({ operation: 'shader.edit_and_replace', args: {} })).toMatchObject({
       action: 'deny',
       risk: 'high',
     });
@@ -448,7 +448,7 @@ describe('RDC execution preflight', () => {
     { discovery: { kind: 'search', query: '' } },
     { discovery: { kind: 'unknown' } },
     { discovery: { kind: 'list', limit: 21 } },
-    { discovery: { kind: 'list' }, operation: 'rd.buffer.write', args: {} },
+    { discovery: { kind: 'list' }, operation: 'buffer.write', args: {} },
     { command: 'echo hidden', discovery: { kind: 'list' } },
   ])('rejects malformed and mixed requests even in full access: %j', (args) => {
     expect(evaluate(args).action).toBe('deny');
@@ -840,10 +840,10 @@ describe('AgentPermissionPolicyService shell risk classifier', () => {
 
 describe('AgentPermissionPolicyService knowledge read roots', () => {
   const service = new AgentPermissionPolicyService();
-  const userRdc = path.join(fixtureRoot, 'user-rdc');
-  const knowledgeRoot = path.join(userRdc, 'knowledge');
-  const memoryRoot = path.join(userRdc, 'memory');
-  const agentsRoot = path.join(userRdc, 'agents');
+  const userResources = path.join(fixtureRoot, 'user-gpu');
+  const knowledgeRoot = path.join(userResources, 'knowledge');
+  const memoryRoot = path.join(userResources, 'memory');
+  const agentsRoot = path.join(userResources, 'agents');
   const knowledgeFile = path.join(knowledgeRoot, 'cards', 'note.md');
 
   const writeFileTool: AgentTool = {
@@ -933,7 +933,7 @@ describe('AgentPermissionPolicyService knowledge read roots', () => {
     },
   );
 
-  it('denies sibling ~/.rdc-agent/memory and ~/.rdc-agent/agents reads', () => {
+  it('denies sibling ~/.gpu-agent/memory and ~/.gpu-agent/agents reads', () => {
     for (const sibling of [path.join(memoryRoot, 'x.md'), path.join(agentsRoot, 'ask.md')]) {
       const decision = service.evaluate({
         ...permissionInput(mockSettings.agentRuntime.permissions),
@@ -962,7 +962,7 @@ describe('AgentPermissionPolicyService knowledge read roots', () => {
   });
 
   it('does not auto-allow read_file through a knowledge-root junction into memory/agents', async () => {
-    const tmp = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-policy-junc-'));
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-policy-junc-'));
     const knowledge = path.join(tmp, 'knowledge');
     const memory = path.join(tmp, 'memory');
     const agents = path.join(tmp, 'agents');
@@ -1071,17 +1071,17 @@ describe('file routing across permission modes', () => {
         }),
       });
     expect(evaluate('results/source.txt')).toMatchObject({ action: 'auto_review', risk: 'low' });
-    expect(evaluate('.rdc-agent/skills/x/SKILL.md')).toMatchObject({ action: 'ask_user', risk: 'high' });
+    expect(evaluate('.gpu-agent/skills/x/SKILL.md')).toMatchObject({ action: 'ask_user', risk: 'high' });
     for (const target of [
       'capture.rdc',
-      '.rdc-agent/inputs/source.txt',
-      '.rdc-agent/knowledge/cases/example.md',
+      '.gpu-agent/inputs/source.txt',
+      '.gpu-agent/knowledge/cases/example.md',
       '.git/config',
     ])
       expect(evaluate(target).action).toBe('deny');
   });
   it('admits a new native export and gives an approved overwrite only its named existing file', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-export-permit-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-export-permit-'));
     const lease = {
       contextId: 'owned',
       version: 3,
@@ -1090,8 +1090,8 @@ describe('file routing across permission modes', () => {
       runtimeContext: { replaySessionId: 'replay', captureFileId: 'capture' },
     };
     ownership.lease.mockReturnValue(lease);
-    const operation: RdcOperationDefinition = {
-      name: 'rd.example.export',
+    const operation: GpuOperationDefinition = {
+      name: 'example.export',
       namespace: 'example',
       description: 'Export',
       scope: 'replay',
@@ -1116,7 +1116,7 @@ describe('file routing across permission modes', () => {
       service.evaluate({
         ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode }),
         tool: executeTool,
-        toolCall: { id: 'export', name: 'rdc', arguments: { operation: name, args: { out } } },
+        toolCall: { id: 'export', name: 'gpu', arguments: { operation: name, args: { out } } },
         executionContext: {
           agentId: 'general',
           sessionId: 'session',
@@ -1124,8 +1124,8 @@ describe('file routing across permission modes', () => {
           turnId: 'turn',
           workspaceRoot: root,
           projectRootPath: root,
-          rdcBinding: freezeRdcTurnBinding(
-            { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+          gpuBinding: freezeGpuTurnBinding(
+            { ...DEFAULT_GPU_CLI_INVOKER, enabled: true, command: 'native' },
             [{ ...operation, name }],
             lease,
           ),
@@ -1138,36 +1138,36 @@ describe('file routing across permission modes', () => {
       for (const mode of ['default', 'auto-review', 'full-access', 'custom'] as const)
         expect(evaluate(out, mode)).toMatchObject({
           action: 'ask_user',
-          rdcOverwriteFiles: [{ path: out, fileId: expect.any(String), version: expect.any(String) }],
+          gpuOverwriteFiles: [{ path: out, fileId: expect.any(String), version: expect.any(String) }],
           temporaryPathRoots: [],
         });
-      expect(evaluate(root, 'default').rdcOverwriteFiles).toBeUndefined();
+      expect(evaluate(root, 'default').gpuOverwriteFiles).toBeUndefined();
       for (const mode of ['default', 'auto-review'] as const) {
-        expect(evaluate(out, mode, 'rd.session.observe')).toMatchObject({
+        expect(evaluate(out, mode, 'session.observe')).toMatchObject({
           action: 'deny',
           reason: expect.stringContaining('fresh PNG'),
         });
-        expect(evaluate(root, mode, 'rd.shader.edit_and_replace')).toMatchObject({
+        expect(evaluate(root, mode, 'shader.edit_and_replace')).toMatchObject({
           action: 'deny',
           reason: expect.stringContaining('new directory'),
         });
       }
       const config = path.join(root, '.env');
-      expect(evaluate(config, 'full-access')).toMatchObject({ action: 'ask_user', rdcProtectedPaths: [config] });
+      expect(evaluate(config, 'full-access')).toMatchObject({ action: 'ask_user', gpuProtectedPaths: [config] });
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   });
 
-  it('accepts an RDC-Tool artifact as a native read input without a path grant and never as an output', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'rdc-store-input-'));
-    vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
-      ...appPathService.getUserRdcPaths(),
-      rdcIntermediateRoot: path.join(root, 'rdc-tool-intermediate'),
+  it('accepts a GPU Tool artifact as a native read input without a path grant and never as an output', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'gpu-store-input-'));
+    vi.spyOn(appPathService, 'getUserResourcePaths').mockReturnValue({
+      ...appPathService.getUserResourcePaths(),
+      gpuIntermediateRoot: path.join(root, 'gpu-tool-intermediate'),
     });
     const source = 'OpFAdd %493';
     const hash = (await import('node:crypto')).createHash('sha256').update(source).digest('hex');
-    const file = path.join(root, 'rdc-tool-intermediate', 'artifacts', hash.slice(0, 2), hash.slice(2, 4), hash);
+    const file = path.join(root, 'gpu-tool-intermediate', 'artifacts', hash.slice(0, 2), hash.slice(2, 4), hash);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, source);
     const workspace = path.join(root, 'workspace');
@@ -1180,8 +1180,8 @@ describe('file routing across permission modes', () => {
       runtimeContext: { replaySessionId: 'replay', captureFileId: 'capture' },
     };
     ownership.lease.mockReturnValue(lease);
-    const operation: RdcOperationDefinition = {
-      name: 'rd.example.import',
+    const operation: GpuOperationDefinition = {
+      name: 'example.import',
       namespace: 'example',
       description: 'Import',
       scope: 'replay',
@@ -1208,7 +1208,7 @@ describe('file routing across permission modes', () => {
       new AgentPermissionPolicyService().evaluate({
         ...permissionInput({ ...mockSettings.agentRuntime.permissions, mode: 'default' }),
         tool: executeTool,
-        toolCall: { id: 'import', name: 'rdc', arguments: { operation: operation.name, args } },
+        toolCall: { id: 'import', name: 'gpu', arguments: { operation: operation.name, args } },
         executionContext: {
           agentId: 'executor',
           sessionId: 'session',
@@ -1216,8 +1216,8 @@ describe('file routing across permission modes', () => {
           turnId: 'turn',
           workspaceRoot: workspace,
           projectRootPath: workspace,
-          rdcBinding: freezeRdcTurnBinding(
-            { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+          gpuBinding: freezeGpuTurnBinding(
+            { ...DEFAULT_GPU_CLI_INVOKER, enabled: true, command: 'native' },
             [operation],
             lease,
           ),
@@ -1229,8 +1229,8 @@ describe('file routing across permission modes', () => {
         tool: executeTool,
         toolCall: {
           id: 'describe',
-          name: 'rdc',
-          arguments: { discovery: { kind: 'describe', operation: 'rd.example.imprt' } },
+          name: 'gpu',
+          arguments: { discovery: { kind: 'describe', operation: 'example.imprt' } },
         },
         executionContext: {
           agentId: 'executor',
@@ -1239,20 +1239,20 @@ describe('file routing across permission modes', () => {
           turnId: 'turn',
           workspaceRoot: workspace,
           projectRootPath: workspace,
-          rdcBinding: freezeRdcTurnBinding(
-            { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+          gpuBinding: freezeGpuTurnBinding(
+            { ...DEFAULT_GPU_CLI_INVOKER, enabled: true, command: 'native' },
             [operation],
             lease,
           ),
         },
       });
       expect(describe.argumentError?.message).toMatch(
-        /^TOOL_ARGUMENTS_INVALID: unknown operation rd\.example\.imprt; closest known operations: rd\.example\.import/u,
+        /^TOOL_ARGUMENTS_INVALID: unknown operation example\.imprt; closest known operations: example\.import/u,
       );
       const read = evaluate({ source: file, out: path.join(workspace, 'out.bin') });
       expect(read.action).toBe('ask_user');
-      expect(read.rdcProtectedPaths).toBeUndefined();
-      const storeOutput = path.join(root, 'rdc-tool-intermediate', 'artifacts', 'ff', 'ff', 'f'.repeat(64));
+      expect(read.gpuProtectedPaths).toBeUndefined();
+      const storeOutput = path.join(root, 'gpu-tool-intermediate', 'artifacts', 'ff', 'ff', 'f'.repeat(64));
       expect(evaluate({ source: file, out: storeOutput })).toMatchObject({
         action: 'deny',
         code: 'FILE_WRITE_PROTECTED',
@@ -1273,8 +1273,8 @@ describe('file routing across permission modes', () => {
       runtimeContext: { replaySessionId: 'replay', captureFileId: 'capture' },
     };
     ownership.lease.mockReturnValue(lease);
-    const definition: RdcOperationDefinition = {
-      name: 'rd.example.inspect',
+    const definition: GpuOperationDefinition = {
+      name: 'example.inspect',
       namespace: 'example',
       description: 'test',
       input_schema: {
@@ -1308,8 +1308,8 @@ describe('file routing across permission modes', () => {
       turnId: 'turn',
       workspaceRoot,
       projectRootPath: workspaceRoot,
-      rdcBinding: freezeRdcTurnBinding(
-        { ...DEFAULT_RDC_CLI_INVOKER, enabled: true, command: 'native' },
+      gpuBinding: freezeGpuTurnBinding(
+        { ...DEFAULT_GPU_CLI_INVOKER, enabled: true, command: 'native' },
         [definition],
         lease,
       ),
@@ -1326,7 +1326,7 @@ describe('file routing across permission modes', () => {
         tool: executeTool,
         executionContext,
         compiledPolicy: compileFixturePolicy(policy),
-        toolCall: { id: 'native', name: 'rdc', arguments: { operation, args, experimentId } },
+        toolCall: { id: 'native', name: 'gpu', arguments: { operation, args, experimentId } },
         ...permissionInput({
           mode,
           readableRoots: [],
@@ -1343,10 +1343,10 @@ describe('file routing across permission modes', () => {
     expect(evaluate({}, 'default').action).toBe('ask_user');
     expect(evaluate({}, 'full-access', definition.name, undefined, { approval: 'mutation' }).action).toBe('ask_user');
     expect(
-      evaluate({}, 'full-access', definition.name, undefined, { approvalFloorByTool: { rdc: 'user' } }),
+      evaluate({}, 'full-access', definition.name, undefined, { approvalFloorByTool: { gpu: 'user' } }),
     ).toMatchObject({ action: 'ask_user', operation: definition.name });
     ownership.lease.mockClear();
-    expect(evaluate({}, 'full-access', definition.name, undefined, { deniedTools: ['rdc'] })).toMatchObject({
+    expect(evaluate({}, 'full-access', definition.name, undefined, { deniedTools: ['gpu'] })).toMatchObject({
       action: 'deny',
       code: 'POLICY_DENIED',
     });
@@ -1359,7 +1359,7 @@ describe('file routing across permission modes', () => {
         tool: executeTool,
         executionContext,
         compiledPolicy: compileFixturePolicy(policy),
-        toolCall: { id: 'discovery', name: 'rdc', arguments: { discovery: kind } },
+        toolCall: { id: 'discovery', name: 'gpu', arguments: { discovery: kind } },
         ...permissionInput({
           mode,
           readableRoots: [],
@@ -1368,18 +1368,18 @@ describe('file routing across permission modes', () => {
           deniedCommandPrefixes: [],
         }),
       });
-    const openedBinding = executionContext.rdcBinding;
-    executionContext.rdcBinding = freezeRdcTurnBinding(openedBinding.cli);
-    expect(discovery({ kind: 'list' })).toMatchObject({ action: 'deny', code: 'RDC_EXECUTION_DENIED' });
-    executionContext.rdcBinding = openedBinding;
+    const openedBinding = executionContext.gpuBinding;
+    executionContext.gpuBinding = freezeGpuTurnBinding(openedBinding.cli);
+    expect(discovery({ kind: 'list' })).toMatchObject({ action: 'deny', code: 'GPU_EXECUTION_DENIED' });
+    executionContext.gpuBinding = openedBinding;
     expect(discovery({ kind: 'describe', operation: definition.name })).toMatchObject({
       action: 'allow',
-      operation: 'rdc_tool.tools.describe',
+      operation: 'gpu_tool.tools.describe',
     });
     expect(
-      discovery({ kind: 'search', query: 'frame timing' }, { approvalFloorByTool: { rdc: 'user' } }),
-    ).toMatchObject({ action: 'ask_user', operation: 'rdc_tool.tools.search' });
-    expect(discovery({ kind: 'list' }, { deniedTools: ['rdc'] })).toMatchObject({
+      discovery({ kind: 'search', query: 'frame timing' }, { approvalFloorByTool: { gpu: 'user' } }),
+    ).toMatchObject({ action: 'ask_user', operation: 'gpu_tool.tools.search' });
+    expect(discovery({ kind: 'list' }, { deniedTools: ['gpu'] })).toMatchObject({
       action: 'deny',
       code: 'POLICY_DENIED',
     });
@@ -1390,12 +1390,12 @@ describe('file routing across permission modes', () => {
         risk: native.risk,
       });
     }
-    expect(discovery({ kind: 'describe', operation: 'rd.example.unknown' }).action).toBe('deny');
+    expect(discovery({ kind: 'describe', operation: 'example.unknown' }).action).toBe('deny');
     expect(discovery({ kind: 'list', cursor: { offset: 0, fingerprint: '0'.repeat(64) } }).action).toBe('deny');
     const replacement = { ...definition, evidence_kind: 'intervention' as const, effects: ['shader_replacement'] };
-    const rollback: RdcOperationDefinition = {
+    const rollback: GpuOperationDefinition = {
       ...replacement,
-      name: 'rd.example.restore',
+      name: 'example.restore',
       evidence_kind: 'rollback',
       input_schema: {
         ...definition.input_schema,
@@ -1405,9 +1405,9 @@ describe('file routing across permission modes', () => {
         },
       },
     };
-    const unknownWriter = { ...definition, name: 'rd.example.write', effects: ['unknown_data_write'] };
-    executionContext.rdcBinding = freezeRdcTurnBinding(
-      executionContext.rdcBinding.cli,
+    const unknownWriter = { ...definition, name: 'example.write', effects: ['unknown_data_write'] };
+    executionContext.gpuBinding = freezeGpuTurnBinding(
+      executionContext.gpuBinding.cli,
       [replacement, rollback, unknownWriter],
       lease,
     );
@@ -1425,8 +1425,8 @@ describe('file routing across permission modes', () => {
       experimentId: 'probe',
       evidence: { kind: 'intervention', replacementId: 'ours' },
       operation: replacement.name,
-    } as RdcExecutionReceipt;
-    const signed = vi.spyOn(rdcExecutionReceipts, 'list').mockReturnValue([receipt]);
+    } as GpuExecutionReceipt;
+    const signed = vi.spyOn(gpuExecutionReceipts, 'list').mockReturnValue([receipt]);
     const revert = (id: string) => evaluate({ replacement_id: id }, 'default', rollback.name, 'probe');
     expect(revert('ours')).toMatchObject({ action: 'ask_user', risk: 'medium' });
     expect(revert('other').action).toBe('deny');
@@ -1441,7 +1441,7 @@ describe('file routing across permission modes', () => {
         executionContext,
         toolCall: {
           id: 'unknown-write',
-          name: 'rdc',
+          name: 'gpu',
           arguments: { operation: unknownWriter.name, args: {} },
         },
         ...permissionInput({
@@ -1457,9 +1457,9 @@ describe('file routing across permission modes', () => {
     expect(evaluate().action).toBe('deny');
   });
   it.each(['default', 'auto-review', 'full-access', 'custom'] as const)(
-    '%s cannot allow file or RDC bypass',
+    '%s cannot allow file or GPU bypass',
     (mode) => {
-      for (const command of ['rg pattern', 'Get-Content file', 'type file', 'rdc-tool version']) {
+      for (const command of ['rg pattern', 'Get-Content file', 'type file', 'gpu-tool version']) {
         const decision = new AgentPermissionPolicyService().evaluate({
           ...permissionInput(mockSettings.agentRuntime.permissions),
           tool: shellTool,
@@ -1474,7 +1474,7 @@ describe('file routing across permission modes', () => {
           }),
         });
         expect(decision.action).toBe('deny');
-        expect(decision.code).toBe(command.startsWith('rdc') ? 'RDC_VIA_COMMAND_DENIED' : 'SHELL_FILE_TOOL_BYPASS');
+        expect(decision.code).toBe(command.startsWith('gpu') ? 'GPU_VIA_COMMAND_DENIED' : 'SHELL_FILE_TOOL_BYPASS');
       }
     },
   );
@@ -1538,7 +1538,7 @@ describe('AgentPermissionPolicyService declared effects', () => {
     const decision = service.evaluate({
       ...permissionInput(settings('full-access')),
       tool: deleteFileTool,
-      toolCall: call('delete_file', { path: '.rdc-agent/policies/team.policy.yml' }),
+      toolCall: call('delete_file', { path: '.gpu-agent/policies/team.policy.yml' }),
       projectRootPath: workspaceRoot,
     });
     expect(decision).toMatchObject({ action: 'ask_user', risk: 'high' });

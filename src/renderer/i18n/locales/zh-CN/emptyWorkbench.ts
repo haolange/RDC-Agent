@@ -1,5 +1,5 @@
 export const zhEmptyWorkbench = {
-  'emptyWorkbench.toolsLabel': 'RDC-Agent 专精能力',
+  'emptyWorkbench.toolsLabel': 'GPU Agent 专精能力',
   'emptyWorkbench.noProjectTitle': '分析 RenderDoc 抓帧',
   'emptyWorkbench.noProjectSubtitle': '新建项目，导入 .rdc 文件，查看绘制事件和像素变化。',
   'emptyWorkbench.sessionTitle': '这一帧哪里不对？',

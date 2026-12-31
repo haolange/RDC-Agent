@@ -16,10 +16,10 @@ export type RuntimeCaptureRecovery =
   | { status: 'blocked'; code: string; reason: string; exit: CaptureExit };
 
 /** Ends a turn whose replay the host could not recover before the model started, under the recovery's own code. */
-export class RdcRecoveryBlockedError extends AppError {
+export class GpuRecoveryBlockedError extends AppError {
   constructor(code: ErrorCode, reason: string) {
     super(code, reason);
-    this.name = 'RdcRecoveryBlockedError';
+    this.name = 'GpuRecoveryBlockedError';
   }
 }
 
@@ -50,7 +50,7 @@ export async function recoverQuarantinedCapture(input: {
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const code = extractErrorCodeFromError(error) ?? 'RDC_RECOVERY_RESULT_UNVERIFIED';
+    const code = extractErrorCodeFromError(error) ?? 'GPU_RECOVERY_RESULT_UNVERIFIED';
     return { status: 'blocked', code, reason: message, exit: captureExitFor(code) };
   }
 }

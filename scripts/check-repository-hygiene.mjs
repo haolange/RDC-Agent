@@ -136,10 +136,10 @@ if (existsSync(designsRoot)) {
     const absolute = path.join(designsRoot, entry);
     return !entry.startsWith('.') && statSync(absolute).isDirectory();
   });
-  const unexpectedDesigns = designEntries.filter((entry) => entry !== 'rdc-agent-design-system');
+  const unexpectedDesigns = designEntries.filter((entry) => entry !== 'gpu-agent-design-system');
   if (unexpectedDesigns.length > 0) {
     fail(
-      `designs/ may only contain rdc-agent-design-system; remove review prototypes:\n${unexpectedDesigns.join('\n')}`,
+      `designs/ may only contain gpu-agent-design-system; remove review prototypes:\n${unexpectedDesigns.join('\n')}`,
     );
   }
 }
@@ -151,7 +151,7 @@ for (const required of ['pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
   if (!existsSync(path.join(repoRoot, required))) fail(`Required pnpm file is missing: ${required}`);
 }
 const workspaceConfig = read('pnpm-workspace.yaml');
-if (!/^storeDir: ~\/.cache\/rdc-agent\/pnpm-store$/m.test(workspaceConfig))
+if (!/^storeDir: ~\/.cache\/gpu-agent\/pnpm-store$/m.test(workspaceConfig))
   fail('pnpm-workspace.yaml must enforce the per-user pnpm store.');
 if (!/^preferOffline: true$/m.test(workspaceConfig)) fail('pnpm-workspace.yaml must prefer the local pnpm store.');
 if (!/^ {2}yauzl: 3\.3\.1$/m.test(workspaceConfig)) {
@@ -162,12 +162,12 @@ const packageJson = JSON.parse(read('package.json'));
 if (packageJson.packageManager !== 'pnpm@11.7.0') fail('packageManager must be pnpm@11.7.0.');
 if (packageJson.build) fail('electron-builder configuration must live only in electron-builder.json.');
 const canonicalScripts = {
-  start: 'node scripts/launch-rdc-agent.mjs --mode desktop',
-  dev: 'node scripts/launch-rdc-agent.mjs --mode desktop-dev',
-  'start:human': 'node scripts/launch-rdc-agent.mjs --mode desktop',
-  'start:human:dev': 'node scripts/launch-rdc-agent.mjs --mode desktop-dev',
-  'start:agent-browser': 'node scripts/launch-rdc-agent.mjs --mode browser',
-  'start:agent-browser:dev': 'node scripts/launch-rdc-agent.mjs --mode browser-dev',
+  start: 'node scripts/launch-gpu-agent.mjs --mode desktop',
+  dev: 'node scripts/launch-gpu-agent.mjs --mode desktop-dev',
+  'start:human': 'node scripts/launch-gpu-agent.mjs --mode desktop',
+  'start:human:dev': 'node scripts/launch-gpu-agent.mjs --mode desktop-dev',
+  'start:agent-browser': 'node scripts/launch-gpu-agent.mjs --mode browser',
+  'start:agent-browser:dev': 'node scripts/launch-gpu-agent.mjs --mode browser-dev',
 };
 for (const [name, command] of Object.entries(canonicalScripts)) {
   if (packageJson.scripts?.[name] !== command) fail(`Script ${name} must route through the shared launcher.`);
@@ -180,14 +180,14 @@ if (!existsSync(path.join(repoRoot, 'scripts/smoke-agent-browser-qa.mjs'))) {
   fail('Missing scripts/smoke-agent-browser-qa.mjs for Browser QA smoke.');
 }
 
-const launcherSource = read('scripts/launch-rdc-agent.mjs');
-if (!/RDC_AGENT_BROWSER_QA:\s*headless\s*\?\s*'1'\s*:\s*'0'/.test(launcherSource)) {
+const launcherSource = read('scripts/launch-gpu-agent.mjs');
+if (!/GPU_AGENT_BROWSER_QA:\s*headless\s*\?\s*'1'\s*:\s*'0'/.test(launcherSource)) {
   fail(
-    'launch-rdc-agent.mjs must set RDC_AGENT_BROWSER_QA only for browser/headless modes (not desktop/release defaults).',
+    'launch-gpu-agent.mjs must set GPU_AGENT_BROWSER_QA only for browser/headless modes (not desktop/release defaults).',
   );
 }
-if (/RDC_AGENT_BROWSER_QA:\s*'1'/.test(launcherSource) && !/headless\s*\?\s*'1'/.test(launcherSource)) {
-  fail('launch-rdc-agent.mjs must not hard-code RDC_AGENT_BROWSER_QA=1 for all modes.');
+if (/GPU_AGENT_BROWSER_QA:\s*'1'/.test(launcherSource) && !/headless\s*\?\s*'1'/.test(launcherSource)) {
+  fail('launch-gpu-agent.mjs must not hard-code GPU_AGENT_BROWSER_QA=1 for all modes.');
 }
 
 const operationalFiles = [
@@ -219,7 +219,7 @@ for (const forbidden of [
   'start:agent-browser',
   'smoke:agent-browser',
   'open-agent-browser-qa.html',
-  'RDC_AGENT_BROWSER_QA',
+  'GPU_AGENT_BROWSER_QA',
 ]) {
   if (builderText.includes(forbidden)) {
     fail(`electron-builder.json must not treat Browser QA (${forbidden}) as a packaged user entry.`);

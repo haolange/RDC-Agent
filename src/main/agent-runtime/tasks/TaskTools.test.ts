@@ -22,7 +22,7 @@ function textOf(result: { content: Array<{ type: string; text?: string }> }): st
 
 describe('TaskTools', () => {
   it('keeps the user wording on a continued Task without converting a planning estimate to a resource limit', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(resolvingStore(dir));
     const description = '用户说「最多替换两次」。预计另外取样四次。';
@@ -41,7 +41,7 @@ describe('TaskTools', () => {
     expect(execution?.budget?.maxToolCalls).toBeUndefined();
   });
   it('does not acknowledge a result without settling its execution', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(resolvingStore(dir));
     const task = await registry.createTask('Investigate before review');
@@ -102,7 +102,7 @@ describe('TaskTools', () => {
   });
 
   it('binds the host-read hash of a result URI and keeps the Task active for a reference naming no result', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(resolvingStore(dir));
     const task = await registry.createTask('Produce reviewable result');
@@ -129,7 +129,7 @@ describe('TaskTools', () => {
   });
 
   it('explains and preserves dependencies between tasks created in the same batch', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     const byName = Object.fromEntries(createTaskTools(registry).map((tool) => [tool.name, tool]));
@@ -154,7 +154,7 @@ describe('TaskTools', () => {
   });
 
   it('executes all five task tools', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     const tools = createTaskTools(registry);
@@ -198,7 +198,7 @@ describe('TaskTools', () => {
   });
 
   it('creates a durable parent-child Task relationship through the tool surface', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     const create = createTaskTools(registry).find((tool) => tool.name === 'task_create')!;
@@ -210,7 +210,7 @@ describe('TaskTools', () => {
   });
 
   it('refuses premature settlement without starting work and accepts a separate start and result', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     const task = await registry.createTask('Rule violation');
@@ -232,7 +232,7 @@ describe('TaskTools', () => {
   });
 
   it('requires an explicit continuation flag and a later host turn to resume the same cancelled goal', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     const task = await registry.createTask('Resume without a replacement Task');
@@ -262,7 +262,7 @@ describe('TaskTools', () => {
   });
 
   it('binds tool-created Tasks to the current turn without exposing an agent-provided owner', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     const creationTurnRef = 'turn:stopped:generation:1';
@@ -275,7 +275,7 @@ describe('TaskTools', () => {
   });
 
   it('does not let a delegated scope resume a cancelled descendant', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
     roots.push(dir);
     const registry = new TaskRegistry(dir);
     const parent = await registry.createTask('Parent');
@@ -294,7 +294,7 @@ describe('TaskTools', () => {
 
   describe('answers the program already holds', () => {
     const open = async (store: (dir: string) => FileTaskStore = resolvingStore) => {
-      const dir = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-tools-'));
+      const dir = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-tools-'));
       roots.push(dir);
       const registry = new TaskRegistry(store(dir));
       const tools = createTaskTools(registry);

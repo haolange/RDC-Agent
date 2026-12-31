@@ -3,14 +3,14 @@ import os from 'os';
 import path from 'path';
 import YAML from 'yaml';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CANONICAL_HOOK_EVENTS } from '@shared/types/rdcRuntime';
+import { CANONICAL_HOOK_EVENTS } from '@shared/types/gpuRuntime';
 import { directoryLinkType } from '../platform/paths';
 import { currentHost } from '../platform/host';
 import { HookEngine } from './HookEngine';
 
 const roots: string[] = [];
 const makeRoot = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-hook-fp-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-hook-fp-'));
   roots.push(root);
   return root;
 };
@@ -45,7 +45,7 @@ describe('HookEngine trust fingerprint', () => {
     expect(CANONICAL_HOOK_EVENTS).toHaveLength(12);
     const repoRoot = path.resolve(__dirname, '../../..');
     const dispatchSources = [
-      'src/main/rdc/sessionLifecycle.ts',
+      'src/main/gpu-tool/sessionLifecycle.ts',
       'src/main/hooks/runtimeHookDispatch.ts',
       'src/main/agent-runtime/interactions/applyDeclaredHandoff.ts',
       'src/main/agent-runtime/orchestration/AgentTurnRunner.ts',
@@ -116,7 +116,7 @@ describe('HookEngine trust fingerprint', () => {
   it('keeps trust across restart and revokes explicit trust', () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     writeHook(hooks, 'check', { event: 'tool.after-call', ...nodeInline('process.exit(0)') });
     const trustPath = path.join(root, 'trust.json');
     const first = new HookEngine(trustPath);
@@ -133,7 +133,7 @@ describe('HookEngine trust fingerprint', () => {
   it('does not trust a hook from a trust file in an unrecognized shape', () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     writeHook(hooks, 'check', { event: 'permission.denied', ...nodeInline('process.exit(0)') });
     const trustPath = path.join(root, 'trust.json');
     const engine = new HookEngine(trustPath);
@@ -155,7 +155,7 @@ describe('HookEngine trust fingerprint', () => {
   it('requires retrust when referenced script bytes change', () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
     const script = path.join(hooks, 'run.mjs');
     fs.writeFileSync(script, 'process.exit(0)\n');
@@ -181,7 +181,7 @@ describe('HookEngine trust fingerprint', () => {
   it('requires retrust when an extensionless relative script changes', () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     fs.mkdirSync(hooks, { recursive: true });
     const script = path.join(hooks, 'run');
     fs.writeFileSync(script, 'process.exit(0)\n');
@@ -207,8 +207,8 @@ describe('HookEngine trust fingerprint', () => {
     const root = makeRoot();
     const projectA = path.join(root, 'project-a');
     const projectB = path.join(root, 'project-b');
-    const hooksA = path.join(projectA, '.rdc-agent', 'hooks');
-    const hooksB = path.join(projectB, '.rdc-agent', 'hooks');
+    const hooksA = path.join(projectA, '.gpu-agent', 'hooks');
+    const hooksB = path.join(projectB, '.gpu-agent', 'hooks');
     const userHooks = path.join(root, 'user');
     writeHook(hooksA, 'check', { event: 'tool.after-call', ...nodeInline('process.exit(0)') });
     writeHook(hooksB, 'check', { event: 'tool.after-call', ...nodeInline('process.exit(0)') });
@@ -231,12 +231,12 @@ describe('HookEngine trust fingerprint', () => {
   it('requires retrust when the same basename resolves to a different PATH executable', () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     const dirA = path.join(root, 'bin-a');
     const dirB = path.join(root, 'bin-b');
     fs.mkdirSync(dirA, { recursive: true });
     fs.mkdirSync(dirB, { recursive: true });
-    const toolName = currentHost().isWindows ? 'rdc-hook-probe.cmd' : 'rdc-hook-probe';
+    const toolName = currentHost().isWindows ? 'gpu-hook-probe.cmd' : 'gpu-hook-probe';
     fs.writeFileSync(path.join(dirA, toolName), currentHost().isWindows ? '@echo a\r\n' : '#!/bin/sh\necho a\n');
     fs.writeFileSync(path.join(dirB, toolName), currentHost().isWindows ? '@echo b\r\n' : '#!/bin/sh\necho b\n');
     if (!currentHost().isWindows) {
@@ -271,7 +271,7 @@ describe('HookEngine trust fingerprint', () => {
   it('requires retrust when symlink realpath changes with identical bytes', () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     const targetA = path.join(root, 'target-a');
     const targetB = path.join(root, 'target-b');
     const linkDir = path.join(hooks, 'scripts');
@@ -306,7 +306,7 @@ describe('HookEngine trust fingerprint', () => {
   it('requires retrust when command resolution changes', () => {
     const root = makeRoot();
     const project = path.join(root, 'project');
-    const hooks = path.join(project, '.rdc-agent', 'hooks');
+    const hooks = path.join(project, '.gpu-agent', 'hooks');
     const toolA = path.join(root, currentHost().isWindows ? 'tool-a.cmd' : 'tool-a');
     const toolB = path.join(root, currentHost().isWindows ? 'tool-b.cmd' : 'tool-b');
     fs.writeFileSync(toolA, currentHost().isWindows ? '@echo a\r\n' : '#!/bin/sh\necho a\n');

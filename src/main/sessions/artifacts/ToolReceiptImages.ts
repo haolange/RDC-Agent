@@ -16,7 +16,7 @@ export const StoredToolImageRefSchema = z.object({
 }) satisfies z.ZodType<StoredToolImageRef>;
 
 const TOOL_RECEIPT_URI = /^session:\/\/tool-outputs\/[^/]+\.json$/u;
-const RDC_RECEIPT_URI = /^session:\/\/tool-outputs\/rdc-receipt-/u;
+const GPU_RECEIPT_URI = /^session:\/\/tool-outputs\/gpu-receipt-/u;
 
 /**
  * The images a tool-result receipt lists: those the model saw and any evidence pixels kept beside them, such as a
@@ -105,7 +105,7 @@ const listedImagesByOwner = new Map<
 function scanReceiptImages(resolver: SessionArtifactResolver, owner: string) {
   const receipts = resolver
     .list(owner, 'tool-outputs')
-    .filter((uri) => TOOL_RECEIPT_URI.test(uri) && !RDC_RECEIPT_URI.test(uri));
+    .filter((uri) => TOOL_RECEIPT_URI.test(uri) && !GPU_RECEIPT_URI.test(uri));
   const key = receipts.join('\n');
   const cached = listedImagesByOwner.get(owner);
   if (cached?.receipts === key) return cached;

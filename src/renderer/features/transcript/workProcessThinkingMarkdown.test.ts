@@ -79,7 +79,7 @@ const gptSummaryTrace: ConversationWorkTrace = {
           toolName: 'glob',
           status: 'complete',
           argsPreview: JSON.stringify({ pattern: '*' }),
-          resultPreview: JSON.stringify({ files: ['.rdc-agent/.gitignore'] }),
+          resultPreview: JSON.stringify({ files: ['.gpu-agent/.gitignore'] }),
           displayOrder: 3,
           startedAt: now + 200,
           completedAt: now + 356,

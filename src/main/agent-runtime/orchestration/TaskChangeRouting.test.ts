@@ -32,7 +32,7 @@ const registry = (origin?: string) =>
   new TaskRegistry(new FileTaskStore(root, { changeScope: 'session' }), origin ? { changeOrigin: origin } : {});
 
 beforeEach(async () => {
-  root = await mkdtemp(path.join(os.tmpdir(), 'rdc-task-routing-'));
+  root = await mkdtemp(path.join(os.tmpdir(), 'gpu-task-routing-'));
   scheduled.length = 0;
   turns.clear();
   stop = routeTaskChanges(activeTurns);

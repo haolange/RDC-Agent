@@ -24,7 +24,7 @@ const STRIP_FROM_UPSTREAM = new Set(['cookie', 'authorization', 'proxy-authoriza
 
 function shouldStripUpstreamHeader(name: string): boolean {
   const key = name.toLowerCase();
-  return HOP_BY_HOP.has(key) || STRIP_FROM_UPSTREAM.has(key) || key.startsWith('x-rdc-');
+  return HOP_BY_HOP.has(key) || STRIP_FROM_UPSTREAM.has(key) || key.startsWith('x-gpu-');
 }
 
 /** Copy request headers to Vite without leaking bridge auth. */

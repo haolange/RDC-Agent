@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { materializeAgentUserInput } from '../agent-runtime/attachments/ConversationAttachmentMaterializer';
 import { materializedText, attachmentTempRoot, writeFileAttachment } from '../testing/attachmentTestSupport';
 
-const tempRoot = attachmentTempRoot('rdc-att-mat-');
+const tempRoot = attachmentTempRoot('gpu-att-mat-');
 
 const EMPTY_PDF = '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n';
 

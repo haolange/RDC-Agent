@@ -7,7 +7,7 @@ import type { HookDefinition } from './hookTypes';
 
 const roots: string[] = [];
 const makeRoot = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-hook-fp-unit-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-hook-fp-unit-'));
   roots.push(root);
   return root;
 };

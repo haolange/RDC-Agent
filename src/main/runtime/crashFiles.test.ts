@@ -19,7 +19,7 @@ describe('crash files', () => {
   };
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-crash-files-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-crash-files-'));
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

@@ -1,12 +1,12 @@
 import { create } from 'zustand';
-import type { AgentEvent, RdcOperationProgress } from '@shared/types/agentRuntime';
+import type { AgentEvent, GpuOperationProgress } from '@shared/types/agentRuntime';
 
 /**
  * Where each running tool call of the active session stands, from the ephemeral `tool.progress` events. Nothing here
  * is persisted: a call's entry goes when it settles, every entry goes when the run ends, and a reload starts empty.
  */
 interface ToolProgressState {
-  byToolCall: Record<string, RdcOperationProgress>;
+  byToolCall: Record<string, GpuOperationProgress>;
   apply: (event: AgentEvent) => void;
   reset: () => void;
 }

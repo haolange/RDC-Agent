@@ -34,7 +34,7 @@ describe('secret storage policy', () => {
 
 describe('secret file hardening', () => {
   it('restricts POSIX mode bits to the owner', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-secret-mode-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-secret-mode-'));
     try {
       const file = path.join(root, 'provider-secrets.json');
       fs.writeFileSync(file, '{}', { mode: 0o644 });

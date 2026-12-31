@@ -42,7 +42,7 @@ const FORBIDDEN_RULES = [
   {
     id: 'knowledge.forbidden.skill.full-library-inject',
     file: 'resources/agent-runtime/skills',
-    pattern: 'knowledge-state\\.json|~/?\\.rdc-agent/knowledge[\\s\\S]{0,80}inject',
+    pattern: 'knowledge-state\\.json|~/?\\.gpu-agent/knowledge[\\s\\S]{0,80}inject',
     probe: 'walk-pattern',
     note: 'Knowledge skills must not inject the durable store or full library into the prompt',
   },

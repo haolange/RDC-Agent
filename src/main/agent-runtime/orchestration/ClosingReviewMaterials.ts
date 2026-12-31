@@ -10,7 +10,7 @@ import {
   collectInvestigationClosingFacts,
   type InvestigationClosingFacts,
 } from '../../investigation/investigationClosingFacts';
-import { rdcExecutionReceipts } from '../../rdc/RdcExecutionReceipts';
+import { gpuExecutionReceipts } from '../../gpu-tool/GpuExecutionReceipts';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { semanticToolResultDigest, stableDigest } from '../agent/LoopProgressGuard';
@@ -132,7 +132,7 @@ export interface ClosingReviewSubject {
 /** Where a closing review reads the session's durable facts; the defaults are the process-wide stores. */
 export interface ClosingReviewSources {
   investigation: Pick<typeof investigationArtifactService, 'snapshot'>;
-  receipts: Pick<typeof rdcExecutionReceipts, 'listWithRefs'>;
+  receipts: Pick<typeof gpuExecutionReceipts, 'listWithRefs'>;
   tasks: (sessionId: string) => Pick<TaskRegistry, 'readConsistentSnapshot'>;
   toolOutputCount: (sessionId: string) => number;
   readPlan: (sessionId: string, uri: string, hash: string) => string;
@@ -142,7 +142,7 @@ export interface ClosingReviewSources {
 
 export const closingReviewSources: ClosingReviewSources = {
   investigation: investigationArtifactService,
-  receipts: rdcExecutionReceipts,
+  receipts: gpuExecutionReceipts,
   tasks: (sessionId) => new TaskRegistry(createSessionTaskStore(sessionId)),
   toolOutputCount: (sessionId) => sessionArtifactResolver.list(sessionId, 'tool-outputs').length,
   readPlan: (sessionId, uri, hash) => planArtifactWriter.readMarkdown(sessionId, uri, hash).markdown,

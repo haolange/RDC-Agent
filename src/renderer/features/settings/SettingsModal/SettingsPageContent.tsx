@@ -9,7 +9,7 @@ import { HooksSettings } from './sections/HooksSettings';
 import { PolicySettings } from './sections/PolicySettings';
 import type { AppSettings } from '@shared/types/settings';
 import type { useSettingsModal } from './useSettingsModal';
-import type { useRdcRuntimeOverview } from './useRdcRuntimeOverview';
+import type { useGpuRuntimeOverview } from './useGpuRuntimeOverview';
 
 type PageState = Pick<
   ReturnType<typeof useSettingsModal>,
@@ -46,10 +46,10 @@ type PageState = Pick<
   | 'loadAgentBuiltinComparison'
   | 'previewProjectAgentTrust'
   | 'handleTrustProjectAgent'
-  | 'rdcCliDraft'
+  | 'gpuCliDraft'
   | 'codeInterpreterDraft'
   | 'shellDraft'
-  | 'setRdcCliDraft'
+  | 'setGpuCliDraft'
   | 'setCodeInterpreterDraft'
   | 'setShellDraft'
   | 'handleSaveToolsConfig'
@@ -58,7 +58,7 @@ type PageState = Pick<
 interface SettingsPageContentProps {
   modal: PageState;
   settings: AppSettings;
-  runtime: Pick<ReturnType<typeof useRdcRuntimeOverview>, 'overview' | 'setOverview'>;
+  runtime: Pick<ReturnType<typeof useGpuRuntimeOverview>, 'overview' | 'setOverview'>;
   resourceScope: 'user' | 'project';
   setResourceScope: (scope: 'user' | 'project') => void;
   setResourceDraftDirty: (dirty: boolean) => void;
@@ -105,10 +105,10 @@ export function SettingsPageContent({
     previewProjectAgentTrust,
     handleTrustProjectAgent,
     loadAgentBuiltinComparison,
-    rdcCliDraft,
+    gpuCliDraft,
     codeInterpreterDraft,
     shellDraft,
-    setRdcCliDraft,
+    setGpuCliDraft,
     setCodeInterpreterDraft,
     setShellDraft,
     handleSaveToolsConfig,
@@ -203,10 +203,10 @@ export function SettingsPageContent({
             />
           </div>
           <ToolsSettings
-            rdcCliDraft={rdcCliDraft}
+            gpuCliDraft={gpuCliDraft}
             codeInterpreterDraft={codeInterpreterDraft}
             shellDraft={shellDraft}
-            onRdcCliDraftChange={setRdcCliDraft}
+            onGpuCliDraftChange={setGpuCliDraft}
             onCodeInterpreterDraftChange={setCodeInterpreterDraft}
             onShellDraftChange={setShellDraft}
             onSaveToolsConfig={handleSaveToolsConfig}

@@ -1,4 +1,4 @@
-import { rdcExecutionReceipts, type RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { gpuExecutionReceipts, type GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { investigationArtifactService, type InvestigationArtifactService } from './InvestigationArtifactService';
 import { figuresForRecord } from './figures/investigationFigures';
@@ -17,13 +17,13 @@ import type { InvestigationSnapshot } from './InvestigationSnapshot';
 export interface RendererReadDeps {
   service: InvestigationArtifactService;
   resolver: SessionArtifactResolver;
-  receipts: RdcExecutionReceipts;
+  receipts: GpuExecutionReceipts;
 }
 
 const DEFAULT_DEPS: RendererReadDeps = {
   service: investigationArtifactService,
   resolver: sessionArtifactResolver,
-  receipts: rdcExecutionReceipts,
+  receipts: gpuExecutionReceipts,
 };
 
 /**

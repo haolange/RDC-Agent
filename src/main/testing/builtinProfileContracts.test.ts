@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 function copyBuiltinRuntime(): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-profile-contract-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-profile-contract-'));
   tempRoots.push(root);
   cpSync(path.join(repoRoot, 'resources', 'agent-runtime'), path.join(root, 'resources', 'agent-runtime'), {
     recursive: true,
@@ -36,10 +36,10 @@ describe('builtin profile contracts', () => {
     const root = copyBuiltinRuntime();
     const file = path.join(root, 'resources', 'agent-runtime', 'agents', 'verifier.agent.md');
     const source = readFileSync(file, 'utf8');
-    const mutated = source.replace('  - artifact_read\n', '  - artifact_read\n  - rdc\n');
+    const mutated = source.replace('  - artifact_read\n', '  - artifact_read\n  - gpu\n');
     expect(mutated).not.toBe(source);
     writeFileSync(file, mutated, 'utf8');
-    expect(() => assertBuiltinProfileContracts(root)).toThrow(/verifier tools must not include rdc/);
+    expect(() => assertBuiltinProfileContracts(root)).toThrow(/verifier tools must not include gpu/);
   });
 
   it('fails when a mission profile gains write tools or drops its coordinator skill', () => {
@@ -124,7 +124,7 @@ describe('builtin profile contracts', () => {
   it('fails closed on unknown tool tokens and malformed handoffs via the runtime parser', () => {
     const unknownToken = `---
 name: General
-target: rdc-agent
+target: gpu-agent
 tools:
   - bash
 handoffs: []
@@ -138,7 +138,7 @@ body
 
     const malformedHandoff = `---
 name: General
-target: rdc-agent
+target: gpu-agent
 tools:
   - read
 handoffs:

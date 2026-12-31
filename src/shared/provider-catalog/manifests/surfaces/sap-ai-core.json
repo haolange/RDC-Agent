@@ -32,8 +32,8 @@
       "surface": "sap-ai-core"
     },
     {
-      "id": "rdc-agent:sap-ai-core:0",
-      "sourceKind": "rdc-agent",
+      "id": "gpu-agent:sap-ai-core:0",
+      "sourceKind": "gpu-agent",
       "sourceRevision": "provider-registry-v4",
       "refreshedAt": "2026-07-15",
       "surface": "sap-ai-core"
@@ -54,7 +54,7 @@
       "surface": "sap-ai-core"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:sap-ai-core:0",
+  "defaultFactSourceId": "gpu-agent:sap-ai-core:0",
   "connectionSchema": {
     "primarySecretFieldId": "AICORE_SERVICE_KEY",
     "endpointTemplate": "${AICORE_AI_API_URL}",
@@ -213,7 +213,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gemini-3.1-flash-lite",
@@ -297,7 +297,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "anthropic--claude-4.6-sonnet",
@@ -381,7 +381,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gemini-2.5-pro",
@@ -465,7 +465,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gpt-5",
@@ -548,7 +548,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gemini-2.5-flash",
@@ -632,7 +632,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gemini-3.5-flash",
@@ -716,7 +716,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "anthropic--claude-4.5-haiku",
@@ -799,7 +799,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "anthropic--claude-4.6-opus",
@@ -883,7 +883,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gemini-2.5-flash-lite",
@@ -967,7 +967,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "sonar",
@@ -1051,7 +1051,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "sonar-pro",
@@ -1135,7 +1135,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gpt-5.4",
@@ -1219,7 +1219,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gpt-4.1",
@@ -1304,7 +1304,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gpt-5-mini",
@@ -1387,7 +1387,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gpt-4.1-mini",
@@ -1472,7 +1472,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "sonar-deep-research",
@@ -1555,7 +1555,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gpt-5-nano",
@@ -1638,7 +1638,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "anthropic--claude-4.7-opus",
@@ -1722,7 +1722,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     },
     {
       "modelId": "gpt-5.5",
@@ -1806,7 +1806,7 @@
           }
         }
       },
-      "factSourceId": "rdc-agent:sap-ai-core:0"
+      "factSourceId": "gpu-agent:sap-ai-core:0"
     }
   ],
   "protocolOverrides": [],

@@ -27,7 +27,7 @@ const base = {
 };
 
 describe('POSIX process primitives', () => {
-  it('reads the RDC-Tool Linux birth token and treats zombies and missing pids as exited', () => {
+  it('reads the GPU Tool Linux birth token and treats zombies and missing pids as exited', () => {
     const { backend } = fakeProc({
       ...base,
       '/proc/42/stat': stat(42, 'S', 42, 987654),
@@ -67,8 +67,8 @@ describe('POSIX process primitives', () => {
   });
 
   it('reads the NUL-separated command line', () => {
-    const { backend } = fakeProc({ ...base, '/proc/42/cmdline': 'python\0-m\0rdc_tool.daemon.server\0' });
-    expect(backend.readCommandLine(42)).toBe('python -m rdc_tool.daemon.server');
+    const { backend } = fakeProc({ ...base, '/proc/42/cmdline': 'python\0-m\0gpu_tool.daemon.server\0' });
+    expect(backend.readCommandLine(42)).toBe('python -m gpu_tool.daemon.server');
     expect(backend.readCommandLine(44)).toBeNull();
   });
 });

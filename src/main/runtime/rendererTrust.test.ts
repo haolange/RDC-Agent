@@ -7,8 +7,8 @@ import { isTrustedRendererUrl, openExternalHttps, trustRendererEntry } from './r
 
 describe('renderer trust', () => {
   it('trusts only the exact packaged entry file, never another local page', () => {
-    trustRendererEntry('file:///opt/rdc-agent/resources/app/out/renderer/index.html');
-    expect(isTrustedRendererUrl('file:///opt/rdc-agent/resources/app/out/renderer/index.html#/settings')).toBe(true);
+    trustRendererEntry('file:///opt/gpu-agent/resources/app/out/renderer/index.html');
+    expect(isTrustedRendererUrl('file:///opt/gpu-agent/resources/app/out/renderer/index.html#/settings')).toBe(true);
     expect(isTrustedRendererUrl('file:///home/user/Downloads/report.html')).toBe(false);
     expect(isTrustedRendererUrl(undefined)).toBe(false);
   });

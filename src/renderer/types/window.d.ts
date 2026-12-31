@@ -5,8 +5,8 @@ declare global {
   interface Window {
     electronAPI: ElectronAPI;
     /** Exposed by the desktop preload; absent under the Browser QA bridge. */
-    rdcIpc?: DesktopIpc;
-    rdcDesktop?: {
+    gpuIpc?: DesktopIpc;
+    gpuDesktop?: {
       getPathForFile(file: File): string | null;
     };
   }

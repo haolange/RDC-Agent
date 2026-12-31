@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import { applyRequestPlanFacts } from './RequestPlanFacts';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 import type { ResolvedReasoningSelection } from '@shared/types/modelCapability';
 
 const base: PromptPlan = {

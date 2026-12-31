@@ -23,7 +23,7 @@ it('a closed Settings modal copies the providers once, not on every render', asy
   const settings = {
     profile: {},
     llm: { providers: [provider], agentRoutes: [] },
-    tooling: { rdcCli: {}, codeInterpreter: {}, shell: {} },
+    tooling: { gpuCli: {}, codeInterpreter: {}, shell: {} },
     agents: { definitions: [], globalInstructions: '' },
   } as unknown as AppSettings;
   function Probe({ tick }: { tick: number }) {

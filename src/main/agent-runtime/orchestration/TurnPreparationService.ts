@@ -9,17 +9,17 @@ import { charsToTokens } from '@shared/utils/tokens';
 import { resolveCompactionThresholdTokens, resolveEffectiveCompactionPercent } from '@shared/utils/contextBudget';
 import { nowMs } from '@shared/utils/id';
 import { requiredDeliverables } from '@shared/utils/deliverablePolicy';
-import { bindRdcTurn, freezeRdcTurnBinding, rdcBindingFingerprint } from '../../rdc/RdcTurnBindings';
-import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
+import { bindGpuTurn, freezeGpuTurnBinding, gpuBindingFingerprint } from '../../gpu-tool/GpuTurnBindings';
+import { resolveGpuToolCapabilities } from '../../gpu-tool/GpuToolCapabilities';
 import { applyEffectiveTools, approvedExecutionOfferFact } from '../prompt/PromptPlanBuilder';
 import { hashScopedResource } from '../../runtime/ScopedResourceResolver';
 import { approvedInvestigationContract } from '../../sessions/run/approvedInvestigationContract';
 import { planArtifactWriter } from '../../sessions/run/sessionPlanArtifact';
 import { approvedExecutionOfferForAgent } from '../../sessions/run/handoffSkills';
 import { assertExecutionOfferSkillCompatibility } from '../interactions/handoffSkillCompatibility';
-import { assertRdcContextLeaseOwnership, quarantinedRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
-import { withRdcHostRuntimeEnv } from '../../rdc/withRdcHostRuntimeEnv';
-import { rdcCliInvokerService } from '../../rdc/RdcCliInvokerService';
+import { assertGpuContextLeaseOwnership, quarantinedGpuContextLease } from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { withGpuHostRuntimeEnv } from '../../gpu-tool/withGpuHostRuntimeEnv';
+import { gpuCliInvokerService } from '../../gpu-tool/GpuCliInvokerService';
 import { turnPreparationWorkerPool } from '../context/TurnPreparationWorkerPool';
 import { promptCacheCompiler } from '../prompt/PromptCacheCompiler';
 import { requestPlanHeaders } from '../providers/requestPlanWire';
@@ -47,8 +47,8 @@ import {
   type ResolvedRuntimeTools,
 } from './orchestratorTypes';
 import type { AgentModelSettings } from '@shared/types/settings';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
-import type { RdcCliInvokerSettings } from '@shared/types/settings';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
+import type { GpuCliInvokerSettings } from '@shared/types/settings';
 import type { EffectiveAgentProfile } from '../../settings/agent-manifests/agentRuntimeTypes';
 import type { ContextUsageBreakdownEntry, PreparedTurnContextSummary } from '@shared/types/session';
 import type { EffectiveModel, RequestPlan } from '@shared/types/providerCapability';
@@ -181,12 +181,12 @@ interface TurnPreparationInput {
   projectRootPath: string | null;
   projectId: string | null;
   sessionId: string | null;
-  /** The scope whose RDC lease binds this turn; an isolated child prepares without history but runs on its lease. */
-  rdcLeaseSessionId?: string | null;
+  /** The scope whose GPU lease binds this turn; an isolated child prepares without history but runs on its lease. */
+  gpuLeaseSessionId?: string | null;
   visibleTurnIds: string[];
   activeBranchId?: string | null;
   signal?: AbortSignal;
-  excludeRdcLeaseTools?: boolean;
+  excludeGpuLeaseTools?: boolean;
   frozenDelegationCapsule?: import('./delegationCapsule').DelegationCapsule;
   subagentDepth?: number;
   inheritedMaxChildDepth?: number;
@@ -197,7 +197,7 @@ function prepareToolScope(
   input: TurnPreparationInput,
   prompt: PromptPlan,
   compiledPolicy: ReturnType<typeof compileEffectivePolicy>,
-  lease: Awaited<ReturnType<typeof freezeTurnRdcBinding>>['lease'],
+  lease: Awaited<ReturnType<typeof freezeTurnGpuBinding>>['lease'],
 ) {
   const approvedExecution = freezeApprovedExecution(input.sessionId, input.agentId, prompt);
   const approvedExecutionOffer = approvedExecution?.offer ?? null;
@@ -230,16 +230,16 @@ function prepareToolScope(
   });
   const preparedToolAllowlist = skillIntersection ?? input.toolAllowlist;
   const orchestratorOnly = approvedExecution !== null && !input.frozenDelegationCapsule;
-  const excludeRdcLeaseTools =
-    input.excludeRdcLeaseTools === true ||
-    (!!input.frozenDelegationCapsule && !input.frozenDelegationCapsule.domainExtensions?.rdc?.requiresLease);
+  const excludeGpuLeaseTools =
+    input.excludeGpuLeaseTools === true ||
+    (!!input.frozenDelegationCapsule && !input.frozenDelegationCapsule.domainExtensions?.gpu?.requiresLease);
   const accessCeiling = agentAccessCeiling(profile);
   const canUse = (tool: string) =>
     !compiledPolicy.deniedTools.includes(tool) &&
     isToolAllowedByFrozenAllowlist(tool, input.agentId, preparedToolAllowlist);
-  const declared = !excludeRdcLeaseTools && profile.tools.includes('rdc') && canUse('rdc');
-  const rdcCapabilities = declared
-    ? resolveRdcToolCapabilities({
+  const declared = !excludeGpuLeaseTools && profile.tools.includes('gpu') && canUse('gpu');
+  const gpuCapabilities = declared
+    ? resolveGpuToolCapabilities({
         agentId: input.agentId,
         accessCeiling,
         orchestratorOnly,
@@ -251,7 +251,7 @@ function prepareToolScope(
   if (input.frozenDelegationCapsule) {
     const refs = [...input.frozenDelegationCapsule.inputArtifactRefs, ...input.frozenDelegationCapsule.challengeRefs];
     const missing: string[] = [];
-    if (input.frozenDelegationCapsule.domainExtensions?.rdc?.requiresLease && !rdcCapabilities) missing.push('rdc');
+    if (input.frozenDelegationCapsule.domainExtensions?.gpu?.requiresLease && !gpuCapabilities) missing.push('gpu');
     if (!canUse('turn_complete')) missing.push('turn_complete');
     if (
       refs.length &&
@@ -274,9 +274,9 @@ function prepareToolScope(
     skillIntersection,
     preparedToolAllowlist,
     orchestratorOnly,
-    excludeRdcLeaseTools,
+    excludeGpuLeaseTools,
     accessCeiling,
-    rdcCapabilities,
+    gpuCapabilities,
   };
 }
 
@@ -320,7 +320,7 @@ export class TurnPreparationService {
     // Compile the immutable policy before acquiring any external MCP lease.
     // Invalid policy must not spawn processes or establish network connections.
     const turnSettings = settingsService.snapshot().user;
-    const { rdcBinding, lease } = await freezeTurnRdcBinding(input, turnSettings.tooling.rdcCli);
+    const { gpuBinding, lease } = await freezeTurnGpuBinding(input, turnSettings.tooling.gpuCli);
     throwIfCancelled();
     const compiledPolicy = compileEffectivePolicy(input.projectRootPath);
     const prompt = applyExecutionLimitFacts(input.promptPlan, {
@@ -341,9 +341,9 @@ export class TurnPreparationService {
       skillIntersection,
       preparedToolAllowlist,
       orchestratorOnly,
-      excludeRdcLeaseTools,
+      excludeGpuLeaseTools,
       accessCeiling,
-      rdcCapabilities,
+      gpuCapabilities,
     } = prepareToolScope(input, prompt, compiledPolicy, lease);
     const acquiredMcp = await this.deps.mcp.acquireConnections(
       input.agentId,
@@ -364,7 +364,7 @@ export class TurnPreparationService {
         input.projectId,
         input.projectRootPath,
         mcpLease?.poolKey ?? null,
-        { excludeRdcLeaseTools, excludeSubagent, accessCeiling, rdcCapabilities },
+        { excludeGpuLeaseTools, excludeSubagent, accessCeiling, gpuCapabilities },
       );
       const executionScopeId = resolveExecutionScopeId(input.sessionId);
       const { intelligentUi, activatedDeferredTools, injected, deferred } = this.selectTools(
@@ -439,13 +439,13 @@ export class TurnPreparationService {
       const initialMessages = compactedMessages.slice(0, -1);
       // prepareTurn 唯一一次解析 settings → 写入 effectivePlan；runAgentTurn/Executor 不得再读。
       const knowledgeResolution = resolveKnowledgeReadRoots({
-        userKnowledgePath: appPathService.getUserRdcPaths().knowledgePath,
+        userKnowledgePath: appPathService.getUserResourcePaths().knowledgePath,
         projectKnowledgePath: input.projectRootPath
-          ? appPathService.getProjectRdcPaths(input.projectRootPath).knowledgePath
+          ? appPathService.getProjectResourcePaths(input.projectRootPath).knowledgePath
           : null,
       });
       const effectivePlan = buildEffectiveRuntimePlan({
-        rdcBindingFingerprint: rdcBindingFingerprint(rdcBinding),
+        gpuBindingFingerprint: gpuBindingFingerprint(gpuBinding),
         agentId: input.agentId,
         investigationMission: resolvedSkills.investigationMission,
         projectRootPath: input.projectRootPath,
@@ -468,13 +468,13 @@ export class TurnPreparationService {
         mcpDescriptorHash: aggregateMcpDescriptorHash(profile, input.projectRootPath),
         compactionThresholdPercent: turnSettings.agentRuntime.context.compactionThresholdPercent,
         requiredDeliverables: requiredDeliverables(turnSettings.agentRuntime),
-        excludeRdcLeaseTools,
+        excludeGpuLeaseTools,
         excludeSubagent,
         orchestratorOnly,
-        rdcCapabilities,
+        gpuCapabilities,
         delegationCapsule: input.frozenDelegationCapsule ?? null,
       });
-      bindRdcTurn(effectivePlan, rdcBinding);
+      bindGpuTurn(effectivePlan, gpuBinding);
       const summary: PreparedTurnContextSummary = {
         requestId: input.requestId,
         turnId: input.turnId,
@@ -610,23 +610,23 @@ function freezeApprovedExecution(
 }
 
 /**
- * The turn's RDC binding: the owned lease, or the session's quarantined lease so this turn can run capture_recover on
+ * The turn's GPU binding: the owned lease, or the session's quarantined lease so this turn can run capture_recover on
  * it (every other native path still refuses a quarantined lease).
  */
 /** The binding of whichever scope holds the turn's lease; the CLI is a private copy with the host runtime env. */
-async function freezeTurnRdcBinding(
-  input: { sessionId: string | null; rdcLeaseSessionId?: string | null; projectId: string | null },
-  settings: RdcCliInvokerSettings,
+async function freezeTurnGpuBinding(
+  input: { sessionId: string | null; gpuLeaseSessionId?: string | null; projectId: string | null },
+  settings: GpuCliInvokerSettings,
 ) {
-  const sessionId = input.rdcLeaseSessionId ?? input.sessionId;
+  const sessionId = input.gpuLeaseSessionId ?? input.sessionId;
   const projectId = input.projectId;
-  const cli = withRdcHostRuntimeEnv(structuredClone(settings));
+  const cli = withGpuHostRuntimeEnv(structuredClone(settings));
   const lease =
-    assertRdcContextLeaseOwnership({ sessionId, projectId }) ??
-    (sessionId && projectId ? quarantinedRdcContextLease({ sessionId, projectId }) : null);
-  const catalog = lease ? await rdcCliInvokerService.loadCatalog(cli, true) : null;
+    assertGpuContextLeaseOwnership({ sessionId, projectId }) ??
+    (sessionId && projectId ? quarantinedGpuContextLease({ sessionId, projectId }) : null);
+  const catalog = lease ? await gpuCliInvokerService.loadCatalog(cli, true) : null;
   return {
-    rdcBinding: freezeRdcTurnBinding(cli, catalog?.tools ?? [], lease),
+    gpuBinding: freezeGpuTurnBinding(cli, catalog?.tools ?? [], lease),
     lease: !lease ? 'offline' : lease.quarantineReason ? 'quarantined' : lease.delegatedFrom ? 'delegated' : 'owned',
   } as const;
 }

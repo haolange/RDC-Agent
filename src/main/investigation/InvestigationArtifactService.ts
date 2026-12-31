@@ -1,4 +1,4 @@
-import { RdcExecutionReceipts } from '../rdc/RdcExecutionReceipts';
+import { GpuExecutionReceipts } from '../gpu-tool/GpuExecutionReceipts';
 import { sessionArtifactResolver, type SessionArtifactResolver } from '../sessions/artifacts/SessionArtifactResolver';
 import { InvestigationError, isInvestigationStoreDegraded, toInvestigationError } from './investigationErrors';
 import { InvestigationFileReader, InvestigationFiles } from './investigationFiles';
@@ -50,7 +50,7 @@ export class InvestigationArtifactService {
     const resolver: SessionArtifactResolver = deps.resolver ?? sessionArtifactResolver;
     this.host = {
       resolver,
-      receiptStore: deps.receiptStore ?? new RdcExecutionReceipts(resolver),
+      receiptStore: deps.receiptStore ?? new GpuExecutionReceipts(resolver),
       recordChecks: new InvestigationRecordChecks(resolver),
     };
     this.files = new InvestigationFileReader(resolver);

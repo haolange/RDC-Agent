@@ -93,7 +93,7 @@ function pngWithTextBytes(count: number): Buffer {
 
 describe('ToolResultArtifactizer', () => {
   it('pins delegated text reads to the grant without asking the model to transcribe a hash', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-delegated-text-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-delegated-text-'));
     roots.push(root);
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = resolverFor(root);
@@ -124,7 +124,7 @@ describe('ToolResultArtifactizer', () => {
     }
   });
   it('delivers executable decoded-text selections for offloaded pages without changing their bytes', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-text-view-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-text-view-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = resolverFor(sessionPath);
@@ -167,7 +167,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('bounds text selections and keeps each pointer at its actual content index', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-text-pointers-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-text-pointers-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const result = artifactizeToolResult({
@@ -194,7 +194,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('pins a small read_image, keeps its pixels, and lists the image leaf', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-small-image-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-small-image-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = resolverFor(sessionPath);
@@ -226,7 +226,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('leaves results at or below the 32 KiB threshold in place', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-below-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-below-'));
     roots.push(sessionPath);
     const small = {
       content: [{ type: 'text' as const, text: 'hello' }],
@@ -245,18 +245,18 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('pins a small native result without hiding its inline data', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-pin-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-pin-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = resolverFor(sessionPath);
     const original = {
       content: [{ type: 'text' as const, text: '{"pixel":0.25}' }],
-      details: { operation: 'rd.texture.get_region_values', exitCode: 0 },
+      details: { operation: 'texture.get_region_values', exitCode: 0 },
     };
     const result = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'tc-native',
-      toolName: 'rdc',
+      toolName: 'gpu',
       result: original,
       resolver,
       pinBelowThreshold: true,
@@ -264,7 +264,7 @@ describe('ToolResultArtifactizer', () => {
     expect(result.content[0]).toEqual(original.content[0]);
     const pinned = (result.details as { evidenceArtifact: { ref: string; hash: string } }).evidenceArtifact;
     expect(pinned.ref).toBe('session://tool-outputs/tc-native.json');
-    expect(pinned).toMatchObject({ owner: 'sess-1', ownerScope: 'product-session', source: { toolName: 'rdc' } });
+    expect(pinned).toMatchObject({ owner: 'sess-1', ownerScope: 'product-session', source: { toolName: 'gpu' } });
     expect(result.content[1]).toEqual({ type: 'text', text: `Evidence ref: ${pinned.ref}\nhash: ${pinned.hash}` });
     const read = readArtifactPage(resolver, 'sess-1', pinned.ref, { expectedHash: pinned.hash });
     const stored = JSON.parse(
@@ -275,7 +275,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it.each([0, 7])('preserves interpreter source and actual output for granted review (exit %s)', (exitCode) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-interpreter-evidence-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-interpreter-evidence-'));
     roots.push(root);
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = resolverFor(root);
@@ -324,7 +324,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('keeps the actual cleanup result when pinning fails at the file quota', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-cleanup-quota-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-cleanup-quota-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = new SessionArtifactResolver({ resolveSessionPath: () => sessionPath, maxToolOutputFiles: 1 });
@@ -333,11 +333,11 @@ describe('ToolResultArtifactizer', () => {
       content: [
         {
           type: 'text' as const,
-          text: JSON.stringify({ result: { ok: true, result_kind: 'rd.debug.finish', data: {} } }),
+          text: JSON.stringify({ result: { ok: true, result_kind: 'shader_debug.finish', data: {} } }),
         },
       ],
       details: {
-        operation: 'rd.debug.finish',
+        operation: 'shader_debug.finish',
         exitCode: 0,
         receipt: { uri: 'session://investigation/receipts/independent.json', hash: 'a'.repeat(64) },
       },
@@ -345,7 +345,7 @@ describe('ToolResultArtifactizer', () => {
     const result = artifactizeToolResult({
       sessionId: 'sess-1',
       toolCallId: 'cleanup',
-      toolName: 'rdc',
+      toolName: 'gpu',
       result: original,
       resolver,
       pinBelowThreshold: true,
@@ -369,11 +369,11 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('reports execution and persistence separately without leaking an oversized result', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-large-quota-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-large-quota-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = new SessionArtifactResolver({ resolveSessionPath: () => sessionPath, maxSessionBytes: 10 });
-    const original = toolFailure('RDC_NATIVE_FAILURE', 'secret-payload'.repeat(5000), {
+    const original = toolFailure('GPU_NATIVE_FAILURE', 'secret-payload'.repeat(5000), {
       receipt: { uri: 'session://investigation/receipts/independent.json', hash: 'a'.repeat(64) },
     });
     const result = artifactizeToolResult({
@@ -395,7 +395,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('explicitly omits oversized metadata as well as oversized output on persistence failure', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-details-quota-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-details-quota-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = new SessionArtifactResolver({ resolveSessionPath: () => sessionPath, maxSessionBytes: 10 });
@@ -416,7 +416,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('offloads oversized successful results to session://tool-outputs', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-over-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-over-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const huge = 'x'.repeat(TOOL_RESULT_ARTIFACTIZE_THRESHOLD_BYTES + 64);
@@ -486,7 +486,7 @@ describe('ToolResultArtifactizer', () => {
     expect(JSON.stringify(denied)).not.toContain(huge.slice(0, 80));
   });
   it('stores large child error output under root, grants exact readback and preserves critical tail', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-child-offload-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-child-offload-'));
     roots.push(root);
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = resolverFor(root);
@@ -540,7 +540,7 @@ describe('ToolResultArtifactizer', () => {
   it.each(['read_image', 'code_interpreter'])(
     'preserves oversized %s image blocks for the model while offloading the full result',
     (toolName) => {
-      const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-vision-'));
+      const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-vision-'));
       roots.push(sessionPath);
       fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
       const resolver = resolverFor(sessionPath);
@@ -609,7 +609,7 @@ describe('ToolResultArtifactizer', () => {
   );
 
   it('keeps a multi-megabyte image resolvable without crossing the JSON artifact cap', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-large-image-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-large-image-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const resolver = resolverFor(sessionPath);
@@ -646,7 +646,7 @@ describe('ToolResultArtifactizer', () => {
   });
 
   it('removes its new image when the manifest cannot fit the session quota', () => {
-    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-art-image-rollback-'));
+    const sessionPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-art-image-rollback-'));
     roots.push(sessionPath);
     fs.writeFileSync(path.join(sessionPath, 'session.json'), '{}');
     const bytes = pngWithTextBytes(40000);

@@ -91,7 +91,7 @@ function parseLockOwner(text: string): z.infer<typeof ReplayLockOwnerSchema> {
 
 const queues = new Map<string, Promise<void>>();
 async function diskLock(projectRoot: string): Promise<() => Promise<void>> {
-  const directory = appPathService.getProjectRdcPaths(projectRoot).projectRdcRoot;
+  const directory = appPathService.getProjectResourcePaths(projectRoot).projectResourceRoot;
   await safePath(projectRoot, directory);
   await fs.mkdir(directory, { recursive: true });
   const target = path.join(directory, 'replay.lock');

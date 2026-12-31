@@ -38,7 +38,7 @@ describe('bounded terminal append transaction', () => {
   const prepare = () => prepareTerminalAppend(root, 'request', 'turn', assistant, context, true, false);
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-terminal-append-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-terminal-append-'));
     fs.writeFileSync(file('conversation.jsonl'), '{"id":"old"}\n');
     fs.writeFileSync(file('session-context.jsonl'), '{"turnId":"old"}\n');
   });
@@ -47,7 +47,7 @@ describe('bounded terminal append transaction', () => {
     if (
       root &&
       path.dirname(root) === path.resolve(os.tmpdir()) &&
-      path.basename(root).startsWith('rdc-terminal-append-') &&
+      path.basename(root).startsWith('gpu-terminal-append-') &&
       !fs.lstatSync(root).isSymbolicLink()
     ) {
       fs.rmSync(root, { recursive: true, force: true });

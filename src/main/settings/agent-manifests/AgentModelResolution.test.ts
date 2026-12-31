@@ -12,9 +12,9 @@ afterEach(() => {
 });
 
 const workspace = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-agent-model-resolution-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-agent-model-resolution-'));
   roots.push(root);
-  return { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'RDC.md') };
+  return { agentsPath: path.join(root, 'agents'), instructionsPath: path.join(root, 'GPU.md') };
 };
 
 it('resolves every builtin from Settings: default first, then a per-Agent field', () => {

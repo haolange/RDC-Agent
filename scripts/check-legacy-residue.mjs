@@ -23,7 +23,7 @@ const token = (...parts) => parts.join('');
 
 const FORBIDDEN = {
   stagedHandoff: token('staged', '_handoff'),
-  leakFile: token('rdc-runtime-leak', '.json'),
+  leakFile: token('gpu-runtime-leak', '.json'),
   planPhases: token('PLAN', '_PHASES'),
   writeScope: 'WriteScope',
   intakeContext: token('Intake', 'Context'),
@@ -37,7 +37,7 @@ const FORBIDDEN = {
   harnessStatus: token('Harness', 'Status'),
   contextPacket: token('Context', 'Packet'),
   legacyGlobalMirror: token('legacy', 'GlobalMirror'),
-  getRdcRuntimeContext: token('getRdc', 'RuntimeContext'),
+  getGpuRuntimeContext: token('getGpu', 'RuntimeContext'),
   legacyFallback: token('legacy', ' fallback'),
   coldDataPascal: token('Cold', 'Data'),
   coldDataCamel: token('cold', 'Data'),
@@ -93,7 +93,7 @@ const isExactSymbolAllowlist = (rel, line, symbol) => {
   if (symbol === FORBIDDEN.writeScope && isAgentManifestWriteScope(line)) return true;
   if (symbol === FORBIDDEN.askTurn && line.includes(FORBIDDEN.groupAskTurns)) return false;
 
-  if (symbol === FORBIDDEN.legacyGlobalMirror || symbol === FORBIDDEN.getRdcRuntimeContext) {
+  if (symbol === FORBIDDEN.legacyGlobalMirror || symbol === FORBIDDEN.getGpuRuntimeContext) {
     if (rel === 'AGENTS.md' && /禁止/.test(line)) return true;
     if (rel.startsWith('docs/contracts/') && /禁止/.test(line)) return true;
     if (rel === 'ARCHITECTURE.md' && /禁止/.test(line)) return true;
@@ -223,7 +223,7 @@ if (!existsSync(harnessPath)) {
 const rules = [
   { id: 'staged_handoff', hits: collectPatternHits(FORBIDDEN.stagedHandoff) },
   {
-    id: 'rdc-runtime-leak.json',
+    id: 'gpu-runtime-leak.json',
     hits: [...collectPatternHits(FORBIDDEN.leakFile), ...collectPathHits(FORBIDDEN.leakFile)],
   },
   { id: 'PLAN_PHASES', hits: collectPatternHits(FORBIDDEN.planPhases) },
@@ -262,7 +262,7 @@ const rules = [
   { id: 'HarnessStatus', hits: collectPatternHits(FORBIDDEN.harnessStatus) },
   { id: 'ContextPacket', hits: collectPatternHits(FORBIDDEN.contextPacket) },
   { id: 'legacyGlobalMirror', hits: collectPatternHits(FORBIDDEN.legacyGlobalMirror) },
-  { id: 'getRdcRuntimeContext', hits: collectPatternHits(FORBIDDEN.getRdcRuntimeContext) },
+  { id: 'getGpuRuntimeContext', hits: collectPatternHits(FORBIDDEN.getGpuRuntimeContext) },
   { id: 'legacy-fallback-wording', hits: collectPatternHits(FORBIDDEN.legacyFallback) },
   { id: 'ColdData', hits: collectPatternHits(FORBIDDEN.coldDataPascal) },
   { id: 'coldData', hits: collectPatternHits(FORBIDDEN.coldDataCamel) },
@@ -278,18 +278,18 @@ const rules = [
 // theirs and are listed below with the reason.
 const VERSION_SCAN_ROOT = 'src';
 const VERSION_SCAN_FILES = [
-  'resources/agent-runtime/rdc-tool-catalog-identity.json',
-  'resources/agent-runtime/rdc-tool-guide-members.json',
+  'resources/agent-runtime/gpu-tool-catalog-identity.json',
+  'resources/agent-runtime/gpu-tool-guide-members.json',
 ];
 const CODE_FILE = /\.(?:ts|tsx|js|mjs|cjs)$/;
 const TEST_FILE = /\.test\.(?:ts|tsx)$/;
 const FORMAT_MARKER = /\b(?:schema|record|format)Version\b|\b(?:[A-Z][A-Z0-9]*_)*SCHEMA_VERSION\b/;
 const PROTOCOL_MARKER = /\bschema_version\b/;
-// RDC-Tool's public protocol: the CLI envelope and the operation catalog carry schema_version.
-const RDC_TOOL_PROTOCOL_FILES = new Set([
-  'src/main/rdc/RdcCliInvokerService.ts',
-  'src/main/rdc/RdcNativeProtocol.ts',
-  'src/main/rdc/rdcCatalogIdentity.ts',
+// GPU Tool's public protocol: the CLI envelope and the operation catalog carry schema_version.
+const GPU_TOOL_PROTOCOL_FILES = new Set([
+  'src/main/gpu-tool/GpuCliInvokerService.ts',
+  'src/main/gpu-tool/GpuNativeProtocol.ts',
+  'src/main/gpu-tool/gpuCatalogIdentity.ts',
 ]);
 const VERSIONED_IDENTIFIER = /\b[A-Za-z_$][\w$]*?(?:[a-z0-9]V|_V)\d+(?!\d)[\w$]*|\bv\d+[A-Z][\w$]*/g;
 const VERSIONED_ID = /(?<![\w/@.-])(?:[A-Za-z][A-Za-z0-9]*[-.])+v\d+(?!\d)(?:[-.:][\w.:-]*)?/g;
@@ -332,7 +332,7 @@ for (const rel of versionScanFiles) {
     .forEach((line, index) => {
       const where = `${rel}:${index + 1}`;
       if (checksMarkers && FORMAT_MARKER.test(line)) versionContentHits.push(`${where}: format version ${line.trim()}`);
-      if (checksMarkers && !RDC_TOOL_PROTOCOL_FILES.has(rel) && PROTOCOL_MARKER.test(line))
+      if (checksMarkers && !GPU_TOOL_PROTOCOL_FILES.has(rel) && PROTOCOL_MARKER.test(line))
         versionContentHits.push(`${where}: format version ${line.trim()}`);
       if (!code) return;
       for (const match of line.matchAll(VERSIONED_IDENTIFIER)) {

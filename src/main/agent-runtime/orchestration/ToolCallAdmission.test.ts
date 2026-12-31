@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { toolToDefinition } from '../agent/AgentTool';
 import { searchTools } from '../tools/ToolSearch';
 import { shellTool } from '../tools/primitives/ShellTool';
-import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
+import { resolveGpuToolCapabilities } from '../../gpu-tool/GpuToolCapabilities';
 import { createTurnCompletionTool } from './TurnControlTools';
-import { createRdcTool } from './RdcTool';
+import { createGpuTool } from './GpuTool';
 import { admitToolCall, validateToolArguments, type ValidatedToolCall } from './ToolCallAdmission';
 import type { AgentTool } from '../agent/AgentTool';
 const readSpec = { isReadOnly: true, concurrency: 'shared', isDestructive: false } as const;
@@ -14,7 +14,7 @@ function call(tool: AgentTool, args: Record<string, unknown>): ValidatedToolCall
 }
 
 it('narrows approved General before validation and keeps only catalog, offline actions and approved controls', () => {
-  const capabilities = resolveRdcToolCapabilities({
+  const capabilities = resolveGpuToolCapabilities({
     agentId: 'general',
     accessCeiling: 'full',
     lease: 'owned',
@@ -22,8 +22,8 @@ it('narrows approved General before validation and keeps only catalog, offline a
     orchestratorOnly: true,
     captureScope: true,
   })!;
-  const tool = createRdcTool('s', 'p', capabilities) as unknown as AgentTool;
-  for (const args of [{ operation: 'rd.event.search_actions', args: {} }, { action: 'preview_status' }])
+  const tool = createGpuTool('s', 'p', capabilities) as unknown as AgentTool;
+  for (const args of [{ operation: 'event.search_actions', args: {} }, { action: 'preview_status' }])
     expect(validateToolArguments(tool, call(tool, args).toolCall).ok).toBe(false);
   for (const args of [
     { action: 'capture_select', inputId: 'input-1' },
@@ -35,7 +35,7 @@ it('narrows approved General before validation and keeps only catalog, offline a
     expect(validateToolArguments(tool, call(tool, args).toolCall).ok).toBe(true);
   const shell = shellTool as unknown as AgentTool;
   expect(
-    validateToolArguments(shell, call(shell, { rdc: { operation: 'rd.event.search_actions', args: {} } }).toolCall).ok,
+    validateToolArguments(shell, call(shell, { gpu: { operation: 'event.search_actions', args: {} } }).toolCall).ok,
   ).toBe(false);
 });
 

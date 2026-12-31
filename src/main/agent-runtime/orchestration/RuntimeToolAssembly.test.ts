@@ -18,14 +18,14 @@ vi.mock('electron', () => ({
   },
 }));
 
-vi.mock('../../rdc/RdcRuntimeContextRegistry', () => ({
-  assertRdcContextLeaseOwnership: vi.fn(() => null),
-  getRdcContextLease: vi.fn(() => null),
-  setRdcRuntimeContextForSession: vi.fn(() => null),
+vi.mock('../../gpu-tool/GpuRuntimeContextRegistry', () => ({
+  assertGpuContextLeaseOwnership: vi.fn(() => null),
+  getGpuContextLease: vi.fn(() => null),
+  setGpuRuntimeContextForSession: vi.fn(() => null),
 }));
 
-vi.mock('../../rdc/RdcSessionService', () => ({
-  rdcSessionService: {
+vi.mock('../../gpu-tool/GpuSessionService', () => ({
+  gpuSessionService: {
     listBindingsForProject: vi.fn(() => []),
     snapshotOpenedCaptureForSession: vi.fn(() => null),
     snapshotReplayForSession: vi.fn(() => ({
@@ -35,11 +35,11 @@ vi.mock('../../rdc/RdcSessionService', () => ({
   },
 }));
 
-import { assertRdcContextLeaseOwnership, getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
-import { rdcSessionService } from '../../rdc/RdcSessionService';
+import { assertGpuContextLeaseOwnership, getGpuContextLease } from '../../gpu-tool/GpuRuntimeContextRegistry';
+import { gpuSessionService } from '../../gpu-tool/GpuSessionService';
 import { sessionArtifactResolver } from '../../sessions/artifacts/SessionArtifactResolver';
 import { projectWorkspaceStore, sessionRecordStore } from '../../sessions/store/sessionStores';
-import { freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 import { toolValidator } from '../core/ToolValidator';
 import { debuggerLlmService } from '../context/DebuggerLlmService';
 import { toolToDefinition } from '../agent/AgentTool';
@@ -70,7 +70,7 @@ import {
   writeReadyReport,
 } from '../../testing/investigationTestFixtures';
 import { isolateHome } from '../../testing/isolatedHome';
-import { resolveRdcToolCapabilities } from '../../rdc/RdcToolCapabilities';
+import { resolveGpuToolCapabilities } from '../../gpu-tool/GpuToolCapabilities';
 import { createApprovedGoalClosingCheck } from './AgentTurnCompletionGuards';
 import { TurnHandle, type TurnCompletionDeclaration } from './TurnCoordinator';
 import { CompletionChecklistError, missionReadinessGaps } from './TurnCompletionChecklist';
@@ -208,7 +208,7 @@ describe('RuntimeToolAssembly', () => {
   it.each(['debugger', 'analyzer', 'optimizer'] as const)(
     'lets %s read its operation knowledge without execution or workspace edit rights',
     async (mission) => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-planning-knowledge-'));
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-planning-knowledge-'));
       const restoreHome = isolateHome(path.join(root, 'home'));
       const reads = new Set<string>();
       const context = {
@@ -221,22 +221,22 @@ describe('RuntimeToolAssembly', () => {
       try {
         const index = await createSkillsCatalogTool(mission).execute(
           'discover',
-          { query: 'rdc' },
+          { query: 'gpu' },
           undefined,
           undefined,
           context,
         );
         expect(index.content).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ type: 'text', text: expect.stringContaining(`${mission}-rdc-tools`) }),
+            expect.objectContaining({ type: 'text', text: expect.stringContaining(`${mission}-gpu-tools`) }),
           ]),
         );
         const tool = createSkillReadTool(mission);
-        const shared = await tool.execute('shared', { skill_id: 'rdc-operations' }, undefined, undefined, context);
+        const shared = await tool.execute('shared', { skill_id: 'gpu-operations' }, undefined, undefined, context);
         expect(shared.isError).not.toBe(true);
         const page = await tool.execute(
           'method',
-          { skill_id: `${mission}-rdc-tools`, reference: 'references/tools.md', offset: 1, limit: 30 },
+          { skill_id: `${mission}-gpu-tools`, reference: 'references/tools.md', offset: 1, limit: 30 },
           undefined,
           undefined,
           context,
@@ -244,12 +244,12 @@ describe('RuntimeToolAssembly', () => {
         const source = path.join(
           process.cwd(),
           'resources/agent-runtime/skills',
-          `${mission}-rdc-tools`,
+          `${mission}-gpu-tools`,
           'references/tools.md',
         );
         expect(page.isError).not.toBe(true);
         expect(page.details).toMatchObject({
-          skillId: `${mission}-rdc-tools`,
+          skillId: `${mission}-gpu-tools`,
           scope: 'builtin',
           reference: {
             sha256: createHash('sha256').update(fs.readFileSync(source)).digest('hex'),
@@ -259,7 +259,7 @@ describe('RuntimeToolAssembly', () => {
         const other = mission === 'debugger' ? 'optimizer' : 'debugger';
         const hidden = await tool.execute(
           'other-specialty',
-          { skill_id: `${other}-rdc-tools`, reference: 'references/tools.md' },
+          { skill_id: `${other}-gpu-tools`, reference: 'references/tools.md' },
           undefined,
           undefined,
           context,
@@ -285,7 +285,7 @@ describe('RuntimeToolAssembly', () => {
   );
 
   it('reads a selected effective Skill reference in bounded windows without granting workspace edits', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-skill-reference-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-skill-reference-'));
     const source = path.join(root, 'SKILL.md');
     fs.mkdirSync(path.join(root, 'references'));
     const bytes = Buffer.from('first\r\nsecond\r\nthird\r\n');
@@ -350,7 +350,7 @@ describe('RuntimeToolAssembly', () => {
   });
 
   it('rejects Skill reference traversal, absolute paths, binary content and symlink escapes', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-skill-reference-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-skill-reference-'));
     fs.mkdirSync(path.join(root, 'references'));
     fs.mkdirSync(path.join(root, 'outside'));
     fs.writeFileSync(path.join(root, 'outside', 'secret.md'), 'not reference material');
@@ -455,7 +455,7 @@ describe('RuntimeToolAssembly', () => {
   it('restricts General to offline diagnostics and controlled recovery until a live lease is available', () => {
     const assembly = createAssembly();
     const offered = (lease: 'offline' | 'quarantined' | 'owned') => {
-      const rdcCapabilities = resolveRdcToolCapabilities({
+      const gpuCapabilities = resolveGpuToolCapabilities({
         agentId: 'general',
         accessCeiling: 'full',
         delegated: false,
@@ -463,11 +463,11 @@ describe('RuntimeToolAssembly', () => {
         orchestratorOnly: false,
         captureScope: false,
       });
-      const tools = assembly.resolveRuntimeTools('general', ['rdc'], 'schema-session', null, null, null, null, {
+      const tools = assembly.resolveRuntimeTools('general', ['gpu'], 'schema-session', null, null, null, null, {
         accessCeiling: 'full',
-        rdcCapabilities,
+        gpuCapabilities,
       });
-      return tools.toolMap.get('rdc')!;
+      return tools.toolMap.get('gpu')!;
     };
     const offline = offered('offline');
     const quarantined = offered('quarantined');
@@ -490,7 +490,7 @@ describe('RuntimeToolAssembly', () => {
     }
   });
 
-  it('applies a frozen RDC instance to the model, search, ceiling and executor together', async () => {
+  it('applies a frozen GPU instance to the model, search, ceiling and executor together', async () => {
     const assembly = createAssembly();
     const offered = (
       agentId: AgentRole,
@@ -498,7 +498,7 @@ describe('RuntimeToolAssembly', () => {
       delegated: boolean,
       orchestratorOnly: boolean,
     ) => {
-      const rdcCapabilities = resolveRdcToolCapabilities({
+      const gpuCapabilities = resolveGpuToolCapabilities({
         agentId,
         accessCeiling,
         delegated,
@@ -508,21 +508,21 @@ describe('RuntimeToolAssembly', () => {
       });
       return assembly.resolveRuntimeTools(
         agentId,
-        ['rdc', 'tool_search', 'shell'],
+        ['gpu', 'tool_search', 'shell'],
         'schema-session',
         null,
         null,
         null,
         null,
-        { accessCeiling, rdcCapabilities },
+        { accessCeiling, gpuCapabilities },
       );
     };
     const observer = offered('executor', 'read-only', true, false);
     const executor = offered('executor', 'full', true, false);
     const manager = offered('general', 'full', false, true);
     expect(observer.toolMap.has('shell')).toBe(false);
-    expect(offered('executor', 'full', false, false).toolMap.has('rdc')).toBe(false);
-    expect(offered('debugger', 'read-only', false, false).toolMap.has('rdc')).toBe(false);
+    expect(offered('executor', 'full', false, false).toolMap.has('gpu')).toBe(false);
+    expect(offered('debugger', 'read-only', false, false).toolMap.has('gpu')).toBe(false);
     expect(assembly.createToolSignature(observer.definitions)).not.toBe(
       assembly.createToolSignature(executor.definitions),
     );
@@ -531,12 +531,12 @@ describe('RuntimeToolAssembly', () => {
       [executor, 'execute'],
       [manager, 'mutate'],
     ] as const) {
-      const parameters = tools.definitions.find((item) => item.name === 'rdc')!.parameters;
-      const result = await tools.toolMap.get('tool_search')!.execute('search', { query: 'rdc' });
+      const parameters = tools.definitions.find((item) => item.name === 'gpu')!.parameters;
+      const result = await tools.toolMap.get('tool_search')!.execute('search', { query: 'gpu' });
       expect(result.details).toMatchObject({
-        matches: [{ name: 'rdc', parameters, access, requiresApproval: access !== 'observe' }],
+        matches: [{ name: 'gpu', parameters, access, requiresApproval: access !== 'observe' }],
       });
-      expect(tools.toolMap.get('rdc')!.spec.access).toBe(access);
+      expect(tools.toolMap.get('gpu')!.spec.access).toBe(access);
       expect('operation' in parameters.properties!).toBe(access !== 'mutate');
       expect('experimentId' in parameters.properties!).toBe(access === 'execute');
       expect(parameters.properties!.action!.enum!.includes('capture_select')).toBe(access === 'mutate');
@@ -699,7 +699,7 @@ describe('RuntimeToolAssembly', () => {
     let failure: Error = new CompletionChecklistError([
       {
         id: 'capture_restore',
-        code: 'RDC_RESTORE_UNCONFIRMED',
+        code: 'GPU_RESTORE_UNCONFIRMED',
         reason: 'Capture Restoration Required.',
         fix: 'Restore.',
       },
@@ -708,7 +708,7 @@ describe('RuntimeToolAssembly', () => {
       throw failure;
     });
     const first = tool.execute('first', { disposition: 'partial' });
-    await expect(first).rejects.toThrow('[capture_restore] RDC_RESTORE_UNCONFIRMED');
+    await expect(first).rejects.toThrow('[capture_restore] GPU_RESTORE_UNCONFIRMED');
     await expect(first).rejects.not.toThrow(CLOSING_PAUSE_INSTRUCTION);
     const second = tool.execute('second', { disposition: 'partial' });
     await expect(second).rejects.toThrow('stayed unmet');
@@ -1113,7 +1113,7 @@ describe('RuntimeToolAssembly', () => {
     const tool = createRuntimeContextTool('sess-1', 'proj-1');
     const result = await tool.execute('tc-1', {});
     expect(result.details).toEqual({ available: false, requiresRecovery: false });
-    expect(assertRdcContextLeaseOwnership).toHaveBeenCalled();
+    expect(assertGpuContextLeaseOwnership).toHaveBeenCalled();
   });
 
   it('shows the owning session its latest context and run totals as bindable figures, and a child none', async () => {
@@ -1159,7 +1159,7 @@ describe('RuntimeToolAssembly', () => {
   });
 
   it('createRuntimeContextTool reports controlled recovery for its quarantined capture', async () => {
-    vi.mocked(getRdcContextLease).mockReturnValueOnce({
+    vi.mocked(getGpuContextLease).mockReturnValueOnce({
       ownerSessionId: 'sess-1',
       ownerProjectId: 'proj-1',
       quarantineReason: 'uncertain native result',
@@ -1167,13 +1167,13 @@ describe('RuntimeToolAssembly', () => {
     const result = await createRuntimeContextTool('sess-1', 'proj-1').execute('tc-1', {});
     expect(result.details).toEqual({ available: false, requiresRecovery: true });
     const body = JSON.parse((result.content[0] as { text: string }).text);
-    expect(body.rdc).not.toHaveProperty('recoveryAction');
-    expect(body.rdc.note).toContain('after the turn releases control');
+    expect(body.gpu).not.toHaveProperty('recoveryAction');
+    expect(body.gpu.note).toContain('after the turn releases control');
     expect(result.content[0]).not.toMatchObject({ text: expect.stringContaining('not open') });
   });
 
   it('routes an approved owning turn to its controlled recovery while the Capture panel is locked', async () => {
-    vi.mocked(getRdcContextLease).mockReturnValueOnce({
+    vi.mocked(getGpuContextLease).mockReturnValueOnce({
       ownerSessionId: 'sess-1',
       ownerProjectId: 'proj-1',
       quarantineReason: 'uncertain native result',
@@ -1190,15 +1190,15 @@ describe('RuntimeToolAssembly', () => {
       undefined,
       context,
     );
-    expect(JSON.parse((result.content[0] as { text: string }).text).rdc).toMatchObject({
+    expect(JSON.parse((result.content[0] as { text: string }).text).gpu).toMatchObject({
       available: false,
       requiresRecovery: true,
-      recoveryAction: { tool: 'rdc', arguments: { action: 'capture_recover' } },
+      recoveryAction: { tool: 'gpu', arguments: { action: 'capture_recover' } },
     });
   });
 
   it('createRuntimeContextTool does not disclose another project’s retained lease', async () => {
-    vi.mocked(getRdcContextLease).mockReturnValueOnce({
+    vi.mocked(getGpuContextLease).mockReturnValueOnce({
       ownerSessionId: 'sess-1',
       ownerProjectId: 'other-project',
       quarantineReason: 'uncertain native result',
@@ -1221,7 +1221,7 @@ describe('RuntimeToolAssembly', () => {
         },
       ],
     } as never);
-    vi.mocked(rdcSessionService.snapshotReplayForSession).mockReturnValueOnce({
+    vi.mocked(gpuSessionService.snapshotReplayForSession).mockReturnValueOnce({
       replayDeviceId: null,
       preparation: { targetDeviceId: 'android-1', phase: 'ready', issue: null },
     } as never);
@@ -1243,7 +1243,7 @@ describe('RuntimeToolAssembly', () => {
   });
 
   it('createRuntimeContextTool returns runtime context when lease exists', async () => {
-    vi.mocked(assertRdcContextLeaseOwnership).mockReturnValueOnce({
+    vi.mocked(assertGpuContextLeaseOwnership).mockReturnValueOnce({
       runtimeContext: { capture: 'demo.rdc' },
     } as never);
     const tool = createRuntimeContextTool('sess-1', 'proj-1');
@@ -1253,7 +1253,7 @@ describe('RuntimeToolAssembly', () => {
   });
 
   it("omits the stale open-time payload and exposes the owning turn's frozen restoration baseline separately", async () => {
-    vi.mocked(assertRdcContextLeaseOwnership).mockReturnValueOnce({
+    vi.mocked(assertGpuContextLeaseOwnership).mockReturnValueOnce({
       runtimeContext: {
         contextId: 'context',
         captureFileId: 'capture',
@@ -1284,7 +1284,7 @@ describe('RuntimeToolAssembly', () => {
       context,
     );
     const body = JSON.parse((result.content[0] as { text: string }).text);
-    expect(body.rdc).not.toHaveProperty('raw');
+    expect(body.gpu).not.toHaveProperty('raw');
     expect(body.captureRestoration).toMatchObject({
       available: true,
       original: { native: { eventId: 14 } },
@@ -1306,7 +1306,7 @@ describe('RuntimeToolAssembly', () => {
       accessCeiling: 'full',
       captureControl: { restorationBaselineFor },
     };
-    for (const context of [base, { ...base, sessionId: 'sess-1', excludeRdcLeaseTools: true }]) {
+    for (const context of [base, { ...base, sessionId: 'sess-1', excludeGpuLeaseTools: true }]) {
       const result = await tool.execute('context', {}, undefined, undefined, context as never);
       expect(JSON.parse((result.content[0] as { text: string }).text)).not.toHaveProperty('captureRestoration');
     }
@@ -1338,12 +1338,12 @@ describe('RuntimeToolAssembly', () => {
     );
     expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({
       captureRestoration: { available: true, original: null },
-      rdc: { available: false },
+      gpu: { available: false },
     });
   });
 
   it('passes the actual execution binding to the owning host-control projection', async () => {
-    vi.mocked(assertRdcContextLeaseOwnership).mockReturnValueOnce({
+    vi.mocked(assertGpuContextLeaseOwnership).mockReturnValueOnce({
       contextId: 'context',
       version: 4,
       ownerSessionId: 'sess-1',
@@ -1369,7 +1369,7 @@ describe('RuntimeToolAssembly', () => {
         projectRootPath: '/project',
         projectId: 'proj-1',
         sessionId: 'sess-1',
-        rdcBinding: freezeRdcTurnBinding(
+        gpuBinding: freezeGpuTurnBinding(
           {
             enabled: true,
             command: 'private-command',
@@ -1387,7 +1387,7 @@ describe('RuntimeToolAssembly', () => {
         ),
       });
       const body = JSON.parse((result.content[0] as { text: string }).text);
-      expect(body.rdc.hostControls).toMatchObject({
+      expect(body.gpu.hostControls).toMatchObject({
         available: true,
         artifactCapacity: { remaining: { bytes: 22, toolOutputFiles: 1 }, isReservation: false },
         operationBudget: { noProgressTimeoutMs: 60_000, rule: 'no-progress', wholeOperationDeadline: false },
@@ -1403,8 +1403,8 @@ describe('RuntimeToolAssembly', () => {
     async (delegatedFrom) => {
       const ownerSession = delegatedFrom ?? 'sess-1';
       const runtimeContext = { contextId: 'ctx', captureFileId: 'cap', replaySessionId: 'replay' };
-      vi.mocked(assertRdcContextLeaseOwnership).mockReturnValueOnce({ runtimeContext, delegatedFrom } as never);
-      vi.mocked(rdcSessionService.listBindingsForProject).mockReturnValueOnce([
+      vi.mocked(assertGpuContextLeaseOwnership).mockReturnValueOnce({ runtimeContext, delegatedFrom } as never);
+      vi.mocked(gpuSessionService.listBindingsForProject).mockReturnValueOnce([
         {
           scope: { projectId: 'proj-1', sessionId: ownerSession },
           phase: 'ready',
@@ -1412,7 +1412,7 @@ describe('RuntimeToolAssembly', () => {
           captureHash: 'a'.repeat(64),
         },
       ] as never);
-      vi.mocked(rdcSessionService.snapshotOpenedCaptureForSession).mockReturnValueOnce({
+      vi.mocked(gpuSessionService.snapshotOpenedCaptureForSession).mockReturnValueOnce({
         ...runtimeContext,
         status: 'open',
       } as never);
@@ -1421,7 +1421,7 @@ describe('RuntimeToolAssembly', () => {
         type: 'text',
         text: expect.stringContaining(`"captureContentSha256": "${'a'.repeat(64)}"`),
       });
-      expect(rdcSessionService.snapshotOpenedCaptureForSession).toHaveBeenLastCalledWith({
+      expect(gpuSessionService.snapshotOpenedCaptureForSession).toHaveBeenLastCalledWith({
         projectId: 'proj-1',
         sessionId: ownerSession,
       });
@@ -1439,8 +1439,8 @@ describe('RuntimeToolAssembly', () => {
     'status',
   ])('does not bind a stale or foreign byte hash (%s)', async (mismatch) => {
     const runtimeContext = { contextId: 'ctx', captureFileId: 'cap', replaySessionId: 'replay' };
-    vi.mocked(assertRdcContextLeaseOwnership).mockReturnValueOnce({ runtimeContext } as never);
-    vi.mocked(rdcSessionService.listBindingsForProject).mockReturnValueOnce([
+    vi.mocked(assertGpuContextLeaseOwnership).mockReturnValueOnce({ runtimeContext } as never);
+    vi.mocked(gpuSessionService.listBindingsForProject).mockReturnValueOnce([
       {
         scope: {
           projectId: mismatch === 'projectId' ? 'foreign' : 'proj-1',
@@ -1451,7 +1451,7 @@ describe('RuntimeToolAssembly', () => {
         captureHash: mismatch === 'captureHash' ? 'identity-digest' : 'a'.repeat(64),
       },
     ] as never);
-    vi.mocked(rdcSessionService.snapshotOpenedCaptureForSession).mockReturnValueOnce({
+    vi.mocked(gpuSessionService.snapshotOpenedCaptureForSession).mockReturnValueOnce({
       ...runtimeContext,
       status: mismatch === 'status' ? 'error' : 'open',
       ...(mismatch in runtimeContext ? { [mismatch]: 'foreign' } : {}),

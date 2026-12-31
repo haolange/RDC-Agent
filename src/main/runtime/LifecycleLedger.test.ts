@@ -28,7 +28,7 @@ describe('lifecycle ledger', () => {
     });
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-lifecycle-ledger-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-lifecycle-ledger-'));
   });
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
@@ -102,7 +102,7 @@ describe('lifecycle ledger', () => {
     expect(record?.kind === 'fault' ? record.stack : '').toContain('at run (~/app/main.js:3:4)');
 
     // The same fault on another machine has the same fingerprint once its paths are scrubbed.
-    const otherRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-lifecycle-ledger-other-'));
+    const otherRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-lifecycle-ledger-other-'));
     try {
       const other = new LifecycleLedger({
         instanceId: 'instance-b',

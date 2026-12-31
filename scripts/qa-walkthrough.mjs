@@ -6,10 +6,10 @@
 //
 // Usage (each instance's bootstrap token is single-use):
 //   node scripts/qa-ollama-stub.mjs &
-//   RDC_AGENT_BROWSER_QA_FULL_ACCESS=1 TMPDIR=/dev/shm pnpm run start:agent-browser > <log> 2>&1 &
+//   GPU_AGENT_BROWSER_QA_FULL_ACCESS=1 TMPDIR=/dev/shm pnpm run start:agent-browser > <log> 2>&1 &
 //   node scripts/qa-walkthrough.mjs <log> <shot-dir> [--capture <file.rdc>] [--knowledge <a.zip,b.zip>]
 // Screenshots go to <shot-dir>, which should live outside the repository. --knowledge imports real knowledge
-// packages (rdc.knowledge-package zips kept outside the repository) through the product's import channel, so
+// packages (gpu.knowledge-package zips kept outside the repository) through the product's import channel, so
 // the list, the reader and conflicts are judged on real case cards rather than the two pasted samples.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -87,7 +87,7 @@ const knowledgeCase = (caseId, title, symptom) =>
     '  - 回放相同 pass 并与参考图对比',
   ].join('\n');
 
-const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-qa-project-'));
+const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-qa-project-'));
 fs.mkdirSync(path.join(projectRoot, 'docs'));
 fs.writeFileSync(path.join(projectRoot, 'docs', 'frame.png'), gradientPng(480, 270));
 fs.writeFileSync(

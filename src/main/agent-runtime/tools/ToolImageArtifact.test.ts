@@ -24,7 +24,7 @@ const pixels = Buffer.from(
   'hex',
 );
 function setup() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-image-reuse-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-image-reuse-'));
   roots.push(root);
   const sessions = new Map(
     ['one', 'two'].map((id) => {

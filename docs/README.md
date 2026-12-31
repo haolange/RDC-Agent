@@ -5,7 +5,7 @@
 ## 分类
 
 - `contracts/`：跨层稳定契约（runtime kernel、permissions、failure model）。
-- `product/`：[RenderDoc Agent 完整设计书](<product/RenderDoc Agent 完整设计书.md>)（领域目标权威）、scoped resources、Agent manifest、Provider 文档、[`acceptance-ledger.md`](product/acceptance-ledger.md)。
+- `product/`：[GPU Agent 完整设计书](<product/GPU Agent 完整设计书.md>)（领域目标权威）、scoped resources、Agent manifest、Provider 文档、[`acceptance-ledger.md`](product/acceptance-ledger.md)。
 - `architecture/`：模块地图、数据流、实现向架构说明（指向 contracts，避免双轨权威）。
 - `workflows/`：垂直调查收敛计划（当前执行计划）。
 - `ui/`：Workbench、Design System、Knowledge Center。
@@ -14,7 +14,7 @@
 
 1. `README.md`（仓库根）
 2. `ARCHITECTURE.md`（工程）与 `DESIGN.md`（UI/UX）
-3. [RenderDoc Agent 完整设计书](<product/RenderDoc Agent 完整设计书.md>)（领域目标）
+3. [GPU Agent 完整设计书](<product/GPU Agent 完整设计书.md>)（领域目标）
 4. `AGENTS.md`
 5. `docs/contracts/runtime-kernel.md`
 6. `docs/contracts/permissions.md`

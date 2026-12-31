@@ -3,7 +3,7 @@
 
 /**
  * How the Browser QA bridge treats an invoke channel: `read` and `mutation` are allowed, `high-impact` needs
- * `RDC_AGENT_BROWSER_QA_FULL_ACCESS=1` (and is audited on every transport), `desktop-only` is always refused.
+ * `GPU_AGENT_BROWSER_QA_FULL_ACCESS=1` (and is audited on every transport), `desktop-only` is always refused.
  */
 export type BridgeChannelCapability = 'read' | 'mutation' | 'high-impact' | 'desktop-only';
 
@@ -105,17 +105,17 @@ export const RENDERER_INVOKE_CHANNEL_TABLE = {
   'knowledge:export': 'high-impact',
   'knowledge:cancel': 'mutation',
 
-  'rdc-runtime:overview': 'read',
-  'rdc-runtime:validate': 'read',
-  'rdc-runtime:upsert': 'high-impact',
-  'rdc-runtime:import': 'high-impact',
-  'rdc-runtime:delete': 'high-impact',
-  'rdc-runtime:reveal': 'desktop-only',
-  'rdc-runtime:trustHook': 'high-impact',
-  'rdc-runtime:revokeHook': 'high-impact',
-  'rdc-runtime:trustMcp': 'high-impact',
-  'rdc-runtime:revokeMcp': 'high-impact',
-  'rdc-runtime:testHook': 'high-impact',
+  'gpu-runtime:overview': 'read',
+  'gpu-runtime:validate': 'read',
+  'gpu-runtime:upsert': 'high-impact',
+  'gpu-runtime:import': 'high-impact',
+  'gpu-runtime:delete': 'high-impact',
+  'gpu-runtime:reveal': 'desktop-only',
+  'gpu-runtime:trustHook': 'high-impact',
+  'gpu-runtime:revokeHook': 'high-impact',
+  'gpu-runtime:trustMcp': 'high-impact',
+  'gpu-runtime:revokeMcp': 'high-impact',
+  'gpu-runtime:testHook': 'high-impact',
 
   'command:list': 'read',
   'command:execute': 'high-impact',

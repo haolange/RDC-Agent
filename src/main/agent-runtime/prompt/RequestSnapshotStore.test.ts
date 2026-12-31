@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createTestRequestPlan } from '../../testing/createTestRequestPlan';
 import { RequestEnvelopeBuilder } from './RequestEnvelopeBuilder';
 import { RequestSnapshotStore } from './RequestSnapshotStore';
-import type { RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import type { RequestEnvelopeSnapshot } from '@shared/types/gpuRuntime';
 
 let rootPath = '';
 let store: RequestSnapshotStore;
@@ -78,7 +78,7 @@ const sampleSnapshot = (overrides: Partial<RequestEnvelopeSnapshot> = {}): Reque
 });
 
 beforeEach(() => {
-  rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-snapshot-'));
+  rootPath = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-snapshot-'));
   store = new RequestSnapshotStore(rootPath);
 });
 

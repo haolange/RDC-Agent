@@ -35,7 +35,7 @@ function tempRoot(prefix: string): string {
 }
 
 function absoluteTarget(name: string): string {
-  return path.join(tempRoot('rdc-know-export-'), name);
+  return path.join(tempRoot('gpu-know-export-'), name);
 }
 
 function detail(overrides: Partial<KnowledgeCardDetail> = {}): KnowledgeCardDetail {

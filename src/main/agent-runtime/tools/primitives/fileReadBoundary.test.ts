@@ -20,10 +20,10 @@ describe('agent file reads stop at crash files and credential stores', () => {
   };
 
   beforeEach(() => {
-    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-read-boundary-')));
+    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-read-boundary-')));
     workspace = path.join(tmp, 'workspace');
     const userData = path.join(workspace, 'user-data');
-    const userRoot = path.join(workspace, 'home', '.rdc-agent');
+    const userRoot = path.join(workspace, 'home', '.gpu-agent');
     write(path.join(userData, 'state', 'crash', 'pending', 'dump.dmp'), 'marker sk-memory-snapshot\n');
     write(path.join(userData, 'secrets', 'provider.key'), 'marker provider key\n');
     write(path.join(userRoot, 'secrets', 'token'), 'marker user token\n');
@@ -36,9 +36,9 @@ describe('agent file reads stop at crash files and credential stores', () => {
       appStateRoot: path.join(linked, 'state'),
       secretsPath: path.join(linked, 'secrets'),
     });
-    vi.spyOn(appPathService, 'getUserRdcPaths').mockReturnValue({
-      ...appPathService.getUserRdcPaths(),
-      userRdcRoot: userRoot,
+    vi.spyOn(appPathService, 'getUserResourcePaths').mockReturnValue({
+      ...appPathService.getUserResourcePaths(),
+      userResourceRoot: userRoot,
     });
     // A link the agent could plant inside the workspace, pointing into the crash directory.
     fs.symlinkSync(path.join(userData, 'state', 'crash'), path.join(workspace, 'crash-link'), 'junction');
@@ -53,7 +53,7 @@ describe('agent file reads stop at crash files and credential stores', () => {
     const read = (target: string) => readFileTool.execute('read', { path: target }, undefined, undefined, context);
     await expect(read('user-data/state/crash/pending/dump.dmp')).rejects.toThrow(/^FILE_READ_PROTECTED: /u);
     await expect(read('user-data/secrets/provider.key')).rejects.toThrow(/^FILE_READ_PROTECTED: /u);
-    await expect(read('home/.rdc-agent/secrets/token')).rejects.toThrow(/^FILE_READ_PROTECTED: /u);
+    await expect(read('home/.gpu-agent/secrets/token')).rejects.toThrow(/^FILE_READ_PROTECTED: /u);
     await expect(read('crash-link/pending/dump.dmp')).rejects.toThrow(/SYMLINK_PATH_REJECTED|FILE_READ_PROTECTED/u);
     expect(text(await read('notes.md'))).toContain('marker ordinary note');
   });

@@ -10,7 +10,7 @@ export type ThemeVariant = ResolvedTheme;
 export type AppLanguage = 'zh-CN' | 'en';
 export type FontScale = 'small' | 'medium' | 'large';
 export type ThemePresetId =
-  'rdc' | 'absolutely' | 'ayu' | 'catppuccin' | 'dracula' | 'everforest' | 'github' | 'gruvbox' | 'linear';
+  'gpu' | 'absolutely' | 'ayu' | 'catppuccin' | 'dracula' | 'everforest' | 'github' | 'gruvbox' | 'linear';
 
 export interface ThemeChromeFonts {
   ui: string | null;
@@ -200,7 +200,7 @@ interface LlmProviderCatalogProvenance {
     | 'models.dev'
     | 'opencode'
     | 'hermes'
-    | 'rdc-agent';
+    | 'gpu-agent';
   revision: string;
   observedAt?: string;
   refreshedAt: string;
@@ -277,14 +277,14 @@ export interface ProfileSettings {
   avatarPath?: string;
 }
 
-export interface RdcCliInvokerSettings {
+export interface GpuCliInvokerSettings {
   enabled: boolean;
   command: string;
   argsPrefix: string[];
   workingDirectory: string;
   env: Record<string, string>;
   /**
-   * RDC operation no-progress patience: an operation that reports no progress for this long is judged stuck and its
+   * GPU operation no-progress patience: an operation that reports no progress for this long is judged stuck and its
    * worker is stopped. An operation that keeps reporting progress has no total time limit; this is not a process wall.
    */
   noProgressTimeoutMs: number;
@@ -337,7 +337,7 @@ export interface WebSearchSettings {
 }
 
 export interface ToolingSettings {
-  rdcCli: RdcCliInvokerSettings;
+  gpuCli: GpuCliInvokerSettings;
   codeInterpreter: CodeInterpreterSettings;
   shell: AgentShellSettings;
   /** Absent until the user edits the list: the services that need no key, in their catalog order. */
@@ -367,7 +367,7 @@ export interface AgentRuntimeSettings {
 }
 
 export interface AppRuntimePaths {
-  userRdcRoot: string;
+  userResourceRoot: string;
   settingsPath: string;
   instructionsPath: string;
   agentsPath: string;
@@ -672,7 +672,7 @@ export type SettingsPatchOp =
   | {
       op: 'tooling';
       value: Partial<{
-        rdcCli: Partial<RdcCliInvokerSettings>;
+        gpuCli: Partial<GpuCliInvokerSettings>;
         codeInterpreter: Partial<CodeInterpreterSettings>;
         shell: Partial<AgentShellSettings>;
         /** Replaces the whole list: order, names and switches. */

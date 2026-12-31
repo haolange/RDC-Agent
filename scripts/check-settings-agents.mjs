@@ -29,7 +29,7 @@ function agentDraft(overrides) {
     name: overrides.name ?? overrides.id,
     description: overrides.description ?? 'Custom profile used by settings regression checks.',
     argumentHint: overrides.argumentHint ?? 'Describe the task for this custom profile',
-    target: 'rdc-agent',
+    target: 'gpu-agent',
     icon: overrides.icon ?? 'spark',
     accent: overrides.accent ?? '#33d1ff',
     disableModelInvocation: false,
@@ -52,7 +52,7 @@ function writeCustomManifest(filePath, options = {}) {
 name: ${options.name ?? 'Custom Browser Use Agent'}
 description: ${options.description ?? 'A custom user-invocable profile for regression checks.'}
 argument-hint: Describe the custom browser-use task
-target: rdc-agent
+target: gpu-agent
 icon: spark
 accent: "#33d1ff"
 disable-model-invocation: false
@@ -98,7 +98,7 @@ async function main() {
     'Old specialist aliases must remain reserved.',
   );
   assert(!isReservedAgentId('general') && !isReservedAgentId('debugger'), 'Four builtins must not be reserved.');
-  assert(RESERVED_AGENT_IDS.has('rdc-debugger'), 'Reserved set must include old specialist ids.');
+  assert(RESERVED_AGENT_IDS.has('gpu-debugger'), 'Reserved set must include old specialist ids.');
 
   const slots = new AgentSlotRegistry();
   slots.initializeDefaults();
@@ -121,10 +121,10 @@ async function main() {
     'Removing a compiled route must leave the custom Agent unconfigured.',
   );
 
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-agent-settings-agents-'));
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-agent-settings-agents-'));
   try {
     const agentsPath = path.join(tempRoot, 'agents');
-    const instructionsPath = path.join(tempRoot, 'RDC.md');
+    const instructionsPath = path.join(tempRoot, 'GPU.md');
     fs.mkdirSync(agentsPath, { recursive: true });
     const customManifestPath = path.join(agentsPath, `${customAgentId}.agent.md`);
     writeCustomManifest(customManifestPath);
@@ -246,7 +246,7 @@ id: leftover-ask
 name: Leftover Ask
 description: Surviving reserved filename used to assert user-scope diagnostics.
 argument-hint: unused
-target: rdc-agent
+target: gpu-agent
 model: []
 icon: spark
 accent: "#33d1ff"
@@ -267,7 +267,7 @@ Reserved historical filename.
     const reservedUserBytes = fs.readFileSync(path.join(agentsPath, 'plan.agent.md'));
 
     const projectRoot = path.join(tempRoot, 'project');
-    const projectAgents = path.join(projectRoot, '.rdc-agent', 'agents');
+    const projectAgents = path.join(projectRoot, '.gpu-agent', 'agents');
     fs.mkdirSync(projectAgents, { recursive: true });
     writeCustomManifest(path.join(projectAgents, 'edit.agent.md'), { name: 'Project Edit' });
     writeCustomManifest(path.join(projectAgents, 'ask.agent.md'), { name: 'Project Ask' });

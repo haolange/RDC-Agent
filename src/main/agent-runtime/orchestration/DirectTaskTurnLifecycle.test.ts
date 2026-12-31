@@ -147,9 +147,9 @@ it('identifies active children without treating a sibling or the current child a
 });
 
 it('settles an unowned child turn in its transient Task store without creating an on-disk child scope', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-transient-task-'));
-  const originalUserData = process.env.RDC_AGENT_USER_DATA;
-  process.env.RDC_AGENT_USER_DATA = root;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-transient-task-'));
+  const originalUserData = process.env.GPU_AGENT_USER_DATA;
+  process.env.GPU_AGENT_USER_DATA = root;
   const scope = subagentScopeId('sess_parent', 'child');
   try {
     const registry = new TaskRegistry(taskStoreForExecutionScope(scope));
@@ -168,8 +168,8 @@ it('settles an unowned child turn in its transient Task store without creating a
     expect(fs.existsSync(resolveSessionTasksDir(scope))).toBe(false);
   } finally {
     releaseScopeTaskStore(scope);
-    if (originalUserData === undefined) delete process.env.RDC_AGENT_USER_DATA;
-    else process.env.RDC_AGENT_USER_DATA = originalUserData;
+    if (originalUserData === undefined) delete process.env.GPU_AGENT_USER_DATA;
+    else process.env.GPU_AGENT_USER_DATA = originalUserData;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

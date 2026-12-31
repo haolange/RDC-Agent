@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 it('reports one state for an unchanged file and a different one after the name is replaced', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-file-identity-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-file-identity-'));
   roots.push(root);
   const file = path.join(root, 'capture.rdc');
   fs.writeFileSync(file, 'RDOC-a');

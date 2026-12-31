@@ -8,7 +8,7 @@ import { loadSnapshots, profileRequests, renderMarkdown } from './request-cache-
 
 const SECRET_TEXT = 'USER-CONTENT-SENTINEL';
 const core = { id: 'core:agent-loop.md', kind: 'core-contract', content: `core ${SECRET_TEXT}` };
-const skill = { id: 'skill:rdc-operations', kind: 'preloaded-skill', content: 'method text' };
+const skill = { id: 'skill:gpu-operations', kind: 'preloaded-skill', content: 'method text' };
 const permission = (revision) => ({
   id: 'runtime:permission',
   kind: 'runtime-fact',
@@ -19,7 +19,7 @@ const call = (id) => ({
   role: 'assistant',
   content: [
     { type: 'thinking', redacted: true },
-    { type: 'toolCall', id, name: 'rdc', arguments: { operation: 'rd.texture.get_pixel', args: {} } },
+    { type: 'toolCall', id, name: 'gpu', arguments: { operation: 'texture.get_pixel', args: {} } },
   ],
   model: 'm',
   provider: 'p',
@@ -30,14 +30,14 @@ const call = (id) => ({
 const result = (id, text) => ({
   role: 'toolResult',
   toolCallId: id,
-  toolName: 'rdc',
+  toolName: 'gpu',
   isError: false,
   content: [{ type: 'text', text }],
   timestamp: 3,
 });
 const tail = { role: 'user', content: 'ephemeral hint', timestamp: 4 };
 
-function snapshot(callIndex, { segments, messages, tools = [{ name: 'rdc' }], usage, redactions = [] }) {
+function snapshot(callIndex, { segments, messages, tools = [{ name: 'gpu' }], usage, redactions = [] }) {
   return {
     id: `llm-call-${callIndex}`,
     createdAt: `2026-11-18T00:00:0${callIndex}.000Z`,
@@ -75,7 +75,7 @@ function storedManifest(scopeDir, request) {
 }
 
 function writeFixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-request-profile-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-request-profile-'));
   const dir = path.join(root, 'sess_a', 'turn_1');
   fs.mkdirSync(dir, { recursive: true });
   const hash = (index) => [
@@ -113,7 +113,7 @@ function writeFixture() {
     }),
     snapshot(5, {
       segments: [core, skill, permission(2)],
-      tools: [{ name: 'rdc' }, { name: 'subagent' }],
+      tools: [{ name: 'gpu' }, { name: 'subagent' }],
       messages: [user],
       usage: { inputTokens: 900, cacheReadTokens: 0 },
     }),
@@ -151,7 +151,7 @@ test('locates the first canonical difference between adjacent requests and keeps
     assert.equal(summary.all.firstDifference['input:previous-tail'], 1);
     assert.equal(summary.all.stablePrefixButUncached, 1);
     assert.equal(summary.all.cacheReadRatio, 3100 / 10400);
-    assert.equal(summary.all.topToolResultBytes[0].tool, 'rdc');
+    assert.equal(summary.all.topToolResultBytes[0].tool, 'gpu');
     const serialized = JSON.stringify({ requests, summary }) + renderMarkdown(summary);
     assert.ok(!serialized.includes(SECRET_TEXT));
     assert.ok(!serialized.includes('xxxx'));
@@ -170,7 +170,7 @@ test('does not count an unfinished request as measured usage', () => {
 });
 
 test('rejects a malformed snapshot, or one stored whole in the earlier format, instead of skipping it', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-request-profile-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-request-profile-'));
   try {
     fs.writeFileSync(path.join(root, 'broken.json'), JSON.stringify({ promptPlan: {}, messages: [] }));
     assert.throws(() => loadSnapshots([root]), /Malformed request snapshot/);
@@ -274,20 +274,20 @@ test('attributes uncached input to the request after a tool-list change and afte
     snapshot(2, {
       segments,
       messages: [user, call('a'), result('a', 'z'), call('b'), result('b', 'y')],
-      tools: [{ name: 'rdc' }, { name: 'mcp__docs__search' }],
+      tools: [{ name: 'gpu' }, { name: 'mcp__docs__search' }],
       usage: { inputTokens: 1200, cacheReadTokens: 0 },
     }),
     handoff(3),
     snapshot(4, {
       segments,
       messages: [{ role: 'user', content: 'summary', timestamp: 5 }, user],
-      tools: [{ name: 'rdc' }, { name: 'mcp__docs__search' }],
+      tools: [{ name: 'gpu' }, { name: 'mcp__docs__search' }],
       usage: { inputTokens: 600, cacheReadTokens: 100 },
     }),
     snapshot(5, {
       segments,
       messages: [{ role: 'user', content: 'summary', timestamp: 5 }, user, call('c'), result('c', 'x')],
-      tools: [{ name: 'rdc' }, { name: 'mcp__docs__search' }],
+      tools: [{ name: 'gpu' }, { name: 'mcp__docs__search' }],
       usage: { inputTokens: 700, cacheReadTokens: 600 },
     }),
   ];
@@ -311,7 +311,7 @@ test('splits uncached stable prefixes by the gap before them and counts repeated
   const failed = {
     ...result('c', `replay ${SECRET_TEXT} did not answer`),
     isError: true,
-    details: { code: 'RDC_REPLAY_STALLED' },
+    details: { code: 'GPU_REPLAY_STALLED' },
   };
   const at = (callIndex, createdAt, options) => ({
     ...snapshot(callIndex, { segments, ...options }),
@@ -337,22 +337,22 @@ test('splits uncached stable prefixes by the gap before them and counts repeated
   assert.deepEqual(summary.byKind.root.toolActivity, {
     calls: 3,
     repeatedCalls: 2,
-    topRepeated: [{ name: 'rdc', count: 2 }],
+    topRepeated: [{ name: 'gpu', count: 2 }],
     failedCalls: 1,
-    topFailures: [{ name: 'rdc RDC_REPLAY_STALLED', count: 1 }],
+    topFailures: [{ name: 'gpu GPU_REPLAY_STALLED', count: 1 }],
   });
   const markdown = renderMarkdown(summary);
   assert.match(markdown, /前缀稳定但未命中：2 次，其中距上一次请求 5 分钟以上（缓存过期）1 次/);
-  assert.match(markdown, /工具调用：3 次；参数完全相同的重复调用 2 次（rdc 2）；失败 1 次（rdc RDC_REPLAY_STALLED 1）/);
+  assert.match(markdown, /工具调用：3 次；参数完全相同的重复调用 2 次（gpu 2）；失败 1 次（gpu GPU_REPLAY_STALLED 1）/);
   assert.ok(!markdown.includes(SECRET_TEXT));
 });
 
 test('groups a failed tool result by its details.code, never by a code in its text', () => {
-  const failed = (id, details) => ({ ...result(id, `RDC_TEXT_CODE: ${SECRET_TEXT}`), isError: true, details });
+  const failed = (id, details) => ({ ...result(id, `GPU_TEXT_CODE: ${SECRET_TEXT}`), isError: true, details });
   const messages = [user, call('a'), failed('a', { code: 'TOOL_DETAILS_CODE' }), call('b'), failed('b')];
   const { summary } = profileRequests([snapshot(0, { segments: [core], messages, usage: {} })]);
   assert.deepEqual(summary.all.toolActivity.topFailures, [
-    { name: 'rdc TOOL_DETAILS_CODE', count: 1 },
-    { name: 'rdc UNCODED', count: 1 },
+    { name: 'gpu TOOL_DETAILS_CODE', count: 1 },
+    { name: 'gpu UNCODED', count: 1 },
   ]);
 });

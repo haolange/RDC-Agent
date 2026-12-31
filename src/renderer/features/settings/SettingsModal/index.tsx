@@ -8,7 +8,7 @@ import { motionScrollBehavior } from '../../../lib/motion';
 import { useSettingsModal } from './useSettingsModal';
 import { ProviderConnectDialog } from './sections/ProviderConnectDialog';
 import { SettingsCenterNav } from './SettingsCenterNav';
-import { useRdcRuntimeOverview } from './useRdcRuntimeOverview';
+import { useGpuRuntimeOverview } from './useGpuRuntimeOverview';
 import { useSettingsNavigation } from './useSettingsNavigation';
 import { SettingsPageContent } from './SettingsPageContent';
 import './SettingsModal.css';
@@ -24,7 +24,7 @@ interface SettingsModalProps {
 export const SettingsModal = React.memo<SettingsModalProps>(({ open, settings, onClose }) => {
   const modal = useSettingsModal(open, settings);
   const panelRef = useRef<HTMLDivElement>(null);
-  const runtime = useRdcRuntimeOverview(open);
+  const runtime = useGpuRuntimeOverview(open);
   const [resourceScope, setResourceScope] = useState<'user' | 'project'>('user');
   const [searchTarget, setSearchTarget] = useState<string>();
   const agentRequest = useSettingsNavigationStore((state) => state.agentRequest);

@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '@shared/errors/appError';
 import { parseInvestigationPlanContract } from '../../sessions/run/investigationPlanContract';
-import * as investigationPlanning from '../../rdc/prepareInvestigationPlan';
+import * as investigationPlanning from '../../gpu-tool/prepareInvestigationPlan';
 
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { agentPlanReviewRequestService } from '../interactions/AgentPlanReviewRequestService';
@@ -28,17 +28,17 @@ import { writeFileTool } from '../tools/primitives/WriteFileTool';
 import { editFileTool } from '../tools/primitives/EditFileTool';
 import { codeInterpreterTool } from '../tools/primitives/CodeInterpreterTool';
 import { deleteFileTool } from '../tools/file/DeleteFileTool';
-import { bindRdcTurn, freezeRdcTurnBinding } from '../../rdc/RdcTurnBindings';
-import { parseRdcNativeResult } from '../../rdc/RdcNativeProtocol';
+import { bindGpuTurn, freezeGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
+import { parseGpuNativeResult } from '../../gpu-tool/GpuNativeProtocol';
 import { directoryLinkType } from '../../platform/paths';
-import { getRdcInteractionLock, setRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
-import { setRdcRuntimeContextForSession } from '../../rdc/RdcRuntimeContextRegistry';
+import { getGpuInteractionLock, setGpuInteractionLock } from '../../gpu-tool/GpuOperationCoordinator';
+import { setGpuRuntimeContextForSession } from '../../gpu-tool/GpuRuntimeContextRegistry';
 import { CONTRACT_OBLIGATIONS } from '../../testing/investigationTestFixtures';
 import { readArtifactPage } from '../../testing/readArtifactPage';
 import { toolFailure } from '../../runtime/toolFailure';
 import { registerPolicyBudgetObserver } from './DelegationBudget';
 import { sessionReadRootsFor, ToolExecutorFactory } from './ToolExecutorFactory';
-import { createRdcTool } from './RdcTool';
+import { createGpuTool } from './GpuTool';
 import { createPolicyBudgetState, type TurnHandle } from './TurnCoordinator';
 import { toolResourceArbiter, toolResourceKey } from './ToolResourceArbiter';
 import type { AgentSlotRegistry } from './AgentSlotRegistry';
@@ -95,7 +95,7 @@ const { hookTrigger, hookHasMatch } = vi.hoisted(() => ({
   hookHasMatch: vi.fn(() => true),
 }));
 /** Every built EffectiveRuntimePlan carries its route capability. */
-const rdcTool = createRdcTool('s', 'p', {
+const gpuTool = createGpuTool('s', 'p', {
   access: 'execute',
   operations: 'execute',
   discovery: 'full',
@@ -121,7 +121,7 @@ vi.mock('../../runtime/AuditLog', async (importOriginal) => ({
 }));
 vi.mock('../../runtime/AppPathService', () => ({
   appPathService: {
-    getUserRdcPaths: () => ({
+    getUserResourcePaths: () => ({
       hooksPath: 'D:/hooks',
       instructionsPath: 'D:/instructions',
     }),
@@ -162,7 +162,7 @@ vi.mock('../interactions/AgentPlanReviewRequestService', () => ({
 }));
 
 describe('ToolExecutorFactory', () => {
-  it('invalidates a pending RDC call across a replay epoch and never borrows the next turn binding', async () => {
+  it('invalidates a pending GPU call across a replay epoch and never borrows the next turn binding', async () => {
     const execute = vi.fn(async () => ({ content: [] }));
     const capabilities = {
       access: 'execute',
@@ -170,36 +170,36 @@ describe('ToolExecutorFactory', () => {
       discovery: 'full',
       actions: ['capture_restore', 'capture_recover'],
     } as const;
-    const plan = { rdcCapabilities: capabilities, toolAllowlist: ['rdc'], accessCeiling: 'full' };
+    const plan = { gpuCapabilities: capabilities, toolAllowlist: ['gpu'], accessCeiling: 'full' };
     const turn = { turnId: 'turn', generation: 1, isLive: () => true, runtimePlan: plan };
     const cli = {
       enabled: true,
-      command: 'rdc',
+      command: 'gpu',
       argsPrefix: [],
       workingDirectory: '',
       env: {},
       noProgressTimeoutMs: 300_000,
     };
-    bindRdcTurn(plan, freezeRdcTurnBinding(cli));
+    bindGpuTurn(plan, freezeGpuTurnBinding(cli));
     const factory = new ToolExecutorFactory({
       slots: {} as never,
       deferredActivation: {} as never,
       activeTurns: { getActiveTurn: () => turn as never },
-      tools: { resolveRuntimeTools: () => ({ toolMap: new Map([['rdc', { ...rdcTool, execute }]]), definitions: [] }) },
+      tools: { resolveRuntimeTools: () => ({ toolMap: new Map([['gpu', { ...gpuTool, execute }]]), definitions: [] }) },
       toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
     });
-    const executor = preparedExecutor(factory, 'general', ['rdc'], 'owner', {
+    const executor = preparedExecutor(factory, 'general', ['gpu'], 'owner', {
       sessionId: 'owner',
       turnId: 'turn',
       effectivePlan: plan as never,
     });
-    const call = { type: 'toolCall', id: 'old', name: 'rdc', arguments: { action: 'capture_restore' } } as const;
+    const call = { type: 'toolCall', id: 'old', name: 'gpu', arguments: { action: 'capture_restore' } } as const;
     vi.spyOn(factory, 'triggerRuntimeHooks').mockImplementation(async (event) => {
       if (event === 'tool.before-call') {
         turn.runtimePlan = { ...plan };
-        bindRdcTurn(
+        bindGpuTurn(
           turn.runtimePlan,
-          freezeRdcTurnBinding(cli, [], { contextId: 'second', ownerSessionId: 'owner', version: 2 }),
+          freezeGpuTurnBinding(cli, [], { contextId: 'second', ownerSessionId: 'owner', version: 2 }),
         );
       }
       return { allowed: true };
@@ -235,13 +235,13 @@ describe('ToolExecutorFactory', () => {
       runtimePlan: null,
     };
     const tool = {
-      name: 'rdc',
+      name: 'gpu',
       description: 'probe',
       parameters: { type: 'object', properties: {} },
-      spec: rdcTool.spec,
+      spec: gpuTool.spec,
       execute: vi.fn(async () => {
         isolated = true;
-        throw new Error('RDC_CLI_PROTOCOL: native result was truncated.');
+        throw new Error('GPU_CLI_PROTOCOL: native result was truncated.');
       }),
     };
     const factory = new ToolExecutorFactory({
@@ -250,7 +250,7 @@ describe('ToolExecutorFactory', () => {
       activeTurns: { getActiveTurn: () => turn as never },
       tools: {
         resolveRuntimeTools: () => ({
-          toolMap: new Map([['rdc', tool]]) as never,
+          toolMap: new Map([['gpu', tool]]) as never,
           definitions: [],
           deferredDefinitions: [],
         }),
@@ -259,24 +259,24 @@ describe('ToolExecutorFactory', () => {
     });
     vi.spyOn(factory, 'triggerRuntimeHooks').mockResolvedValue({ allowed: true });
     permissionEvaluate.mockReturnValue({ action: 'allow', risk: 'low', temporaryPathRoots: [] } as never);
-    const executor = preparedExecutor(factory, 'general', ['rdc'], 'auto-recovery', {
+    const executor = preparedExecutor(factory, 'general', ['gpu'], 'auto-recovery', {
       sessionId: 'auto-recovery',
       turnId: 'turn',
       projectId: 'p',
       projectRootPath: process.cwd(),
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['rdc'],
+        toolAllowlist: ['gpu'],
         skillIntersection: null,
-        activatedDeferredTools: ['rdc'],
+        activatedDeferredTools: ['gpu'],
         accessCeiling: 'full',
       } as never,
     });
     const result = await executor.execute({
       id: 'probe',
       type: 'toolCall',
-      name: 'rdc',
-      arguments: { operation: 'rd.event.search_actions', args: {} },
+      name: 'gpu',
+      arguments: { operation: 'event.search_actions', args: {} },
     });
     expect(result.isError).toBe(true);
     expect(recover).toHaveBeenCalledOnce();
@@ -296,10 +296,10 @@ describe('ToolExecutorFactory', () => {
       runtimePlan: null,
     };
     const tool = {
-      name: 'rdc',
+      name: 'gpu',
       description: 'probe',
       parameters: { type: 'object', properties: {} },
-      spec: rdcTool.spec,
+      spec: gpuTool.spec,
       execute: effect,
     };
     const factory = new ToolExecutorFactory({
@@ -308,7 +308,7 @@ describe('ToolExecutorFactory', () => {
       activeTurns: { getActiveTurn: () => turn as never },
       tools: {
         resolveRuntimeTools: () => ({
-          toolMap: new Map([['rdc', tool]]) as never,
+          toolMap: new Map([['gpu', tool]]) as never,
           definitions: [],
           deferredDefinitions: [],
         }),
@@ -316,23 +316,23 @@ describe('ToolExecutorFactory', () => {
       toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
     });
     vi.spyOn(factory, 'triggerRuntimeHooks').mockResolvedValue({ allowed: true });
-    const executor = preparedExecutor(factory, 'general', ['rdc'], 'recovery-owner', {
+    const executor = preparedExecutor(factory, 'general', ['gpu'], 'recovery-owner', {
       sessionId: 'recovery-owner',
       turnId: 'turn',
       projectId: 'p',
       projectRootPath: process.cwd(),
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['rdc'],
+        toolAllowlist: ['gpu'],
         skillIntersection: null,
-        activatedDeferredTools: ['rdc'],
+        activatedDeferredTools: ['gpu'],
         accessCeiling: 'full',
       } as never,
     });
     const call = {
       id: 'recover',
       type: 'toolCall' as const,
-      name: 'rdc',
+      name: 'gpu',
       arguments: { action: 'capture_recover' },
     };
     permissionEvaluate.mockReturnValueOnce({ action: 'deny', risk: 'high', temporaryPathRoots: [] } as never);
@@ -507,7 +507,7 @@ describe('ToolExecutorFactory', () => {
 
   it('delivers the actual auto-review risk and reason without executing a rejected call', async () => {
     const execute = vi.fn();
-    const toolMap = new Map([['rdc', { ...rdcTool, execute }]]);
+    const toolMap = new Map([['gpu', { ...gpuTool, execute }]]);
     const factory = new ToolExecutorFactory({
       slots: { getSlot: () => null } as never,
       deferredActivation: {} as never,
@@ -521,13 +521,13 @@ describe('ToolExecutorFactory', () => {
       reason: 'Native mutation requires review.',
       temporaryPathRoots: [],
     } as never);
-    const executor = preparedExecutor(factory, 'general', ['rdc'], 'review-owner', {
+    const executor = preparedExecutor(factory, 'general', ['gpu'], 'review-owner', {
       sessionId: 'review-owner',
       turnId: 'review-turn',
       eventContext: { sessionId: 'review-owner', turnId: 'review-turn' },
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['rdc'],
+        toolAllowlist: ['gpu'],
         skillIntersection: null,
       } as never,
     });
@@ -536,8 +536,8 @@ describe('ToolExecutorFactory', () => {
       {
         id: 'rejected-native',
         type: 'toolCall',
-        name: 'rdc',
-        arguments: { operation: 'rd.buffer.write', args: {} },
+        name: 'gpu',
+        arguments: { operation: 'buffer.write', args: {} },
       },
       undefined,
       undefined,
@@ -556,7 +556,7 @@ describe('ToolExecutorFactory', () => {
     expect(started).not.toHaveBeenCalled();
   });
   it('delivers a small file audit as a durable hash-bound result to an explicitly granted reviewer', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-audit-delivery-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-audit-delivery-'));
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = new SessionArtifactResolver({
       resolveSessionPath: (id) => (id === 'audit-owner' ? root : null),
@@ -636,9 +636,9 @@ describe('ToolExecutorFactory', () => {
   });
 
   it.each([false, true])(
-    'delivers the actual small RDC query result to an explicitly granted reviewer (truncated=%s)',
+    'delivers the actual small GPU query result to an explicitly granted reviewer (truncated=%s)',
     async (truncated) => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-observation-delivery-'));
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-observation-delivery-'));
       fs.writeFileSync(path.join(root, 'session.json'), '{}');
       const resolver = new SessionArtifactResolver({
         resolveSessionPath: (id) => (id === 'probe-owner' ? root : null),
@@ -661,12 +661,12 @@ describe('ToolExecutorFactory', () => {
       try {
         const toolMap = new Map([
           [
-            'rdc',
+            'gpu',
             {
-              name: 'rdc',
+              name: 'gpu',
               description: 'probe',
               parameters: { type: 'object', properties: {} },
-              spec: rdcTool.spec,
+              spec: gpuTool.spec,
               execute,
             },
           ],
@@ -678,18 +678,18 @@ describe('ToolExecutorFactory', () => {
           tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
           toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
         });
-        const result = await preparedExecutor(factory, 'general', ['rdc'], 'probe-owner', {
+        const result = await preparedExecutor(factory, 'general', ['gpu'], 'probe-owner', {
           effectivePlan: {
             routeCapability: TEST_ROUTE_CAPABILITY,
-            toolAllowlist: ['rdc'],
+            toolAllowlist: ['gpu'],
             skillIntersection: null,
-            activatedDeferredTools: ['rdc'],
+            activatedDeferredTools: ['gpu'],
           } as never,
         }).execute({
           type: 'toolCall',
           id: 'context-query',
-          name: 'rdc',
-          arguments: { operation: 'rd.event.search_actions', args: {} },
+          name: 'gpu',
+          arguments: { operation: 'event.search_actions', args: {} },
         });
         const evidence = (result.details as { evidenceArtifact?: { ref: string; hash: string } })?.evidenceArtifact;
         expect(execute).toHaveBeenCalledOnce();
@@ -700,7 +700,7 @@ describe('ToolExecutorFactory', () => {
           const grant = resolveDelegatedArtifactRead('probe-reviewer', evidence!.ref, evidence!.hash);
           const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
-          expect(envelope.source).toEqual({ toolName: 'rdc', toolCallId: 'context-query' });
+          expect(envelope.source).toEqual({ toolName: 'gpu', toolCallId: 'context-query' });
           expect(envelope.content).toEqual(original.content);
           expect(envelope.details).toEqual(original.details);
           expect(() => resolveDelegatedArtifactRead('probe-reviewer', evidence!.ref, 'b'.repeat(64))).toThrow();
@@ -731,12 +731,12 @@ describe('ToolExecutorFactory', () => {
     try {
       const toolMap = new Map([
         [
-          'rdc',
+          'gpu',
           {
-            name: 'rdc',
+            name: 'gpu',
             description: 'probe',
             parameters: { type: 'object', properties: {} },
-            spec: rdcTool.spec,
+            spec: gpuTool.spec,
             execute,
           },
         ],
@@ -748,18 +748,18 @@ describe('ToolExecutorFactory', () => {
         tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
         toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
       });
-      const executor = preparedExecutor(factory, 'general', ['rdc'], 'probe-scope', {
+      const executor = preparedExecutor(factory, 'general', ['gpu'], 'probe-scope', {
         effectivePlan: {
           routeCapability: TEST_ROUTE_CAPABILITY,
-          toolAllowlist: ['rdc'],
+          toolAllowlist: ['gpu'],
           skillIntersection: null,
-          activatedDeferredTools: ['rdc'],
+          activatedDeferredTools: ['gpu'],
         } as never,
       });
       const control = await executor.execute({
         type: 'toolCall',
         id: 'restore',
-        name: 'rdc',
+        name: 'gpu',
         arguments: { action: 'capture_restore' },
       });
       expect(control.content).toEqual(original.content);
@@ -768,8 +768,8 @@ describe('ToolExecutorFactory', () => {
       const failed = await executor.execute({
         type: 'toolCall',
         id: 'failure',
-        name: 'rdc',
-        arguments: { operation: 'rd.event.search_actions', args: {} },
+        name: 'gpu',
+        arguments: { operation: 'event.search_actions', args: {} },
       });
       expect(failed.isError).toBe(true);
       expect(pin).not.toHaveBeenCalled();
@@ -781,7 +781,7 @@ describe('ToolExecutorFactory', () => {
   it.each(['search', 'describe', 'list'] as const)(
     'delivers a small frozen catalog %s as independently readable evidence',
     async (kind) => {
-      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-discovery-delivery-'));
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-discovery-delivery-'));
       fs.writeFileSync(path.join(root, 'session.json'), '{}');
       const resolver = new SessionArtifactResolver({
         resolveSessionPath: (id) => (id === 'catalog-owner' ? root : null),
@@ -799,28 +799,28 @@ describe('ToolExecutorFactory', () => {
               fingerprint: 'a'.repeat(64),
               data:
                 kind === 'search'
-                  ? { matches: [{ name: 'rd.shader.debug_start' }], total: 38, truncated: true }
+                  ? { matches: [{ name: 'shader_debug.start' }], total: 38, truncated: true }
                   : kind === 'describe'
-                    ? { name: 'rd.shader.debug_start', effects: ['shader_debug'], evidence_kind: null }
+                    ? { name: 'shader_debug.start', effects: ['shader_debug'], evidence_kind: null }
                     : {
                         total: 1,
                         offset: 0,
                         truncated: false,
                         next: null,
-                        operations: [{ name: 'rd.shader.debug_start', effects: ['shader_debug'] }],
+                        operations: [{ name: 'shader_debug.start', effects: ['shader_debug'] }],
                       },
             }),
           },
         ],
-        details: { operation: `rdc_tool.tools.${kind}`, exitCode: 0 },
+        details: { operation: `gpu_tool.tools.${kind}`, exitCode: 0 },
       };
       const execute = vi.fn(async () => original);
       try {
         const toolMap = new Map([
           [
-            'rdc',
+            'gpu',
             {
-              ...rdcTool,
+              ...gpuTool,
               execute,
             },
           ],
@@ -836,16 +836,16 @@ describe('ToolExecutorFactory', () => {
           kind === 'search'
             ? { kind, query: 'hardware shader trace', limit: 2 }
             : kind === 'describe'
-              ? { kind, operation: 'rd.shader.debug_start' }
+              ? { kind, operation: 'shader_debug.start' }
               : { kind, limit: 20 };
-        const result = await preparedExecutor(factory, 'general', ['rdc'], 'catalog-owner', {
+        const result = await preparedExecutor(factory, 'general', ['gpu'], 'catalog-owner', {
           effectivePlan: {
             routeCapability: TEST_ROUTE_CAPABILITY,
-            toolAllowlist: ['rdc'],
+            toolAllowlist: ['gpu'],
             skillIntersection: null,
             activatedDeferredTools: [],
           } as never,
-        }).execute({ type: 'toolCall', id: `catalog-${kind}`, name: 'rdc', arguments: { discovery } });
+        }).execute({ type: 'toolCall', id: `catalog-${kind}`, name: 'gpu', arguments: { discovery } });
         const evidence = (result.details as { evidenceArtifact?: { ref: string; hash: string } })?.evidenceArtifact;
         expect(execute).toHaveBeenCalledOnce();
         expect(result.isError).not.toBe(true);
@@ -862,7 +862,7 @@ describe('ToolExecutorFactory', () => {
           const grant = resolveDelegatedArtifactRead('catalog-reviewer', evidence!.ref, evidence!.hash);
           const read = readArtifactPage(resolver, grant.sessionId, evidence!.ref, { expectedHash: grant.expectedHash });
           const envelope = JSON.parse(JSON.parse(read.text!).chunks.join(''));
-          expect(envelope.source).toEqual({ toolName: 'rdc', toolCallId: `catalog-${kind}` });
+          expect(envelope.source).toEqual({ toolName: 'gpu', toolCallId: `catalog-${kind}` });
           expect(envelope.content).toEqual(original.content);
           expect(envelope.details).toEqual(original.details);
           expect(() => resolveDelegatedArtifactRead('catalog-reviewer', evidence!.ref, 'b'.repeat(64))).toThrow();
@@ -881,7 +881,7 @@ describe('ToolExecutorFactory', () => {
   );
 
   it('reports catalog persistence failure without inventing evidence or repeating discovery', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-discovery-quota-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-discovery-quota-'));
     fs.writeFileSync(path.join(root, 'session.json'), '{}');
     const resolver = new SessionArtifactResolver({
       resolveSessionPath: (id) => (id === 'catalog-full' ? root : null),
@@ -895,15 +895,15 @@ describe('ToolExecutorFactory', () => {
       .mockImplementation((input) => artifactize({ ...input, resolver }));
     const original = {
       content: [{ type: 'text' as const, text: '{"fingerprint":"frozen","data":{"matches":[]}}' }],
-      details: { operation: 'rdc_tool.tools.search', exitCode: 0 },
+      details: { operation: 'gpu_tool.tools.search', exitCode: 0 },
     };
     const execute = vi.fn(async () => original);
     try {
       const toolMap = new Map([
         [
-          'rdc',
+          'gpu',
           {
-            ...rdcTool,
+            ...gpuTool,
             execute,
           },
         ],
@@ -915,17 +915,17 @@ describe('ToolExecutorFactory', () => {
         tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
         toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
       });
-      const result = await preparedExecutor(factory, 'general', ['rdc'], 'catalog-full', {
+      const result = await preparedExecutor(factory, 'general', ['gpu'], 'catalog-full', {
         effectivePlan: {
           routeCapability: TEST_ROUTE_CAPABILITY,
-          toolAllowlist: ['rdc'],
+          toolAllowlist: ['gpu'],
           skillIntersection: null,
           activatedDeferredTools: [],
         } as never,
       }).execute({
         type: 'toolCall',
         id: 'catalog-overflow',
-        name: 'rdc',
+        name: 'gpu',
         arguments: { discovery: { kind: 'search', query: 'trace', limit: 2 } },
       });
       expect(execute).toHaveBeenCalledOnce();
@@ -1016,7 +1016,7 @@ describe('ToolExecutorFactory', () => {
           type: 'text' as const,
           text: JSON.stringify({
             hostControls: {
-              replayIsolation: { available: true, scope: 'rdc-agent-context', exclusive: true },
+              replayIsolation: { available: true, scope: 'gpu-agent-context', exclusive: true },
             },
           }),
         },
@@ -1140,18 +1140,18 @@ describe('ToolExecutorFactory', () => {
   });
 
   it.each([
-    { native: true, rdc: true, pinned: true },
-    { native: false, rdc: true, pinned: false },
-    { native: true, rdc: false, pinned: false },
-  ])('delivers only bound native rdc failures through the artifact path: %j', async ({ native, rdc, pinned }) => {
+    { native: true, gpu: true, pinned: true },
+    { native: false, gpu: true, pinned: false },
+    { native: true, gpu: false, pinned: false },
+  ])('delivers only bound native gpu failures through the artifact path: %j', async ({ native, gpu, pinned }) => {
     let nativeError: unknown;
     try {
-      parseRdcNativeResult(
+      parseGpuNativeResult(
         {
           exitCode: 1,
           stdout: JSON.stringify({
             schema_version: '3.0.0',
-            result_kind: 'rd.mesh.get_post_transform_data',
+            result_kind: 'mesh.get_post_transform_data',
             ok: false,
             error: {
               code: 'validation_error',
@@ -1164,7 +1164,7 @@ describe('ToolExecutorFactory', () => {
           duration_ms: 1,
         },
         undefined,
-        'rd.mesh.get_post_transform_data',
+        'mesh.get_post_transform_data',
       );
     } catch (error) {
       nativeError = error;
@@ -1173,7 +1173,7 @@ describe('ToolExecutorFactory', () => {
       content: [{ type: 'text' as const, text: 'qualified failure' }],
       isError: true,
       details: {
-        operation: 'rd.mesh.get_post_transform_data',
+        operation: 'mesh.get_post_transform_data',
         exitCode: 1,
         mainValidation: { preservationVerified: true, leaseState: 'retained' },
       },
@@ -1182,7 +1182,7 @@ describe('ToolExecutorFactory', () => {
       deliveryResult: original,
     });
     const pin = vi.spyOn(toolResultArtifacts, 'artifactizeToolResult').mockImplementation((input) => input.result);
-    const name = rdc ? 'rdc' : 'read_file';
+    const name = gpu ? 'gpu' : 'read_file';
     const execute = vi.fn(async () => {
       throw failure;
     });
@@ -1199,7 +1199,7 @@ describe('ToolExecutorFactory', () => {
                 name,
                 description: name,
                 parameters: { type: 'object', properties: {} },
-                spec: rdc ? rdcTool.spec : readFileTool.spec,
+                spec: gpu ? gpuTool.spec : readFileTool.spec,
                 execute,
               },
             ],
@@ -1227,7 +1227,7 @@ describe('ToolExecutorFactory', () => {
           expect.objectContaining({
             sessionId: 'native-failure-session',
             toolCallId: 'native-failure-call',
-            toolName: 'rdc',
+            toolName: 'gpu',
             result: original,
             pinBelowThreshold: true,
           }),
@@ -1893,9 +1893,9 @@ describe('ToolExecutorFactory', () => {
     const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'events' }] }));
     const toolMap = new Map([
       [
-        'rdc',
+        'gpu',
         {
-          ...createRdcTool('s', 'p', {
+          ...createGpuTool('s', 'p', {
             access: 'mutate',
             operations: 'none',
             discovery: 'full',
@@ -1912,11 +1912,11 @@ describe('ToolExecutorFactory', () => {
       tools: { resolveRuntimeTools: () => ({ toolMap, definitions: [], deferredDefinitions: [] }) },
       toolPolicy: { isAllowedForRuntime: () => true, matchesToolAllowlist: () => true },
     });
-    const executor = preparedExecutor(factory, 'general', ['rdc'], null, {
+    const executor = preparedExecutor(factory, 'general', ['gpu'], null, {
       effectivePlan: {
         routeCapability: TEST_ROUTE_CAPABILITY,
-        toolAllowlist: ['rdc'],
-        skillIntersection: ['rdc'],
+        toolAllowlist: ['gpu'],
+        skillIntersection: ['gpu'],
         orchestratorOnly: true,
         permissionConstraints: {
           readableRoots: [],
@@ -1932,18 +1932,18 @@ describe('ToolExecutorFactory', () => {
     const result = await executor.execute({
       type: 'toolCall',
       id: 'tc-probe',
-      name: 'rdc',
-      arguments: { operation: 'rd.event.search_actions', args: {} },
+      name: 'gpu',
+      arguments: { operation: 'event.search_actions', args: {} },
     });
     expect(execute).not.toHaveBeenCalled();
     expect(result).toMatchObject({ isError: true, details: { code: 'TOOL_SCHEMA_VIOLATION' } });
   });
 
   it('hands the replay to the user while ask_user waits and takes it back for the continuing turn', async () => {
-    setRdcInteractionLock('ask-session', 'ask-turn', true);
+    setGpuInteractionLock('ask-session', 'ask-turn', true);
     let lockWhileWaiting: string | null = 'unread';
     userInputRequest.mockImplementationOnce(async () => {
-      lockWhileWaiting = getRdcInteractionLock('ask-session');
+      lockWhileWaiting = getGpuInteractionLock('ask-session');
       return 'Opened it.';
     });
     const factory = new ToolExecutorFactory({
@@ -1960,26 +1960,26 @@ describe('ToolExecutorFactory', () => {
     );
     expect(result.isError).toBe(false);
     expect(lockWhileWaiting).toBeNull();
-    expect(getRdcInteractionLock('ask-session')).toBe('agent_running');
-    setRdcInteractionLock('ask-session', 'ask-turn', false);
+    expect(getGpuInteractionLock('ask-session')).toBe('agent_running');
+    setGpuInteractionLock('ask-session', 'ask-turn', false);
   });
 
   it('keeps an open replay locked while ask_user waits', async () => {
-    setRdcRuntimeContextForSession(
+    setGpuRuntimeContextForSession(
       'ask-open-session',
       {
         contextId: 'ask-context',
-        runtimeOwner: 'rdc-agent',
+        runtimeOwner: 'gpu-agent',
         ownerLeaseId: 'ask-lease',
         backend: 'local',
         updatedAt: 1,
       },
       { projectId: null },
     );
-    setRdcInteractionLock('ask-open-session', 'ask-turn', true);
+    setGpuInteractionLock('ask-open-session', 'ask-turn', true);
     let lockWhileWaiting: string | null = 'unread';
     userInputRequest.mockImplementationOnce(async () => {
-      lockWhileWaiting = getRdcInteractionLock('ask-open-session');
+      lockWhileWaiting = getGpuInteractionLock('ask-open-session');
       return 'Event 147.';
     });
     const factory = new ToolExecutorFactory({
@@ -1995,8 +1995,8 @@ describe('ToolExecutorFactory', () => {
       { sessionId: 'ask-open-session', turnId: 'ask-turn', eventContext: {}, onEvent: () => undefined } as never,
     );
     expect(lockWhileWaiting).toBe('agent_running');
-    setRdcInteractionLock('ask-open-session', 'ask-turn', false);
-    setRdcRuntimeContextForSession('ask-open-session', null);
+    setGpuInteractionLock('ask-open-session', 'ask-turn', false);
+    setGpuRuntimeContextForSession('ask-open-session', null);
   });
 
   it('classifies concurrency and reserves a group atomically so none start on failure', () => {
@@ -2077,7 +2077,7 @@ describe('ToolExecutorFactory', () => {
       executor.isConcurrencySafe?.({
         id: 'live',
         name: 'subagent',
-        arguments: { domainExtensions: { rdc: { requiresLease: true } } },
+        arguments: { domainExtensions: { gpu: { requiresLease: true } } },
       }),
     ).toBe(false);
     expect(
@@ -2131,7 +2131,7 @@ describe('ToolExecutorFactory', () => {
   });
 
   it('injects knowledgeReadRoots only for the four read-only file tools', async () => {
-    const knowledgeRoot = 'D:/Users/me/.rdc-agent/knowledge';
+    const knowledgeRoot = 'D:/Users/me/.gpu-agent/knowledge';
     const seen = new Map<string, readonly string[] | undefined>();
     const metadataRoots = new Map<string, readonly string[] | undefined>();
     const productionSpecs: Record<string, AgentToolSpec> = {
@@ -2246,10 +2246,10 @@ describe('ToolExecutorFactory', () => {
     const path = await import('node:path');
     const { readFileTool } = await import('../tools/primitives/ReadFileTool');
     const { writeFileTool } = await import('../tools/primitives/WriteFileTool');
-    const userRdc = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-exec-'));
-    const workspace = await mkdtemp(path.join(os.tmpdir(), 'rdc-kn-exec-ws-'));
-    const knowledge = path.join(userRdc, 'knowledge');
-    const memory = path.join(userRdc, 'memory');
+    const userResources = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-exec-'));
+    const workspace = await mkdtemp(path.join(os.tmpdir(), 'gpu-kn-exec-ws-'));
+    const knowledge = path.join(userResources, 'knowledge');
+    const memory = path.join(userResources, 'memory');
     await mkdir(knowledge, { recursive: true });
     await mkdir(memory, { recursive: true });
     await writeFile(path.join(memory, 'secret.md'), 'leak', 'utf8');
@@ -2315,7 +2315,7 @@ describe('ToolExecutorFactory', () => {
       expect(JSON.stringify(writeResult)).toMatch(/超出 workspace/);
     } finally {
       await Promise.all([
-        rm(userRdc, { recursive: true, force: true }),
+        rm(userResources, { recursive: true, force: true }),
         rm(workspace, { recursive: true, force: true }),
       ]);
     }

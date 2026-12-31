@@ -15,7 +15,7 @@ import type {
   CodeInterpreterSettings,
   LayoutPreferences,
   ProfileSettings,
-  RdcCliInvokerSettings,
+  GpuCliInvokerSettings,
   ToolingSettings,
   UiPreferences,
 } from '../types/settings';
@@ -23,7 +23,7 @@ import type {
 /** The one set of settings defaults: main persists and sanitizes against it, the renderer starts from it. */
 
 export const EMPTY_PATHS: AppRuntimePaths = {
-  userRdcRoot: '',
+  userResourceRoot: '',
   settingsPath: '',
   instructionsPath: '',
   agentsPath: '',
@@ -48,17 +48,17 @@ export const DEFAULT_LAYOUT: LayoutPreferences = {
 };
 
 export const DEFAULT_PROFILE: ProfileSettings = {
-  nickname: 'RDC Operator',
+  nickname: 'GPU Operator',
   avatarPath: '',
 };
 
 /**
- * The range the RDC no-progress patience may take (`tooling.rdcCli.noProgressTimeoutMs`): the range every RDC-Tool
+ * The range the GPU no-progress patience may take (`tooling.gpuCli.noProgressTimeoutMs`): the range every GPU Tool
  * catalog entry publishes in its `execution_budget`. A turn binding is still checked against its frozen catalog.
  */
-export const RDC_NO_PROGRESS_TIMEOUT_RANGE_MS = Object.freeze({ min: 30_000, max: 3_600_000 });
+export const GPU_NO_PROGRESS_TIMEOUT_RANGE_MS = Object.freeze({ min: 30_000, max: 3_600_000 });
 
-export const DEFAULT_RDC_CLI_INVOKER: RdcCliInvokerSettings = {
+export const DEFAULT_GPU_CLI_INVOKER: GpuCliInvokerSettings = {
   enabled: false,
   command: '',
   argsPrefix: [],
@@ -81,7 +81,7 @@ export const DEFAULT_SHELL_TOOLING: AgentShellSettings = {
 };
 
 export const DEFAULT_TOOLING: ToolingSettings = {
-  rdcCli: DEFAULT_RDC_CLI_INVOKER,
+  gpuCli: DEFAULT_GPU_CLI_INVOKER,
   codeInterpreter: DEFAULT_CODE_INTERPRETER,
   shell: DEFAULT_SHELL_TOOLING,
 };

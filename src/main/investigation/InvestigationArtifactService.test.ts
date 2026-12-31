@@ -96,7 +96,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     ).rejects.toThrow(/INVESTIGATION_SCHEMA_INVALID/);
   });
 
-  it('enforces S-RDC-01 on ready reports without silent write mutation or closure supersede rotation', async () => {
+  it('enforces S-GPU-01 on ready reports without silent write mutation or closure supersede rotation', async () => {
     const { resolver, service } = createInvestigationHarness();
     const note = seedNote(resolver);
     await writeDraft(service, 'world_state', baselineWorld('ws-close-baseline'));
@@ -122,7 +122,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
           claimIds: ['claim-close-variant'],
           evidenceIds: ['ev-close-variant'],
         }),
-    ).rejects.toThrow(/S-RDC-01/);
+    ).rejects.toThrow(/S-GPU-01/);
     const design = recordedExperiment({
       experimentId: 'exp-close',
       hypothesisClaimId: 'claim-hyp',
@@ -2322,7 +2322,7 @@ describe('InvestigationArtifactService', { timeout: 15_000 }, () => {
     resolver.write(SESSION_ID, note.uri, '{"note":"drifted-without-updating-evidence"}\n', {
       mimeType: 'application/json',
     });
-    const closed = /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|S-CAUSAL-01|S-RDC-01|S-CTX-01/;
+    const closed = /INVESTIGATION_HASH_MISMATCH|INVESTIGATION_REF_UNRESOLVED|S-CAUSAL-01|S-GPU-01|S-CTX-01/;
     await expect(async () => (await service.snapshot(SESSION_ID)).record(evidence.manifest.artifactId)).rejects.toThrow(
       closed,
     );

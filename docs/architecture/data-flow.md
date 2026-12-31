@@ -1,6 +1,6 @@
 # Data Flow
 
-本文描述当前 project state、agent turn、Agentic Trace projection 和 RDC 工具及 Capture 生命周期 的跨层流向。
+本文描述当前 project state、agent turn、Agentic Trace projection 和 GPU 工具及 Capture 生命周期 的跨层流向。
 
 ## Agent Turn
 
@@ -47,38 +47,38 @@ Ids of a turn come from its request: `conversationTurnIds(requestId)` (`src/shar
 
 `.agent.md` is the source for instructions, tools, agent handoffs, skills, MCP servers, and invocability; the model and reasoning level come from Settings → Agents (`agentModels`). A manifest accepts only its listed frontmatter and handoff fields; any other field makes the whole file invalid. `plan_artifact` is a human-in-the-loop pause with a live session plan and a frozen approved copy; it is not a Right Rail output.
 
-## Capture 生命周期与 RDC 工具
+## Capture 生命周期与 GPU 工具
 
 ```mermaid
 sequenceDiagram
   participant UI as Renderer
   participant IPC as Main IPC
-  participant Session as RdcSessionService
-  participant Runtime as RdcSessionRuntime
+  participant Session as GpuSessionService
+  participant Runtime as GpuSessionRuntime
   participant Shell as ShellInvocationService
-  participant CLI as System-installed RDC-Tool CLI
+  participant CLI as System-installed GPU Tool CLI
 
   UI->>IPC: capture:openProjectInput / capture:refreshFrame
   IPC->>Session: openProjectInput or preview
   alt Local Replay Device
-    Session->>Runtime: rd.capture.open_file + rd.capture.open_replay
+    Session->>Runtime: capture.open_file + capture.open_replay
   else Android Replay Device (connected earlier by device:prepare)
-    Session->>Runtime: reuse owning context: rd.capture.open_file + rd.capture.open_replay(options.remote_id)
+    Session->>Runtime: reuse owning context: capture.open_file + capture.open_replay(options.remote_id)
   end
   Runtime->>Shell: fixed operation + args + frozen CLI settings
   Shell->>CLI: bundled Python + cli/run_cli.py
   CLI-->>Shell: stdout / stderr / exit code
   Shell-->>Runtime: ShellInvocationResult
   Runtime-->>Session: parsed JSON or fail-closed diagnostic
-  Session-->>IPC: stable RdcRuntimeContext
+  Session-->>IPC: stable GpuRuntimeContext
   IPC-->>UI: context:changed and opened capture state
 ```
 
-上图展示 Capture 面板访问主进程的路径。模型经 `rdc` 调用本回合获准的观察、执行和控制。`ShellInvocationService` 在宿主侧管理外部进程，模型的 `shell` 工具只执行普通命令。回合冻结、lease 隔离与 Capture 控制详见 [`rdc-runtime.md`](rdc-runtime.md)。
+上图展示 Capture 面板访问主进程的路径。模型经 `gpu` 调用本回合获准的观察、执行和控制。`ShellInvocationService` 在宿主侧管理外部进程，模型的 `shell` 工具只执行普通命令。回合冻结、lease 隔离与 Capture 控制详见 [`gpu-runtime.md`](gpu-runtime.md)。
 
-RDC installation details remain under `settings.tooling.rdcCli`. The main session boundary constructs the fixed native operation names and arguments, and freezes CLI settings for each turn; renderer and preload never construct lifecycle commands.
+GPU installation details remain under `settings.tooling.gpuCli`. The main session boundary constructs the fixed native operation names and arguments, and freezes CLI settings for each turn; renderer and preload never construct lifecycle commands.
 
-Local Open invokes `rd.capture.open_file` followed by `rd.capture.open_replay`. `rd.remote.connect` 在选择 Android Replay Device 时由 `device:prepare` 执行；Remote Open 复用该连接所属的 context，依次调用 `rd.capture.open_file` 与 `rd.capture.open_replay`，并以 `options.remote_id` 绑定已准备好的连接，返回的 `remote_id` 必须与所选连接一致。 Failures expose structured diagnostics (`message`, optional `classification` / `fix_hint`) rather than truncated CLI stderr alone.
+Local Open invokes `capture.open_file` followed by `capture.open_replay`. `renderdoc.connect` 在选择 Android Replay Device 时由 `device:prepare` 执行；Remote Open 复用该连接所属的 context，依次调用 `capture.open_file` 与 `capture.open_replay`，并以 `options.remote_id` 绑定已准备好的连接，返回的 `remote_id` 必须与所选连接一致。 Failures expose structured diagnostics (`message`, optional `classification` / `fix_hint`) rather than truncated CLI stderr alone.
 
 ## Trace Projection
 

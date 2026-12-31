@@ -6,7 +6,7 @@ import { StorageIo } from '../../runtime/StorageIo';
 import { SessionRecordStore, type SessionRecordHost } from './SessionRecordStore';
 import type { ProjectRecord } from '@shared/types/session';
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-session-titles-'));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-session-titles-'));
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });

@@ -8,7 +8,7 @@ import { BackgroundSubagentService } from './BackgroundSubagentService';
 import { flushPolicyBudgetObservers } from './DelegationBudget';
 import { createSubagentBudgetState } from './TurnCoordinator';
 import type { DelegationCapsule } from './delegationCapsule';
-import type { RequestEnvelopeSnapshot } from '@shared/types/rdcRuntime';
+import type { RequestEnvelopeSnapshot } from '@shared/types/gpuRuntime';
 
 const roots: string[] = [];
 const capsule: DelegationCapsule = {

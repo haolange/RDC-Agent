@@ -1,6 +1,6 @@
 /**
  * Windows process primitives. Birth is the creation FILETIME in the same
- * `windows-filetime:<n>` form RDC-Tool records, read through the system
+ * `windows-filetime:<n>` form GPU Tool records, read through the system
  * Windows PowerShell with a bounded query.
  */
 import { spawnSync } from 'node:child_process';

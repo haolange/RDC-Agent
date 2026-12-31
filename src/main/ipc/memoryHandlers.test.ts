@@ -38,14 +38,14 @@ import { registerMemoryHandlers } from './memoryHandlers';
 describe('memory mutation approval boundaries', () => {
   beforeEach(() => {
     handlers.clear();
-    delete process.env.RDC_AGENT_BROWSER_QA;
-    delete process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS;
+    delete process.env.GPU_AGENT_BROWSER_QA;
+    delete process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS;
     electronState.focused = undefined;
     registerMemoryHandlers({} as never);
   });
 
   it('rejects headless Browser QA memory approval without full access', async () => {
-    process.env.RDC_AGENT_BROWSER_QA = '1';
+    process.env.GPU_AGENT_BROWSER_QA = '1';
     const result = await handlers.get('memory:issueApprovalToken')!(
       {},
       {
@@ -58,8 +58,8 @@ describe('memory mutation approval boundaries', () => {
   });
 
   it('auto-confirms Browser QA memory approval only with full access', async () => {
-    process.env.RDC_AGENT_BROWSER_QA = '1';
-    process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS = '1';
+    process.env.GPU_AGENT_BROWSER_QA = '1';
+    process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS = '1';
     const result = await handlers.get('memory:issueApprovalToken')!(
       {},
       {
@@ -72,8 +72,8 @@ describe('memory mutation approval boundaries', () => {
   });
 
   it('uses the native dialog when Browser QA has a focused owner', async () => {
-    process.env.RDC_AGENT_BROWSER_QA = '1';
-    process.env.RDC_AGENT_BROWSER_QA_FULL_ACCESS = '1';
+    process.env.GPU_AGENT_BROWSER_QA = '1';
+    process.env.GPU_AGENT_BROWSER_QA_FULL_ACCESS = '1';
     electronState.focused = {};
     const showMessageBox = vi.mocked(dialog.showMessageBox);
     showMessageBox.mockClear();
@@ -109,7 +109,7 @@ it.each([
   ['zh-CN', '确认更改记忆', '取消'],
   ['en', 'Confirm memory change', 'Cancel'],
 ])('localizes %s native confirmation and issues no token after cancellation', async (language, title, cancel) => {
-  delete process.env.RDC_AGENT_BROWSER_QA;
+  delete process.env.GPU_AGENT_BROWSER_QA;
   registerMemoryHandlers({} as never);
   electronState.focused = {};
   electronState.language = language;

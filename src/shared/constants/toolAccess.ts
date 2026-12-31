@@ -35,7 +35,7 @@ export const TOOL_ACCESS: Readonly<Record<BuiltinAgentToolId, ToolAccess | 'inst
   skill_read: 'observe',
   tool_search: 'observe',
   runtime_context: 'observe',
-  rdc: 'instance',
+  gpu: 'instance',
   knowledge_browse: 'observe',
   knowledge_search: 'observe',
   knowledge_read: 'observe',
@@ -102,8 +102,8 @@ export function filterToolsWithinCeiling(toolNames: readonly string[], ceiling: 
   );
 }
 
-/** Native RDC execution. Omitted ceiling is the profile default (`full`); a missing context is denied. */
-export function allowsNativeRdcExecution(context?: { accessCeiling?: AgentAccessCeiling } | null): boolean {
+/** Native GPU execution. Omitted ceiling is the profile default (`full`); a missing context is denied. */
+export function allowsNativeGpuExecution(context?: { accessCeiling?: AgentAccessCeiling } | null): boolean {
   if (!context) return false;
   return agentAccessCeiling(context) === 'full';
 }

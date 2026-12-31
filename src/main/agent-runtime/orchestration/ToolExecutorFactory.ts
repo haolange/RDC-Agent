@@ -4,7 +4,7 @@ import { normalizeAskUserQuestions } from '@shared/utils/askUser';
 import { AppError } from '@shared/errors/appError';
 import { executeWithPermissionAdmission } from '../permissions/ToolPermissionAdmission';
 import { withProcessExecutionOwner } from '../../runtime/ResourceExecutionLifetime';
-import { getRdcTurnBinding } from '../../rdc/RdcTurnBindings';
+import { getGpuTurnBinding } from '../../gpu-tool/GpuTurnBindings';
 /**
  * ToolExecutorFactory — createToolExecutor and tool-call mediation helpers.
  * Per-tool behaviour (concurrency class, host prompts, capture access, Knowledge roots,
@@ -22,9 +22,9 @@ import { countSubagentDispatches, isConcurrencySafeSpec, resourceClaimOf } from 
 import { sessionRecordStore } from '../../sessions/store/sessionStores';
 import { delegatedArtifactOwner } from '../../sessions/artifacts/DelegatedArtifactAccess';
 import { artifactizeToolResult } from '../tools/ToolResultArtifactizer';
-import { RdcNativeFailure } from '../../rdc/RdcNativeProtocol';
-import { suspendRdcInteractionLock } from '../../rdc/RdcOperationCoordinator';
-import { getRdcContextLease } from '../../rdc/RdcRuntimeContextRegistry';
+import { GpuNativeFailure } from '../../gpu-tool/GpuNativeProtocol';
+import { suspendGpuInteractionLock } from '../../gpu-tool/GpuOperationCoordinator';
+import { getGpuContextLease } from '../../gpu-tool/GpuRuntimeContextRegistry';
 import { runtimePermissionStateService } from '../../runtime/RuntimePermissionStateService';
 import { toolFailure, toolFailureOf, toolResultMessage } from '../../runtime/toolFailure';
 import { reserveDispatchBudget } from './TurnCoordinator';
@@ -52,7 +52,7 @@ import type { ToolCallContent, ToolResultMessage } from '../core/types';
 import type { ToolCall } from '@shared/types/tool';
 import type { ToolExecutor } from '../agent/AgentLoop';
 import type { AgentTool, AgentToolResult, ToolExecutionContext } from '../agent/AgentTool';
-import type { HookEvent } from '@shared/types/rdcRuntime';
+import type { HookEvent } from '@shared/types/gpuRuntime';
 import type { AgentRole } from '@shared/types/agent';
 import type { AgentPermissionDecision } from '../permissions/AgentPermissionPolicy';
 import type { RuntimePermissionState } from '@shared/types/runtimePermission';
@@ -189,10 +189,10 @@ export class ToolExecutorFactory {
         runtimeContext?.projectRootPath ?? plan?.projectRootPath,
         runtimeContext?.mcpPoolKey ?? null,
         {
-          excludeRdcLeaseTools: plan?.excludeRdcLeaseTools === true,
+          excludeGpuLeaseTools: plan?.excludeGpuLeaseTools === true,
           excludeSubagent: plan?.excludeSubagent === true,
           accessCeiling: plan?.accessCeiling,
-          rdcCapabilities: plan?.rdcCapabilities,
+          gpuCapabilities: plan?.gpuCapabilities,
         },
       ).toolMap;
     // Skill allowed-tools 收窄集（DESIGN Skills 条款：只收窄、不扩展）。
@@ -241,11 +241,11 @@ export class ToolExecutorFactory {
     const activeTurn = this.deps.activeTurns.getActiveTurn(runtimeContext?.sessionId ?? sessionId);
     if (
       tool.spec.capture &&
-      scope.plan?.rdcCapabilities &&
+      scope.plan?.gpuCapabilities &&
       (activeTurn?.turnId !== runtimeContext?.turnId ||
-        activeTurn?.runtimePlan?.rdcCapabilities !== scope.plan.rdcCapabilities)
+        activeTurn?.runtimePlan?.gpuCapabilities !== scope.plan.gpuCapabilities)
     ) {
-      return denyTool('PERMISSION_ADMISSION_STALE', 'The turn owning this RDC tool has ended.');
+      return denyTool('PERMISSION_ADMISSION_STALE', 'The turn owning this GPU tool has ended.');
     }
     const captureDenial = await captureAccessDenial(call, activeTurn);
     if (captureDenial) return denyTool(captureDenial.code, captureDenial.reason);
@@ -316,12 +316,12 @@ export class ToolExecutorFactory {
     return {
       successfulFileReads: this.sessionFileReads(runtimeContext?.sessionId ?? sessionId),
       ...(!tool.spec.shellCommand && executionPlan
-        ? { rdcBinding: getRdcTurnBinding(executionPlan), captureControl: turn?.captureControl ?? undefined }
+        ? { gpuBinding: getGpuTurnBinding(executionPlan), captureControl: turn?.captureControl ?? undefined }
         : {}),
       agentId: scope.agentId,
       accessCeiling: plan?.accessCeiling,
       turnId: runtimeContext?.turnId,
-      excludeRdcLeaseTools: plan?.excludeRdcLeaseTools,
+      excludeGpuLeaseTools: plan?.excludeGpuLeaseTools,
       workspaceRoot: projectRootPath ?? getWorkspaceRoot(),
       projectRootPath,
       projectId: runtimeContext?.projectId ?? plan?.projectId ?? null,
@@ -378,10 +378,10 @@ export class ToolExecutorFactory {
       if (
         JSON.stringify(call.args) !== argumentIdentity ||
         (call.tool.spec.capture &&
-          scope.plan?.rdcCapabilities &&
+          scope.plan?.gpuCapabilities &&
           (!admissionTurn?.runtimePlan ||
-            admissionTurn.runtimePlan.rdcCapabilities !== scope.plan.rdcCapabilities ||
-            getRdcTurnBinding(admissionTurn.runtimePlan) !== toolContext.rdcBinding)) ||
+            admissionTurn.runtimePlan.gpuCapabilities !== scope.plan.gpuCapabilities ||
+            getGpuTurnBinding(admissionTurn.runtimePlan) !== toolContext.gpuBinding)) ||
         (admissionTurn && !admissionTurn.isLive(admissionGeneration!))
       ) {
         throw new AppError('PERMISSION_ADMISSION_STALE', 'call arguments or turn changed.');
@@ -427,9 +427,9 @@ export class ToolExecutorFactory {
           withTemporaryPathAccess(
             {
               ...toolContext,
-              rdcOverwriteFiles: permissionDecision.rdcOverwriteFiles,
-              rdcProtectedPaths: permissionDecision.rdcProtectedPaths,
-              rdcAuthorized: permissionDecision.rdcAuthorized,
+              gpuOverwriteFiles: permissionDecision.gpuOverwriteFiles,
+              gpuProtectedPaths: permissionDecision.gpuProtectedPaths,
+              gpuAuthorized: permissionDecision.gpuAuthorized,
             },
             [...permissionDecision.temporaryPathRoots, ...(injectKnowledgeRoots ? knowledgeReadRoots : [])],
             (scopedContext) => {
@@ -532,7 +532,7 @@ export class ToolExecutorFactory {
         toolCallId: toolCall.id,
         error: error instanceof Error ? error.message : String(error),
       });
-      if (tool.spec.presentation?.deliversNativeFailure && error instanceof RdcNativeFailure && error.deliveryResult)
+      if (tool.spec.presentation?.deliversNativeFailure && error instanceof GpuNativeFailure && error.deliveryResult)
         return this.deliverNativeFailure(scope, toolCall, error.deliveryResult);
       return toolResultMessage(toolCall, toolFailureOf(error));
     }
@@ -586,7 +586,7 @@ export class ToolExecutorFactory {
   ): Promise<{ allowed: boolean; reason?: string }> {
     const projectRoot = runtimeContext?.projectRootPath ?? undefined;
     const toolName = typeof payload.toolName === 'string' ? payload.toolName : undefined;
-    hookEngine.load(appPathService.getUserRdcPaths().hooksPath, projectRoot ?? undefined);
+    hookEngine.load(appPathService.getUserResourcePaths().hooksPath, projectRoot ?? undefined);
     if (!hookEngine.hasMatchingHooks(event, agentId, toolName)) return { allowed: true };
     const results = await toolResourceArbiter
       .runExclusive(toolResourceKey(projectRoot, runtimeContext?.sessionId ?? 'ephemeral'), signal, () =>
@@ -660,8 +660,8 @@ export class ToolExecutorFactory {
       // Only a session with no open capture hands the Capture panel to the user, so they can open one; an open
       // replay stays locked because the turn's frozen binding and signed entry position depend on it.
       const resumeReplayLock =
-        runtimeContext.sessionId && !getRdcContextLease(runtimeContext.sessionId)
-          ? suspendRdcInteractionLock(runtimeContext.sessionId, runtimeContext.turnId)
+        runtimeContext.sessionId && !getGpuContextLease(runtimeContext.sessionId)
+          ? suspendGpuInteractionLock(runtimeContext.sessionId, runtimeContext.turnId)
           : () => undefined;
       const answer = await agentUserInputRequestService
         .request({

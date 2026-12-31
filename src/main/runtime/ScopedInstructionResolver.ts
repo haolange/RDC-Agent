@@ -32,7 +32,7 @@ export class ScopedInstructionResolver {
     }
 
     const projectInstructionPaths = new Set<string>();
-    const rootInstruction = path.join(projectRoot, 'RDC.md');
+    const rootInstruction = path.join(projectRoot, 'GPU.md');
     if (fs.existsSync(rootInstruction)) projectInstructionPaths.add(rootInstruction);
 
     for (const activePath of input.activePaths) {
@@ -55,7 +55,7 @@ export class ScopedInstructionResolver {
       let current = projectRoot;
       for (const part of parts) {
         current = path.join(current, part);
-        const instructionPath = path.join(current, 'RDC.md');
+        const instructionPath = path.join(current, 'GPU.md');
         if (fs.existsSync(instructionPath)) projectInstructionPaths.add(instructionPath);
       }
     }
@@ -75,7 +75,7 @@ export class ScopedInstructionResolver {
         diagnostics.push({
           code: 'instructions.source.symlink-escape',
           severity: 'error',
-          message: `RDC.md resolves outside the project: ${candidate.sourcePath}`,
+          message: `GPU.md resolves outside the project: ${candidate.sourcePath}`,
           sourcePath: candidate.sourcePath,
         });
         return;
@@ -97,7 +97,7 @@ export class ScopedInstructionResolver {
       }
       totalBytes += byteLength;
       sources.push({
-        id: `${candidate.scope}:${path.relative(candidate.scope === 'project' ? projectRoot : path.dirname(candidate.sourcePath), candidate.sourcePath) || 'RDC.md'}`,
+        id: `${candidate.scope}:${path.relative(candidate.scope === 'project' ? projectRoot : path.dirname(candidate.sourcePath), candidate.sourcePath) || 'GPU.md'}`,
         scope: candidate.scope,
         sourcePath: candidate.sourcePath,
         sourceHash: hashScopedResource(content),

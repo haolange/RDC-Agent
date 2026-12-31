@@ -5,8 +5,8 @@ import { promptCacheCompiler } from './PromptCacheCompiler';
 import { requestEnvelopeBuilder } from './RequestEnvelopeBuilder';
 import { requestSnapshotStore } from './RequestSnapshotStore';
 import type { RequestPlan } from '@shared/types/providerCapability';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
-import type { ProviderReasoningContract } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
+import type { ProviderReasoningContract } from '@shared/types/gpuRuntime';
 import type { AssistantMessage, ToolDefinition } from '../core/types';
 
 /** What asked for the request; it names the request's turn id and its snapshot control flag. */

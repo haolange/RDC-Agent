@@ -10,7 +10,7 @@ const mock = vi.hoisted(() => ({
 vi.mock('electron', () => ({ app: { getPath: () => process.env.TEMP, getAppPath: () => process.cwd() } }));
 vi.mock('../../settings/settings-core/SettingsService', () => ({
   settingsService: {
-    snapshot: () => ({ revision: 1, user: { tooling: { rdcCli: {} }, agentRuntime: { context: {} } } }),
+    snapshot: () => ({ revision: 1, user: { tooling: { gpuCli: {} }, agentRuntime: { context: {} } } }),
   },
 }));
 vi.mock('../../settings/agent-manifests/AgentRuntimeConfigService', () => ({
@@ -24,13 +24,13 @@ vi.mock('../permissions/PolicyCompiler', () => ({
     deniedTools: mock.deniedTools,
   }),
 }));
-vi.mock('../../rdc/RdcRuntimeContextRegistry', () => ({
-  assertRdcContextLeaseOwnership: mock.lease,
-  quarantinedRdcContextLease: () => null,
+vi.mock('../../gpu-tool/GpuRuntimeContextRegistry', () => ({
+  assertGpuContextLeaseOwnership: mock.lease,
+  quarantinedGpuContextLease: () => null,
 }));
 vi.mock('../../sessions/run/handoffSkills', () => ({ approvedExecutionOfferForAgent: () => null }));
-vi.mock('../../rdc/withRdcHostRuntimeEnv', () => ({ withRdcHostRuntimeEnv: (value: unknown) => value }));
-vi.mock('../../rdc/RdcTurnBindings', () => ({ freezeRdcTurnBinding: () => ({}) }));
+vi.mock('../../gpu-tool/withGpuHostRuntimeEnv', () => ({ withGpuHostRuntimeEnv: (value: unknown) => value }));
+vi.mock('../../gpu-tool/GpuTurnBindings', () => ({ freezeGpuTurnBinding: () => ({}) }));
 vi.mock('../prompt/ExecutionLimitFacts', () => ({ applyExecutionLimitFacts: (plan: unknown) => plan }));
 
 beforeEach(() => {
@@ -80,7 +80,7 @@ it('rejects an unavailable method and admits a consistent source to the existing
 it('freezes an isolated child turn on the lease its own scope holds', async () => {
   await expect(
     prepare([{ kind: 'preloaded-skill', id: 'skill:document-method', sourceHash: 'a'.repeat(64) }], {
-      rdcLeaseSessionId: 'root::subagent::executor',
+      gpuLeaseSessionId: 'root::subagent::executor',
       projectId: 'project',
     }),
   ).rejects.toThrow('PREPARATION_VALIDATED_BEFORE_MCP');

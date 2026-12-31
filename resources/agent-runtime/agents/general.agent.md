@@ -6,13 +6,13 @@ description-translations:
   zh-CN: 执行编排者：负责普通的读写、搜索、Shell 与工具工作。
 argument-hint-translations:
   zh-CN: 要执行的任务
-target: rdc-agent
+target: gpu-agent
 icon: nodes
 accent: "#33d1ff"
 disable-model-invocation: false
 user-invocable: true
 enabled: true
-tools: [read, search, web, shell, interpreter, write, edit, git, file-manage, askUser, task, output, memory, memory-write, skill, mcp, subagent, runtimeContext, rdc, tool_search, knowledge, investigation, present_ui]
+tools: [read, search, web, shell, interpreter, write, edit, git, file-manage, askUser, task, output, memory, memory-write, skill, mcp, subagent, runtimeContext, gpu, tool_search, knowledge, investigation, present_ui]
 skills:
   - execution-orchestrator
 mcp-servers: []

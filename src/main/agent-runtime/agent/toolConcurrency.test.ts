@@ -5,7 +5,7 @@ import { editFileTool } from '../tools/primitives/EditFileTool';
 import { createTaskCreateTool, createTaskStopTool, createTaskUpdateTool } from '../tasks/TaskTools';
 import { createOutputRegistrationTool } from '../../reports/OutputRegistrationTool';
 import { createInvestigationTools } from '../../investigation/InvestigationTools';
-import { createRdcTool } from '../orchestration/RdcTool';
+import { createGpuTool } from '../orchestration/GpuTool';
 import { RuntimeToolAssembly } from '../orchestration/RuntimeToolAssembly';
 import { createTurnCompletionTool, RUNTIME_CONTEXT_TOOL_SPEC } from '../orchestration/TurnControlTools';
 import {
@@ -48,7 +48,7 @@ describe('toolConcurrency', () => {
     expect(resourceClaimOf(spec('orchestration-serial'))).toBe('none');
   });
 
-  it('keeps shell, write, RDC, MCP, ask, plan, output, investigation write and task mutation serial by declaration', () => {
+  it('keeps shell, write, GPU, MCP, ask, plan, output, investigation write and task mutation serial by declaration', () => {
     const investigationWrite = createInvestigationTools('session').find((tool) => tool.name === 'investigation_write');
     const assembly = new RuntimeToolAssembly({} as never);
     const serial: Array<[string, AgentToolSpec | undefined]> = [
@@ -59,8 +59,8 @@ describe('toolConcurrency', () => {
       ['task_update', createTaskUpdateTool({} as never).spec],
       ['task_stop', createTaskStopTool({} as never).spec],
       [
-        'rdc',
-        createRdcTool('s', 'p', {
+        'gpu',
+        createGpuTool('s', 'p', {
           access: 'observe',
           operations: 'observe',
           discovery: 'observe',

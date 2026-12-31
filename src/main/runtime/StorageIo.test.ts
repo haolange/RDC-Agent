@@ -15,7 +15,7 @@ describe('StorageIo integrity', () => {
   });
 
   function tempRoot(): string {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-storage-io-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-storage-io-'));
     roots.push(root);
     return root;
   }

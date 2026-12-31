@@ -38,7 +38,7 @@ export const zhControl = {
   'control.rightRail.tasks.reason.review': '独立复核结果无法确认，需重新核验。',
   'control.rightRail.tasks.reason.parentTurnStopped': '主回合已停止，任务执行已结束。',
   'control.rightRail.tasks.reason.createdTurnStopped': '回合已停止，任务尚未开始。',
-  'control.rightRail.tasks.reason.interrupted': 'RDC-Agent 意外退出，请手动恢复任务。',
+  'control.rightRail.tasks.reason.interrupted': 'GPU Agent 意外退出，请手动恢复任务。',
   'control.rightRail.artifacts.empty': '暂无调查记录',
   'control.rightRail.artifacts.storeDegraded': '调查记录损坏或不完整，无法列出。',
   'control.rightRail.outputs.empty': '暂无输出文件',

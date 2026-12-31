@@ -6,7 +6,7 @@ description-translations:
   zh-CN: 分析已授权的 pass、资源及其依赖、版本与跨 capture 对应关系，找出尚未解决的环节。
 argument-hint-translations:
   zh-CN: 任务与证据
-target: rdc-agent
+target: gpu-agent
 icon: nodes
 accent: "#33d1ff"
 disable-model-invocation: false

@@ -8,7 +8,7 @@ import {
   renderDelegationCapsuleInput,
 } from './DelegationCapsuleCompiler';
 import type { DelegationCapsule } from '../orchestration/delegationCapsule';
-import type { PromptPlan } from '@shared/types/rdcRuntime';
+import type { PromptPlan } from '@shared/types/gpuRuntime';
 
 function validCapsule(overrides: Partial<DelegationCapsule> = {}): DelegationCapsule {
   return {
@@ -47,7 +47,7 @@ describe('DelegationCapsule', () => {
     expect(prompt).not.toContain('inspect the color target');
     expect(prompt).not.toContain('session://tool-outputs/notes/a.md');
     expect(renderDelegationCapsuleInput(capsule)).toContain('session://tool-outputs/notes/a.md');
-    expect(prompt).not.toContain('# RDC Lease');
+    expect(prompt).not.toContain('# GPU Lease');
     expect(Object.isFrozen(capsule)).toBe(true);
     expect(Object.isFrozen(capsule.budget)).toBe(true);
     expect(Object.isFrozen(segments)).toBe(true);
@@ -64,9 +64,9 @@ describe('DelegationCapsule', () => {
     expect(() =>
       parseDelegationCapsule({
         ...validCapsule(),
-        requiresRdcLease: undefined,
+        requiresGpuLease: undefined,
       }),
-    ).toThrow(/requiresRdcLease/);
+    ).toThrow(/requiresGpuLease/);
     expect(() =>
       parseDelegationCapsule({
         ...validCapsule(),

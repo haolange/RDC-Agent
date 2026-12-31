@@ -32,7 +32,7 @@ function git(cwd: string, args: string[]) {
 }
 
 function initRepo() {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-secret-scan-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-secret-scan-'));
   roots.push(root);
   git(root, ['init']);
   git(root, ['config', 'user.email', 'secret-scan@example.com']);
@@ -111,7 +111,7 @@ describe('provider key literal gate', { timeout: 30_000 }, () => {
     const base = git(root, ['rev-parse', 'HEAD']);
     commitFile(root, 'a.txt', `${fakeTokens().openrouter}\n`, 'introduce');
     commitFile(root, 'a.txt', 'clean again\n', 'remove');
-    const result = runSecretCheck({ cwd: root, env: { RDC_DIFF_BASE: base } });
+    const result = runSecretCheck({ cwd: root, env: { GPU_DIFF_BASE: base } });
     expect(result.mode).toBe('base');
     expect(result.ok).toBe(false);
     expect(patternNames(result.findings)).toContain('openrouter');
@@ -141,7 +141,7 @@ describe('provider key literal gate', { timeout: 30_000 }, () => {
     commitFile(root, 'b.txt', 'two\n', 'second');
     const resolved = resolveSecretScanRange({
       cwd: root,
-      env: { RDC_DIFF_BASE: '0000000000000000000000000000000000000000' },
+      env: { GPU_DIFF_BASE: '0000000000000000000000000000000000000000' },
     });
     expect(resolved.mode).toBe('parent');
   });

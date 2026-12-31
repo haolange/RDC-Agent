@@ -37,7 +37,7 @@ export async function exchangeClaudeCode(flow: OAuthFlowState, code: string): Pr
   }
   const payload = (await fetchJson('https://platform.claude.com/v1/oauth/token', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'RDC-Agent' },
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'GPU Agent' },
     body: JSON.stringify({
       grant_type: 'authorization_code',
       client_id: CLAUDE_CLIENT_ID,
@@ -61,7 +61,7 @@ export async function exchangeClaudeCode(flow: OAuthFlowState, code: string): Pr
 export async function refreshClaudeBundle(bundle: OAuthSecretBundle): Promise<OAuthSecretBundle> {
   const payload = (await fetchJson('https://platform.claude.com/v1/oauth/token', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'RDC-Agent' },
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'GPU Agent' },
     body: JSON.stringify({
       grant_type: 'refresh_token',
       client_id: CLAUDE_CLIENT_ID,

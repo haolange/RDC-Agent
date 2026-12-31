@@ -32,14 +32,14 @@
       "surface": "minimax-global"
     },
     {
-      "id": "rdc-agent:minimax-global:0",
-      "sourceKind": "rdc-agent",
-      "sourceRevision": "RDC-Agent-Provider-Model-Catalog.md@2026-07-14",
+      "id": "gpu-agent:minimax-global:0",
+      "sourceKind": "gpu-agent",
+      "sourceRevision": "GPU-Agent-Provider-Model-Catalog.md@2026-07-14",
       "refreshedAt": "2026-07-15T13:04:00+08:00",
       "surface": "minimax-global",
       "observedAt": "2026-07-14",
       "accountScope": "api-surface",
-      "surfaceBuild": "RDC-Agent 1.0.0",
+      "surfaceBuild": "GPU Agent 1.0.0",
       "plan": "API key"
     },
     {
@@ -74,7 +74,7 @@
       "surface": "minimax-global"
     }
   ],
-  "defaultFactSourceId": "rdc-agent:minimax-global:0",
+  "defaultFactSourceId": "gpu-agent:minimax-global:0",
   "connectionSchema": {
     "fields": [
       {
@@ -251,9 +251,9 @@
       },
       "factSourceId": "opencode:minimax-global:571e7b8",
       "fieldFactSourceIds": {
-        "route": "rdc-agent:minimax-global:0",
-        "routeOptions": "rdc-agent:minimax-global:0",
-        "controls": "rdc-agent:minimax-global:0",
+        "route": "gpu-agent:minimax-global:0",
+        "routeOptions": "gpu-agent:minimax-global:0",
+        "controls": "gpu-agent:minimax-global:0",
         "modelId": "provider-docs:minimax-global:models-2026-09-22",
         "contextTiers": "provider-docs:minimax-global:models-2026-09-22",
         "defaultBudgetTokens": "provider-docs:minimax-global:models-2026-09-22",

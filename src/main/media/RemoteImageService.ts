@@ -22,7 +22,7 @@ export async function fetchRemoteImage(url: string): Promise<RemoteImageResult> 
   try {
     fetched = await fetchPublic(url, {
       accept: 'image/png,image/jpeg,image/gif,image/webp,image/*;q=0.8',
-      userAgent: 'RDC-Agent/RemoteImage',
+      userAgent: 'GPU-Agent/RemoteImage',
       maxResponseBytes: REMOTE_IMAGE_MAX_BYTES,
       maxRedirects: MAX_REDIRECTS,
       timeoutMs: REQUEST_TIMEOUT_MS,

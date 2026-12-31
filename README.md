@@ -1,25 +1,25 @@
 <div align="center">
 
-# RDC-Agent
+# GPU Agent
 
 **面向图形开发者的 AI 桌面工作台**
 
 在同一个工作区里阅读项目代码、分析 RenderDoc 抓帧、对比渲染结果。
 
-[**下载 Windows 版**](https://github.com/haolange/RDC-Agent/releases) · [快速开始](#快速开始) · [English](./README.en.md) · [反馈问题](https://github.com/haolange/RDC-Agent/issues)
+[**下载 Windows 版**](https://github.com/haolange/GPU-Agent/releases) · [快速开始](#快速开始) · [English](./README.en.md) · [反馈问题](https://github.com/haolange/GPU-Agent/issues)
 
 </div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/workbench-dark.jpg">
-  <img src="docs/media/workbench-light.jpg" width="100%" alt="RDC-Agent 工作台，左侧管理项目和会话，中间并排查看画面，右侧跟踪任务">
+  <img src="docs/media/workbench-light.jpg" width="100%" alt="GPU Agent 工作台，左侧管理项目和会话，中间并排查看画面，右侧跟踪任务">
 </picture>
 
 <sub>工作台界面 · 示例会话 · [查看 AI 生成的角色对比图](docs/media/hair-shading.jpg)</sub>
 
 ## 从项目代码到一帧画面
 
-RDC-Agent 是一款桌面应用。打开项目，就能和 Agent 一起读代码、查找 Shader、规划修改。导入 `.rdc` 后，你可以在同一个会话里追问某个像素是怎么画出来的，把回放结果和项目里的实现对照起来。
+GPU Agent 是一款桌面应用。打开项目，就能和 Agent 一起读代码、查找 Shader、规划修改。导入 `.rdc` 后，你可以在同一个会话里追问某个像素是怎么画出来的，把回放结果和项目里的实现对照起来。
 
 ### 让 Agent 带着项目背景工作
 
@@ -37,13 +37,13 @@ RDC-Agent 是一款桌面应用。打开项目，就能和 Agent 一起读代码
 
 ## 快速开始
 
-1. **安装应用。** 从 [Releases](https://github.com/haolange/RDC-Agent/releases) 下载 Windows 安装包 `*-setup.exe`，或完整解压 ZIP 后运行 `RdcAgent.exe`。发行包无需 Node.js 或 pnpm。
+1. **安装应用。** 从 [Releases](https://github.com/haolange/GPU-Agent/releases) 下载 Windows 安装包 `*-setup.exe`，或完整解压 ZIP 后运行 `GpuAgent.exe`。发行包无需 Node.js 或 pnpm。
 2. **连接模型，添加项目。** 按首页清单配置模型服务和模型，选择项目目录。现在就能用 **General** 阅读代码、搜索 Shader 或规划修改。标题栏的「?」可以重新打开清单。
-3. **连接 RenderDoc 回放工具。** 下载 [RDC-Tool 自包含包](https://github.com/haolange/RDC-Tool/releases) 并解压。在 **Settings → Tools** 检测安装或选择包含 CLI 和 Python 的 `rdc-tool` 根目录，验证并应用。无需另装 Python。
-4. **导入抓帧。** 在 Capture 面板导入 `.rdc`，或将文件放入 `<project-root>/.rdc-agent/inputs/`。选择与抓帧匹配的回放环境。调查 Android 问题时，先确认目标设备能回放这份抓帧。
+3. **连接 RenderDoc 回放工具。** 下载 [GPU Tool 自包含包](https://github.com/haolange/GPU-Tool/releases) 并解压。在 **Settings → Tools** 检测安装或选择包含 CLI 和 Python 的 `gpu-tool` 根目录，验证并应用。无需另装 Python。
+4. **导入抓帧。** 在 Capture 面板导入 `.rdc`，或将文件放入 `<project-root>/.gpu-agent/inputs/`。选择与抓帧匹配的回放环境。调查 Android 问题时，先确认目标设备能回放这份抓帧。
 
 > [!IMPORTANT]
-> 当前源码版本为 **0.6.0 未签名版**。可下载版本以 Releases 为准。请核对 SHA-256。若 Windows 提示未知发布者或组织策略阻止运行，请保留安全防护。
+> 当前源码版本为 **2.0.0 未签名版**。可下载版本以 Releases 为准。请核对 SHA-256。若 Windows 提示未知发布者或组织策略阻止运行，请保留安全防护。
 
 ## 开发与文档
 
@@ -71,12 +71,12 @@ pnpm run build
 <details>
 <summary>回放环境与兼容性</summary>
 
-RDC-Agent 0.6.x 的已验证组合包括 RDC-Tool 1.1.2 与 RenderDoc 1.45。Windows 自动检测会检查已配置的位置和 `%LOCALAPPDATA%/Programs/rdc-tool`。Linux 请手动选择解压目录。无需配置 PATH 或 Code Interpreter。
+GPU Agent 0.6.x 的已验证组合包括 GPU Tool 1.1.2 与 RenderDoc 1.45。Windows 自动检测会检查已配置的位置和 `%LOCALAPPDATA%/Programs/gpu-tool`。Linux 请手动选择解压目录。无需配置 PATH 或 Code Interpreter。
 
-抓帧兼容性取决于 RenderDoc、GPU 和驱动。查看[回放环境说明](./docs/architecture/rdc-runtime.md)了解设备配置。
+抓帧兼容性取决于 RenderDoc、GPU 和驱动。查看[回放环境说明](./docs/architecture/gpu-runtime.md)了解设备配置。
 
 </details>
 
-[文档索引](./docs/README.md) · [产品设计](<docs/product/RenderDoc Agent 完整设计书.md>) · [工程架构](./ARCHITECTURE.md) · [权限与运行时](./docs/contracts/runtime-kernel.md) · [界面设计](./DESIGN.md) · [License](./LICENSE)
+[文档索引](./docs/README.md) · [产品设计](<docs/product/GPU Agent 完整设计书.md>) · [工程架构](./ARCHITECTURE.md) · [权限与运行时](./docs/contracts/runtime-kernel.md) · [界面设计](./DESIGN.md) · [License](./LICENSE)
 
-[提交问题](https://github.com/haolange/RDC-Agent/issues)时，请附上复现步骤、预期结果和实际表现。请勿上传私有抓帧、密钥、用户数据或含敏感路径的日志。
+[提交问题](https://github.com/haolange/GPU-Agent/issues)时，请附上复现步骤、预期结果和实际表现。请勿上传私有抓帧、密钥、用户数据或含敏感路径的日志。

@@ -22,7 +22,7 @@ function card(root: string, name: string, title: string): void {
 
 describe('KnowledgeIndexService rebuild', () => {
   it('cancelled between cards, keeps the previous snapshot in use and reports monotonic progress', async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-know-index-cancel-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-know-index-cancel-'));
     roots.push(root);
     const spaceRoot = path.join(root, 'space');
     card(spaceRoot, 'one', 'One');
@@ -59,7 +59,7 @@ describe('KnowledgeIndexService rebuild', () => {
   });
 
   it('indexes h1 through h6 markdown headings consistently', async () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'rdc-know-index-headings-'));
+    const root = mkdtempSync(path.join(os.tmpdir(), 'gpu-know-index-headings-'));
     roots.push(root);
     const spaceRoot = path.join(root, 'space');
     mkdirSync(path.join(spaceRoot, 'facts'), { recursive: true });

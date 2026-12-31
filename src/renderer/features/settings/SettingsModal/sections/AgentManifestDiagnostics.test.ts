@@ -29,7 +29,7 @@ const issues: AgentManifestDiagnostic[] = [
     severity: 'error',
     scope: 'project',
     agentId: 'general',
-    sourcePath: 'D:/project/.rdc-agent/agents/general.agent.md',
+    sourcePath: 'D:/project/.gpu-agent/agents/general.agent.md',
     message: 'Invalid handoff',
   },
 ];
@@ -91,7 +91,7 @@ it('offers trust review only for a project profile that has not been trusted', a
     severity: 'warning',
     scope: 'project',
     agentId: 'reviewer',
-    sourcePath: 'D:/project/.rdc-agent/agents/reviewer.agent.md',
+    sourcePath: 'D:/project/.gpu-agent/agents/reviewer.agent.md',
     message: 'This project brings its own Agent profile; it loads only after you trust it.',
   };
   const onReviewTrust = vi.fn();

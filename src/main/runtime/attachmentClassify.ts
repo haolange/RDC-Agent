@@ -80,7 +80,7 @@ const EXECUTABLE_EXTENSIONS = new Set([
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tif', '.tiff']);
 const PDF_EXTENSIONS = new Set(['.pdf']);
 const ARCHIVE_EXTENSIONS = new Set(['.zip', '.7z', '.rar', '.tar', '.gz', '.tgz', '.bz2']);
-const RDC_EXTENSIONS = new Set(['.rdc']);
+const GPU_EXTENSIONS = new Set(['.rdc']);
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   '.png': 'image/png',
@@ -306,7 +306,7 @@ export function classifyAttachmentBytes(
   const ext = fileExtension(fileName);
   const mime = (declaredMime ?? '').trim().toLowerCase();
 
-  if (RDC_EXTENSIONS.has(ext)) {
+  if (GPU_EXTENSIONS.has(ext)) {
     return reject(
       'ATTACHMENT_CAPTURE_USE_PROJECT_IMPORT',
       'Capture files belong in the project Import .rdc surface, not Composer attachments.',

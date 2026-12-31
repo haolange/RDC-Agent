@@ -89,7 +89,7 @@ it(
   'isolates Scout and Skeptic provider inputs, preserves evidence, and lets Mission evaluate after the user returns',
   { timeout: 30000 },
   async () => {
-    const harness = createInvestigationHarness('rdc-exploration-provider-');
+    const harness = createInvestigationHarness('gpu-exploration-provider-');
     const { resolver, service } = harness;
     const profiles = ['general', 'debugger'].map(
       (id) =>

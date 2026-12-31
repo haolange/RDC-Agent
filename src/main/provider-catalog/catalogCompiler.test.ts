@@ -147,7 +147,7 @@ describe('Provider Catalog compiler', () => {
     }
   });
 
-  it('compiles the pinned 166 identities and every explicit RDC surface deterministically', () => {
+  it('compiles the pinned 166 identities and every explicit GPU surface deterministically', () => {
     const source = input();
     const first = compileProviderCatalog(source);
     const reversed = compileProviderCatalog({
@@ -398,7 +398,7 @@ describe('Provider Catalog compiler', () => {
         admission: { denyPatterns: expect.arrayContaining(['deepseek-v4-flash', 'deepseek-v4-pro']) },
       },
     });
-    expect(openCodeGo?.routes.every((route) => route.headers?.['x-opencode-session'] === 'rdc-agent')).toBe(true);
+    expect(openCodeGo?.routes.every((route) => route.headers?.['x-opencode-session'] === 'gpu-agent')).toBe(true);
     expect(openCodeGo?.models.map((model) => model.modelId)).toEqual(
       expect.arrayContaining(['kimi-k3', 'deepseek-v4.1-flash', 'glm-5.4', 'minimax-m4', 'qwen4-max', 'grok-4.7']),
     );
@@ -996,7 +996,7 @@ describe('Provider Catalog compiler', () => {
 
     const unknownFactField = clone(input());
     mutableSurface(unknownFactField, 'chatgpt-account').models[0].fieldFactSourceIds = {
-      guessedWindow: 'rdc-agent:chatgpt-account:0',
+      guessedWindow: 'gpu-agent:chatgpt-account:0',
     };
     expect(() => compileProviderCatalog(unknownFactField)).toThrow(/maps an unknown fact field/u);
 
@@ -1021,7 +1021,7 @@ describe('Provider Catalog compiler', () => {
     mutableSurface(unknownConflictSource, 'chatgpt-account').factConflicts = [
       {
         fieldPath: 'models.gpt-5.6-sol.controls.fast',
-        sourceIds: ['rdc-agent:chatgpt-account:0', 'missing-source'],
+        sourceIds: ['gpu-agent:chatgpt-account:0', 'missing-source'],
         status: 'unresolved',
         detail: 'Conflicting observed control state.',
       },
@@ -1043,7 +1043,7 @@ describe('Provider Catalog compiler', () => {
     chatgpt.factConflicts = [
       {
         fieldPath: 'models.gpt-5.6-sol.controls.fast',
-        sourceIds: ['rdc-agent:chatgpt-account:0', 'user-control-panel:chatgpt-account:test'],
+        sourceIds: ['gpu-agent:chatgpt-account:0', 'user-control-panel:chatgpt-account:test'],
         status: 'resolved',
         resolutionSourceId: 'missing-source',
         detail: 'The user-observed control panel wins.',

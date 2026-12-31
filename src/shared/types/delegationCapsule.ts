@@ -61,9 +61,9 @@ export const DELEGATION_CAPSULE_JSON_SCHEMA = {
     domainExtensions: {
       type: 'object',
       description:
-        'Domain capability requests; no authorization is granted. The only one is a delegated RDC lease for a child that works on the live replay: exactly {"rdc":{"requiresLease":true}}.',
+        'Domain capability requests; no authorization is granted. The only one is a delegated GPU lease for a child that works on the live replay: exactly {"gpu":{"requiresLease":true}}.',
       properties: {
-        rdc: {
+        gpu: {
           type: 'object',
           properties: { requiresLease: { type: 'boolean', enum: [true] } },
           required: ['requiresLease'],

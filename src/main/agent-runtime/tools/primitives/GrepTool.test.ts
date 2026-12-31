@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe('grepTool', () => {
   it('searches files and directories with case options', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-grep-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-grep-'));
     tempDirs.push(root);
     fs.writeFileSync(path.join(root, 'a.ts'), 'Hello World\nhello again\n');
     fs.mkdirSync(path.join(root, 'src'));
@@ -50,7 +50,7 @@ describe('grepTool', () => {
   });
 
   it('aborts when signal is aborted', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-grep-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-grep-'));
     tempDirs.push(root);
     fs.writeFileSync(path.join(root, 'a.ts'), 'hello');
     const controller = new AbortController();
@@ -66,7 +66,7 @@ describe('grepTool', () => {
   });
 
   it('searches beyond the display limit and returns the matching part of a long line', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-grep-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-grep-'));
     tempDirs.push(root);
     const needle = 'call_e5b6fbad7251494d805e5f264d695030';
     fs.writeFileSync(path.join(root, 'history.jsonl'), `${'x'.repeat(GREP_MAX_LINE_CHARS + 50)}${needle}\n`);
@@ -82,7 +82,7 @@ describe('grepTool', () => {
   });
 
   it('applies regular expressions to the full long line and can report a complete miss', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-grep-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-grep-'));
     tempDirs.push(root);
     fs.writeFileSync(path.join(root, 'history.txt'), `begin-${'x'.repeat(GREP_MAX_LINE_CHARS + 50)}-end\n`);
     const context = { workspaceRoot: root, projectRootPath: root, projectId: null, sessionId: null };
@@ -113,7 +113,7 @@ describe('grepTool', () => {
   });
 
   it('times out a pathological long-line expression without blocking the main event loop', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-grep-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-grep-'));
     tempDirs.push(root);
     fs.writeFileSync(path.join(root, 'history.txt'), `${'x'.repeat(GREP_MAX_LINE_CHARS + 50)}!`);
     const context = { workspaceRoot: root, projectRootPath: root, projectId: null, sessionId: null };
@@ -129,7 +129,7 @@ describe('grepTool', () => {
   });
 
   it('stops an in-progress long-line search when cancelled', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-grep-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gpu-grep-'));
     tempDirs.push(root);
     fs.writeFileSync(path.join(root, 'history.txt'), `${'x'.repeat(GREP_MAX_LINE_CHARS + 50)}!`);
     const controller = new AbortController();

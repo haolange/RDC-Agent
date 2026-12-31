@@ -9,7 +9,7 @@ type NavigationDrafts = Pick<
   | 'dirty'
   | 'setAccountDraft'
   | 'setGlobalInstructionsDraft'
-  | 'setRdcCliDraft'
+  | 'setGpuCliDraft'
   | 'setCodeInterpreterDraft'
   | 'setShellDraft'
 >;
@@ -23,7 +23,7 @@ export function useSettingsNavigation(modal: NavigationDrafts, settings: AppSett
     dirty,
     setAccountDraft,
     setGlobalInstructionsDraft,
-    setRdcCliDraft: resetRdcCliDraft,
+    setGpuCliDraft: resetGpuCliDraft,
     setCodeInterpreterDraft: resetCodeInterpreterDraft,
     setShellDraft: resetShellDraft,
   } = modal;
@@ -38,13 +38,13 @@ export function useSettingsNavigation(modal: NavigationDrafts, settings: AppSett
     if (sectionForms.includes('profile')) setAccountDraft(settings.profile);
     if (sectionForms.includes('personalization')) setGlobalInstructionsDraft(settings.agents.globalInstructions);
     if (sectionForms.includes('tools')) {
-      resetRdcCliDraft(settings.tooling.rdcCli);
+      resetGpuCliDraft(settings.tooling.gpuCli);
       resetCodeInterpreterDraft(settings.tooling.codeInterpreter);
       resetShellDraft(settings.tooling.shell);
     }
   }, [
     resetCodeInterpreterDraft,
-    resetRdcCliDraft,
+    resetGpuCliDraft,
     resetShellDraft,
     sectionForms,
     setAccountDraft,
